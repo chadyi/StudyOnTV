@@ -64,7 +64,7 @@ object ParentUpdater {
 
     fun check(context: Context, forceRefresh: Boolean = false, onResult: (UpdateInfo?, String?) -> Unit) {
         if (BuildConfig.LOCAL_ONLY) {
-            onResult(null, "仅本地版本未启用在线检查更新")
+            onResult(null, "仅本地版不支持在线更新")
             return
         }
         val app = context.applicationContext
@@ -122,7 +122,7 @@ object ParentUpdater {
             saveCheckResult(context, null)
             return null to null
         }
-        return null to errors.firstOrNull().orEmpty().ifBlank { "检查更新失败，请检查网络" }
+        return null to errors.firstOrNull().orEmpty().ifBlank { "检查失败，请检查网络" }
     }
 
     private fun fetchFromPgyer(
@@ -331,18 +331,13 @@ object ParentUpdater {
         val cleanNotes = info.notes.lineSequence()
             .filter { !it.contains("[force]", true) && it.isNotBlank() }
             .joinToString("\n")
-            .ifBlank { "包含体验优化与问题修复。" }
-        val actionLabel = if (info.isPgyerPage) "去蒲公英下载" else "去浏览器下载"
-        val hint = if (info.isPgyerPage) {
-            "点击将打开蒲公英下载页，下载后直接覆盖安装即可（已保存设备与登录状态不会丢失）。"
-        } else {
-            "点击将打开浏览器下载最新版本，下载后直接覆盖安装即可（已保存设备与登录状态不会丢失）。"
-        }
+            .ifBlank { "体验优化与问题修复" }
+        val actionLabel = if (info.isPgyerPage) "去蒲公英下载" else "去下载"
         AlertDialog.Builder(activity)
-            .setTitle("发现家长端新版本 v${info.version}")
-            .setMessage("当前 v${BuildConfig.VERSION_NAME}\n\n$cleanNotes\n\n$hint")
+            .setTitle("新版本 v${info.version}")
+            .setMessage("当前 v${BuildConfig.VERSION_NAME}\n\n$cleanNotes\n\n下载后直接覆盖安装，已存设备不会丢失。")
             .setPositiveButton(actionLabel) { _, _ -> openDownloadPage(activity, info) }
-            .setNegativeButton("稍后再说", null)
+            .setNegativeButton("稍后", null)
             .show()
     }
 
@@ -353,7 +348,7 @@ object ParentUpdater {
             gravity = Gravity.CENTER_VERTICAL
         }
         top.addView(TextView(activity).apply {
-            text = "新版本 v${info.version} 可用"
+            text = "新版本 v${info.version}"
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
@@ -365,7 +360,7 @@ object ParentUpdater {
         val firstLine = info.notes.lineSequence()
             .map { it.trim().removePrefix("-").removePrefix("•").trim() }
             .firstOrNull { it.isNotBlank() && !it.startsWith("#") && !it.equals("v${info.version}", true) }
-            ?: "点击跳转到下载页，覆盖安装不会丢失已保存的设备。"
+            ?: "覆盖安装不丢已存设备"
         card.addView(TextView(activity).apply {
             text = firstLine
             textSize = 12.5f
@@ -375,14 +370,13 @@ object ParentUpdater {
         })
 
         val actions = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        val btnText = if (info.isPgyerPage) "去蒲公英下载" else "去下载更新"
-        actions.addView(ParentUi.primaryButton(activity, p, btnText) {
+        actions.addView(ParentUi.primaryButton(activity, p, "去下载") {
             openDownloadPage(activity, info)
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f)
         })
         actions.addView(ParentUi.spacer(activity, 1, 8))
-        actions.addView(ParentUi.secondaryButton(activity, p, "更新内容") {
+        actions.addView(ParentUi.secondaryButton(activity, p, "详情") {
             showUpdateDialog(activity, info)
         })
         actions.addView(ParentUi.spacer(activity, 1, 8))

@@ -38,6 +38,9 @@ internal class AdbWizardViews(
     val rootView: View
     private lateinit var mainScroll: ScrollView
     private var selectedBrandIdx = 0
+    private var guideExpanded = false
+    private lateinit var guideToggleView: TextView
+    private lateinit var guideBody: LinearLayout
     private lateinit var brandTabsRow: LinearLayout
     private lateinit var guideStepsView: TextView
     private lateinit var guideTipView: TextView
@@ -103,11 +106,10 @@ internal class AdbWizardViews(
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
         }
         val content = col { setPadding(dp(16), dp(14), dp(16), dp(32)) }
-        content.addView(ParentUi.sectionTitle(activity, p, "1. 打开设备 ADB 调试"))
         content.addView(buildBrandGuideCard())
-        content.addView(ParentUi.sectionTitle(activity, p, "2. 目标设备"))
+        content.addView(ParentUi.sectionTitle(activity, p, "目标设备"))
         content.addView(buildTargetCard(prefillIp))
-        content.addView(ParentUi.sectionTitle(activity, p, "3. 安装或修复"))
+        content.addView(ParentUi.sectionTitle(activity, p, "操作"))
         content.addView(buildModeCard())
         content.addView(buildProgressCard())
         mainScroll.addView(content)
@@ -125,30 +127,50 @@ internal class AdbWizardViews(
             isFocusable = true
             setOnClickListener { callbacks.onBack() }
         })
-        addView(label("无线 ADB 安装 / 修权限", 16.5f, p.textPrimary, bold = true).apply {
+        addView(label("无线安装 / 修权限", 16.5f, p.textPrimary, bold = true).apply {
             setPadding(dp(4), 0, 0, 0)
         })
     }
 
     private fun buildBrandGuideCard(): LinearLayout {
-        val guideCard = ParentUi.card(activity, p, paddingDp = 14)
+        val guideCard = ParentUi.card(activity, p, paddingDp = 12)
+        guideToggleView = label("▸ 如何开启设备调试？", 13.5f, p.textSecondary, bold = true).apply {
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+            setOnClickListener {
+                guideExpanded = !guideExpanded
+                renderGuideVisibility()
+            }
+        }
+        guideCard.addView(guideToggleView)
+        guideBody = col {
+            visibility = View.GONE
+            setPadding(0, dp(10), 0, 0)
+        }
         brandTabsRow = row()
-        guideCard.addView(HorizontalScrollView(activity).apply {
+        guideBody.addView(HorizontalScrollView(activity).apply {
             isHorizontalScrollBarEnabled = false
             addView(brandTabsRow)
         })
         guideStepsView = label(sizeSp = 13f, color = p.textPrimary, lineMult = 1.35f).apply {
-            setPadding(0, dp(10), 0, dp(6))
+            setPadding(0, dp(10), 0, dp(4))
         }
         guideTipView = label(sizeSp = 12f, color = p.textMuted, lineMult = 1.25f)
-        guideCard.addView(guideStepsView)
-        guideCard.addView(guideTipView)
+        guideBody.addView(guideStepsView)
+        guideBody.addView(guideTipView)
+        guideCard.addView(guideBody)
         return guideCard
+    }
+
+    private fun renderGuideVisibility() {
+        guideToggleView.text = if (guideExpanded) "▾ 如何开启设备调试？" else "▸ 如何开启设备调试？"
+        guideBody.visibility = if (guideExpanded) View.VISIBLE else View.GONE
     }
 
     private fun buildTargetCard(prefillIp: String): LinearLayout {
         val targetCard = ParentUi.card(activity, p, paddingDp = 14)
-        scanAdbBtn = ParentUi.tintedButton(activity, p.accentSoft, p.accentText, "扫描 5555") {
+        scanAdbBtn = ParentUi.tintedButton(activity, p.accentSoft, p.accentText, "扫描设备") {
             callbacks.onScanAdb()
         }
         scanAdbStatus = label(sizeSp = 12f, color = p.textMuted).apply {
@@ -161,11 +183,11 @@ internal class AdbWizardViews(
         })
         candidatesContainer = col { setPadding(0, dp(8), 0, 0) }
         targetCard.addView(candidatesContainer)
-        targetCard.addView(label("设备 IP（默认端口 5555，可填 IP:端口）", 12f, p.textMuted).apply {
+        targetCard.addView(label("设备 IP", 12f, p.textMuted).apply {
             setPadding(0, dp(8), 0, dp(4))
         })
         ipInput = EditText(activity).apply {
-            hint = "192.168.31.66"
+            hint = "如 192.168.31.66"
             setText(prefillIp)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
@@ -181,10 +203,10 @@ internal class AdbWizardViews(
 
     private fun buildModeCard(): LinearLayout {
         val modeCard = ParentUi.card(activity, p, paddingDp = 14)
-        modeInstallBtn = makeModeButton("安装 / 升级\n并配权限") {
+        modeInstallBtn = makeModeButton("安装并配权限") {
             callbacks.onSelectMode(TvProvisioner.Mode.INSTALL_AND_CONFIGURE)
         }
-        modeFixBtn = makeModeButton("仅修权限\n（已安装）") {
+        modeFixBtn = makeModeButton("仅修权限") {
             callbacks.onSelectMode(TvProvisioner.Mode.FIX_PERMISSIONS_ONLY)
         }
         modeCard.addView(row {
@@ -194,12 +216,12 @@ internal class AdbWizardViews(
         })
 
         apkSourceBox = col { setPadding(0, dp(12), 0, 0) }
-        apkSourceBox.addView(label("安装包", 12f, p.textMuted).apply {
+        apkSourceBox.addView(label("版本", 12f, p.textMuted).apply {
             setPadding(0, 0, 0, dp(8))
         })
-        srcTvBtn = makeChoiceRow("自动下载 · 电视 / 盒子版") { callbacks.onSelectApkSource(ApkSource.AUTO_TV) }
-        srcMobileBtn = makeChoiceRow("自动下载 · 手机 / 平板版") { callbacks.onSelectApkSource(ApkSource.AUTO_MOBILE) }
-        srcLocalBtn = makeChoiceRow("选择本地 APK…") { callbacks.onSelectApkSource(ApkSource.LOCAL_FILE) }
+        srcTvBtn = makeChoiceRow("电视 / 盒子版") { callbacks.onSelectApkSource(ApkSource.AUTO_TV) }
+        srcMobileBtn = makeChoiceRow("手机 / 平板版") { callbacks.onSelectApkSource(ApkSource.AUTO_MOBILE) }
+        srcLocalBtn = makeChoiceRow("本地安装包…") { callbacks.onSelectApkSource(ApkSource.LOCAL_FILE) }
         apkSourceBox.addView(srcTvBtn)
         apkSourceBox.addView(ParentUi.spacer(activity, 6))
         apkSourceBox.addView(srcMobileBtn)
@@ -213,7 +235,7 @@ internal class AdbWizardViews(
         apkSourceBox.addView(localApkInfoView)
         modeCard.addView(apkSourceBox)
         modeCard.addView(ParentUi.spacer(activity, 14))
-        startBtn = ParentUi.primaryButton(activity, p, "开始安装并配权限") {
+        startBtn = ParentUi.primaryButton(activity, p, "开始安装") {
             callbacks.onStartProvisioning()
         }
         modeCard.addView(startBtn)
@@ -227,7 +249,7 @@ internal class AdbWizardViews(
         }
         progressCard.addView(label("进度", 15f, p.textPrimary, bold = true).apply { setPadding(0, 0, 0, dp(8)) })
         approvalBanner = label(
-            "请在设备弹窗勾选「一律允许」并确认",
+            "请在设备上点「一律允许」",
             13.5f, p.amber, bold = true
         ).apply {
             val pad = dp(12)
@@ -315,7 +337,7 @@ internal class AdbWizardViews(
         } else View.GONE
         if (!isRunning) {
             startBtn.isEnabled = true
-            startBtn.text = if (isInstall) "开始安装并配权限" else "开始修复权限"
+            startBtn.text = if (isInstall) "开始安装" else "开始修复"
         }
     }
 
@@ -342,10 +364,11 @@ internal class AdbWizardViews(
         candidatesContainer.removeAllViews()
         for ((idx, item) in list.withIndex()) {
             if (idx > 0) candidatesContainer.addView(ParentUi.spacer(activity, 6))
-            val tag = if (item.studyOnTvName.isNotBlank()) " · 已装 ${item.studyOnTvName} v${item.studyOnTvVersion}" else " · 可全新装机"
-            candidatesContainer.addView(ParentUi.tintedButton(activity, p.greenSoft, p.green, "点选 ${item.ip}:${item.port}$tag") {
-                ipInput.setText(if (item.port == LanNet.DEFAULT_ADB_PORT) item.ip else item.host)
-                Toast.makeText(activity, "已填入 ${item.ip}", Toast.LENGTH_SHORT).show()
+            val addr = if (item.port == LanNet.DEFAULT_ADB_PORT) item.ip else item.host
+            val tag = if (item.studyOnTvName.isNotBlank()) " · ${item.studyOnTvName}" else " · 未安装"
+            candidatesContainer.addView(ParentUi.tintedButton(activity, p.greenSoft, p.green, "$addr$tag") {
+                ipInput.setText(addr)
+                Toast.makeText(activity, "已填入 $addr", Toast.LENGTH_SHORT).show()
             })
         }
     }
@@ -357,7 +380,7 @@ internal class AdbWizardViews(
         openConsoleBtn.visibility = View.GONE
         stepsContainer.removeAllViews()
         startBtn.isEnabled = false
-        startBtn.text = "正在执行中，请勿离开本页…"
+        startBtn.text = "执行中…"
         scrollToBottom()
     }
 

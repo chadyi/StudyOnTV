@@ -272,8 +272,8 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
         <div className="flex flex-wrap items-end justify-between gap-2">
           <SectionHeading
             icon={Radar}
-            title="局域网设备与收藏列表"
-            description="自动发现同一 WiFi 下的 StudyOnTV 设备，并合并本浏览器收藏的设备。"
+            title="其他设备"
+            description="同 Wi-Fi 自动发现与手动收藏的设备。"
           />
           {peers.length > 0 && (
             <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={toggleSelectAll}>
@@ -286,8 +286,7 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
           <Alert variant="destructive">
             <AlertCircle className="size-4" />
             <AlertDescription>
-              自动扫描失败：{(peersQuery.error as any)?.message || '请确认设备已升级到最新版本并处于同一局域网'}。
-              仍可通过「手动添加设备」输入 IP:端口管理。
+              扫描失败：{(peersQuery.error as any)?.message || '请检查网络'}，也可直接点「添加设备」。
             </AlertDescription>
           </Alert>
         )}
@@ -296,7 +295,7 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
           <Card className="shadow-xs">
             <CardContent className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
               <LoaderCircle className="size-4 animate-spin" />
-              正在扫描局域网中的 StudyOnTV 设备…
+              正在扫描设备…
             </CardContent>
           </Card>
         ) : peers.length === 0 ? (
@@ -304,9 +303,9 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
               <MonitorSmartphone className="size-9 text-muted-foreground/70" />
               <div className="space-y-1">
-                <p className="text-sm font-medium">暂未发现其他 StudyOnTV 设备</p>
+                <p className="text-sm font-medium">暂未发现其他设备</p>
                 <p className="max-w-md text-xs text-muted-foreground">
-                  请确认另一台电视或平板已打开「题了个题」且连接在同一家庭 WiFi 下；如果路由器隔绝了局域网广播，可点击「手动添加设备」直接输入对方 IP:端口。
+                  请确认设备已打开「题了个题」；跨网段或未搜到可点「添加设备」。
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2 pt-1">
@@ -316,7 +315,7 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
                 </Button>
                 <Button size="sm" onClick={() => setAddOpen(true)}>
                   <Plus className="size-4" />
-                  手动添加设备
+                  添加设备
                 </Button>
               </div>
             </CardContent>

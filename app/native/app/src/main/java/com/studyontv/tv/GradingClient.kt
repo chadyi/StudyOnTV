@@ -157,6 +157,13 @@ internal object GradingClient {
                 "接口地址或模型名称不存在（HTTP $code），请检查接口地址（如 /v1）与模型名称"
             code == 429 || lower.contains("rate limit") || lower.contains("too many requests") ->
                 "请求过于频繁或触发限流，请稍后再试"
+            code == 400 && (
+                (lower.contains("messages.content.type") && lower.contains("'text'")) ||
+                    (lower.contains("image_url") && (lower.contains("not support") || lower.contains("unknown variant") || lower.contains("invalid") || lower.contains("非法"))) ||
+                    lower.contains("does not support image") ||
+                    lower.contains("vision is not supported")
+                ) ->
+                "当前所选模型不支持识图，请在 AI 设置里换用视觉模型，或关闭「支持识图（手写批改）」"
             lower.contains("context length") || lower.contains("maximum context") || (lower.contains("token") && lower.contains("limit")) ->
                 "输入内容过长，超出模型单次处理上限，请精简后再试"
             code in listOf(500, 502, 503, 504) || lower.contains("overloaded") || lower.contains("service unavailable") ->

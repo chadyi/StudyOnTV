@@ -260,7 +260,7 @@ class DeviceConsoleActivity : Activity() {
                 ParentDiag.warn("FileChooser", "no file picker available accept=$acceptRaw mime=$mimeType")
                 Toast.makeText(
                     this@DeviceConsoleActivity,
-                    "当前设备没有可用的文件选择器，请复制网址到手机浏览器导入",
+                    "打不开文件选择器，请复制网址到浏览器导入",
                     Toast.LENGTH_LONG
                 ).show()
                 return false
@@ -308,7 +308,7 @@ class DeviceConsoleActivity : Activity() {
 
         webView.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             if (!url.startsWith("${targetHost.baseUrl}/")) {
-                Toast.makeText(this, "请使用电脑浏览器导出该文件", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "请用浏览器导出", Toast.LENGTH_SHORT).show()
                 return@DownloadListener
             }
             val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
@@ -323,7 +323,7 @@ class DeviceConsoleActivity : Activity() {
                 @Suppress("DEPRECATION")
                 startActivityForResult(saveIntent, REQ_SAVE_DOWNLOAD)
             } catch (_: Exception) {
-                Toast.makeText(this, "当前系统不支持保存文件对话框", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "系统不支持保存文件", Toast.LENGTH_SHORT).show()
             }
         })
     }
@@ -373,7 +373,7 @@ class DeviceConsoleActivity : Activity() {
     }
 
     private fun saveHttpDownload(downloadUrl: String, userAgent: String?, destUri: Uri) {
-        Toast.makeText(this, "正在保存导出文件…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "正在导出…", Toast.LENGTH_SHORT).show()
         val cookie = CookieManager.getInstance().getCookie(downloadUrl)
         io.execute {
             var conn: HttpURLConnection? = null
@@ -395,7 +395,7 @@ class DeviceConsoleActivity : Activity() {
                 conn.inputStream.use { input ->
                     outStream.use { output -> input.copyTo(output) }
                 }
-                runOnUiThread { Toast.makeText(this, "文件已保存成功", Toast.LENGTH_SHORT).show() }
+                runOnUiThread { Toast.makeText(this, "已保存", Toast.LENGTH_SHORT).show() }
             } catch (e: Exception) {
                 runOnUiThread { Toast.makeText(this, "导出失败：${e.message}", Toast.LENGTH_LONG).show() }
             } finally {

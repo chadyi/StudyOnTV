@@ -105,6 +105,10 @@ class GradingRequestFallbackTest {
         )
         assertEquals("502 Bad Gateway", GradingService.extractErrorDetail("  502 Bad Gateway  "))
         assertEquals("", GradingService.extractErrorDetail("   "))
+        assertTrue(
+            GradingService.localizeApiError(400, "messages.content.type 参数非法，取值范围 ['text']")
+                .contains("不支持识图")
+        )
     }
 
     @Test

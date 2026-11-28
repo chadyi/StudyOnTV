@@ -324,18 +324,18 @@ object ParentDiag {
 
     fun uploadRuntimeLogsIfDue(context: Context, force: Boolean = false, onDone: ((Boolean, String) -> Unit)? = null) {
         if (BuildConfig.LOCAL_ONLY) {
-            onDone?.invoke(false, "仅本地版本未启用日志上报")
+            onDone?.invoke(false, "仅本地版已关闭上报")
             return
         }
         if (!force && !telemetryEnabled(context)) return
         val endpoint = BuildConfig.CRASH_ENDPOINT.trim()
         if (endpoint.isBlank()) {
-            onDone?.invoke(false, "当前构建未配置日志上报地址")
+            onDone?.invoke(false, "未配置上报地址")
             return
         }
         if (!force && System.currentTimeMillis() - lastUploadAt(context) < RUNTIME_UPLOAD_INTERVAL_MS) return
         if (!runtimeUploading.compareAndSet(false, true)) {
-            onDone?.invoke(false, "日志正在上报中，请稍候")
+            onDone?.invoke(false, "正在上报…")
             return
         }
         val app = context.applicationContext
@@ -350,10 +350,10 @@ object ParentDiag {
                     setLastUploadAt(app, System.currentTimeMillis())
                     info("Telemetry", "parent runtime log upload ok (${zipBytes.size} bytes, HTTP $code)")
                     ok = true
-                    msg = "诊断日志已上报，感谢反馈"
+                    msg = "日志已上报"
                 } else {
                     warn("Telemetry", "parent runtime log upload failed: HTTP $code")
-                    msg = "上报失败（HTTP $code），请检查网络后重试"
+                    msg = "上报失败（HTTP $code）"
                 }
             } catch (e: Exception) {
                 warn("Telemetry", "parent runtime log upload error: ${e.javaClass.simpleName}: ${e.message}")
@@ -369,11 +369,11 @@ object ParentDiag {
         val enabled = telemetryEnabled(activity)
         val items = ArrayList<String>()
         if (!BuildConfig.LOCAL_ONLY) {
-            items.add("检查家长端更新")
-            items.add("立即上报诊断日志")
-            items.add(if (enabled) "暂停自动上报日志（当前已开启）" else "开启自动上报日志（当前已暂停）")
+            items.add("检查更新")
+            items.add("上报日志")
+            items.add(if (enabled) "自动上报日志：开" else "自动上报日志：关")
         } else {
-            items.add("当前为仅本地隐私版（已关闭联网与上报）")
+            items.add("仅本地版（已关闭联网）")
         }
         AlertDialog.Builder(activity)
             .setTitle("家长端 v${BuildConfig.VERSION_NAME}")
@@ -381,20 +381,20 @@ object ParentDiag {
                 if (BuildConfig.LOCAL_ONLY) return@setItems
                 when (which) {
                     0 -> {
-                        Toast.makeText(activity, "正在检查更新…", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(activity, "检查中…", Toast.LENGTH_SHORT).show()
                         ParentUpdater.check(activity, forceRefresh = true) { info, err ->
                             activity.runOnUiThread {
                                 if (activity.isFinishing) return@runOnUiThread
                                 when {
                                     info != null -> ParentUpdater.showUpdateDialog(activity, info)
                                     !err.isNullOrBlank() -> Toast.makeText(activity, "检查失败：$err", Toast.LENGTH_LONG).show()
-                                    else -> Toast.makeText(activity, "当前已是最新版本 v${BuildConfig.VERSION_NAME}", Toast.LENGTH_SHORT).show()
+                                    else -> Toast.makeText(activity, "已是最新版", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
                     }
                     1 -> {
-                        Toast.makeText(activity, "正在上报家长端诊断日志…", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(activity, "正在上报日志…", Toast.LENGTH_SHORT).show()
                         uploadRuntimeLogsIfDue(activity, force = true) { _, message ->
                             activity.runOnUiThread { Toast.makeText(activity, message, Toast.LENGTH_SHORT).show() }
                         }
@@ -403,7 +403,7 @@ object ParentDiag {
                         setTelemetryEnabled(activity, !enabled)
                         Toast.makeText(
                             activity,
-                            if (!enabled) "已开启家长端诊断日志上报" else "已关闭家长端自动日志上报",
+                            if (!enabled) "已开启自动上报" else "已关闭自动上报",
                             Toast.LENGTH_SHORT
                         ).show()
                     }

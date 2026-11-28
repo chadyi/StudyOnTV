@@ -68,10 +68,10 @@ export default function DeviceUpdateSection({
       if (update.data.hasUpdate && update.data.latest) {
         toast.message(
           update.data.apkReady
-            ? `新版本 v${update.data.latest} 已下载好，可直接安装`
+            ? `新版本 v${update.data.latest} 已下好，可直接安装`
             : update.data.autoDownload && update.data.installState === 'downloading'
-              ? `发现新版本 v${update.data.latest}，正在后台自动下载，下好后再提醒`
-              : `发现新版本 v${update.data.latest}，请升级`,
+              ? `发现新版本 v${update.data.latest}，正在后台下载`
+              : `发现新版本 v${update.data.latest}`,
         );
       } else if (
         update.data.log &&
@@ -212,10 +212,10 @@ export default function DeviceUpdateSection({
                         ? '正在静默安装…'
                         : '正在拉起安装…'
                       : installState === 'error'
-                        ? '重试在线更新'
+                        ? '重试更新'
                         : apkReady
-                          ? '立即安装（安装包已就绪）'
-                          : '立即在线更新'}
+                          ? '立即安装'
+                          : '立即更新'}
                 </Button>
               )}
               <Button
@@ -229,11 +229,11 @@ export default function DeviceUpdateSection({
             </div>
           </SettingItem>
           <SettingItem
-            title="后台自动下载安装包"
-            description="检测到新版本时先在后台静默下载并校验，下载完成后再弹更新提示，点安装无需等待。"
+            title="后台自动下载"
+            description="有新版时先后台下载，下好后再提醒安装。"
           >
             <Switch
-              aria-label="后台自动下载安装包"
+              aria-label="后台自动下载"
               checked={!!updateInfo?.autoDownload}
               disabled={updateSettings.isPending || !updateInfo}
               onCheckedChange={autoDownload => updateSettings.mutate({ autoDownload })}
@@ -241,13 +241,13 @@ export default function DeviceUpdateSection({
           </SettingItem>
           {silentCapability && (
             <SettingItem
-              title="后台升级能力"
+              title="安装方式"
               description={
                 supportsSilentUpdate
-                  ? '后台自动完成安装，装完自动恢复服务。'
+                  ? '下载后自动静默安装并恢复服务。'
                   : isMobileOrMiui
-                    ? '支持 Web 端一键下载，下载完成后请在设备确认安装；小米/澎湃平板若未弹出，请下拉通知栏点击更新提示或开启「后台弹出界面」。覆盖升级后若悬浮窗被系统重置，请重新授予悬浮窗权限。'
-                    : '支持 Web 端一键下载，下载完成后请在设备屏幕上确认安装。'
+                    ? '下载后在设备确认安装；未弹出时可点通知栏更新提示。'
+                    : '下载后在设备屏幕确认安装。'
               }
             >
               {supportsSilentUpdate ? (

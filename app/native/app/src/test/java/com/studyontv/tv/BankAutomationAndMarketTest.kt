@@ -104,7 +104,22 @@ class BankAutomationAndMarketTest {
         val wrapped = RuntimeException("Unable to start activity", leaf)
         assertTrue(WebShell.isWebViewUnavailable(wrapped))
         assertTrue(WebShell.isWebViewUnavailable(UnsatisfiedLinkError("libwebviewchromium.so")))
+
+        // HarmonyOS SDK 28 缺少 WebView Provider 时在 ensureProviderCreated 读取空 PackageInfo.packageName 抛 NPE
+        val harmonyNpe = NullPointerException(
+            "Attempt to read from field 'java.lang.String android.content.pm.PackageInfo.packageName' on a null object reference"
+        )
+        assertTrue(WebShell.isWebViewUnavailable(RuntimeException("Unable to start activity", harmonyNpe)))
+
+        val providerStackNpe = NullPointerException("provider null").apply {
+            stackTrace = arrayOf(
+                StackTraceElement("android.webkit.WebView", "ensureProviderCreated", "WebView.java", 2678)
+            )
+        }
+        assertTrue(WebShell.isWebViewUnavailable(providerStackNpe))
+
         assertFalse(WebShell.isWebViewUnavailable(IllegalStateException("normal runtime error")))
+        assertFalse(WebShell.isWebViewUnavailable(NullPointerException("unrelated null dereference")))
     }
 
     @Test

@@ -111,7 +111,7 @@ class AdbWizardActivity : Activity() {
 
     private fun triggerAdbScan() {
         if (!scanning.compareAndSet(false, true)) return
-        views.setScanningState(scanning = true, statusText = "正在扫描 5555 端口（约 3 秒）…", clearCandidates = true)
+        views.setScanningState(scanning = true, statusText = "扫描中…", clearCandidates = true)
 
         worker.execute {
             val found = try {
@@ -122,7 +122,7 @@ class AdbWizardActivity : Activity() {
                 scanning.set(false)
             }
             runOnUiThread {
-                val status = if (found.isEmpty()) "未扫到 5555 端口，可手动输入 IP" else "发现 ${found.size} 台设备"
+                val status = if (found.isEmpty()) "未扫到，请手动输入 IP" else "发现 ${found.size} 台"
                 views.setScanningState(scanning = false, statusText = status)
                 views.renderCandidates(found)
             }
@@ -148,7 +148,7 @@ class AdbWizardActivity : Activity() {
             } catch (_: Exception) { }
         }
         ParentDiag.warn("AdbWizard", "pickLocalApk failed: no file picker available")
-        Toast.makeText(this, "当前系统无法打开文件选择器", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "打不开文件选择器", Toast.LENGTH_SHORT).show()
     }
 
     @Deprecated("Deprecated in Java")
@@ -156,7 +156,7 @@ class AdbWizardActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQ_PICK_APK && resultCode == RESULT_OK) {
             val uri: Uri = data?.data ?: return
-            Toast.makeText(this, "正在校验本地 APK…", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "正在校验安装包…", Toast.LENGTH_SHORT).show()
             worker.execute {
                 try {
                     val file = ReleaseApkFetcher.copyLocalApk(this, uri)
@@ -170,7 +170,7 @@ class AdbWizardActivity : Activity() {
                     }
                 } catch (e: Exception) {
                     runOnUiThread {
-                        Toast.makeText(this, e.message ?: "读取 APK 失败", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, e.message ?: "读取安装包失败", Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -180,11 +180,11 @@ class AdbWizardActivity : Activity() {
     private fun startProvisioning() {
         val parsed = LanNet.parseManualHost(views.currentIpInput(), LanNet.DEFAULT_ADB_PORT)
         if (parsed == null) {
-            Toast.makeText(this, "请输入有效的设备 IP 或域名（例如 192.168.31.66）", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "请输入有效的设备 IP", Toast.LENGTH_SHORT).show()
             return
         }
         if (mode == TvProvisioner.Mode.INSTALL_AND_CONFIGURE && apkSource == ApkSource.LOCAL_FILE && localApkFile == null) {
-            Toast.makeText(this, "请先选择手机里的 .apk 安装包，或切换为在线自动下载", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "请先选择本地安装包", Toast.LENGTH_SHORT).show()
             return
         }
         if (!running.compareAndSet(false, true)) return
@@ -279,19 +279,19 @@ class AdbWizardActivity : Activity() {
         } else {
             TvProvisioner.TargetFlavor.MOBILE
         }
-        postStep(TvProvisioner.StepUpdate("download", "查询最新「${flavor.label}」安装包", TvProvisioner.StepState.RUNNING))
+        postStep(TvProvisioner.StepUpdate("download", "获取最新版本", TvProvisioner.StepState.RUNNING))
         val meta = ReleaseApkFetcher.fetchLatestMeta(flavor)
-        postStep(TvProvisioner.StepUpdate("download", "下载 v${meta.version}（${meta.source}）", TvProvisioner.StepState.RUNNING, "0%"))
+        postStep(TvProvisioner.StepUpdate("download", "下载 v${meta.version}", TvProvisioner.StepState.RUNNING, "0%"))
         val downloaded = ReleaseApkFetcher.downloadApk(this, meta) { pct ->
-            postStep(TvProvisioner.StepUpdate("download", "下载 v${meta.version}（${meta.source}）", TvProvisioner.StepState.RUNNING, "$pct%"))
+            postStep(TvProvisioner.StepUpdate("download", "下载 v${meta.version}", TvProvisioner.StepState.RUNNING, "$pct%"))
         }
         val sizeMb = String.format(Locale.US, "%.1f MB", downloaded.length() / (1024.0 * 1024.0))
         postStep(
             TvProvisioner.StepUpdate(
                 "download",
-                "安装包已就绪：v${meta.version}（$sizeMb）",
+                "已下载 v${meta.version}（$sizeMb）",
                 TvProvisioner.StepState.OK,
-                "来源：${meta.source}"
+                meta.source
             )
         )
         return downloaded to flavor

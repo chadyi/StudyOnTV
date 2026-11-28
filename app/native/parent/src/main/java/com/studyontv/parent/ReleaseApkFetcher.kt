@@ -54,10 +54,7 @@ object ReleaseApkFetcher {
                 errors.add("${URL(url).host}：${e.message}")
             }
         }
-        throw IOException(
-            "无法在线获取最新安装包（${errors.joinToString("；").take(160)}）。" +
-                "建议直接点击下方「选择手机本地 APK」安装。"
-        )
+        throw IOException("获取安装包失败，可改选「本地安装包」")
     }
 
     private fun fetchFromPgyer(flavor: TvProvisioner.TargetFlavor): ReleaseMeta? {
@@ -98,7 +95,7 @@ object ReleaseApkFetcher {
                 downloadUrl = url,
                 sha256 = data.optString("sha256").trim().lowercase(Locale.ROOT),
                 expectedSize = 0L,
-                source = "蒲公英（国内通道）"
+                source = "蒲公英"
             )
         } finally {
             conn.disconnect()

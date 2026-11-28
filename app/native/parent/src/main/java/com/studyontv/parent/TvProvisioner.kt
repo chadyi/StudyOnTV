@@ -29,7 +29,7 @@ object TvProvisioner {
         val pgyerKey: String,
         val manifestKey: String
     ) {
-        TV("电视 / 盒子 / 投影仪版", PKG_TV, "5c78c116f305ded2cd7f34edb69a70ec", "tv"),
+        TV("电视 / 盒子版", PKG_TV, "5c78c116f305ded2cd7f34edb69a70ec", "tv"),
         MOBILE("手机 / 平板版", PKG_MOBILE, "9fa3ea546ca7601e842e3ead0be1679c", "mobile")
     }
 
@@ -143,18 +143,18 @@ object TvProvisioner {
         val code = Regex("Failure\\s*\\[([^\\]]+)\\]").find(trimmed)?.groupValues?.getOrNull(1)?.trim().orEmpty()
         val msg = when {
             code.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || code.contains("INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES") ->
-                "签名不一致：电视上已装有其他签名版本（如测试版），请先卸载旧版后再安装"
+                "签名不一致：请先卸载设备上的旧版再安装"
             code.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE") ->
-                "电视存储空间不足，请清理空间后重试"
+                "存储空间不足，请清理后重试"
             code.contains("INSTALL_FAILED_VERSION_DOWNGRADE") ->
-                "电视上已是更新的版本，无需降级安装（可切换为「仅一键修复权限」）"
+                "设备已是更新版本，请选「仅修权限」"
             code.contains("INSTALL_FAILED_OLDER_SDK") ->
-                "电视系统版本过低，不支持当前安装包"
+                "系统版本过低，不支持安装"
             code.contains("INSTALL_FAILED_USER_RESTRICTED") || trimmed.contains("SecurityException", ignoreCase = true) ->
-                "电视系统拦截了 ADB 静默安装：请检查电视开发者选项里的「允许通过 ADB 安装应用」开关，或改用 U 盘安装后再用本工具一键修权限"
+                "系统拦截了安装，请在开发者选项允许「ADB 安装」或改用 U 盘安装"
             code.isNotEmpty() -> "安装失败（$code）"
             trimmed.isNotEmpty() -> "安装失败：${trimmed.lines().last().take(120)}"
-            else -> "安装未返回结果，请检查电视屏幕是否弹出安装确认框"
+            else -> "安装无响应，请查看设备屏幕是否弹出确认框"
         }
         return InstallParseResult(false, code, msg)
     }
@@ -211,7 +211,7 @@ object TvProvisioner {
         var okCount = 0
         var warnCount = 0
 
-        emit(listener, "connect", "连接电视无线 ADB（$ip:$port）", StepState.RUNNING)
+        emit(listener, "connect", "连接设备（$ip）", StepState.RUNNING)
         val client = try {
             AdbClient.connect(
                 host = ip,
@@ -219,50 +219,50 @@ object TvProvisioner {
                 crypto = crypto,
                 onWaitingForApproval = {
                     listener.onWaitingForTvApproval(ip)
-                    emit(listener, "connect", "等待电视遥控器确认授权…", StepState.RUNNING, "请在电视弹窗上勾选「一律允许」并按确认（最长等待 60 秒）")
+                    emit(listener, "connect", "等待设备允许调试…", StepState.RUNNING, "请在设备弹窗点「一律允许」")
                 }
             )
         } catch (e: Exception) {
             val msg = e.message ?: "连接失败"
-            emit(listener, "connect", "连接电视无线 ADB", StepState.FAIL, msg)
+            emit(listener, "connect", "连接设备失败", StepState.FAIL, msg)
             return ProvisionResult(false, "", null, null, 0, 0, msg)
         }
 
         var uploadedTmpApk = false
         try {
-            emit(listener, "connect", "已连接电视无线 ADB（$ip:$port）", StepState.OK)
+            emit(listener, "connect", "已连接设备", StepState.OK)
 
             // 1. 探测设备型号、SDK 与已安装形态
-            emit(listener, "probe", "识别电视型号与系统版本", StepState.RUNNING)
+            emit(listener, "probe", "识别设备", StepState.RUNNING)
             deviceInfo = probeDeviceInfo(client)
             val targetPkg = resolveTargetPackage(mode, preferredFlavor, deviceInfo)
             if (targetPkg == null) {
-                val msg = "这台设备上尚未安装「题了个题」，请切换为「全新安装 / 升级并自动配置权限」模式"
-                emit(listener, "probe", "未找到已安装的题了个题", StepState.FAIL, msg)
+                val msg = "设备未安装「题了个题」，请选「安装并配权限」"
+                emit(listener, "probe", "未找到应用", StepState.FAIL, msg)
                 return ProvisionResult(false, "", deviceInfo, null, 0, 0, msg)
             }
             val flavorLabel = if (targetPkg == PKG_TV) "电视版" else "手机/平板版"
-            emit(listener, "probe", "已识别：${deviceInfo.displayName}（Android API ${deviceInfo.sdk}）", StepState.OK, "目标包名：$targetPkg（$flavorLabel）")
+            emit(listener, "probe", "已识别：${deviceInfo.displayName}", StepState.OK, "$flavorLabel · Android API ${deviceInfo.sdk}")
 
             // 2. 推送并安装 APK（安装/升级模式）
             if (mode == Mode.INSTALL_AND_CONFIGURE) {
-                val localApk = apkFile ?: throw IOException("缺少待安装 APK 文件")
+                val localApk = apkFile ?: throw IOException("缺少安装包")
                 val sizeMb = String.format(Locale.US, "%.1f MB", localApk.length() / (1024.0 * 1024.0))
-                emit(listener, "push", "推送安装包到电视（$sizeMb）", StepState.RUNNING, "0%")
+                emit(listener, "push", "传送安装包（$sizeMb）", StepState.RUNNING, "0%")
                 client.pushFile(localApk, REMOTE_TMP_APK) { pct ->
                     listener.onPushProgress(pct)
-                    emit(listener, "push", "推送安装包到电视（$sizeMb）", StepState.RUNNING, "$pct%")
+                    emit(listener, "push", "传送安装包（$sizeMb）", StepState.RUNNING, "$pct%")
                 }
                 uploadedTmpApk = true
-                emit(listener, "push", "安装包推送完成（$sizeMb）", StepState.OK)
+                emit(listener, "push", "安装包已送达", StepState.OK)
 
-                emit(listener, "install", "静默安装到电视（可能需要 15~60 秒）", StepState.RUNNING)
+                emit(listener, "install", "正在安装…", StepState.RUNNING)
                 val parsed = parseInstallOutput(client.shell("pm install -r $REMOTE_TMP_APK", 150_000))
                 if (!parsed.success) {
                     emit(listener, "install", "安装失败", StepState.FAIL, parsed.message)
                     return ProvisionResult(false, targetPkg, deviceInfo, null, okCount, warnCount, parsed.message)
                 }
-                emit(listener, "install", "静默安装成功", StepState.OK)
+                emit(listener, "install", "安装完成", StepState.OK)
                 okCount++
             }
 
@@ -277,7 +277,7 @@ object TvProvisioner {
                 }
                 if (isCommandOutputError(out)) {
                     warnCount++
-                    emit(listener, spec.id, spec.title, StepState.WARN, "系统限制（可稍后在电视设置手动打开）：${out.lines().firstOrNull().orEmpty().take(90)}")
+                    emit(listener, spec.id, spec.title, StepState.WARN, "系统限制，请手动开启")
                 } else {
                     okCount++
                     emit(listener, spec.id, spec.title, StepState.OK)
@@ -285,7 +285,7 @@ object TvProvisioner {
             }
 
             // 4. 重启并启动应用（确保部分电视重新读取刚授予的 AppOps），再探测 /api/hello
-            emit(listener, "launch", "重启「题了个题」并验证局域网管理服务", StepState.RUNNING)
+            emit(listener, "launch", "启动应用", StepState.RUNNING)
             try { client.shell("am force-stop $targetPkg", 10_000) } catch (_: Exception) {}
             val startOut = safeShell(client, "am start -n $targetPkg/$MAIN_ACTIVITY_CLASS")
             var discovered: LanNet.DiscoveredDevice? = null
@@ -296,18 +296,18 @@ object TvProvisioner {
             }
             if (discovered != null) {
                 okCount++
-                emit(listener, "launch", "已启动并连上家长管理后台（http://${discovered.host}/admin/）", StepState.OK, "设备名：${discovered.name} · v${discovered.version}")
+                emit(listener, "launch", "已启动「${discovered.name}」", StepState.OK, "v${discovered.version}")
             } else if (isCommandOutputError(startOut)) {
                 warnCount++
-                emit(listener, "launch", "请用遥控器在电视桌面手动打开一次「题了个题」", StepState.WARN, startOut.lines().firstOrNull().orEmpty().take(90))
+                emit(listener, "launch", "请在设备上手动打开「题了个题」", StepState.WARN)
             } else {
-                emit(listener, "launch", "已发送启动指令（如首页仍在初始化，稍后回首页点扫描即可发现）", StepState.OK)
+                emit(listener, "launch", "已启动，回首页扫描即可管理", StepState.OK)
             }
 
             val summary = if (warnCount == 0) {
-                "完成（$okCount 项成功）。建议关闭设备 ADB 调试。"
+                "全部完成，建议关闭设备调试开关。"
             } else {
-                "完成（$okCount 项成功，$warnCount 项受系统限制）。建议关闭设备 ADB 调试。"
+                "已完成（$warnCount 项需手动开启），建议关闭调试开关。"
             }
             return ProvisionResult(true, targetPkg, deviceInfo, discovered, okCount, warnCount, summary)
         } catch (e: Exception) {

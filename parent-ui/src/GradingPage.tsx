@@ -192,7 +192,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
                     </ItemDescription>
                     {!aiConfigured && (
                       <p className="mt-1.5 text-xs leading-5 text-amber-600 dark:text-amber-400">
-                        尚未配置模型 API，当前「AI 自动批改」暂时无法保存。请先点击右侧「去设置」填写模型与密钥后再切换回来。
+                        尚未配置模型 API，请先点右侧「去设置」。
                       </p>
                     )}
                   </ItemContent>
@@ -252,7 +252,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
                     <ClipboardCheck />
                   </EmptyMedia>
                   <EmptyTitle>暂无待批作答</EmptyTitle>
-                  <EmptyDescription>仅主观题与手写作答需要批改，孩子提交后会自动出现在这里（客观题自动判分）。</EmptyDescription>
+                  <EmptyDescription>仅主观题与手写题需批改，客观题自动判分。</EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (

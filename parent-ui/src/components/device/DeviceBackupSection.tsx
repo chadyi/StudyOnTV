@@ -97,13 +97,13 @@ export default function DeviceBackupSection() {
   return (
     <>
       <SettingsCard
-        title="数据备份与换机迁移"
+        title="数据备份与换机"
         icon={HardDriveDownload}
-        description="一键打包全部孩子档案、规则计划、学习记录与题库配图，换新电视或新平板可直接恢复。"
+        description="打包孩子档案、规则、记录与题库，换设备可直接恢复。"
       >
         <SettingItem
-          title="导出整机备份"
-          description="导出为单文件 JSON，保存在手机或电脑本地；不含管理密码与云端密钥。"
+          title="导出备份"
+          description="导出为 JSON 文件（不含密码与密钥）。"
           wideControl
         >
           <div className="flex flex-wrap items-center justify-end gap-3">
@@ -119,13 +119,13 @@ export default function DeviceBackupSection() {
             </Field>
             <Button size="sm" variant="outline" disabled={exportingBackup} onClick={handleExportBackup}>
               {exportingBackup ? <LoaderCircle className="animate-spin" /> : <Download />}
-              {exportingBackup ? '正在打包…' : '导出整机备份'}
+              {exportingBackup ? '正在打包…' : '导出备份'}
             </Button>
           </div>
         </SettingItem>
         <SettingItem
           title="恢复备份"
-          description="从之前导出的 studyontv-backup-*.json 恢复数据，支持全量覆盖换机或合并导入。"
+          description="选择备份 JSON，支持覆盖恢复或合并导入。"
           wideControl
         >
           <input
@@ -143,7 +143,7 @@ export default function DeviceBackupSection() {
             onClick={() => backupFileRef.current?.click()}
           >
             <Upload />
-            选择备份文件恢复
+            选择备份文件
           </Button>
         </SettingItem>
       </SettingsCard>
@@ -158,10 +158,10 @@ export default function DeviceBackupSection() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ArchiveRestore className="size-4 text-primary" />
-              确认恢复整机备份
+              确认恢复备份
             </DialogTitle>
             <DialogDescription>
-              已读取备份文件 <span className="font-mono text-foreground">{pendingBackup?.fileName}</span>，请选择恢复方式：
+              文件 <span className="font-mono text-foreground">{pendingBackup?.fileName}</span>，选择恢复方式：
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2.5 py-2">
@@ -174,9 +174,9 @@ export default function DeviceBackupSection() {
                   : 'border-border/70 hover:bg-muted/40'
               }`}
             >
-              <span className="text-sm font-medium">覆盖恢复（推荐换机使用）</span>
+              <span className="text-sm font-medium">覆盖恢复（换机推荐）</span>
               <span className="text-xs text-muted-foreground">
-                用备份完整替换当前设备上的孩子档案、规则计划与题库记录，适合新设备迁移还原。
+                用备份替换当前设备的档案、规则与题库。
               </span>
             </button>
             <button
@@ -190,7 +190,7 @@ export default function DeviceBackupSection() {
             >
               <span className="text-sm font-medium">合并导入</span>
               <span className="text-xs text-muted-foreground">
-                保留当前设备已有数据，将备份中的题库与孩子档案合并进来（相同 ID 更新）。
+                保留现有数据，合入备份中的题库与档案。
               </span>
             </button>
           </div>

@@ -22,11 +22,7 @@ type Props = {
 export default function CurrentHostCard({ selfInfo, scanning, onRescan, onOpenAdd }: Props) {
   return (
     <section className="space-y-2.5">
-      <SectionHeading
-        icon={Tv}
-        title="当前主控设备"
-        description="批量同步将把这台设备的学习计划、题库或配置同步到下方勾选的其他设备。"
-      />
+      <SectionHeading icon={Tv} title="当前设备" />
       <Card className="border-primary/25 bg-primary/[0.03] shadow-xs">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
           <div className="flex min-w-0 items-center gap-3">
@@ -36,13 +32,13 @@ export default function CurrentHostCard({ selfInfo, scanning, onRescan, onOpenAd
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-sm font-semibold">{selfInfo.name}</span>
-                <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">当前管理中</Badge>
+                <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">当前</Badge>
                 <Badge variant="outline">{selfInfo.isTv ? '电视版' : '手机 / 平板版'}</Badge>
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span className="font-mono">{selfInfo.host}</span>
                 {selfInfo.version && <span>v{selfInfo.version}</span>}
-                {typeof selfInfo.questions === 'number' && <span>{selfInfo.questions} 道题</span>}
+                {typeof selfInfo.questions === 'number' && <span>{selfInfo.questions} 题</span>}
               </div>
             </div>
           </div>
@@ -53,7 +49,7 @@ export default function CurrentHostCard({ selfInfo, scanning, onRescan, onOpenAd
             </Button>
             <Button size="sm" onClick={onOpenAdd}>
               <Plus className="size-4" />
-              手动添加设备
+              添加设备
             </Button>
           </div>
         </CardContent>

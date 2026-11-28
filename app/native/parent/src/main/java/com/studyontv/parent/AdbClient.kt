@@ -351,14 +351,14 @@ class AdbClient internal constructor(
                     readPacket(transport.input, ADB_VERSION_SKIP_CHECKSUM)
                 } catch (e: SocketTimeoutException) {
                     if (sentPublicKey) {
-                        throw IOException("等待电视确认授权超时（60 秒），请在电视弹窗上按遥控器选择「一律允许」后重试", e)
+                        throw IOException("等待授权超时，请在设备弹窗点「一律允许」后重试", e)
                     }
-                    throw IOException("连接电视 ADB 超时，请确认电视和手机在同一 Wi-Fi 且已开启无线调试", e)
+                    throw IOException("连接超时，请确认同 Wi-Fi 且已开启调试", e)
                 } catch (e: EOFException) {
                     if (sentPublicKey) {
-                        throw IOException("电视关闭了授权连接（可能取消了授权弹窗或已被其他设备占用 ADB）", e)
+                        throw IOException("设备取消了授权，或调试端口已被占用", e)
                     }
-                    throw IOException("电视主动断开了 ADB 连接（可能端口未启用或已被电脑占用）", e)
+                    throw IOException("设备断开连接，请确认已开启调试且未被占用", e)
                 }
 
                 when (pkt.command) {

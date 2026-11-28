@@ -382,8 +382,18 @@ class GateOverlay(
             handler.post {
                 if (!canExitNow()) return@post
                 hide()
-                if (goHome?.invoke() != true) context.startActivity(Intent(Intent.ACTION_MAIN)
-                    .addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if (goHome?.invoke() != true) {
+                    try {
+                        context.startActivity(
+                            Intent(Intent.ACTION_MAIN)
+                                .addCategory(Intent.CATEGORY_HOME)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) {
+                        // 华为智慧屏、部分小米电视的桌面声明了厂商私有权限，外部 startActivity(HOME) 会抛 SecurityException
+                        Diag.warn("Gate", "exitToLauncher startActivity failed: ${e.javaClass.simpleName} ${e.message ?: ""}")
+                    }
+                }
             }
         }
     }

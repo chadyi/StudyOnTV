@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, Send, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -11,10 +11,10 @@ import { Separator } from '@/components/ui/separator';
 import type { SyncMode, SyncScope, SyncTargetResult } from '@/peers';
 
 const SYNC_SCOPES: { id: SyncScope; label: string; description: string }[] = [
-  { id: 'config', label: '学习计划规则', description: '每组题量、先背再测、可用时段、年级科目与白名单' },
-  { id: 'questions', label: '题库题目', description: '同步本机题库题目到目标设备（支持合并或覆盖）' },
-  { id: 'speech', label: '朗读与语音识别', description: '自动朗读开关、朗读范围、音色引擎与语速设置' },
-  { id: 'grading', label: 'AI 批改与出题配置', description: '模型服务商、接口地址、模型名称与批改参数' },
+  { id: 'config', label: '学习规则', description: '题量、时段、年级科目与白名单' },
+  { id: 'questions', label: '题库题目', description: '本机全部题目（可合并或覆盖）' },
+  { id: 'speech', label: '朗读设置', description: '自动朗读、音色与语速' },
+  { id: 'grading', label: 'AI 配置', description: '模型与批改参数' },
 ];
 
 type Props = {
@@ -50,19 +50,13 @@ export default function BatchSyncSection({
     <section className="space-y-2.5">
       <SectionHeading
         icon={Send}
-        title="一键批量同步"
-        description="将当前主控设备的学习计划、题库、朗读或 AI 配置同步到勾选的其他设备。"
+        title="批量同步"
+        description="不会覆盖目标设备的倒计时、学习记录和密码。"
       />
       <Card className="shadow-xs">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">同步配置</CardTitle>
-          <CardDescription>
-            仅同步下方勾选的内容，不会覆盖目标设备的观看倒计时、今日学习记录、设备名称或管理密码。
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="space-y-5 pt-5">
           <div className="space-y-2.5">
-            <div className="text-xs font-medium text-muted-foreground">1. 选择要同步的内容</div>
+            <div className="text-xs font-medium text-muted-foreground">同步内容</div>
             <div className="grid gap-2.5 sm:grid-cols-2">
               {SYNC_SCOPES.map(item => {
                 const checked = scopes.includes(item.id);
@@ -92,7 +86,7 @@ export default function BatchSyncSection({
 
           {scopes.includes('questions') && (
             <div className="space-y-2">
-              <div className="text-xs font-medium text-muted-foreground">2. 题库同步方式</div>
+              <div className="text-xs font-medium text-muted-foreground">题库方式</div>
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <button
                   type="button"
@@ -107,9 +101,7 @@ export default function BatchSyncSection({
                     <span className="text-sm font-medium">合并（推荐）</span>
                     {mode === 'merge' && <Badge variant="secondary">已选</Badge>}
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    保留目标设备已有题目，只补充新增或更新的题目。
-                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">保留已有题目，只补充新增和更新。</p>
                 </button>
                 <button
                   type="button"
@@ -124,9 +116,7 @@ export default function BatchSyncSection({
                     <span className="text-sm font-medium">覆盖</span>
                     {mode === 'replace' && <Badge variant="secondary">已选</Badge>}
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    将目标设备题库完全替换为当前设备的题库内容。
-                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">用本机题库替换目标设备题库。</p>
                 </button>
               </div>
             </div>
@@ -135,7 +125,7 @@ export default function BatchSyncSection({
           <div className="space-y-2">
             <Field>
               <FieldLabel htmlFor="sync-default-password" className="text-xs font-medium text-muted-foreground">
-                {scopes.includes('questions') ? '3.' : '2.'} 目标设备统一管理密码
+                目标设备管理密码
               </FieldLabel>
               <InputGroup className="max-w-md">
                 <InputGroupAddon>
@@ -145,7 +135,7 @@ export default function BatchSyncSection({
                   id="sync-default-password"
                   type={showDefaultPassword ? 'text' : 'password'}
                   autoComplete="off"
-                  placeholder="请输入目标设备的管理密码，多台相同时填此处即可"
+                  placeholder="多台同密码填此处即可"
                   value={defaultPassword}
                   onChange={e => onDefaultPasswordChange(e.target.value)}
                 />
@@ -160,7 +150,7 @@ export default function BatchSyncSection({
                 </InputGroupAddon>
               </InputGroup>
               <FieldDescription>
-                出于安全考虑，密码仅用于本次同步认证，不会保存到本地存储。如某台设备密码不同，可在上方该设备卡片点「单独密码」覆盖。
+                仅本次验证使用，不保存；密码不同的设备可在上方点「单独密码」。
               </FieldDescription>
             </Field>
           </div>

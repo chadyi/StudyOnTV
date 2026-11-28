@@ -139,7 +139,7 @@ internal class DeviceConsoleViews(
             gravity = Gravity.CENTER
         })
         offlineDescView = TextView(activity).apply {
-            text = "请确认设备已打开「题了个题」且在同一 Wi-Fi"
+            text = "请确认设备已打开「题了个题」且网络畅通"
             textSize = 13.5f
             setTextColor(p.textSecondary)
             gravity = Gravity.CENTER
@@ -148,7 +148,7 @@ internal class DeviceConsoleViews(
         overlay.addView(offlineDescView)
         overlay.addView(ParentUi.primaryButton(activity, p, "重试") { callbacks.onReconnect() })
         overlay.addView(ParentUi.spacer(activity, 10))
-        overlay.addView(ParentUi.tintedButton(activity, p.accentSoft, p.accentText, "无线 ADB 修复") {
+        overlay.addView(ParentUi.tintedButton(activity, p.accentSoft, p.accentText, "修复权限") {
             callbacks.onOpenAdbFix()
         })
         overlay.addView(ParentUi.spacer(activity, 10))
@@ -173,7 +173,7 @@ internal class DeviceConsoleViews(
 
     fun showOffline(reason: String) {
         val suffix = if (reason.isNotBlank()) "\n$reason" else ""
-        offlineDescView.text = "请确认设备已打开「题了个题」且在同一 Wi-Fi$suffix"
+        offlineDescView.text = "请确认设备已打开「题了个题」且网络畅通$suffix"
         offlineOverlay.visibility = View.VISIBLE
     }
 }

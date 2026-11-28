@@ -193,8 +193,20 @@ class WebShell(private val context: Context) {
             while (cur != null && depth++ < 8) {
                 val name = cur.javaClass.name
                 val msg = cur.message.orEmpty()
+                // 部分精简 ROM（实测 HarmonyOS SDK 28）缺少 WebView Provider 时不会抛 MissingWebViewPackageException，
+                // 而是直接在 WebView.ensureProviderCreated 读取空的 PackageInfo.packageName 抛 NPE
+                val providerNpe = cur is NullPointerException && (
+                    msg.contains("PackageInfo.packageName", ignoreCase = true) ||
+                        cur.stackTrace.any {
+                            (it.className == "android.webkit.WebView" && it.methodName == "ensureProviderCreated") ||
+                                it.className == "android.webkit.WebViewFactory"
+                        }
+                    )
+                val factoryFailure = cur.stackTrace.firstOrNull()?.className == "android.webkit.WebViewFactory"
                 if (name.contains("MissingWebViewPackageException", ignoreCase = true) ||
                     cur is UnsatisfiedLinkError ||
+                    providerNpe ||
+                    factoryFailure ||
                     msg.contains("MissingWebViewPackageException", ignoreCase = true) ||
                     msg.contains("No WebView installed", ignoreCase = true) ||
                     msg.contains("Failed to load WebView provider", ignoreCase = true) ||
