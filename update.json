@@ -1,27 +1,27 @@
 {
-  "version": "0.5.14",
-  "versionCode": 61,
+  "version": "0.5.15",
+  "versionCode": 62,
   "force": false,
-  "notes": "v0.5.14\n\n- 修复 App 内导入题库与选择文件无反应：为主应用「本机打开管理面板」补齐 WebView 文件选择器（含选文件放行锁屏与防超时重建）；修复独立家长端 App 因窄 MIME 过滤导致 Word / PDF / TXT / JSON 在国产文件管理器中置灰不可选的问题，并补齐文件选择器回退链、老旧 WebView FileReader 兜底与空文本点击提示。\n- 独立家长端 App（:parent）接入运行/崩溃日志与自动上报：保持零三方依赖与零敏感权限红线（仅 INTERNET + ACCESS_NETWORK_STATE），自动捕获崩溃与 WebView JS 报错 / 文件选择器 / 局域网发现 / 无线 ADB 诊断日志并定时上报，点击首页右上角版本号可手动上报或关闭自动上报。\n- 独立家长端 App 接入自动检查更新：启动自动检测新版并在首页展示轻提示卡片，点击跳转到蒲公英下载页手动覆盖安装（保留已保存设备与登录状态）；发版流水线同步将家长端 APK 上传至蒲公英并写入 update.json。",
-  "publishedAt": "2026-11-28T12:55:45.342Z",
+  "notes": "v0.5.15\n\n- 手动添加设备放开网段与域名限制：独立家长端 App 与网页后台「多设备」页手动添加设备均支持任意网段 IPv4（如 Tailscale/CGNAT 100.64.x、VPN、公网 IP）、IPv6 及任意域名（支持 http:// 默认 :8099 与 https:// 默认 :443 反向代理），持久化保存并支持在线探测、WebView 同源导航与多设备批量同步。\n- 自动扫描与隐私边界保持严格：局域网 UDP 自动发现与无线 ADB 子网扫描仍严格限定 RFC1918 私有局域网；继续拦截回环（127.x / localhost / ::1）与链路本地地址（169.254.x / fe80::）；EU 仅本地隐私版（-PlocalOnly=true）手动添加仍强制限定私有局域网。",
+  "publishedAt": "2026-11-28T15:00:14.096Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.5.14.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.14/StudyOnTV-Android-TV-v0.5.14.apk",
-      "sha256": "023594e944af4bb2f8ef5fc9332514721a781ef92305e24e9031cbdbe139fff7",
-      "size": 3625778
+      "name": "StudyOnTV-Android-TV-v0.5.15.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.15/StudyOnTV-Android-TV-v0.5.15.apk",
+      "sha256": "23ffe42a00b921dcb2e9575bead22857d50b03c31a1754cd1b6d5ff8f51f7d2f",
+      "size": 3630099
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.5.14.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.14/StudyOnTV-Mobile-v0.5.14.apk",
-      "sha256": "58b29ba98469a3b8028a0a2088623cbee535d234ddff243448d6c7ff90e13bcd",
-      "size": 3628604
+      "name": "StudyOnTV-Mobile-v0.5.15.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.15/StudyOnTV-Mobile-v0.5.15.apk",
+      "sha256": "5de2b37ef219801cd6fedd2194b1dd5eeea62c6801141a9b894fbf658e314b70",
+      "size": 3632122
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.5.14.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.14/StudyOnTV-Parent-v0.5.14.apk",
-      "sha256": "19c4c33b00b55d381cd99a754676849e20d6d6ca8b8721dff2230031f6c36c39",
-      "size": 746457,
+      "name": "StudyOnTV-Parent-v0.5.15.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.15/StudyOnTV-Parent-v0.5.15.apk",
+      "sha256": "0556425e44a0ff2933e71f932395986a10e287d3ce333f2674c93bf8b5372ff8",
+      "size": 749508,
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan"
     }
   }
