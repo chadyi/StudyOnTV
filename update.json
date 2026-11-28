@@ -1,27 +1,27 @@
 {
-  "version": "0.5.15",
-  "versionCode": 62,
+  "version": "0.5.16",
+  "versionCode": 63,
   "force": false,
-  "notes": "v0.5.15\n\n- 手动添加设备放开网段与域名限制：独立家长端 App 与网页后台「多设备」页手动添加设备均支持任意网段 IPv4（如 Tailscale/CGNAT 100.64.x、VPN、公网 IP）、IPv6 及任意域名（支持 http:// 默认 :8099 与 https:// 默认 :443 反向代理），持久化保存并支持在线探测、WebView 同源导航与多设备批量同步。\n- 自动扫描与隐私边界保持严格：局域网 UDP 自动发现与无线 ADB 子网扫描仍严格限定 RFC1918 私有局域网；继续拦截回环（127.x / localhost / ::1）与链路本地地址（169.254.x / fe80::）；EU 仅本地隐私版（-PlocalOnly=true）手动添加仍强制限定私有局域网。",
-  "publishedAt": "2026-11-28T15:00:14.096Z",
+  "notes": "v0.5.16\n\n- 精简独立家长端 App 与家长面板冗长文案：无线安装页调试教程默认折叠、主操作一屏可见，压缩多设备/备份/更新/朗读/保活等页面说明\n- 修复 HarmonyOS 等精简电视缺少 WebView 组件时反复闪退的问题，改为正常降级提示\n- 修复华为智慧屏等定制桌面退回桌面时因厂商权限限制导致的崩溃\n- 优化 AI 手写批改：跳过并发不再误报异常，选用纯文本模型时给出更直观的切换视觉模型提示",
+  "publishedAt": "2026-11-28T16:24:44.559Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.5.15.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.15/StudyOnTV-Android-TV-v0.5.15.apk",
-      "sha256": "23ffe42a00b921dcb2e9575bead22857d50b03c31a1754cd1b6d5ff8f51f7d2f",
-      "size": 3630099
+      "name": "StudyOnTV-Android-TV-v0.5.16.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.16/StudyOnTV-Android-TV-v0.5.16.apk",
+      "sha256": "efa4411d8b335a4ce6cd31e7def37201bad83ca8df28db53dde86d5f1b962b29",
+      "size": 3628910
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.5.15.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.15/StudyOnTV-Mobile-v0.5.15.apk",
-      "sha256": "5de2b37ef219801cd6fedd2194b1dd5eeea62c6801141a9b894fbf658e314b70",
-      "size": 3632122
+      "name": "StudyOnTV-Mobile-v0.5.16.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.16/StudyOnTV-Mobile-v0.5.16.apk",
+      "sha256": "866d76c4207458afcdb1a83cc8446162d03245fd6132f27d779225d0d73d4165",
+      "size": 3630868
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.5.15.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.15/StudyOnTV-Parent-v0.5.15.apk",
-      "sha256": "0556425e44a0ff2933e71f932395986a10e287d3ce333f2674c93bf8b5372ff8",
-      "size": 749508,
+      "name": "StudyOnTV-Parent-v0.5.16.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.16/StudyOnTV-Parent-v0.5.16.apk",
+      "sha256": "f8770da2517d94aa5d7d7fed13febe571e7f0a35d9fe26543805488f03715b70",
+      "size": 748754,
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan"
     }
   }
