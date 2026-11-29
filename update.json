@@ -1,27 +1,27 @@
 {
-  "version": "0.5.17",
-  "versionCode": 64,
+  "version": "0.5.18",
+  "versionCode": 65,
   "force": false,
-  "notes": "release: v0.5.17 — 新增 Webhook 每日学习日报推送，修复老电视解锁跨天残留、高密度裁切、思考模型补题与朗读响度波动\n\n- 新增可选的 Webhook 每日学习日报推送（设置 → 推送与集成）：支持自动识别及企业微信 / 飞书 / 钉钉（含可选加签）/ Bark / Server酱 / 自定义 JSON，支持定时单次防重发送、无记录跳过、立即测试推送；凭据脱敏不进备份，严格遵循 EU 仅本地隐私版拦截\n- 修复 Android 5/6 无 BOOT_COUNT（boot == -1）设备重启或跨天后，临时解锁与强制休息期限仍走单调时钟导致数小时不失效的问题\n- 修复高密度电视（如 1920×1080 / density 320）WebView 默认 8px 最小字号导致界面被放大 1.6 倍及选人页提示语垂直裁切的问题\n- 修复思考模型（deepseek-flash、kimi-k3 等）AI 自动补题/出题返回空 JSON 或 60s 超时：提升预算与超时、自动降档上游 max_tokens 上限并清晰提示思考截断原因\n- 修复答题朗读因后台视频静音切到备用流后音量骤增，以及 DeepSeek 云端语音不同题目响度忽大忽小的问题（对齐备用流增益 + 16 位 PCM 响度归一化）\n- 优化「孩子选择年级」交集为空时的报错引导，并在「全天管控」说明中明确提示关闭即可展开每周半小时时段表",
-  "publishedAt": "2026-11-29T13:44:49.887Z",
+  "notes": "release: v0.5.18 — 修复电视端自适应缩放比例过小，统一跨分辨率与 DPI 逻辑画布\n\n- 修复 v0.5.17 解除 WebView 8px 最小字号下限后，旧 0.5208vw（192rem）基准导致 960×540 主流电视界面缩水至 62.5% 且无法占满屏幕的问题\n- 电视学习页统一改为 128rem × 72rem（16:9）双轴等比画布（Math.min(w/128, h/72)），在 720p/1080p/4K、density 1.0~4.0 及 4:3/16:10/21:9 投影上均稳定满屏且不裁切\n- 启动首帧即应用缩放并按视口宽高缓存 fontKey，修复悬浮层尺寸变化后漏重算的问题；同步微调锁屏页与配对二维码框竖向间距",
+  "publishedAt": "2026-11-29T23:48:53.650Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.5.17.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.17/StudyOnTV-Android-TV-v0.5.17.apk",
-      "sha256": "ca8d112fad6fd4ba7334180fa05ed376741a80810949812787212eb427d0546f",
-      "size": 3647715
+      "name": "StudyOnTV-Android-TV-v0.5.18.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.18/StudyOnTV-Android-TV-v0.5.18.apk",
+      "sha256": "58ee6ae2e84f7bda492bca95ce8ec2e0fb3a8f2ff79b20a01923d23a4a77a4ed",
+      "size": 3648025
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.5.17.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.17/StudyOnTV-Mobile-v0.5.17.apk",
-      "sha256": "28be81ee81a71052e584b220e2c66f29e373fe98b4572481e4cdf6a13737cb61",
-      "size": 3649331
+      "name": "StudyOnTV-Mobile-v0.5.18.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.18/StudyOnTV-Mobile-v0.5.18.apk",
+      "sha256": "a907fbd8965f0d2bff0f812b8b9862f29a6f28a410a90613b051ea0dac30e759",
+      "size": 3649756
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.5.17.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.17/StudyOnTV-Parent-v0.5.17.apk",
-      "sha256": "6074ffeefccf6ac8f5a519d4b40be01927b3954b73732b6a9f9b14529ac4cf34",
-      "size": 748757,
+      "name": "StudyOnTV-Parent-v0.5.18.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.18/StudyOnTV-Parent-v0.5.18.apk",
+      "sha256": "4be765f423d85fc1fb2613e8c40f28ec533e4be12af071ad459ec21c2dc69747",
+      "size": 748759,
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan"
     }
   }
