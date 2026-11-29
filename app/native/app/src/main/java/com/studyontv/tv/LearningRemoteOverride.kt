@@ -3,6 +3,21 @@ package com.studyontv.tv
 import android.os.SystemClock
 import org.json.JSONObject
 
+/**
+ * 计算定时临时解锁 / 临时锁定的剩余毫秒数：
+ * 仅在设备提供可靠 boot_count（>= 0）且单调时钟未回退时使用单调时钟，
+ * 避免 Android 5/6（boot_count 恒为 -1）重启后 elapsedRealtime 归零导致解锁跨天残留。
+ */
+internal fun computeRemoteOverrideLeftMs(
+    record: JSONObject,
+    currentBoot: Int,
+    elapsed: Long,
+    nowWall: Long
+): Long {
+    val sameBoot = TimePolicy.isSameBoot(record, currentBoot, elapsed) && record.optLong("untilElapsed") > 0L
+    return if (sameBoot) record.optLong("untilElapsed") - elapsed else record.optLong("until") - nowWall
+}
+
 internal fun LearningEngine.overrideImpl(): JSONObject? {
     val raw = store.get("remote_override").takeIf { it.isNotEmpty() } ?: return null
     val o = try { JSONObject(raw) } catch (_: Exception) { store.set("remote_override", ""); return null }
@@ -21,8 +36,7 @@ internal fun LearningEngine.overrideImpl(): JSONObject? {
     }
     if (mode == "indefinite") return o.put("remainingSeconds", -1)
     if (until == 0L) return o.put("remainingSeconds", -1)
-    val left = if (o.optInt("boot", -2) == store.bootCount()) o.optLong("untilElapsed") - SystemClock.elapsedRealtime()
-        else until - System.currentTimeMillis()
+    val left = computeRemoteOverrideLeftMs(o, store.bootCount(), SystemClock.elapsedRealtime(), System.currentTimeMillis())
     if (left <= 0) {
         store.set("remote_override", "")
         store.logEvent("remote", JSONObject().put("action", "expired").put("mode", o.optString("mode")))

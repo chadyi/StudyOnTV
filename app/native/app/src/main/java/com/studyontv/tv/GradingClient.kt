@@ -19,8 +19,13 @@ import javax.net.ssl.SSLException
 internal object GradingClient {
     class ApiError(message: String) : Exception(message)
 
+    internal data class ChatReply(val content: String, val finishReason: String, val reasoningChars: Int)
+
     private val thinkBlockRe = Regex("(?is)<(think|thinking)\\b[^>]*>.*?</\\1>")
     private val fenceBlockRe = Regex("(?s)```(?:json|JSON)?\\s*(.*?)\\s*```")
+    private val maxTokensRangeBracketRe = Regex("""\[\s*\d+\s*,\s*(\d+)\s*]""")
+    private val maxTokensCeilingRe = Regex("""(?:<=|at most|maximum(?:\s+allowed)?(?:\s+is)?|less than or equal to|up to|limit(?:\s+of)?|not exceed|exceeds?)\s*(\d+)""")
+    private val maxTokensBetweenRe = Regex("""between\s+\d+\s+and\s+(\d+)""")
 
     /** 允许 http 只限局域网 / 本机（本地模型），公网必须 https，避免 API Key 明文经过互联网 */
     fun checkEndpoint(raw: String, localOnly: Boolean = LocalOnlyGuard.enabled): URL {
@@ -56,11 +61,44 @@ internal object GradingClient {
         return value
     }
 
-    /** 仅当上游明确报错不支持对应可选字段时才移除或改名重试，避免对无关 400 做无效重试。 */
+    private fun isMaxTokensRangeError(lower: String): Boolean =
+        ("max_tokens" in lower || "max_completion_tokens" in lower) && listOf(
+            "range", "exceed", "maximum", "at most", "less than", "<=", "between",
+            "too large", "out of", "limit", "invalid max_tokens", "invalid max_completion_tokens"
+        ).any { it in lower }
+
+    private fun nextClampedMaxTokens(lower: String, current: Int): Int? {
+        val parsed = listOf(maxTokensRangeBracketRe, maxTokensCeilingRe, maxTokensBetweenRe)
+            .firstNotNullOfOrNull { re -> re.find(lower)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+        if (parsed != null && parsed in 512 until current) return parsed
+        return when {
+            current > 8192 -> 8192
+            current > 4096 -> 4096
+            else -> null
+        }
+    }
+
+    /** 仅当上游明确报错不支持对应可选字段或超出上限时才降级重试，避免对无关 400 做无效重试。 */
     fun applyRequestFallback(body: JSONObject, error: String?): String? {
         val message = error.orEmpty()
         if (!message.contains("HTTP 400") && !message.contains("HTTP 422")) return null
-        val lower = message.lowercase()
+        val lower = message.lowercase(Locale.US)
+        if (isMaxTokensRangeError(lower)) {
+            val tokenKey = when {
+                body.has("max_tokens") -> "max_tokens"
+                body.has("max_completion_tokens") -> "max_completion_tokens"
+                else -> null
+            }
+            if (tokenKey != null) {
+                val current = body.optInt(tokenKey, 0)
+                val clamped = nextClampedMaxTokens(lower, current)
+                if (clamped != null) {
+                    body.put(tokenKey, clamped)
+                    return "clamp $tokenKey → $clamped"
+                }
+            }
+            return null
+        }
         return when {
             body.has("response_format") && ("response_format" in lower || "json_object" in lower) -> {
                 body.remove("response_format")
@@ -164,12 +202,35 @@ internal object GradingClient {
                     lower.contains("vision is not supported")
                 ) ->
                 "当前所选模型不支持识图，请在 AI 设置里换用视觉模型，或关闭「支持识图（手写批改）」"
-            lower.contains("context length") || lower.contains("maximum context") || (lower.contains("token") && lower.contains("limit")) ->
+            lower.contains("context length") || lower.contains("maximum context") ||
+                (lower.contains("token") && lower.contains("limit") && !lower.contains("max_tokens") && !lower.contains("max_completion_tokens")) ->
                 "输入内容过长，超出模型单次处理上限，请精简后再试"
             code in listOf(500, 502, 503, 504) || lower.contains("overloaded") || lower.contains("service unavailable") ->
                 "AI 服务暂时繁忙（HTTP $code），请稍后再试"
             else -> "服务返回错误（HTTP $code）" + if (detail.isNotEmpty()) "：${detail.take(120)}" else ""
         }
+    }
+
+    /** 解析 chat/completions 响应正文，识别思考模型耗尽输出预算或长度截断，给出可执行提示。 */
+    fun extractChatReply(envelope: JSONObject): ChatReply {
+        val choice = envelope.optJSONArray("choices")?.optJSONObject(0)
+        val message = choice?.optJSONObject("message")
+            ?: throw ApiError("返回格式不是 chat/completions")
+        val finishReason = if (choice.isNull("finish_reason")) "" else choice.optString("finish_reason").trim()
+        val content = if (message.isNull("content")) "" else message.optString("content").trim()
+        val reasoning = listOf("reasoning_content", "reasoning").firstNotNullOfOrNull { key ->
+            if (message.isNull(key)) null else message.optString(key).trim().takeIf { it.isNotEmpty() }
+        }.orEmpty()
+        if (content.isEmpty()) {
+            if (finishReason.equals("length", ignoreCase = true) || reasoning.isNotEmpty()) {
+                throw ApiError("模型思考内容过长，未输出题目正文，请减少单次出题数量或换用非思考模型")
+            }
+            throw ApiError("模型返回了空内容，请重试或更换模型")
+        }
+        if (finishReason.equals("length", ignoreCase = true) && !hasValidJsonObject(content)) {
+            throw ApiError("模型输出被长度上限截断，JSON 不完整，请减少单次出题数量或换用非思考模型")
+        }
+        return ChatReply(content, finishReason, reasoning.length)
     }
 
     fun chat(config: JSONObject, messages: JSONArray, maxTokens: Int, timeout: Int = 30000): String {
@@ -186,19 +247,24 @@ internal object GradingClient {
             try {
                 envelope = request(url, key, body, timeout)
             } catch (e: ApiError) {
+                if (attempt >= 6) throw e
                 val fallback = applyRequestFallback(body, e.message) ?: throw e
                 attempt++
                 Diag.info("AI", "chat ${hostOf(url)} retry#$attempt $fallback model=$model")
             }
         }
         val response = envelope ?: throw ApiError("模型没有返回结果")
-        val content = response.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.trim()
-        if (content == null) {
-            Diag.warn("AI", "chat ${hostOf(url)} bad-envelope model=$model elapsed=${System.currentTimeMillis() - started}ms")
-            throw ApiError("返回格式不是 chat/completions")
+        val reply = try {
+            extractChatReply(response)
+        } catch (e: ApiError) {
+            Diag.warn("AI", "chat ${hostOf(url)} unusable-reply model=$model elapsed=${System.currentTimeMillis() - started}ms detail=${e.message.orEmpty().take(120)}")
+            throw e
         }
-        Diag.info("AI", "chat ok model=$model elapsed=${System.currentTimeMillis() - started}ms chars=${content.length} retried=${attempt > 0}")
-        return content
+        Diag.info(
+            "AI",
+            "chat ok model=$model elapsed=${System.currentTimeMillis() - started}ms chars=${reply.content.length} reasoning=${reply.reasoningChars} finish=${reply.finishReason.ifEmpty { "none" }} retried=${attempt > 0}"
+        )
+        return reply.content
     }
 
     private fun JSONObject.nonBlankScalar(key: String): String {
@@ -230,6 +296,14 @@ internal object GradingClient {
         } catch (_: Exception) {
             trimmed.take(160)
         }
+    }
+
+    private fun hasValidJsonObject(text: String): Boolean {
+        val stripped = thinkBlockRe.replace(text, "").trim()
+        for (match in fenceBlockRe.findAll(stripped)) {
+            if (findFirstJsonObject(match.groupValues[1]) != null) return true
+        }
+        return findFirstJsonObject(stripped) != null
     }
 
     fun extractJson(text: String): JSONObject {

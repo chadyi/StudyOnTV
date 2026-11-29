@@ -30,6 +30,26 @@ object MediaPause {
     val ownerCount: Int get() = owners.size
     /** 音乐流是否已经被我们静音（enforce 落库后的状态） */
     val levelMuted: Boolean get() = muted
+
+    /**
+     * 静音前记录的媒体音量比例（0..1）；供朗读在 STREAM_MUSIC 被静音后切到备用音频流时对齐响度，
+     * 避免备用流（如闹钟/无障碍流）默认满音量导致换题突然变响。
+     */
+    @Synchronized
+    fun targetMusicVolumeRatio(context: Context): Float? {
+        if (!muted) return null
+        val audio = audio(context) ?: return null
+        val max = try { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) } catch (_: Exception) { 0 }
+        if (max <= 0) return null
+        val p = prefs(context)
+        val desired = if (p.getBoolean("media_user_touched", false)) {
+            p.getInt("media_user_volume", originalVolume)
+        } else {
+            originalVolume.takeIf { it > 0 } ?: p.getInt("media_original_volume", 0)
+        }
+        if (desired <= 0) return null
+        return (desired.toFloat() / max.toFloat()).coerceIn(0f, 1f)
+    }
     /** 累计写音量的次数；诊断用（#162 家长可以把数字发给我们核对） */
     val writeCount: Int get() = muteWrites
     /** 最近一次开始静音的时间（elapsedRealtime），用于诊断「静音了多久」 */

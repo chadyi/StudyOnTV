@@ -45,6 +45,11 @@ internal fun LanServer.registerSettingsRoutes() {
     router.put("/api/grading") { ctx -> json(ctx, 200, GradingService.save(store, JSONObject(ctx.body))) }
     router.post("/api/grading/test") { ctx -> json(ctx, 200, GradingService.test(store, JSONObject(ctx.body.ifEmpty { "{}" }))) }
     router.post("/api/grading/models") { ctx -> json(ctx, 200, GradingService.models(store, JSONObject(ctx.body.ifEmpty { "{}" }))) }
+    router.get("/api/daily-report") { ctx -> json(ctx, 200, DailyReportWebhook.settings(store)) }
+    router.put("/api/daily-report") { ctx -> json(ctx, 200, DailyReportWebhook.save(store, JSONObject(ctx.body))) }
+    router.post("/api/daily-report/test") { ctx ->
+        json(ctx, 200, DailyReportWebhook.sendTest(context, store, JSONObject(ctx.body.ifEmpty { "{}" })))
+    }
     router.get("/api/update") { ctx -> json(ctx, 200, Updater.status(context)) }
     router.put("/api/update") { ctx -> json(ctx, 200, Updater.saveSettings(context, JSONObject(ctx.body))) }
     router.post("/api/update/check") { ctx ->

@@ -16,6 +16,7 @@ let device:any={name:'客厅电视 · 开发预览',flavor:'tv',version:'0.3.10'
   brandTip:'小米电视：设置 → 应用 → 应用管理 → 题了个题 → 自启动，开启；省电策略设为「无限制」'}};
 let grading:any={mode:'manual',passScore:60,provider:'deepseek',endpoint:'https://api.deepseek.com/v1',model:'deepseek-flash',vision:false,temperature:0,hasKey:false,providers:builtinProviders};
 let integration:any={enabled:false,read:true,control:false,hasToken:false};
+let dailyReport:any={enabled:false,channel:'auto',detectedChannel:'',hasUrl:false,urlHint:'',hasSecret:false,hour:21,minute:0,skipIfIdle:false,status:{}};
 let speech:any={mode:'system',autoRead:false,readLanguage:'',readScope:'question',azureKeySet:false,aliyunSecretSet:false};
 let children:any[]=[{id:'',name:'孩子1',createdAt:Date.now()-86400000,active:true},{id:'c2',name:'小红',createdAt:Date.now(),active:false}];
 let automation:any={sources:[],autoAi:false,minimum:30,batch:10,masteryAttempts:5,masteryAccuracy:90,topic:'',types:['single','text'],running:false,status:{}};
@@ -202,6 +203,17 @@ export async function previewApi(path:string,method:string,body:any){
  if(route==='/api/events')return{items:[{type:'quiz_pass',ts:Date.now()-600000,payload:{minutes:10}},{type:'answer',ts:Date.now()-700000,payload:{correct:true}}]};
  if(route==='/api/update'||route==='/api/update/check')return structuredClone(update);
  if(route==='/api/integration'){if(method==='PUT')integration={...integration,...body};return structuredClone(integration);}
+ if(route==='/api/daily-report'){
+  if(method==='PUT'){
+   const nextUrl=(body?.url||'').trim();
+   const hasUrl=body?.clearUrl&&!nextUrl?false:(!!nextUrl||dailyReport.hasUrl);
+   dailyReport={...dailyReport,enabled:!!body?.enabled,channel:body?.channel||'auto',hour:body?.hour??21,minute:body?.minute??0,skipIfIdle:!!body?.skipIfIdle,hasUrl,urlHint:hasUrl?(nextUrl?'https://example.com/••••':dailyReport.urlHint):'',hasSecret:body?.clearSecret&&!body?.secret?false:(!!body?.secret||dailyReport.hasSecret)};
+  }
+  return structuredClone(dailyReport);
+ }
+ if(route==='/api/daily-report/test'){
+  return{ok:true,channel:'wecom',message:'已推送今日学习日报（开发预览）',preview:'【学习日报】今天 · 客厅电视\n【孩子1】\n· 答题：12 题（正确率 83%，通过 2 组）\n· 观看：18 分钟 / 上限 40 分钟\n· 错题待清：3 题 · 待复习：4 题 · 连胜：3 天'};
+ }
  if(route==='/api/logs')return{lines:[]};
  if(route==='/api/peers'){
   return {

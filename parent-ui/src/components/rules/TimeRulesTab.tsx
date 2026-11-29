@@ -61,7 +61,7 @@ export default function TimeRulesTab({
                 <FieldContent>
                   <FieldTitle>全天管控</FieldTitle>
                   <FieldDescription className="text-xs leading-5">
-                    开启后全天都需要先答题再看；关闭后可在下方按星期和小时自选时段
+                    开启后全天都需要先答题再看；关闭后即可展开「每周时段表」，按星期和每半小时自由排期（如工作日 18:30–20:30、周末全天）
                   </FieldDescription>
                 </FieldContent>
                 {toggle('allDay')}

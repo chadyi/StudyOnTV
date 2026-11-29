@@ -95,6 +95,14 @@ internal fun sanitizeKvValueForLocalOnlyImpl(key: String, value: String, localOn
         "bank_automation" -> try {
             sanitizeBankAutomationForLocalOnlyImpl(JSONObject(value), localOnly).toString()
         } catch (_: Exception) { value }
+        "daily_report_settings" -> try {
+            val obj = JSONObject(value)
+            val url = obj.optString("url").trim()
+            if (url.isNotEmpty() && !LocalOnlyGuard.isLocalUrl(url)) {
+                obj.put("enabled", false).put("url", "").put("secret", "")
+            }
+            obj.toString()
+        } catch (_: Exception) { value }
         else -> value
     }
 }

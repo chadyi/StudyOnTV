@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 import DeviceBackupSection from './components/device/DeviceBackupSection';
+import DeviceDailyReportSection from './components/device/DeviceDailyReportSection';
 import DeviceIntegrationSection from './components/device/DeviceIntegrationSection';
 import DeviceOverviewSection from './components/device/DeviceOverviewSection';
 import DeviceSecuritySection from './components/device/DeviceSecuritySection';
@@ -37,7 +38,10 @@ export default function DevicePanel({
       )}
       {only === 'security' && <DeviceSecuritySection onPasswordChanged={onPasswordChanged} />}
       {only === 'integration' && (
-        <DeviceIntegrationSection sessionId={sessionId} deviceData={device.data} />
+        <>
+          <DeviceDailyReportSection sessionId={sessionId} localOnly={!!device.data?.localOnly} />
+          <DeviceIntegrationSection sessionId={sessionId} deviceData={device.data} />
+        </>
       )}
       {only === 'update' && (
         <DeviceUpdateSection sessionId={sessionId} deviceData={device.data} />

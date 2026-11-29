@@ -33,17 +33,18 @@ class LocalStore(
         /** 设备级共享的设置：不随当前孩子切换 */
         internal val SHARED_KEYS = setOf(
             "admin_token", "speech_settings", "grading_settings", "bank_automation", "bank_automation_status",
+            "daily_report_settings", "daily_report_status",
             "children", "active_child", "parent_access", "onboarded", "bank_market_sources"
         )
         /** 备份导出时必须排除的含密钥 / 鉴权存储键 */
         internal val SECRET_KV_KEYS = setOf(
-            "admin_token", "speech_settings", "grading_settings", "parent_access"
+            "admin_token", "speech_settings", "grading_settings", "parent_access", "daily_report_settings"
         )
         /** 绑定本机单调时钟、重启计数或半途会话的瞬态存储键：导出与恢复一律跳过，避免换机污染 */
         internal val EPHEMERAL_KV_KEYS = setOf(
             "active_round", "last_answer", "feedback_result", "feedback_deadline",
             "review_feedback", "remote_override", "rest_deadline", "rest_watched_ms",
-            "boot_quota_ms", "video_lesson"
+            "boot_quota_ms", "video_lesson", "daily_report_status"
         )
         const val MAX_CHILDREN = 8
         /** 多设备裁剪式同步允许的范围白名单 */

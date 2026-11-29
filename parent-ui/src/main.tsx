@@ -77,7 +77,7 @@ const pages:{id:PageId,title:string,short:string,icon:any,description:string}[]=
  {id:'devices',title:'多设备',short:'设备',icon:MonitorSmartphone,description:'局域网多设备发现、一键切换与批量同步'},
  {id:'settings',title:'设置',short:'设置',icon:Settings,description:'设备、备份、外观、更新与安全'}];
 type SectionId='device'|'children'|'keepalive'|'display'|'update'|'security'|'integration'|'logs'|'ai'|'speech';
-const sections:{id:SectionId,title:string,icon:any}[]=[{id:'device',title:'设备',icon:Tv},{id:'children',title:'孩子',icon:Users},{id:'speech',title:'朗读',icon:Volume2},{id:'keepalive',title:'后台保活',icon:ShieldCheck},{id:'display',title:'界面与反馈',icon:Palette},{id:'update',title:'版本更新',icon:CloudDownload},{id:'security',title:'管理密码',icon:KeyRound},{id:'integration',title:'家庭自动化',icon:RadioTower},{id:'logs',title:'诊断日志',icon:FileText},{id:'ai',title:'模型 API（高级）',icon:Bot}];
+const sections:{id:SectionId,title:string,icon:any}[]=[{id:'device',title:'设备',icon:Tv},{id:'children',title:'孩子',icon:Users},{id:'speech',title:'朗读',icon:Volume2},{id:'keepalive',title:'后台保活',icon:ShieldCheck},{id:'display',title:'界面与反馈',icon:Palette},{id:'update',title:'版本更新',icon:CloudDownload},{id:'security',title:'管理密码',icon:KeyRound},{id:'integration',title:'推送与集成',icon:RadioTower},{id:'logs',title:'诊断日志',icon:FileText},{id:'ai',title:'模型 API（高级）',icon:Bot}];
 // 全局面板搜索：一个输入框查设置分区、其它页面和常用功能，选中后直接跳过去
 type SearchEntry={id:string,page:PageId,section?:SectionId,where:string,title:string,keywords:string,anchor?:string};
 const searchEntries:SearchEntry[]=[
@@ -94,7 +94,8 @@ const searchEntries:SearchEntry[]=[
  {id:'set-display',page:'settings',section:'display',where:'设置 · 界面与反馈',title:'界面、学习页字号与反馈',keywords:'界面 主题 深色 字号 字体 反馈 学习页 显示'},
  {id:'set-update',page:'settings',section:'update',where:'设置 · 版本更新',title:'检查更新',keywords:'更新 升级 版本 检查 下载 apk 蒲公英'},
  {id:'set-security',page:'settings',section:'security',where:'设置 · 管理密码',title:'管理密码',keywords:'密码 管理 口令 修改 安全 解锁'},
- {id:'set-integration',page:'settings',section:'integration',where:'设置 · 家庭自动化',title:'家庭自动化',keywords:'家庭 自动化 集成 令牌 token 接口 局域网'},
+ {id:'set-daily-report',page:'settings',section:'integration',where:'设置 · 推送与集成',title:'每日学习日报推送（Webhook）',keywords:'日报 推送 通知 webhook 微信 企业微信 飞书 钉钉 bark server酱 每日 报告 外网'},
+ {id:'set-integration',page:'settings',section:'integration',where:'设置 · 推送与集成',title:'家庭自动化',keywords:'家庭 自动化 集成 令牌 token 接口 局域网 home assistant'},
  {id:'set-logs',page:'settings',section:'logs',where:'设置 · 诊断日志',title:'诊断日志',keywords:'日志 诊断 排错 错误 记录 反馈'},
  {id:'set-ai',page:'settings',section:'ai',where:'设置 · 模型 API',title:'模型 API（AI 批改与出题）',keywords:'ai 模型 api 密钥 key deepseek 批改 出题 视觉 手写'},
  // 其它页面

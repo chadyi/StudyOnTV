@@ -136,7 +136,14 @@ internal fun LearningEngine.startImpl(options: JSONObject): JSONObject {
                 gradeSubjects = gradeSubjects,
                 explicitSubjectFilter = hasExplicitSubject
             )
-            require(choices.isNotEmpty()) { "请先为启用题目标注年级，或关闭孩子选择年级" }
+            if (choices.isEmpty()) {
+                val hasScopeFilters = subjects.isNotEmpty() || allowedLevels.isNotEmpty() || banks.isNotEmpty() || gradeSubjects.isNotEmpty()
+                val anyTagged = hasScopeFilters && store.distinctLevels().isNotEmpty()
+                throw IllegalArgumentException(
+                    if (anyTagged) "当前勾选的题库、科目和年级组合下没有启用题目，请检查学习计划的题库与年级勾选，或确认题目未暂停"
+                    else "请先为启用题目标注年级，或关闭孩子选择年级"
+                )
+            }
             if (requestedLevel == null && choices.size > 1) return JSONObject().put("chooseLevel", JSONArray(choices)).put("status", st)
             selectedLevel = requestedLevel ?: choices.single()
             require(selectedLevel in choices) { "请选择家长允许的年级" }

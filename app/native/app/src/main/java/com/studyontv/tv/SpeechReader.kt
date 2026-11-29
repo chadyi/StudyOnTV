@@ -330,7 +330,11 @@ object SpeechReader {
             notify(false, mode, if (cloudError.isNotEmpty()) "cloud-unavailable" else "language-unavailable", plan.requested, plan.language, true, msg)
             return
         }
-        try { engine.setAudioAttributes(SpeechAudioPlayer.attributesFor(context)) } catch (_: Exception) { }
+        val route = SpeechAudioPlayer.routeFor(context)
+        try { engine.setAudioAttributes(route.attributes) } catch (_: Exception) { }
+        val speakParams = if (route.gain < 0.999f) {
+            android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, route.gain) }
+        } else null
         try { engine.setSpeechRate(rateOf(currentSettings()).toFloat()) } catch (_: Exception) { }
         currentText = text; currentLanguage = plan.language
         if (plan.degraded) retriedDefault = true
@@ -339,7 +343,7 @@ object SpeechReader {
         val parts = packedSentences(text, max).ifEmpty { listOf(text) }
         lastUtteranceId = "sotv-$request-${parts.size - 1}"
         parts.forEachIndexed { index, part ->
-            val rc = engine.speak(part, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "sotv-$request-$index")
+            val rc = engine.speak(part, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, speakParams, "sotv-$request-$index")
             if (rc == TextToSpeech.ERROR) {
                 Diag.warn("Speech", "engine.speak returned ERROR on part $index, reinitializing TTS")
                 try { engine.shutdown() } catch (_: Exception) { }

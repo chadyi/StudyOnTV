@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
@@ -56,32 +57,67 @@ internal object SpeechAudioPlayer {
         false
     }
 
+    internal data class PlaybackRoute(val attributes: AudioAttributes, val usage: Int, val gain: Float)
+
+    /**
+     * 切到备用音频流时按原媒体流与备用流的音量比做软件衰减，
+     * 防止 STREAM_ALARM 等系统流档位偏高导致换题时朗读突然震耳。
+     */
+    internal fun computeFallbackGain(usage: Int, musicRatio: Float?, fallbackRatio: Float?): Float {
+        if (usage == AudioAttributes.USAGE_MEDIA) return 1f
+        if (musicRatio == null || fallbackRatio == null || musicRatio <= 0f || fallbackRatio <= 0f) return 1f
+        return (musicRatio / fallbackRatio).coerceIn(0.08f, 1f)
+    }
+
     @SuppressLint("InlinedApi")
-    fun attributesFor(context: Context?): AudioAttributes {
-        val usage = if (!MediaPause.levelMuted || context == null) {
-            AudioAttributes.USAGE_MEDIA
-        } else {
+    private fun streamForUsage(usage: Int): Int? = when (usage) {
+        AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY ->
+            if (Build.VERSION.SDK_INT >= 26) AudioManager.STREAM_ACCESSIBILITY else null
+        AudioAttributes.USAGE_ALARM -> AudioManager.STREAM_ALARM
+        AudioAttributes.USAGE_NOTIFICATION -> AudioManager.STREAM_NOTIFICATION
+        else -> null
+    }
+
+    private fun streamVolumeRatio(audio: AudioManager, stream: Int): Float? = try {
+        val max = audio.getStreamMaxVolume(stream)
+        val cur = audio.getStreamVolume(stream)
+        if (max > 0 && cur > 0) (cur.toFloat() / max.toFloat()).coerceIn(0f, 1f) else null
+    } catch (_: Exception) {
+        null
+    }
+
+    @SuppressLint("InlinedApi")
+    fun routeFor(context: Context?): PlaybackRoute {
+        var usage = AudioAttributes.USAGE_MEDIA
+        var gain = 1f
+        if (MediaPause.levelMuted && context != null) {
             val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             val sdk = Build.VERSION.SDK_INT
-            if (audio == null) {
-                AudioAttributes.USAGE_MEDIA
-            } else {
-                val chosen = resolveAudioUsage(
+            if (audio != null) {
+                usage = resolveAudioUsage(
                     musicMuted = true,
                     sdkInt = sdk,
                     accessibilityAudible = sdk >= 26 && isStreamAudible(audio, AudioManager.STREAM_ACCESSIBILITY, sdk),
                     alarmAudible = isStreamAudible(audio, AudioManager.STREAM_ALARM, sdk),
                     notificationAudible = isStreamAudible(audio, AudioManager.STREAM_NOTIFICATION, sdk)
                 )
-                if (chosen != AudioAttributes.USAGE_MEDIA) {
-                    Diag.info("Speech", "music stream muted by MediaPause, routing speech to usage=$chosen")
+                if (usage != AudioAttributes.USAGE_MEDIA) {
+                    val fallbackRatio = streamForUsage(usage)?.let { streamVolumeRatio(audio, it) }
+                    val musicRatio = MediaPause.targetMusicVolumeRatio(context)
+                    gain = computeFallbackGain(usage, musicRatio, fallbackRatio)
+                    Diag.info(
+                        "Speech",
+                        "music stream muted by MediaPause, routing speech to usage=$usage gain=${String.format(Locale.US, "%.2f", gain)}"
+                    )
                 }
-                chosen
             }
         }
-        return AudioAttributes.Builder().setUsage(usage)
+        val attrs = AudioAttributes.Builder().setUsage(usage)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        return PlaybackRoute(attrs, usage, gain)
     }
+
+    fun attributesFor(context: Context?): AudioAttributes = routeFor(context).attributes
 
     fun stopNow() {
         synchronized(trackLock) {
@@ -100,8 +136,10 @@ internal object SpeechAudioPlayer {
         onFailed: (reason: String, message: String) -> Unit
     ) {
         try {
+            val route = routeFor(context)
             player = MediaPlayer().apply {
-                setAudioAttributes(attributesFor(context)); setDataSource(url)
+                setAudioAttributes(route.attributes); setDataSource(url)
+                if (route.gain < 0.999f) setVolume(route.gain, route.gain)
                 setOnPreparedListener {
                     if (request == SpeechReader.currentGeneration()) {
                         SpeechReader.markSpeaking(true); start()
@@ -154,8 +192,8 @@ internal object SpeechAudioPlayer {
                         }
                     }
                 }
-                // DeepSeek 返回 WAV：自己解析 PCM 用 AudioTrack 直接在内存播放，绕开华为等设备 MediaPlayer 兼容问题
-                val pcm = if (mode == "deepseek") WavAudio.parse(bytes) else null
+                // DeepSeek 返回 WAV：自己解析 PCM 并归一化响度，再用 AudioTrack 直接在内存播放，绕开华为等设备 MediaPlayer 兼容问题
+                val pcm = if (mode == "deepseek") WavAudio.parse(bytes)?.let { WavAudio.normalizePcm(it) } else null
                 if (mode == "deepseek" && pcm == null && !WavAudio.isWave(bytes)) {
                     throw IllegalStateException("云端朗读返回的不是音频：${CloudSpeechProviders.bodySnippet(bytes)}")
                 }
@@ -179,8 +217,10 @@ internal object SpeechAudioPlayer {
                     if (SpeechReader.currentGeneration() != request) { file.delete(); return@post }
                     try {
                         audioFile = file
+                        val route = routeFor(context)
                         player = MediaPlayer().apply {
-                            setAudioAttributes(attributesFor(context)); setDataSource(file.absolutePath)
+                            setAudioAttributes(route.attributes); setDataSource(file.absolutePath)
+                            if (route.gain < 0.999f) setVolume(route.gain, route.gain)
                             setOnCompletionListener { mp ->
                                 mp.release()
                                 file.delete()
@@ -264,13 +304,17 @@ internal object SpeechAudioPlayer {
                     .setSampleRate(pcm.sampleRate).setChannelMask(mask).build()
                 val minBytes = AudioTrack.getMinBufferSize(pcm.sampleRate, mask, AudioFormat.ENCODING_PCM_16BIT)
                 val bufferBytes = validatePcmBufferSize(minBytes)
-                val created = AudioTrack(attributesFor(context), format, bufferBytes, AudioTrack.MODE_STREAM,
+                val route = routeFor(context)
+                val created = AudioTrack(route.attributes, format, bufferBytes, AudioTrack.MODE_STREAM,
                     AudioManager.AUDIO_SESSION_ID_GENERATE)
                 try {
                     validateAudioTrackState(created.state)
                 } catch (e: Exception) {
                     try { created.release() } catch (_: Exception) { }
                     throw e
+                }
+                if (route.gain < 0.999f) {
+                    try { created.setVolume(route.gain) } catch (_: Exception) { }
                 }
                 synchronized(trackLock) {
                     if (request != SpeechReader.currentGeneration()) {

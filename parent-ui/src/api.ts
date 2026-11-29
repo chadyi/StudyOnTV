@@ -85,9 +85,10 @@ function buildApiUrl(path: string): string {
   return `${scheme}//${host}${path}`;
 }
 
-const AI_GRADING_TIMEOUT = 60000;
+const AI_GRADING_TIMEOUT = 75000;
 const BULK_IO_TIMEOUT = 60000;
-const AI_GENERATE_TIMEOUT = 90000;
+const AI_GENERATE_TIMEOUT = 195000;
+const WEBHOOK_TEST_TIMEOUT = 30000;
 const LAN_TIMEOUT = 10000;
 
 export function isAiPath(path: string) {
@@ -96,6 +97,7 @@ export function isAiPath(path: string) {
 
 export function defaultTimeout(path: string, method = 'GET') {
   if (path === '/api/questions/generate') return AI_GENERATE_TIMEOUT;
+  if (path === '/api/daily-report/test') return WEBHOOK_TEST_TIMEOUT;
   if (path.startsWith('/api/grading/') || path.startsWith('/api/backup')) return AI_GRADING_TIMEOUT;
   if (path === '/api/peers/sync' || (path === '/api/questions' && method.toUpperCase() === 'POST')) return BULK_IO_TIMEOUT;
   return LAN_TIMEOUT;

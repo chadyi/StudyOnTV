@@ -238,4 +238,19 @@ class SpeechReaderTest {
             SpeechAudioPlayer.resolveAudioUsage(true, 31, false, false, false)
         )
     }
+
+    @Test
+    fun computeFallbackGainMatchesPreMuteMusicRatioAndClampsBounds() {
+        // 正常走媒体流不额外衰减
+        assertEquals(1f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_MEDIA, 0.3f, 1f), 0.001f)
+        // 切到满音量闹钟流时按原媒体流比例衰减，避免换题突然变响
+        assertEquals(0.33f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.33f, 1f), 0.001f)
+        // 备用流本身比原媒体流更轻时封顶 1.0，不放大失真
+        assertEquals(1f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.8f, 0.4f), 0.001f)
+        // 极低比例保底 0.08，避免静音不可闻
+        assertEquals(0.08f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.02f, 1f), 0.001f)
+        // 缺少有效读数时回退 1.0
+        assertEquals(1f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, null, 1f), 0.001f)
+        assertEquals(1f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.5f, 0f), 0.001f)
+    }
 }

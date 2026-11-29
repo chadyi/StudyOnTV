@@ -53,4 +53,62 @@ class TimePolicyTest {
             TimePolicy.resolveLeft(raw, currentBoot = 4, elapsed = 2_000L, nowWall = 1_700_000_015_000L)
         )
     }
+
+    @Test
+    fun negativeBootCountAlwaysUsesWallClockAcrossRebootAndMidnight() {
+        // Android 5/6 无 BOOT_COUNT，boot 恒为 -1；昨晚开机 6 小时后解锁 30 分钟，次日重启后 elapsedRealtime 归零
+        val unlockWall = 1_763_800_000_000L
+        val record = JSONObject()
+            .put("mode", "unlock")
+            .put("boot", -1)
+            .put("atElapsed", 21_600_000L)
+            .put("untilElapsed", 23_400_000L)
+            .put("until", unlockWall + 1_800_000L)
+
+        // 重启后虽然 elapsed 只有 10 分钟（远小于昨天的 untilElapsed），但墙钟已过次日，必须立即判过期
+        val nextDayWall = unlockWall + 12 * 3_600_000L
+        assertTrue(
+            computeRemoteOverrideLeftMs(record, currentBoot = -1, elapsed = 600_000L, nowWall = nextDayWall) < 0L
+        )
+        assertEquals(
+            0L,
+            TimePolicy.resolveLeft(record.toString(), currentBoot = -1, elapsed = 600_000L, nowWall = nextDayWall)
+        )
+
+        // 即使重启后 elapsed 已超过昨天的 atElapsed（例如昨天开机 1 分钟就设了休息），boot == -1 仍必须走墙钟
+        val earlyRecord = JSONObject()
+            .put("boot", -1)
+            .put("atElapsed", 60_000L)
+            .put("untilElapsed", 660_000L)
+            .put("until", unlockWall + 600_000L)
+        assertEquals(
+            0L,
+            TimePolicy.resolveLeft(earlyRecord.toString(), currentBoot = -1, elapsed = 120_000L, nowWall = nextDayWall)
+        )
+
+        // 未到墙钟截止时间时，仍按墙钟准确返回剩余时长
+        assertEquals(
+            600_000L,
+            computeRemoteOverrideLeftMs(record, currentBoot = -1, elapsed = 22_200_000L, nowWall = unlockWall + 1_200_000L)
+        )
+    }
+
+    @Test
+    fun stuckBootCountAfterRebootFallsBackToWallClockWhenElapsedRegresses() {
+        // 少数固件重启后 boot_count 停在 0 不递增；elapsed < atElapsed 说明已重启，必须改走墙钟
+        val unlockWall = 1_763_800_000_000L
+        val record = JSONObject()
+            .put("boot", 0)
+            .put("atElapsed", 500_000L)
+            .put("untilElapsed", 2_300_000L)
+            .put("until", unlockWall + 1_800_000L)
+
+        assertTrue(
+            computeRemoteOverrideLeftMs(record, currentBoot = 0, elapsed = 30_000L, nowWall = unlockWall + 3_600_000L) < 0L
+        )
+        assertEquals(
+            0L,
+            TimePolicy.resolveLeft(record.toString(), currentBoot = 0, elapsed = 30_000L, nowWall = unlockWall + 3_600_000L)
+        )
+    }
 }
