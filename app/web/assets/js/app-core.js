@@ -313,13 +313,31 @@
       if (callback) callback(error, result);
     });
   }
+  // TV 统一按 128rem × 72rem（16:9）逻辑画布双轴等比缩放：
+  // 无论电视是 720p/1080p/4K、density 1.0~4.0，还是 4:3/16:10/21:9 投影，
+  // 都能与老版 960×540（8px）一样占满画面，同时避免高密度或非 16:9 下竖向裁切。
+  function tvBaseFontSize(w, h) {
+    if (w <= 0 || h <= 0) return 7.5;
+    return Math.max(4, Math.min(w / 128, h / 72));
+  }
   function applyFont() {
     var scale = Math.max(75, Math.min(200, +state.config.fontScale || 100));
-    if (state.fontScale === scale) return;
-    document.documentElement.style.fontSize = '';
-    var base = parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+    var tv = isTv();
+    var w = window.innerWidth || document.documentElement.clientWidth || 0;
+    var h = window.innerHeight || document.documentElement.clientHeight || 0;
+    var key = (tv ? 'tv' : 'm') + ':' + scale + ':' + w + 'x' + h;
+    if (state.fontKey === key) return;
+    var base;
+    if (tv) {
+      base = tvBaseFontSize(w, h);
+    } else {
+      document.documentElement.style.fontSize = '';
+      base = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 9;
+    }
     document.documentElement.style.setProperty('--learn-scale', String(scale / 100));
-    document.documentElement.style.fontSize = (base * scale / 100) + 'px'; state.fontScale = scale;
+    document.documentElement.style.fontSize = (base * scale / 100) + 'px';
+    state.fontScale = scale;
+    state.fontKey = key;
   }
   // 深色 / 浅色 / 跟随系统（电视系统的深色模式设置）
   function applyTheme(name) {
@@ -343,7 +361,7 @@
   }
   function isTv() { return document.documentElement.classList.contains('tv-device'); }
   window.addEventListener('resize', function () {
-    state.fontScale = 0; applyFont();
+    state.fontKey = ''; applyFont();
     if (app.fitQuiz) window.setTimeout(app.fitQuiz, 0);
   });
 
