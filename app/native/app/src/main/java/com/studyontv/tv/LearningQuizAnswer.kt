@@ -8,9 +8,19 @@ import kotlin.math.min
 
 internal fun LearningEngine.continueFeedbackImpl(): JSONObject {
     require(time.left("feedback_deadline") == 0L) { "请先等待解析倒计时结束" }
+    val reviewId = JSONObject(store.get("feedback_result").ifEmpty { "{}" }).optJSONObject("result")?.optString("reviewId").orEmpty()
+    if (reviewId.isNotEmpty() && store.get("review_feedback") == reviewId) store.set("review_feedback", "")
     store.set("feedback_result", "")
     store.set("feedback_deadline", "")
     return JSONObject().put("status", status())
+}
+
+internal fun LearningEngine.saveHeldFeedback(result: JSONObject, question: JSONObject) {
+    val sanitizedQuestion = JSONObject(question.toString()).apply {
+        LearningEngine.SECRET_QUESTION_FIELDS.forEach { remove(it) }
+    }
+    store.set("feedback_result", JSONObject().put("result", JSONObject(result.toString()))
+        .put("question", sanitizedQuestion).toString())
 }
 
 internal fun LearningEngine.acknowledgeReviewImpl(id: String): JSONObject {
@@ -53,6 +63,13 @@ internal fun LearningEngine.gradeImpl(reviewId: String, score: Double, feedback:
             val quality = when { score < threshold -> 1; score >= 90 -> 5; score >= 75 -> 4; else -> 3 }
             val result = answer(review.getJSONObject("input"), score >= threshold, quality)
             require(!result.has("error") && !result.has("blocked")) { "当前任务暂不可结算，请在可用时段重试" }
+            if (result.optBoolean("wrongAnswerNext")) {
+                result.put("reviewId", reviewId).put("tip", listOf(
+                    result.optString("tip"), "批改得分：$score 分", feedback.take(5000)
+                ).filter { it.isNotBlank() }.joinToString("\n"))
+                // 零秒也保留批改反馈，页面重建后共用自动推进并确认通知，避免再次弹出旧批改。
+                saveHeldFeedback(result, review.getJSONObject("question"))
+            }
             review.put("state", "graded").put("score", score).put("feedback", feedback.take(5000))
                 .put("source", source).put("gradedAt", store.clockReading().millis).put("result", result)
             store.saveReview(review)
@@ -185,6 +202,7 @@ internal fun LearningEngine.answerImpl(input: JSONObject, verdict: Boolean?, qua
         }
         val result = JSONObject()
             .put("correct", correct)
+            .put("wrongAnswerNext", !correct && rules.optBoolean("wrongAnswerNext"))
             .put("correctIndices", if (type == "text" || type == "subjective") JSONArray() else expected)
             .put("answerText", answerText)
             .put("tip", question.optString("tip"))
@@ -205,11 +223,12 @@ internal fun LearningEngine.answerImpl(input: JSONObject, verdict: Boolean?, qua
             result.put("rewardMinutes", grant / 60000.0)
         } else {
             var aborted = false
-            if (mode == "count" && !correct) {
+            val refreshWrong = !correct && rules.optBoolean("wrongAnswerNext")
+            if (mode == "count" && !correct && !refreshWrong) {
                 round.put("nonce", UUID.randomUUID().toString())
                 store.presented(question.getString("id"))
             } else {
-                try { nextQuestion(round) } catch (e: IllegalArgumentException) {
+                try { nextQuestion(round, afterWrong = refreshWrong) } catch (e: IllegalArgumentException) {
                     aborted = true
                     Diag.warn("Quiz", "无法生成下一题，作废本轮: ${e.message}")
                     store.logEvent("round_aborted", JSONObject().put("reason", "empty_bank").put("message", e.message ?: ""))
@@ -219,17 +238,16 @@ internal fun LearningEngine.answerImpl(input: JSONObject, verdict: Boolean?, qua
                 }
             }
             if (!aborted) {
+                if (refreshWrong && round.getJSONObject("question").getString("id") == question.getString("id")) {
+                    result.put("repeatedQuestion", true)
+                }
                 store.set("active_round", round.toString())
                 result.put("next", publicRound(round))
             }
         }
         if (!correct && rules.optInt("wrongReviewSeconds") > 0) {
             time.deadline("feedback_deadline", rules.optInt("wrongReviewSeconds") * 1000L)
-            val sanitizedQuestion = JSONObject(question.toString()).apply {
-                LearningEngine.SECRET_QUESTION_FIELDS.forEach { remove(it) }
-            }
-            store.set("feedback_result", JSONObject().put("result", JSONObject(result.toString()))
-                .put("question", sanitizedQuestion).toString())
+            saveHeldFeedback(result, question)
         }
         result.put("status", status()).put("study", store.studySummary())
         store.set("last_answer", JSONObject().put("nonce", input.getString("nonce")).put("result", result).toString())

@@ -20,6 +20,7 @@ export const fieldLabels: Record<string, string> = {
   questionsPerRound: '题量',
   roundsPerDay: '每天最多过关次数',
   wrongReviewSeconds: '答错后停顿看解析秒数',
+  wrongAnswerNext: '答错后自动换新题',
   fontScale: '学习页字号',
   restWatchMinutes: '累计观看分钟',
   restMinutes: '强制休息分钟',

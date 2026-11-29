@@ -182,6 +182,9 @@ internal fun LearningEngine.statusImpl(): JSONObject {
     // 每日免费、开机免费和奖励额度都可以放行返回键和 Home 键。
     val canExit = LearningEngine.computeCanExit(supervision, reason, remaining, freeQuota, free)
     val activeRound = active()
+    val heldFeedback = try { JSONObject(store.get("feedback_result").ifEmpty { "{}" }) } catch (_: Exception) { JSONObject() }
+    val heldResult = heldFeedback.optJSONObject("result")
+    val heldReviewId = heldResult?.optString("reviewId").orEmpty()
     val result = JSONObject().put("remainingSeconds", remaining / 1000).put("usedMinutes", used / 60000.0)
         .put("supervisionEnabled", supervision)
         .put("quizGeneration", number("quiz_generation"))
@@ -194,6 +197,8 @@ internal fun LearningEngine.statusImpl(): JSONObject {
         .put("bootFreeSeconds", min(number("boot_quota_ms"), freeQuota) / 1000)
         .put("freeQuotaSeconds", freeQuota / 1000)
         .put("roundsDoneToday", rounds).put("reason", reason).put("override", o ?: JSONObject.NULL).put("awaitingReview", activeRound?.has("pendingReview") == true)
+        .put("autoFeedbackPending", heldResult?.optBoolean("wrongAnswerNext") == true && heldFeedback.optJSONObject("question") != null &&
+            (heldReviewId.isEmpty() || heldReviewId == store.get("review_feedback")))
         .put("activePoint", point?.let { JSONObject().put("name", it.name).put("mode", it.mode).put("until", it.until) } ?: JSONObject.NULL)
         .put("canExit", canExit)
         .put("scheduleText", scheduleText(c))

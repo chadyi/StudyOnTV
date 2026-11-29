@@ -68,9 +68,10 @@ internal fun LearningEngine.startImpl(options: JSONObject): JSONObject {
         else -> c.optBoolean("memorizeFirst", false)
     }
 
-    if (st.getString("reason") == "feedback") {
+    if (st.getString("reason") == "feedback" ||
+        (st.optBoolean("autoFeedbackPending") && st.getString("reason") !in listOf("locked", "rest"))) {
         val held = JSONObject(store.get("feedback_result").takeIf { it.isNotEmpty() } ?: "{}")
-        if (!held.has("question")) {
+        if (held.optJSONObject("question") == null) {
             store.set("feedback_deadline", "")
             store.set("feedback_result", "")
             return start(options)

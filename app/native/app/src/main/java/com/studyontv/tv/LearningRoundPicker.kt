@@ -145,7 +145,7 @@ internal fun effectiveBanks(config: JSONObject, round: JSONObject): List<String>
     return if (specific.isNotEmpty()) listOf(specific) else scopeValues(config, "quizBanks")
 }
 
-internal fun LearningEngine.nextQuestion(round: JSONObject) {
+internal fun LearningEngine.nextQuestion(round: JSONObject, afterWrong: Boolean = false) {
     val config = store.config()
     val subjects = effectiveSubjects(config, round)
     val hasExplicitSubject = round.optString("subjectFilter").trim().isNotEmpty()
@@ -162,6 +162,36 @@ internal fun LearningEngine.nextQuestion(round: JSONObject) {
 
     val supervisionEnabled = config.optBoolean("supervisionEnabled", true)
     val extraStage = LearningEngine.isExtraStage(round, number("extra_pool"), supervisionEnabled)
+    val last = round.optJSONObject("question")?.optString("id")?.takeIf { it.isNotEmpty() }
+
+    fun present(question: JSONObject) {
+        val presented = if (config.optBoolean("shuffleOptions")) QuestionOptions.shuffled(question) else JSONObject(question.toString())
+        store.presented(presented.getString("id"))
+        round.put("question", presented).put("nonce", UUID.randomUUID().toString()).put("extra", extraStage)
+        if (round.getJSONObject("rules").optBoolean("wrongAnswerNext")) {
+            val seen = scopeValues(round, "presentedIds").toMutableSet()
+            seen.add(presented.getString("id"))
+            round.put("presentedIds", JSONArray(seen.toList()))
+        }
+    }
+
+    if (afterWrong) {
+        val seen = scopeValues(round, "presentedIds").toMutableSet()
+        if (last != null) seen.add(last)
+        fun random(excluded: Set<String>) = store.pickQuestion(
+            subjects = subjects, levels = levels, selectedLevel = selectedLevel, banks = banks,
+            gradeSubjects = gradeSubjects, explicitSubjectFilter = hasExplicitSubject, excludeIds = excluded
+        )
+        val unseen = random(seen)
+        val question = unseen ?: random(setOfNotNull(last)) ?: random(emptySet())
+        if (question != null) {
+            // 范围用尽后开启下一轮遍历；仍保留刚答错题，防止新循环连续出同题。
+            if (unseen == null) round.put("presentedIds", JSONArray(listOfNotNull(last)))
+            present(question)
+            return
+        }
+        throw IllegalArgumentException("当前答题范围没有题目，请由家长添加题目或调整答题范围")
+    }
 
     // 「先背再测」进入小测阶段后，按刚背过的卡组逐题考查；只有触发错题加练后才回到题库随机补题
     val deck = round.optJSONArray("studyDeck")
@@ -171,16 +201,13 @@ internal fun LearningEngine.nextQuestion(round: JSONObject) {
             val candidate = deck.optJSONObject(idx)
             val cid = candidate?.optString("id").orEmpty()
             if (cid.isNotEmpty() && store.questionExists(cid)) {
-                val presented = if (config.optBoolean("shuffleOptions")) QuestionOptions.shuffled(candidate!!) else JSONObject(candidate!!.toString())
-                store.presented(presented.getString("id"))
-                round.put("deckIndex", idx).put("question", presented).put("nonce", UUID.randomUUID().toString()).put("extra", false)
+                round.put("deckIndex", idx)
+                present(candidate!!)
                 return
             }
             idx++
         }
     }
-
-    val last = round.optJSONObject("question")?.optString("id")?.takeIf { it.isNotEmpty() }
 
     // ST-601：加练阶段优先从家长精准加入的 extra_queue 取有效题目，自动清理已删或已暂停的失效项
     var queuedQuestion: JSONObject? = null
@@ -221,10 +248,7 @@ internal fun LearningEngine.nextQuestion(round: JSONObject) {
         else "题库为空，请由家长添加题目"
     )
 
-    val presented = if (config.optBoolean("shuffleOptions")) QuestionOptions.shuffled(question) else question
-    store.presented(presented.getString("id"))
-    round.put("question", presented).put("nonce", UUID.randomUUID().toString())
-    round.put("extra", extraStage)
+    present(question)
 }
 
 internal fun LearningEngine.buildStudyCards(deck: JSONArray, ratedIds: Set<String>): JSONArray {
@@ -266,5 +290,6 @@ internal fun LearningEngine.publicRound(round: JSONObject): JSONObject {
     }
     copy.remove("studyDeck")
     copy.remove("rules")
+    copy.remove("presentedIds")
     return copy.put("extraPool", number("extra_pool")).put("status", status()).put("study", store.studySummary())
 }
