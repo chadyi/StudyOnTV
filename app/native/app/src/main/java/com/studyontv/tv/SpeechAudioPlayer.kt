@@ -27,25 +27,43 @@ internal object SpeechAudioPlayer {
     private val trackLock = Any()
     @Volatile private var track: AudioTrack? = null
     private var audioFile: File? = null
+    /** 最近一次因 STREAM_MUSIC 被静音而使用备用音频流播放的时间（elapsedRealtime） */
+    @Volatile private var lastFallbackRouteAt = 0L
 
     /**
      * 决定朗读/听力播放所使用的 AudioAttributes.USAGE：
      * - 平时走 USAGE_MEDIA，确保华为智慧屏、TCL 等电视经扬声器 / HDMI 正常出声；
      * - 当 MediaPause 因后台播放器无视暂停键而静音 STREAM_MUSIC 时（#196），
-     *   动态切到当前设备有声且未静音的独立音频流，避免连带把答题朗读和听力也静音。
+     *   动态切到当前设备有声且未静音的独立音频流，避免连带把答题朗读和听力也静音；
+     * - 海信 VIDAA 上启用 STREAM_ACCESSIBILITY 容易导致系统音量面板退回 AOSP 白卡片（#209），
+     *   优先改走闹钟 / 通知流（并按原媒体音量比例衰减响度），仅在两者均不可听时兜底回无障碍流。
      */
     internal fun resolveAudioUsage(
         musicMuted: Boolean,
         sdkInt: Int,
         accessibilityAudible: Boolean,
         alarmAudible: Boolean,
-        notificationAudible: Boolean
+        notificationAudible: Boolean,
+        avoidAccessibilityStream: Boolean = false
     ): Int {
         if (!musicMuted) return AudioAttributes.USAGE_MEDIA
-        if (sdkInt >= 26 && accessibilityAudible) return AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
+        if (!avoidAccessibilityStream && sdkInt >= 26 && accessibilityAudible) {
+            return AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
+        }
         if (alarmAudible) return AudioAttributes.USAGE_ALARM
         if (notificationAudible) return AudioAttributes.USAGE_NOTIFICATION
+        if (sdkInt >= 26 && accessibilityAudible) return AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY
         return AudioAttributes.USAGE_MEDIA
+    }
+
+    /** 朗读正占用非媒体备用流（或其结束后短暂窗口内），供悬浮层把音量键定向到 STREAM_MUSIC（#209） */
+    internal fun fallbackStreamRecentlyActive(graceMs: Long = 5_000L): Boolean {
+        if (!MediaPause.levelMuted) return false
+        val at = lastFallbackRouteAt
+        if (at <= 0L) return false
+        if (SpeechReader.speaking()) return true
+        val now = try { android.os.SystemClock.elapsedRealtime() } catch (_: Throwable) { return false }
+        return now - at < graceMs
     }
 
     @Suppress("DEPRECATION")
@@ -99,9 +117,11 @@ internal object SpeechAudioPlayer {
                     sdkInt = sdk,
                     accessibilityAudible = sdk >= 26 && isStreamAudible(audio, AudioManager.STREAM_ACCESSIBILITY, sdk),
                     alarmAudible = isStreamAudible(audio, AudioManager.STREAM_ALARM, sdk),
-                    notificationAudible = isStreamAudible(audio, AudioManager.STREAM_NOTIFICATION, sdk)
+                    notificationAudible = isStreamAudible(audio, AudioManager.STREAM_NOTIFICATION, sdk),
+                    avoidAccessibilityStream = WatchAccessibilityService.isHisenseVendor()
                 )
                 if (usage != AudioAttributes.USAGE_MEDIA) {
+                    lastFallbackRouteAt = try { android.os.SystemClock.elapsedRealtime() } catch (_: Throwable) { 0L }
                     val fallbackRatio = streamForUsage(usage)?.let { streamVolumeRatio(audio, it) }
                     val musicRatio = MediaPause.targetMusicVolumeRatio(context)
                     gain = computeFallbackGain(usage, musicRatio, fallbackRatio)

@@ -3,11 +3,13 @@ package com.studyontv.tv
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -134,7 +136,9 @@ class GateOverlay(
                 return false
             }
             created.addJavascriptInterface(Bridge(), "SOTVNative")
-            created.setOnKeyListener { _, _, event -> remote.handle(created, event) }
+            created.setOnKeyListener { _, _, event ->
+                handleFallbackVolumeKey(event) || remote.handle(created, event)
+            }
             // 老电视（斐讯 T1 等）在 WebView 还没 attach 时就开始加载，挂到悬浮层后容易一直是黑屏。
             // 先创建空的 WebView，addView 成功后再 loadUrl；必要时用软件层兜底。
             if (Build.VERSION.SDK_INT < 26) created.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
@@ -246,6 +250,27 @@ class GateOverlay(
     }
 
     fun showNavigationBlocked(): Boolean = presenting() && LearningNavigation.showBlockedNotice(web)
+
+    /**
+     * 悬浮窗不属于 Activity，无法设置 volumeControlStream；朗读占用非媒体备用流期间若不指定，
+     * PhoneFallbackEventHandler 会按 USE_DEFAULT_STREAM_TYPE 把音量键路由到无障碍/闹钟流并顶出 AOSP 音量卡片（#209）。
+     * 仅在备用流活跃窗口内把音量上下键定向到 STREAM_MUSIC，平时完全不截获硬件音量键。
+     */
+    private fun handleFallbackVolumeKey(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        if (code != KeyEvent.KEYCODE_VOLUME_UP && code != KeyEvent.KEYCODE_VOLUME_DOWN) return false
+        if (!SpeechAudioPlayer.fallbackStreamRecentlyActive()) return false
+        if (event.action == KeyEvent.ACTION_UP) return true
+        if (event.action != KeyEvent.ACTION_DOWN) return false
+        return try {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+            val dir = if (code == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+            audio.adjustSuggestedStreamVolume(dir, AudioManager.STREAM_MUSIC, AudioManager.FLAG_SHOW_UI)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     private inner class Bridge {
         @JavascriptInterface fun apiToken(): String = AdminAuth.deviceToken

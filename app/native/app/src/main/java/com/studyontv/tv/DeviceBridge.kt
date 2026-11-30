@@ -118,7 +118,7 @@ open class DeviceBridge(protected val activity: Activity, private val connection
         Diag.info("Auth", "家长在设置拦截页验证密码，临时放行系统设置 2 分钟")
         GateService.hideGates()
         activity.runOnUiThread {
-            if (activity is GateActivity) activity.finish() else activity.moveTaskToBack(true)
+            leaveLearningPage()
         }
         GateService.refreshNow()
         return JSONObject().put("ok", true).toString()
@@ -130,6 +130,24 @@ open class DeviceBridge(protected val activity: Activity, private val connection
         return true
     }
 
+    /**
+     * 离开学习页并回到上一个任务：
+     * 创维部分 Android 10 固件（如 7T875_A23S）在 system_server 执行 moveActivityTaskToBack
+     * 回退桌面时会远端抛出 NullPointerException（ActivityInfo 为空），捕获后降级 finish 避免闪退。
+     */
+    private fun leaveLearningPage() {
+        if (activity is GateActivity) {
+            activity.finish()
+            return
+        }
+        try {
+            activity.moveTaskToBack(true)
+        } catch (e: RuntimeException) {
+            Diag.warn("UI", "moveTaskToBack failed ${e.javaClass.simpleName}: ${e.message.orEmpty().take(80)}")
+            try { activity.finish() } catch (_: Exception) { }
+        }
+    }
+
     @JavascriptInterface
     fun exitToLauncher() {
         val status = DeviceRuntime.learning.status()
@@ -139,8 +157,7 @@ open class DeviceBridge(protected val activity: Activity, private val connection
             // 答题结束回到「上一个任务」，绝不能主动跳桌面，否则正在播放的视频会被顶掉（#54 / #63）。
             // GateActivity 是独立任务（singleInstance + 独立 taskAffinity），finish 之后系统会自动
             // 把下面的任务（云视听 / 腾讯视频）带回前台；主界面则直接把整个任务压到后台。
-            if (activity is GateActivity) activity.finish()
-            else activity.moveTaskToBack(true)
+            leaveLearningPage()
         }
     }
 
@@ -161,7 +178,7 @@ open class DeviceBridge(protected val activity: Activity, private val connection
         activity.runOnUiThread {
             GateService.hideGates()
             val target = GateService.rememberedActive()
-            if (activity is GateActivity) activity.finish() else activity.moveTaskToBack(true)
+            leaveLearningPage()
             if (target == null || target == activity.packageName || Foreground.isLauncher(target)) return@runOnUiThread
             val appContext = activity.applicationContext
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({

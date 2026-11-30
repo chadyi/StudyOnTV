@@ -85,8 +85,9 @@ internal fun GateService.checkForegroundImpl() {
     // 不计时白名单：系统屏保、网课 App 在前台时既不扣时长，也不弹题 / 静音。
     whitelistNow = WatchWhitelist.of(DeviceRuntime.store.config())
     val whitelistedNow = pkg != null && whitelistNow.contains(pkg)
-    // 记住孩子正在用的应用，解锁后用它「回到原画面」（issue #68 / #74）
-    if (pkg != null && pkg != packageName && !exempt(pkg, false)) GateService.rememberActive(pkg)
+    // 记住孩子正在用的应用，解锁后用它「回到原画面」（issue #68 / #74）；
+    // 门卫在屏上时不覆写，避免孩子按 Home 让底层切回桌面后冲掉原视频应用。
+    if (!GateService.hasGate() && pkg != null && pkg != packageName && !exempt(pkg, false)) GateService.rememberActive(pkg)
     // #93 / #17 / #66：识别不到前台应用按亮屏时间计时；桌面包放视频时由媒体/流量辅助兜底。
     val active = awake && monitoring && !ownForeground && !whitelistedNow && when {
         pkg == null -> true

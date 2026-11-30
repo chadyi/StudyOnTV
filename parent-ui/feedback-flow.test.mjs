@@ -114,7 +114,7 @@ for (const automatic of [true, false]) {
   const app = {
     state, rt: {}, $: () => ({}),
     show: value => { state.screen = value; },
-    bindEvents() {}, nativeCall() {}, applyTheme() {}, clearNextTimer() {}, clearResumeTimer() {}, hideFeedback() {},
+    bindEvents() {}, nativeCall() {}, applyFont() {}, applyTheme() {}, clearNextTimer() {}, clearResumeTimer() {}, hideFeedback() {},
     loadState: callback => callback(), isHubAvailable: () => true, isPureStudyMode: () => true,
     pollAllowed: () => true, overrideKey: () => '',
     renderHub: () => actions.push('hub'), start: () => actions.push('start'),

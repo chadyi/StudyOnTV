@@ -8,7 +8,10 @@ import kotlin.math.min
 
 internal fun LearningEngine.continueFeedbackImpl(): JSONObject {
     require(time.left("feedback_deadline") == 0L) { "请先等待解析倒计时结束" }
-    val reviewId = JSONObject(store.get("feedback_result").ifEmpty { "{}" }).optJSONObject("result")?.optString("reviewId").orEmpty()
+    val reviewId = try {
+        JSONObject(store.get("feedback_result").ifEmpty { "{}" })
+            .optJSONObject("result")?.optString("reviewId").orEmpty()
+    } catch (_: Exception) { "" }
     if (reviewId.isNotEmpty() && store.get("review_feedback") == reviewId) store.set("review_feedback", "")
     store.set("feedback_result", "")
     store.set("feedback_deadline", "")

@@ -237,6 +237,41 @@ class SpeechReaderTest {
             AudioAttributes.USAGE_MEDIA,
             SpeechAudioPlayer.resolveAudioUsage(true, 31, false, false, false)
         )
+
+        // 海信 VIDAA 避开 STREAM_ACCESSIBILITY，优先切闹钟/通知流，两者均不可听时再兜底回无障碍流（#209）
+        assertEquals(
+            AudioAttributes.USAGE_ALARM,
+            SpeechAudioPlayer.resolveAudioUsage(
+                musicMuted = true,
+                sdkInt = 29,
+                accessibilityAudible = true,
+                alarmAudible = true,
+                notificationAudible = true,
+                avoidAccessibilityStream = true
+            )
+        )
+        assertEquals(
+            AudioAttributes.USAGE_NOTIFICATION,
+            SpeechAudioPlayer.resolveAudioUsage(
+                musicMuted = true,
+                sdkInt = 29,
+                accessibilityAudible = true,
+                alarmAudible = false,
+                notificationAudible = true,
+                avoidAccessibilityStream = true
+            )
+        )
+        assertEquals(
+            AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY,
+            SpeechAudioPlayer.resolveAudioUsage(
+                musicMuted = true,
+                sdkInt = 29,
+                accessibilityAudible = true,
+                alarmAudible = false,
+                notificationAudible = false,
+                avoidAccessibilityStream = true
+            )
+        )
     }
 
     @Test
