@@ -367,6 +367,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
 
       <RemoteActionDialog
         custom={custom}
+        isTv={state?.device?.flavor === 'tv'}
         adjustSign={adjustSign}
         balanceMinutes={Math.ceil(((learning.remainingSeconds || 0) + (learning.freeQuotaSeconds || 0)) / 60)}
         pending={run.isPending}

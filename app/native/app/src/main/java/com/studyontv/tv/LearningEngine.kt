@@ -7,7 +7,10 @@ import java.util.TimeZone
 
 class LearningEngine(
     internal val store: LocalStore,
-    internal val usageDayStart: (Long) -> Long = { store.startOfTodayAt(it) }
+    internal val usageDayStart: (Long) -> Long = { store.startOfTodayAt(it) },
+    internal val isTvDevice: () -> Boolean = { DeviceBridge.isTv(store.appContext) },
+    internal val elapsedRealtime: () -> Long = SystemClock::elapsedRealtime,
+    internal val uptimeMillis: () -> Long = SystemClock::uptimeMillis
 ) {
     companion object {
         internal val SECRET_QUESTION_FIELDS = listOf("k", "answers", "correctIndices", "tip", "modelAnswer", "rubric")
@@ -108,7 +111,7 @@ class LearningEngine(
 
     internal fun number(key: String) = store.get(key, "0").toLongOrNull() ?: 0L
     internal fun put(key: String, value: Long) = store.set(key, value.toString())
-    internal val time = TimePolicy(store, wallTime = { store.clockReading().millis }) { store.bootCount() }
+    internal val time = TimePolicy(store, elapsedRealtime = elapsedRealtime, wallTime = { store.clockReading().millis }) { store.bootCount() }
     internal val videos = VideoLessons(store)
     internal var lastLoggedRollbackDay: Long? = null
     internal var pendingUsageMs = 0L
@@ -141,7 +144,20 @@ class LearningEngine(
         return deleted
     }
 
-    @Synchronized fun awake(awake: Boolean) { day(); time.awake(store.config(), awake); publishNavigation() }
+    @Synchronized
+    fun awake(awake: Boolean) {
+        day()
+        recordAwakeTransition(awake)
+        time.awake(store.config(), awake)
+        publishNavigation()
+    }
+
+    /** 电视收到息屏 / 关机 / 快速开机等事件时递增全局待机代次，使所有孩子的「到本次关机」解锁失效 */
+    @Synchronized
+    fun recordStandby() {
+        recordStandbyTransition()
+        publishNavigation()
+    }
 
     @Synchronized fun saveConfig(input: JSONObject): JSONObject = saveConfigImpl(input)
 

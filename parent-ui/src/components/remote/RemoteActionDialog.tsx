@@ -26,6 +26,7 @@ const minutesToMidnight = () => {
 
 type Props = {
   custom: CustomRemoteAction | null;
+  isTv?: boolean;
   adjustSign: number;
   balanceMinutes: number;
   pending: boolean;
@@ -36,6 +37,7 @@ type Props = {
 
 export default function RemoteActionDialog({
   custom,
+  isTv = true,
   adjustSign,
   balanceMinutes,
   pending,
@@ -65,7 +67,9 @@ export default function RemoteActionDialog({
               : custom?.mode === 'lock'
                 ? '锁定期间孩子不能答题，到时间自动恢复；家长可随时解除。'
                 : custom?.untilShutdown
-                  ? '设备真正关机、重启或断电后恢复规则；待机、熄屏和应用重启仍保持解锁，家长可随时取消。'
+                  ? isTv
+                    ? '电视关机、遥控器息屏待机或断电重启后自动恢复规则；观看中应用重启仍保持解锁，家长可随时取消。'
+                    : '设备真正关机、重启或断电后恢复规则；待机、熄屏和应用重启仍保持解锁，家长可随时取消。'
                   : '可选择解锁时长或到本次关机；期间不需要答题，也不计入使用时间。'}
           </DialogDescription>
         </DialogHeader>

@@ -26,6 +26,6 @@
 ## 4. 时钟、重启计数与数据库兼容
 
 - **冷启动错误时钟 & 未来日期回正（#167 / #200）**：无电池的电视/盒子断电重启后可能先读出出厂日期或错误未来日期，联网校时后再跳回正确日期。所有日切逻辑必须通过 `DeviceClock` 区分 `NETWORK` 与 `SYSTEM` 来源，回正未来记账日时保留已结算额度和组数，并记录 `usage_day_rejected_system` 防止退回系统时钟时重复发额度。
-- **关机失效判断（#199）**：`untilShutdown` 解锁依赖 `Settings.Global.boot_count` 与 `SystemClock.elapsedRealtime()`，持久化 `until=-1 / untilElapsed=-1` 以防旧版降级误读成无限解锁；`boot_count < 0`（部分 Android 5/6 设备）必须拒绝该模式并提示改用定时解锁。
+- **关机失效判断（#199）**：`untilShutdown` 解锁依赖 `Settings.Global.boot_count` 与 `SystemClock.elapsedRealtime()`，持久化 `until=-1 / untilElapsed=-1` 以防旧版降级误读成无限解锁；`boot_count < 0`（部分 Android 5/6 设备）必须拒绝该模式并提示改用定时解锁。**仅 TV 端**额外记录全局待机代次 `tv_sleep_seq` 与深度休眠差值 `elapsedRealtime - uptimeMillis`，使电视遥控器息屏/STR 假关机（`boot_count` 不变）也能在下次开机恢复规则；手机/平板仍保持普通锁屏熄屏不失效。
 - **Android 5（API 21）SQLite**：系统内置 SQLite **不支持 `JSON_EXTRACT`**；任何 `onUpgrade` 迁移与查询禁止依赖 SQLite JSON 函数。
 - **ADB `appops` 与 `cmd` 兼容**：API 21–23 没有 `/system/bin/cmd`，统一优先使用 `appops set <pkg> GET_USAGE_STATS allow`（注意操作名是 `GET_USAGE_STATS` 而非 `PACKAGE_USAGE_STATS`），API 24+ 失败时再回退 `cmd appops`。

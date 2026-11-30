@@ -23,12 +23,21 @@ internal fun GateService.handleScreenBroadcast(intent: Intent?) {
                 wasUsing = false
                 beatWatchImpl(false)
             }
+            // 立即落盘息屏状态：智能电视 STR 待机往往在几百毫秒内冻结或清理进程，不能等到下一秒 tick
+            if (lastAwake != false) {
+                lastAwake = false
+                try { DeviceRuntime.learning.awake(false) } catch (_: Exception) { }
+            }
         }
         Intent.ACTION_SHUTDOWN, "android.intent.action.QUICKBOOT_POWEROFF" -> {
             shuttingDown = true
             screenOn = false
             wasUsing = false
             beatWatchImpl(false)
+            if (lastAwake != false) {
+                lastAwake = false
+                try { DeviceRuntime.learning.awake(false) } catch (_: Exception) { }
+            }
             handler.post { hideAllImpl(); countdown.hide() }
         }
     }

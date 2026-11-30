@@ -10,9 +10,17 @@ object RemoteOverrideRegression {
         val name = "remote-override-regression.db"
         context.deleteDatabase(name)
         var boot = 41
+        var elapsed = SystemClock.elapsedRealtime()
+        var uptime = elapsed
+        var isTv = true
         fun openStore() = LocalStore(context, name, readBootCount = { boot })
         var store = openStore()
-        fun engine() = LearningEngine(store)
+        fun engine() = LearningEngine(
+            store = store,
+            isTvDevice = { isTv },
+            elapsedRealtime = { elapsed },
+            uptimeMillis = { uptime }
+        )
         fun rejected(block: () -> Unit) {
             try { block(); error("invalid remote override accepted") } catch (_: IllegalArgumentException) { }
         }
@@ -20,6 +28,7 @@ object RemoteOverrideRegression {
             var learning = engine()
             learning.saveConfig(JSONObject().put("supervisionEnabled", true).put("allDay", true)
                 .put("dailyFreeMinutes", 0).put("bootFreeMinutes", 0).put("restEnabled", false))
+            learning.awake(true)
             learning.remote("credit", 10, "test")
             val balance = learning.status().getLong("remainingSeconds")
             val used = learning.status().getDouble("usedMinutes")
@@ -31,13 +40,41 @@ object RemoteOverrideRegression {
             check(learning.status().getLong("remainingSeconds") == balance)
             check(learning.status().getDouble("usedMinutes") == used) { "到本次关机不扣余额和用量" }
 
-            learning.awake(false)
-            learning.awake(true)
-            check(learning.status().optJSONObject("override")?.getBoolean("untilShutdown") == true) { "待机唤醒不能结束解锁" }
+            // TV 观看中应用/数据库重建（屏幕保持亮着）仍保留解锁
             store.close()
             store = openStore()
             learning = engine()
-            check(learning.status().optJSONObject("override")?.getBoolean("untilShutdown") == true) { "应用/数据库重建应保留解锁" }
+            check(learning.status().optJSONObject("override")?.getBoolean("untilShutdown") == true) { "TV 亮屏应用/数据库重建应保留解锁" }
+
+            // TV 遥控器息屏待机（STR 假关机，boot_count 不变）后唤醒必须恢复规则，且覆盖未激活孩子
+            val siblingForStandby = store.createChild("待机隔离孩子").getString("id")
+            learning.switchChild(siblingForStandby)
+            learning.remote("unlock", 0, "test", untilShutdown = true)
+            learning.switchChild(LocalStore.DEFAULT_CHILD)
+            learning.awake(false)
+            learning.awake(true)
+            check(learning.status().optJSONObject("override") == null && !learning.status().getBoolean("free")) { "TV 遥控器息屏待机后再开机必须恢复规则" }
+            learning.switchChild(siblingForStandby)
+            check(learning.status().optJSONObject("override") == null) { "TV 息屏待机后未激活孩子的到本次关机解锁也必须失效" }
+            learning.switchChild(LocalStore.DEFAULT_CHILD)
+
+            // TV 熄屏期进程被杀错过广播但经历 STR 深度休眠（elapsed - uptime 增长 >= 2s）必须恢复规则
+            learning.remote("unlock", 0, "test", untilShutdown = true)
+            elapsed += 5_000L // uptime 停滞，模拟 5s 深度休眠
+            check(learning.status().optJSONObject("override") == null) { "TV STR 深度休眠后必须恢复规则" }
+            uptime = elapsed
+
+            // 手机/平板端普通待机熄屏仍保持解锁，仅真重启/断电才恢复规则
+            isTv = false
+            learning = engine()
+            learning.remote("unlock", 0, "test", untilShutdown = true)
+            learning.awake(false)
+            learning.awake(true)
+            check(learning.status().optJSONObject("override")?.getBoolean("untilShutdown") == true) { "手机/平板待机唤醒不能结束解锁" }
+            isTv = true
+            learning = engine()
+            learning.remote("cancel", 0, "test")
+            learning.remote("unlock", 0, "test", untilShutdown = true)
 
             val original = store.get("remote_override")
             val persisted = JSONObject(original)
@@ -69,7 +106,7 @@ object RemoteOverrideRegression {
             check(learning.status().optJSONObject("override") == null) { "未激活孩子的旧解锁也不能跨开机复活" }
 
             learning.remote("unlock", 0, "test", untilShutdown = true)
-            val future = JSONObject(store.get("remote_override")).put("atElapsed", SystemClock.elapsedRealtime() + 60000)
+            val future = JSONObject(store.get("remote_override")).put("atElapsed", elapsed + 60000)
             store.set("remote_override", future.toString())
             check(learning.status().optJSONObject("override") == null) { "单调时钟回退时恢复规则" }
             learning.remote("unlock", 0, "test", untilShutdown = true)

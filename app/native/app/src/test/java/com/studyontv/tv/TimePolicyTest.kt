@@ -111,4 +111,40 @@ class TimePolicyTest {
             TimePolicy.resolveLeft(record.toString(), currentBoot = 0, elapsed = 30_000L, nowWall = unlockWall + 3_600_000L)
         )
     }
+
+    @Test
+    fun untilShutdownExpiresOnTvStandbyAndDeepSleepButStaysAliveOnMobileScreenOff() {
+        val tvRecord = JSONObject()
+            .put("mode", "unlock")
+            .put("untilShutdown", true)
+            .put("boot", 41)
+            .put("atElapsed", 100_000L)
+            .put("standbyEnds", true)
+            .put("sleepSeq", 3L)
+            .put("atDeepSleepMs", 12_000L)
+
+        // TV 亮屏观看中（含应用重启、±10ms 时钟采样抖动）保持解锁
+        assertFalse(isUntilShutdownExpired(tvRecord, currentBoot = 41, elapsed = 150_000L, currentSleepSeq = 3L, currentDeepSleepMs = 11_990L))
+        assertFalse(isUntilShutdownExpired(tvRecord, currentBoot = 41, elapsed = 150_000L, currentSleepSeq = 3L, currentDeepSleepMs = 12_500L))
+        // TV 遥控器息屏/假关机（sleepSeq 推进，即使 boot_count 未变）必须立即恢复规则
+        assertTrue(isUntilShutdownExpired(tvRecord, currentBoot = 41, elapsed = 155_000L, currentSleepSeq = 4L, currentDeepSleepMs = 12_000L))
+        // TV 熄屏期进程被杀错过广播，但经历 >= 2s STR 深度休眠（elapsed - uptime 增长）也必须恢复规则
+        assertTrue(isUntilShutdownExpired(tvRecord, currentBoot = 41, elapsed = 160_000L, currentSleepSeq = 3L, currentDeepSleepMs = 14_000L))
+        // TV 真冷重启（boot_count 递增或 elapsed 回退）同样恢复规则
+        assertTrue(isUntilShutdownExpired(tvRecord, currentBoot = 42, elapsed = 15_000L, currentSleepSeq = 3L, currentDeepSleepMs = 0L))
+        assertTrue(isUntilShutdownExpired(tvRecord, currentBoot = 41, elapsed = 50_000L, currentSleepSeq = 3L, currentDeepSleepMs = 12_000L))
+
+        val mobileRecord = JSONObject()
+            .put("mode", "unlock")
+            .put("untilShutdown", true)
+            .put("boot", 41)
+            .put("atElapsed", 100_000L)
+            .put("standbyEnds", false)
+            .put("sleepSeq", 3L)
+            .put("atDeepSleepMs", 12_000L)
+
+        // 手机/平板普通锁屏息屏、深度休眠仍保持解锁，只有真关机/重启才恢复规则
+        assertFalse(isUntilShutdownExpired(mobileRecord, currentBoot = 41, elapsed = 300_000L, currentSleepSeq = 9L, currentDeepSleepMs = 90_000L))
+        assertTrue(isUntilShutdownExpired(mobileRecord, currentBoot = 42, elapsed = 10_000L, currentSleepSeq = 9L, currentDeepSleepMs = 0L))
+    }
 }
