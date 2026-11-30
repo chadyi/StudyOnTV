@@ -28,11 +28,13 @@ type Props = {
   pausedCount: number;
   showAll: boolean;
   bankFilter: string;
+  banks: string[];
   bulkPending: boolean;
   deleteBankPending: boolean;
   onPage: (page: number) => void;
   onToggle: (id: string) => void;
   onToggleShowAll: () => void;
+  onBank: (bank: string) => void;
   onToggleEnabled: (id: string, enabled: boolean) => void;
   onSelectPage: () => void;
   onSelectAll: (checked: boolean) => void;
@@ -144,6 +146,29 @@ export default function QuestionList(props: Props) {
                 </Button>
               )}
             </ToolbarGroup>
+            {/* 题库标签：点一下只看这个题库，和「筛选」里的题库条件共用同一个状态；题库会增减，所以横向滚动 */}
+            {props.banks.length > 0 && (
+              <ToolbarGroup className="min-w-0 flex-1 overflow-x-auto">
+                <div className="flex items-center gap-1 py-0.5" role="group" aria-label="按题库筛选">
+                  {['all', ...props.banks].map(bank => {
+                    const active = bankFilter === bank;
+                    return (
+                      <Button
+                        key={bank}
+                        size="sm"
+                        variant={active ? 'secondary' : 'ghost'}
+                        aria-pressed={active}
+                        className="shrink-0"
+                        title={bank === 'all' ? '全部题库' : bank}
+                        onClick={() => props.onBank(bank)}
+                      >
+                        {bank === 'all' ? '全部' : bank}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </ToolbarGroup>
+            )}
             <ToolbarGroup className="ms-auto">
               {bankFilter !== 'all' && (
                 <Button

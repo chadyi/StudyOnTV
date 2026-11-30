@@ -129,7 +129,8 @@ export default function QuestionBank({ sessionId }: { sessionId: number }) {
             language: q.language ?? 'zh-CN',
             enabled: copy ? true : q.enabled,
           }
-        : { ...blank },
+        // 新建时默认落到当前选中的题库，避免把题误放到「默认题库」
+        : { ...blank, bank: filter.bank === 'all' ? blank.bank : filter.bank },
     );
   }
   const toggle = (id: string) =>
@@ -261,11 +262,13 @@ export default function QuestionBank({ sessionId }: { sessionId: number }) {
         pausedCount={meta.paused}
         showAll={filter.showAll}
         bankFilter={filter.bank}
+        banks={meta.banks}
         bulkPending={bulkDelete.isPending || bulkPause.isPending}
         deleteBankPending={deleteBank.isPending}
         onPage={setPage}
         onToggle={toggle}
         onToggleShowAll={() => change('showAll', !filter.showAll)}
+        onBank={bank => change('bank', bank)}
         onToggleEnabled={(id, enabled) => bulkPause.mutate({ ids: [id], enabled })}
         onSelectPage={() => setSelected(list => [...new Set([...list, ...items.map((q: any) => q.id)])])}
         onSelectAll={checked =>

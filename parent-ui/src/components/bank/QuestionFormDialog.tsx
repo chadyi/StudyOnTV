@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field as UiField, FieldDescription, FieldGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/api';
 import { ChoiceSelect, Field, labels, questionImages } from './shared';
@@ -15,6 +16,8 @@ import RichStemEditor from './RichStemEditor';
 import type { BankMeta } from './QuestionFilters';
 
 const MAX_IMAGES = 4;
+/** 题库下拉里「新建题库」的哨兵值，不会被当成真实题库名保存 */
+const NEW_BANK = '__new_bank__';
 
 /** 新增 / 编辑题目。支持富文本格式、公式与本地图片上传 / 剪贴板截图粘贴。 */
 export default function QuestionFormDialog({ initial, meta, onClose, onSaved }: {
@@ -32,7 +35,10 @@ export default function QuestionFormDialog({ initial, meta, onClose, onSaved }: 
       : (initial.opts || []).map(() => ''),
   }));
   const [uploading, setUploading] = useState(false);
+  // 题库名默认从已有题库里选；只有主动点「新建题库…」才切成手输
+  const [manualBank, setManualBank] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const bankOptions = Array.from(new Set([...(meta.banks || []), form.bank].filter(Boolean))) as string[];
 
   const save = useMutation({
     mutationFn: (body: any) => api('/api/questions', 'POST', body),
@@ -259,8 +265,53 @@ export default function QuestionFormDialog({ initial, meta, onClose, onSaved }: 
 
             <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="题库名称">
-                <Input list="bank-names" value={form.bank} onChange={e => field('bank', e.target.value)} />
-                <datalist id="bank-names">{meta.banks.map(v => <option key={v} value={v} />)}</datalist>
+                {manualBank ? (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={form.bank}
+                      onChange={e => field('bank', e.target.value)}
+                      placeholder="新题库名称（1–64 字）"
+                      autoFocus
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="shrink-0"
+                      onClick={() => {
+                        setManualBank(false);
+                        if (!String(form.bank || '').trim()) field('bank', meta.banks[0] || '默认题库');
+                      }}
+                    >
+                      选择已有
+                    </Button>
+                  </div>
+                ) : (
+                  /* 用下拉而不是 datalist：datalist 会按当前值过滤，预填「默认题库」时其它题库会被藏起来 */
+                  <Select
+                    value={form.bank || undefined}
+                    onValueChange={value => {
+                      if (value === NEW_BANK) {
+                        setManualBank(true);
+                        field('bank', '');
+                        return;
+                      }
+                      field('bank', value);
+                    }}
+                  >
+                    <SelectTrigger className="w-full" aria-label="题库名称">
+                      <SelectValue placeholder="选择题库" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {bankOptions.map(bank => (
+                        <SelectItem key={bank} value={bank}>
+                          {bank}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={NEW_BANK}>＋ 新建题库…</SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
               </Field>
               <Field label="音频地址（可选）">
                 <Input value={form.audio} onChange={e => field('audio', e.target.value)} placeholder="https://" />
