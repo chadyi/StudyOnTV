@@ -37,7 +37,7 @@ export default function QuestionListRows(props: Props) {
   return (
     <>
       <div className="hidden md:block">
-        <Table className="min-w-[800px] text-sm">
+        <Table className="min-w-[880px] text-sm">
           <TableHeader className="bg-muted/50 text-xs text-muted-foreground">
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-10 px-3">
@@ -51,6 +51,7 @@ export default function QuestionListRows(props: Props) {
               <TableHead className="w-20 px-3">题型</TableHead>
               <TableHead className="w-20 px-3">科目</TableHead>
               <TableHead className="w-20 px-3">年级</TableHead>
+              <TableHead className="w-28 px-3">题库</TableHead>
               <TableHead className="w-24 px-3">难度</TableHead>
               <TableHead className="w-[18%] px-3">答案</TableHead>
               <TableHead className="w-40 px-3 text-right">操作</TableHead>
@@ -99,6 +100,11 @@ export default function QuestionListRows(props: Props) {
                   </TableCell>
                   <TableCell className="px-3 text-muted-foreground">{q.subject || '—'}</TableCell>
                   <TableCell className="px-3 text-muted-foreground">{q.level || '—'}</TableCell>
+                  <TableCell className="px-3 text-muted-foreground">
+                    <span className="block max-w-24 truncate" title={q.bank || '默认题库'}>
+                      {q.bank || '默认题库'}
+                    </span>
+                  </TableCell>
                   <TableCell className="px-3">
                     <Stars n={q.difficulty || 2} />
                   </TableCell>
@@ -198,6 +204,7 @@ export default function QuestionListRows(props: Props) {
                   <span className="truncate text-xs text-muted-foreground">
                     {q.subject || '未分类'}
                     {q.level ? ' · ' + q.level : ''}
+                    {' · ' + (q.bank || '默认题库')}
                   </span>
                 </ToolbarGroup>
                 <ToolbarGroup className="ms-auto">
