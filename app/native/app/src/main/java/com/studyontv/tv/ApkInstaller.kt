@@ -26,6 +26,15 @@ object ApkInstaller {
         private set
 
     /**
+     * 最近一次发布到公共「下载」目录的 media URI（#206）。
+     *
+     * 非空时 [installView] 优先用它，因为它的生命周期属于 MediaProvider，
+     * 不随本进程被杀而失效；为空表示当前系统不支持或发布失败，退回私有 provider。
+     */
+    @Volatile var lastPublicUri: Uri? = null
+        private set
+
+    /**
      * 取一个 PackageInfo 里所有能读到的证书指纹。
      *
      * 部分电视 ROM（实测小米 MiTV / Android 9）对 `getPackageArchiveInfo` 只填 `signingInfo`、
@@ -260,9 +269,23 @@ object ApkInstaller {
             return false
         }
         GateService.allowInstallPage()
+        // #206：交付前先把包发布到公共「下载」目录，拿到不依赖本进程存活的 URI。
+        // 小米电视会在 startActivity 之后几十毫秒内停掉本应用，挂在 UID 上的临时 URI 授权
+        // 会被 system_server 同步撤销，安装器读不到文件就崩溃 —— 用户看到「检测安装包失败」。
+        // 这一步失败不算错，后面仍可退回私有 provider，只是失去这层保护。
+        lastPublicUri = ApkExporter.publishToDownloads(ctx, file, archiveVersionName(ctx, file))
         if (confirmInstallActivityAvailable(ctx) && installSession(ctx, file)) return true
         return installView(ctx, file)
     }
+
+    @Suppress("DEPRECATION")
+    private fun archiveVersionName(ctx: Context, file: File): String =
+        try {
+            ctx.packageManager.getPackageArchiveInfo(file.absolutePath, 0)?.versionName.orEmpty()
+                .ifEmpty { Updater.currentVersion(ctx) }
+        } catch (_: Exception) {
+            ""
+        }
 
     /**
      * 会话 commit 会让系统 force-stop 当前应用；ROM 缺少 CONFIRM_INSTALL 确认页时，
@@ -344,7 +367,8 @@ object ApkInstaller {
     /** 老路径：把安装包交给系统安装器。没有安装结果的回调，只能保证「已调起」 */
     private fun installView(ctx: Context, file: File): Boolean {
         return try {
-            val uri: Uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val public = lastPublicUri
+            val uri: Uri = public ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 ApkProvider.uriFor(ctx, file)
             } else {
                 Uri.fromFile(file)
@@ -355,7 +379,7 @@ object ApkInstaller {
             }
             ctx.startActivity(intent)
             lastError = ""
-            Diag.info("Install", "ACTION_VIEW installer started")
+            Diag.info("Install", "ACTION_VIEW installer started, uri=${if (public != null) "public-downloads" else "private-provider"}")
             true
         } catch (e: Exception) {
             lastError = "这台电视没有可用的安装器，请用「手动下载」到电视上安装"
