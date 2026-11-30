@@ -17,7 +17,7 @@
         if (app.isSettingsLockActive()) { app.lock('settings'); return; }
         state.settingsGate = false;
       }
-      if (app.isHubAvailable() && !state.learning.awaitingReview && (!state.round || hash.indexOf('#/hub') === 0)) {
+      if (app.isHubAvailable() && !state.learning.awaitingReview && !state.learning.autoFeedbackPending && (!state.round || hash.indexOf('#/hub') === 0)) {
         app.renderHub();
         return;
       }
@@ -25,7 +25,7 @@
           state.config.playMode !== 'practice') return app.start(null, true);
       // 答题途中被系统清掉再打开：服务端还停在同一题、当前也确实该答题时，恢复原来那组
       if (!state.settingsGate && hash.indexOf('#/lock') !== 0 && !state.learning.reason && !state.learning.free &&
-          !state.learning.awaitingReview && !((state.children || []).length > 1 && !state.chosen)) {
+          !state.learning.awaitingReview && !state.learning.autoFeedbackPending && !((state.children || []).length > 1 && !state.chosen)) {
         var restored = app.savedRound();
         if (restored) {
           // 同一会话里切走再回来（SOTV_RESUME）不提示；只有真的重启后恢复才提示
@@ -36,7 +36,7 @@
           return;
         }
       }
-      if (hash.indexOf('#/lock') === 0 && !state.learning.free && !app.isPureStudyMode()) app.lock(state.learning.reason || 'timeup');
+      if (hash.indexOf('#/lock') === 0 && !state.learning.free && !state.learning.autoFeedbackPending && !app.isPureStudyMode()) app.lock(state.learning.reason || 'timeup');
       else if ((state.children || []).length > 1 && !state.chosen) app.chooseChild();
       else app.start(null, fromGate);
     });
@@ -130,7 +130,7 @@
       if (state.feedback) { state.feedbackUntil = Date.now() + (state.learning.feedbackSeconds || 0) * 1000; app.updateFeedbackClock(); }
       if (state.screen === 'lock' && state.learning.reason === 'rest' && !app.isPureStudyMode()) { app.lock('rest'); return; }
       if (state.reviewed || state.feedback) return;
-      if (state.awaiting) { if (!state.learning.awaitingReview) { if (app.isHubAvailable()) app.renderHub(); else app.start(); } return; }
+      if (state.awaiting) { if (!state.learning.awaitingReview) { if (app.isHubAvailable() && !state.learning.autoFeedbackPending) app.renderHub(); else app.start(); } return; }
       if (state.round && state.round.studyPhase === 'memorize') return;
       if (state.screen === 'lock' && (state.lockReason !== state.learning.reason || state.wasFree !== !!state.learning.free)) {
         state.wasFree = !!state.learning.free;

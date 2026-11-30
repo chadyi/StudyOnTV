@@ -84,6 +84,7 @@
       if (result.heldFeedback) {
         // 兜底：解析内容丢失时不要白屏（主屏会重新取题）
         if (!result.question) { window.setTimeout(function () { start(); }, 800); return; }
+        state.awaiting = false; state.reviewed = false;
         state.round = { question: result.question, mode: 'round', answered: 0, target: 1 };
         app.show('quiz'); renderQuestion(); state.busy = true; state.feedback = result.result; state.feedback.status = result.status;
         app.showFeedback(state.feedback, result.question, result.question.type === 'text' || result.question.type === 'subjective'); return;

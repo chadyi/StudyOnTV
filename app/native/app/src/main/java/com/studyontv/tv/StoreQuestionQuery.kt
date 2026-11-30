@@ -1,5 +1,6 @@
 package com.studyontv.tv
 
+import android.database.DatabaseUtils
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -77,13 +78,14 @@ internal fun LocalStore.pickQuestionImpl(
     missedOnly: Boolean,
     child: String,
     gradeSubjects: Map<String, List<String>>,
-    explicitSubjectFilter: Boolean
+    explicitSubjectFilter: Boolean,
+    excludeIds: Set<String>
 ): JSONObject? {
     val items = pickDeck(
         count = 1, subjects = subjects, levels = levels, selectedLevel = selectedLevel,
         banks = banks, spaced = spaced, wrongFirst = wrongFirst, coverageFirst = coverageFirst,
         newFirst = newFirst, excludeId = excludeId, onlyWrong = onlyWrong, missedOnly = missedOnly,
-        child = child, gradeSubjects = gradeSubjects, explicitSubjectFilter = explicitSubjectFilter
+        child = child, gradeSubjects = gradeSubjects, explicitSubjectFilter = explicitSubjectFilter, excludeIds = excludeIds
     )
     return if (items.length() > 0) items.getJSONObject(0) else null
 }
@@ -103,7 +105,8 @@ internal fun LocalStore.pickDeckImpl(
     missedOnly: Boolean,
     child: String,
     gradeSubjects: Map<String, List<String>>,
-    explicitSubjectFilter: Boolean
+    explicitSubjectFilter: Boolean,
+    excludeIds: Set<String>
 ): JSONArray {
     val where = StringBuilder("questions.enabled=1")
     val args = mutableListOf<String>()
@@ -111,6 +114,10 @@ internal fun LocalStore.pickDeckImpl(
     if (!excludeId.isNullOrEmpty()) {
         where.append(" AND questions.id!=?")
         args.add(excludeId)
+    }
+    if (excludeIds.isNotEmpty()) {
+        // 持续练习可能超过旧版 SQLite 的 999 个绑定参数上限，集合值由平台统一转义。
+        where.append(" AND questions.id NOT IN (${excludeIds.joinToString(",") { DatabaseUtils.sqlEscapeString(it) }})")
     }
     if (onlyWrong) {
         where.append(" AND stats.last_correct=0")

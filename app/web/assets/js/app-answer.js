@@ -72,17 +72,17 @@
       });
       state.feedback = result;
       showFeedback(result, item, written);
-      var auto = +state.config.autoNextSeconds || 0;
-      if (auto > 0) rt.nextTimer = window.setTimeout(proceed, Math.max(auto, (result.status && result.status.feedbackSeconds) || 0) * 1000 + 200);
     });
   }
 
-  // 答题结果显示在题目下方（参考多邻国），孩子看完后自己按“继续”进入下一题（Issue #3）
+  // 新作答与重开页面恢复解析共用同一倒计时，不能因刷新丢失自动推进。
   function showFeedback(result, item, written) {
+    app.clearNextTimer(); state.feedbackAutoAt = null;
     var box = $('qFeedback'), c = state.config, right = !!result.correct;
     var title = right ? phrase(c.praisePhrases, PRAISE) : phrase(c.encouragePhrases, ENCOURAGE);
     var streakCount = (result.next && result.next.streak) || result.streak || 0;
     if (right && streakCount >= 3) title = '🔥 连续答对 ' + streakCount + ' 题！' + title;
+    if (result.repeatedQuestion) title += ' · 当前范围只有这一题，继续练习';
     var answer = '';
     if (!right) {
       if (written) answer = result.answerText;
@@ -122,25 +122,36 @@
     all('#qOptions .focusable').forEach(function (el) { el.classList.remove('focusable'); el.classList.add('answered'); });
     var list = app.focusables(); for (var i = 0; i < list.length; i++) if (list[i] === go) { app.setFocus(i); break; }
     if (!app.isTv()) go.focus();
+    var auto = +c.autoNextSeconds || 0;
+    if (!right && result.wrongAnswerNext) state.feedbackAutoAt = Date.now();
+    else if (auto > 0) state.feedbackAutoAt = Date.now() + auto * 1000 + 200;
+    if (state.feedbackAutoAt !== null) {
+      rt.nextTimer = window.setTimeout(updateFeedbackClock, Math.max(0, state.feedbackUntil - Date.now(), state.feedbackAutoAt - Date.now()));
+    }
   }
 
-  function hideFeedback() { $('qFeedback').className = 'feedback'; state.feedback = null; }
+  function hideFeedback() {
+    app.clearNextTimer(); state.feedbackAutoAt = null;
+    $('qFeedback').className = 'feedback'; state.feedback = null;
+  }
 
   function updateFeedbackClock() {
     if (!state.feedback) return;
     var seconds = Math.max(0, Math.ceil(((state.feedbackUntil || 0) - Date.now()) / 1000)), go = $('fbNext');
     go.disabled = seconds > 0;
     go.textContent = seconds > 0 ? '查看解析 · ' + seconds + ' 秒' : state.feedback.finished ? '查看结果' : '继续';
+    if (seconds === 0 && state.feedbackAutoAt != null && Date.now() >= state.feedbackAutoAt &&
+        state.screen === 'quiz' && !rt.pagePaused && !document.hidden) proceed();
   }
   window.setInterval(updateFeedbackClock, 500);
 
   function proceed() {
     var result = state.feedback;
-    if (!result || state.continuing || (state.feedbackUntil || 0) > Date.now()) return;
+    if (!result || state.continuing || rt.pagePaused || document.hidden || (state.feedbackUntil || 0) > Date.now()) return;
     state.continuing = true;
     app.request('/api/quiz/continue', {}, function (error, response) {
       state.continuing = false;
-      if (error) { app.toast(error); return; }
+      if (error) { state.feedbackAutoAt = null; app.clearNextTimer(); app.toast(error); return; }
       result.status = response.status; state.learning = response.status || state.learning;
       if (response.study) state.study = response.study;
       proceedReady(result);
@@ -187,7 +198,10 @@
           if (state.screen === 'lock' && !state.lockReason) app.nativeCall('resumePrevious');
         }, 2500);
       } else { app.toast('本组未通过，再试一组'); app.start(state.lastStartOpts); }
-    } else if (result.next) { state.round = result.next; app.renderQuestion(); }
+    } else if (result.next) {
+      state.round = result.next; app.renderQuestion();
+      if (result.repeatedQuestion) app.toast('当前范围只有这一题，继续练习');
+    }
     else app.quizEmpty(result.quizEmptyMessage);
   }
 

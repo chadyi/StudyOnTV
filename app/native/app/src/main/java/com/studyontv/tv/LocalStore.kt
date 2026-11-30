@@ -190,10 +190,11 @@ class LocalStore(
         banks: List<String> = emptyList(), spaced: Boolean = false, wrongFirst: Boolean = false,
         coverageFirst: Boolean = false, newFirst: Boolean = false, excludeId: String? = null,
         onlyWrong: Boolean = false, missedOnly: Boolean = false, child: String = activeChild(),
-        gradeSubjects: Map<String, List<String>> = emptyMap(), explicitSubjectFilter: Boolean = false
+        gradeSubjects: Map<String, List<String>> = emptyMap(), explicitSubjectFilter: Boolean = false,
+        excludeIds: Set<String> = emptySet()
     ): JSONObject? = pickQuestionImpl(
         subjects, levels, selectedLevel, banks, spaced, wrongFirst, coverageFirst, newFirst,
-        excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter
+        excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter, excludeIds
     )
 
     fun pickDeck(
@@ -202,10 +203,10 @@ class LocalStore(
         wrongFirst: Boolean = false, coverageFirst: Boolean = false, newFirst: Boolean = false,
         excludeId: String? = null, onlyWrong: Boolean = false, missedOnly: Boolean = false,
         child: String = activeChild(), gradeSubjects: Map<String, List<String>> = emptyMap(),
-        explicitSubjectFilter: Boolean = false
+        explicitSubjectFilter: Boolean = false, excludeIds: Set<String> = emptySet()
     ): JSONArray = pickDeckImpl(
         count, subjects, levels, selectedLevel, banks, spaced, wrongFirst, coverageFirst, newFirst,
-        excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter
+        excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter, excludeIds
     )
 
     fun distinctLevels(

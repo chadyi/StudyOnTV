@@ -313,6 +313,16 @@ export default function TaskRulesTab({
 
               <Field orientation="responsive" className="py-3.5">
                 <FieldContent>
+                  <FieldTitle>答错后自动换新题</FieldTitle>
+                  <FieldDescription className="text-xs leading-5">
+                    解析时间结束后自动随机换题，优先选本轮没出现过的题；0 秒立即换题。范围内只有一题时继续原题。本轮结束后生效
+                  </FieldDescription>
+                </FieldContent>
+                {toggle('wrongAnswerNext')}
+              </Field>
+
+              <Field orientation="responsive" className="py-3.5">
+                <FieldContent>
                   <FieldTitle>打乱选项顺序</FieldTitle>
                   <FieldDescription className="text-xs leading-5">把 A/B/C/D 选项打乱，防止孩子死记选项位置</FieldDescription>
                 </FieldContent>

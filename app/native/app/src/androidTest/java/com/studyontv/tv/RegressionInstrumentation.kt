@@ -19,6 +19,7 @@ class RegressionInstrumentation : Instrumentation() {
     private var freeQuotaGate = false
     private var st60x = false
     private var remoteOverride = false
+    private var wrongAnswerNext = false
     private var videoUrl = ""
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -33,6 +34,7 @@ class RegressionInstrumentation : Instrumentation() {
         freeQuotaGate = arguments?.getString("freeQuotaGate") == "1"
         st60x = arguments?.getString("st60x") == "1"
         remoteOverride = arguments?.getString("remoteOverride") == "1"
+        wrongAnswerNext = arguments?.getString("wrongAnswerNext") == "1"
         videoUrl = arguments?.getString("url") ?: ""
         start()
     }
@@ -60,9 +62,13 @@ class RegressionInstrumentation : Instrumentation() {
             }
             return
         }
-        if (home || homeUi || freeQuotaGate || remoteOverride) {
+        if (home || homeUi || freeQuotaGate || remoteOverride || wrongAnswerNext) {
             try {
                 val output = when {
+                    wrongAnswerNext -> {
+                        WrongAnswerNextRegression.run(targetContext)
+                        "PASS: 答错换题、范围与去重、解析恢复、计分奖励、加练与孩子隔离\n"
+                    }
                     remoteOverride -> {
                         RemoteOverrideRegression.run(targetContext)
                         "PASS: 到本次关机解锁、待机与应用重建、不扣余额、断电/重启恢复、孩子隔离、无法识别开机时恢复规则、手动取消及旧定时操作\n"
