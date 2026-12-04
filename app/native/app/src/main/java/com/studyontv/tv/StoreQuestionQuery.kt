@@ -236,6 +236,8 @@ internal fun LocalStore.readQuestions(sql: String, args: Array<String>): JSONArr
     return out
 }
 
+enum class QuestionAnswerStatus { ALL, WRONG, MASTERED }
+
 internal fun LocalStore.questionPageImpl(
     subject: String?,
     level: String?,
@@ -243,7 +245,7 @@ internal fun LocalStore.questionPageImpl(
     search: String?,
     type: String?,
     difficulty: Int?,
-    wrongOnly: Boolean,
+    answerStatus: QuestionAnswerStatus,
     enabledOnly: Boolean,
     sortBy: String,
     limit: Int,
@@ -258,7 +260,11 @@ internal fun LocalStore.questionPageImpl(
     if (!bank.isNullOrEmpty()) { where.append(" AND questions.bank=?"); args.add(bank) }
     if (!type.isNullOrEmpty()) { where.append(" AND questions.type=?"); args.add(type) }
     if (difficulty != null) { where.append(" AND questions.difficulty=?"); args.add(difficulty.toString()) }
-    if (wrongOnly) where.append(" AND stats.last_correct=0")
+    when (answerStatus) {
+        QuestionAnswerStatus.ALL -> Unit
+        QuestionAnswerStatus.WRONG -> where.append(" AND stats.last_correct=0")
+        QuestionAnswerStatus.MASTERED -> where.append(" AND stats.answered>0 AND stats.last_correct=1")
+    }
     val keyword = search?.trim()?.takeIf { it.isNotEmpty() }
     if (keyword != null) {
         val like = "%${escapeLike(keyword)}%"
