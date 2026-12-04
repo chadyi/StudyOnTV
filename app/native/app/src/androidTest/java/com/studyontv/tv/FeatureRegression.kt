@@ -445,9 +445,9 @@ object FeatureRegression {
             val engine = LearningEngine(store)
             engine.saveConfig(JSONObject().put("playMode", "practice").put("childSelectLevel", true)
                 .put("quizBanks", JSONArray().put("数学")).put("quizSubjects", JSONArray().put("数学")))
-            fun expectNoLevels() {
+            fun expectNoLevels(message: String) {
                 try { engine.start(); error("没有可选年级时不能开始答题") }
-                catch (e: IllegalArgumentException) { check(e.message == "请先为启用题目标注年级，或关闭孩子选择年级") }
+                catch (e: IllegalArgumentException) { check(e.message == message) { "无可选年级时提示不符: ${e.message}" } }
                 check(store.get("active_round").isEmpty())
             }
             fun add(id: String, level: String, bank: String = "数学", subject: String = "数学") {
@@ -455,7 +455,7 @@ object FeatureRegression {
                     .put("a", JSONArray().put("yes").put("no")).put("k", 0)
                     .put("level", level).put("bank", bank).put("subject", subject))
             }
-            expectNoLevels()
+            expectNoLevels("请先为启用题目标注年级，或关闭孩子选择年级")
             add("four-a", "四年级"); add("four-b", "四年级")
             add("other-bank", "一年级", bank = "其他")
             add("other-subject", "二年级", subject = "英语")
@@ -481,10 +481,30 @@ object FeatureRegression {
             store.set("active_round", "")
             try { engine.start("五年级"); error("只有一个可选年级时也不能接受范围外的年级") } catch (_: IllegalArgumentException) { }
             store.setEnabled(listOf("four-a", "four-b"), false)
-            expectNoLevels()
+            expectNoLevels("当前勾选的题库、科目和年级组合下没有启用题目，请检查学习计划的题库与年级勾选，或确认题目未暂停")
             engine.saveConfig(JSONObject().put("childSelectLevel", false).put("quizLevels", JSONArray()))
             val withoutSelection = engine.start()
             check(!withoutSelection.has("chooseLevel") && withoutSelection.getString("level").isEmpty())
+
+            store.set("active_round", "")
+            store.setEnabled(store.idsInBank("数学"), false)
+            try {
+                engine.start()
+                error("仍有暂停题的题库应继续限制抽题范围")
+            } catch (e: IllegalArgumentException) {
+                check(e.message?.startsWith("当前答题范围没有题目") == true)
+            }
+            engine.clearQuestions("数学")
+            engine.saveConfig(JSONObject().put("childSelectLevel", true))
+            val afterDeletion = engine.start()
+            check(afterDeletion.getJSONObject("question").getString("id") == "other-bank") {
+                "唯一勾选的题库删除后，应从其他题库中选年级并抽题"
+            }
+            store.set("active_round", "")
+            val cards = engine.start(JSONObject().put("focus", "memorize")).getJSONArray("studyCards")
+            check(cards.length() == 1 && cards.getJSONObject(0).getString("id") == "other-bank") {
+                "闪卡出题应使用相同的题库范围"
+            }
         } finally { store.close(); context.deleteDatabase(name) }
     }
 

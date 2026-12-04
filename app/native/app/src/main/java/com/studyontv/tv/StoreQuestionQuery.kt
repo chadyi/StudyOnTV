@@ -30,6 +30,15 @@ internal fun LocalStore.idsInBankImpl(bank: String): List<String> {
     return ids
 }
 
+internal fun LocalStore.hasQuestionsInBanks(banks: List<String>): Boolean {
+    if (banks.isEmpty()) return false
+    val filter = LocalStore.buildScopeFilter(banks = banks)
+    return readableDatabase.rawQuery(
+        "SELECT 1 FROM questions WHERE 1=1${filter.clause} LIMIT 1",
+        filter.args.toTypedArray()
+    ).use { it.moveToFirst() }
+}
+
 internal fun LocalStore.allStemsImpl(): List<String> {
     val out = ArrayList<String>()
     readableDatabase.rawQuery("SELECT stem FROM questions", null).use { c ->
