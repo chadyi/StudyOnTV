@@ -10,6 +10,7 @@ import {Textarea} from '@/components/ui/textarea';
 import {Toolbar,ToolbarGroup} from '@/components/ui/toolbar';
 import {api} from '@/api';
 import {extractDocument,parseQuestionText} from '@/document-import';
+import {browserFileDropAvailable,singleFileDrop} from '@/file-drop';
 import {normalizeBank,parseBankJson} from '@/question-import';
 import {Field} from './shared';
 import type {BankMeta} from './QuestionFilters';
@@ -54,14 +55,18 @@ export default function QuestionImportDialog({open,onOpenChange,meta,onImported}
   onError:(e:any)=>{pendingIssues.current=[];toast.error(e.message);},
  });
  const busy=importing.isPending||documentBusy;
- async function pick(e:any){
-  const f=e.target.files?.[0];
-  if(!f)return;
+ const canDrop=browserFileDropAvailable();
+ async function readDocument(f:File){
+  if(busy)return;
   if(f.size>20000000)return toast.error('文件超过 20 MB，请拆分导入');
-  setDocumentBusy(true);setFileName(f.name);setParsedCount(null);
-  try{setText(await extractDocument(f));}
+  setDocumentBusy(true);
+  try{
+   setText(await extractDocument(f));
+   setFileName(f.name);
+   setParsedCount(null);
+  }
   catch(error:any){toast.error(error.message||'文档读取失败');}
-  finally{setDocumentBusy(false);if(file.current)file.current.value='';}
+  finally{setDocumentBusy(false);}
  }
  function importNow(){
   try{
@@ -86,9 +91,10 @@ export default function QuestionImportDialog({open,onOpenChange,meta,onImported}
  }
  return <Dialog open={open} onOpenChange={next=>{if(!next&&busy)return;onOpenChange(next);}}>
   <DialogContent
-   className="grid max-h-[90dvh] w-[calc(100%-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl"
+    className="group/import grid max-h-[90dvh] w-[calc(100%-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl"
    onInteractOutside={e=>{if(busy)e.preventDefault();}}
    onEscapeKeyDown={e=>{if(busy)e.preventDefault();}}
+   {...(canDrop?singleFileDrop(readDocument,busy):{})}
   >
    <DialogHeader className="border-b px-5 py-4">
     <DialogTitle>导入题库</DialogTitle>
@@ -101,8 +107,12 @@ export default function QuestionImportDialog({open,onOpenChange,meta,onImported}
       <Field label="默认科目（可选）"><Input list="bank-subjects" value={importSubject} onChange={e=>setImportSubject(e.target.value)} placeholder="例如 数学"/></Field>
       <Field label="默认年级（可选）"><Input list="bank-levels" value={importLevel} onChange={e=>setImportLevel(e.target.value)} placeholder="例如 五年级"/></Field>
      </FieldGroup>
-     <input className="sr-only" tabIndex={-1} type="file" ref={file} accept=".json,.docx,.pdf,.txt,application/json,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={pick}/>
-     <div className="space-y-2 rounded-lg border border-border/70 bg-muted/25 p-3">
+     <input className="sr-only" tabIndex={-1} type="file" ref={file} accept=".json,.docx,.pdf,.txt,application/json,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e=>{
+      const selected=e.currentTarget.files?.[0];
+      e.currentTarget.value='';
+      if(selected)void readDocument(selected);
+     }}/>
+     <div className="space-y-2 rounded-lg border border-border/70 bg-muted/25 p-3 group-data-[file-drag]/import:bg-accent">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
        <span className={!parsedCount?'font-medium text-foreground':''}>1. 选择 Word / PDF / JSON 或粘贴文本</span>
        <span>→</span>
@@ -111,6 +121,7 @@ export default function QuestionImportDialog({open,onOpenChange,meta,onImported}
       <Toolbar className="flex-wrap gap-2">
        <ToolbarGroup><Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>{if(file.current){file.current.value='';file.current.click();}}}><Upload/>{documentBusy?'读取文档中…':'选择 Word / PDF / JSON 文件'}</Button><span className="max-w-64 truncate text-xs text-muted-foreground">{fileName||'未选择文件'}</span></ToolbarGroup>
       </Toolbar>
+      {canDrop&&<FieldDescription className="hidden can-hover:block">也可将文件拖到此对话框</FieldDescription>}
      </div>
      {parsedCount!==null&&isJson&&(
       <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs leading-5 text-emerald-700 dark:text-emerald-400">
