@@ -68,7 +68,7 @@ export default function PendingReviewCard({
             />
           )}
         </Field>
-        <Accordion type="single" collapsible>
+        <Accordion type="single" collapsible defaultValue="answer">
           <AccordionItem value="answer">
             <AccordionTrigger>参考答案与评分标准</AccordionTrigger>
             <AccordionContent className="space-y-2">

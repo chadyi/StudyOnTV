@@ -345,6 +345,10 @@ class GateOverlay(
                 if (InputSupport.active) suspend()
             }
         }
+        @JavascriptInterface fun toggleInlineVoice(language: String) {
+            handler.post { web?.let { InlineVoiceInput.toggle(context, it, language) } }
+        }
+        @JavascriptInterface fun stopInlineVoice() { InlineVoiceInput.cancel() }
         @JavascriptInterface fun updateInfo(): String = ""
         @JavascriptInterface fun openParent() {
             handler.post {

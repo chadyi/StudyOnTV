@@ -137,14 +137,9 @@ export default function LearningDiagnosisSection({
                        <span className="text-xs text-muted-foreground tabular-nums">
                          {mastered}/{total} 题
                        </span>
-                       {wrong > 0 && (
-                         <Badge variant="destructive" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">
-                           错 {wrong}
-                         </Badge>
-                       )}
                        {answered > 0 && (
                          <span className={`text-xs font-medium tabular-nums ${tone.text}`}>
-                           {acc}%
+                           正确率 {acc}%
                          </span>
                        )}
                      </div>
@@ -171,7 +166,7 @@ export default function LearningDiagnosisSection({
                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                      <span
                        className={`block h-full rounded-full ${answered > 0 ? tone.dot : 'bg-primary'}`}
-                       style={{ width: `${total > 0 ? Math.min(100, (mastered * 100) / total) : 0}%` }}
+                       style={{ width: `${answered > 0 ? acc : 0}%` }}
                      />
                    </div>
                  </div>

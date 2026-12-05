@@ -151,130 +151,113 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
   const busy = addExtra.isPending || markMastered.isPending;
 
   return (
-    <div className="space-y-4 pb-6">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Card className="gap-0 py-4 shadow-xs">
-          <CardContent className="flex items-center justify-between gap-3 px-4 sm:px-5">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">当前错题</p>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-2xl font-semibold tabular-nums">{total}</span>
-                <span className="text-xs text-muted-foreground">道{hasFilter ? '（已筛选）' : ''}</span>
-              </div>
-            </div>
+    <div className="space-y-3 pb-6">
+      <div className="rounded-2xl bg-card px-4 py-3 dark:border dark:border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span className="inline-flex items-baseline gap-1.5">
+              <span className="text-xs text-muted-foreground">错题</span>
+              <span className="text-lg font-semibold tabular-nums">{total}</span>
+            </span>
+            <span className="inline-flex items-baseline gap-1.5">
+              <span className="text-xs text-muted-foreground">加练池</span>
+              <span className="text-lg font-semibold tabular-nums">{extraPool}</span>
+              {extraQueueSet.size > 0 && (
+                <span className="text-[11px] text-muted-foreground tabular-nums">
+                  （指定 {extraQueueSet.size}）
+                </span>
+              )}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {extraPool > 0 && <ClearExtraPoolButton sessionId={sessionId} count={extraPool} />}
             <Button
               type="button"
               size="sm"
+              className="h-8 text-xs"
               disabled={busy || items.length === 0 || unqueuedVisibleIds.length === 0}
               onClick={() => addExtra.mutate(unqueuedVisibleIds)}
             >
-              {addExtra.isPending ? <LoaderCircle className="animate-spin" /> : <Sparkles />}
-              {unqueuedVisibleIds.length === 0 && items.length > 0
-                ? '已全部在加练池'
-                : '全部加入加练池'}
+              {addExtra.isPending ? <LoaderCircle className="animate-spin" /> : <Sparkles className="size-3.5" />}
+              {unqueuedVisibleIds.length === 0 && items.length > 0 ? '已全部加练' : '全部加入加练池'}
             </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="gap-0 py-4 shadow-xs">
-          <CardContent className="flex items-center justify-between gap-3 px-4 sm:px-5">
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">当前加练池剩余</p>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-2xl font-semibold tabular-nums">{extraPool}</span>
-                <span className="text-xs text-muted-foreground">
-                  题{extraQueueSet.size > 0 ? `（含指定错题 ${extraQueueSet.size} 题）` : ''}
-                </span>
-              </div>
-            </div>
-            <ClearExtraPoolButton sessionId={sessionId} count={extraPool} />
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
 
-      <Card className="gap-0 py-3 shadow-xs">
-        <CardContent className="flex flex-col gap-2.5 px-4 sm:flex-row sm:items-center sm:px-5">
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0">
-            <div className="sm:w-32">
-              <FilterSelect
-                label="按科目筛选"
-                value={subject}
-                onChange={setSubject}
-                options={subjectOptions}
-              />
-            </div>
-            <div className="sm:w-32">
-              <FilterSelect
-                label="按年级筛选"
-                value={level}
-                onChange={setLevel}
-                options={levelOptions}
-              />
-            </div>
-          </div>
-          <InputGroup className="h-8 flex-1">
-            <InputGroupAddon>
-              <Search />
+      <div className="flex flex-wrap items-center gap-2">
+        <InputGroup className="h-9 min-w-[160px] flex-1 bg-card">
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label="搜索错题关键词"
+            placeholder="搜索题干、解析…"
+            value={keyword}
+            onChange={e => setKeyword(e.target.value)}
+          />
+          {keyword && (
+            <InputGroupAddon align="inline-end">
+              <InputGroupButton
+                size="icon-xs"
+                aria-label="清空搜索"
+                onClick={() => {
+                  setKeyword('');
+                  setDebouncedKeyword('');
+                }}
+              >
+                <X />
+              </InputGroupButton>
             </InputGroupAddon>
-            <InputGroupInput
-              aria-label="搜索错题关键词"
-              placeholder="搜索题干、解析关键词…"
-              value={keyword}
-              onChange={e => setKeyword(e.target.value)}
-            />
-            {keyword && (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  aria-label="清空搜索"
-                  onClick={() => {
-                    setKeyword('');
-                    setDebouncedKeyword('');
-                  }}
-                >
-                  <X />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
-          {hasFilter && (
-            <Button type="button" size="sm" variant="ghost" onClick={resetFilters}>
-              重置筛选
-            </Button>
           )}
-        </CardContent>
-      </Card>
+        </InputGroup>
+        <div className="w-28 shrink-0">
+          <FilterSelect label="按科目筛选" value={subject} onChange={setSubject} options={subjectOptions} />
+        </div>
+        <div className="w-28 shrink-0">
+          <FilterSelect label="按年级筛选" value={level} onChange={setLevel} options={levelOptions} />
+        </div>
+        {hasFilter && (
+          <Button type="button" size="sm" variant="ghost" className="h-9 px-2.5 text-xs" onClick={resetFilters}>
+            重置
+          </Button>
+        )}
+      </div>
 
       {items.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/30 px-3.5 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
             <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="全选当前列表" />
-            <span>
-              {selected.length > 0 ? `已选 ${selected.length} / ${items.length} 题` : `全选（共 ${items.length} 题）`}
+            <span className="tabular-nums">
+              {selected.length > 0 ? `已选 ${selected.length} / ${items.length}` : `全选 (${items.length})`}
             </span>
           </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy || selected.length === 0}
-              onClick={() => addExtra.mutate(selected)}
-            >
-              <PlusCircle />
-              加入加练池{selected.length > 0 ? ` (${selected.length})` : ''}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={busy || selected.length === 0}
-              onClick={() => markMastered.mutate(selected)}
-            >
-              <CheckCircle2 />
-              标为已掌握{selected.length > 0 ? ` (${selected.length})` : ''}
-            </Button>
-          </div>
+          {selected.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs"
+                disabled={busy}
+                onClick={() => addExtra.mutate(selected)}
+              >
+                <PlusCircle className="size-3.5" />
+                加入加练池
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2.5 text-xs"
+                disabled={busy}
+                onClick={() => markMastered.mutate(selected)}
+              >
+                <CheckCircle2 className="size-3.5" />
+                标为已掌握
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

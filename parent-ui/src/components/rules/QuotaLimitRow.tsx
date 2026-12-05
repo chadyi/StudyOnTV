@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Field, FieldContent, FieldTitle } from '@/components/ui/field';
+import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -43,21 +43,21 @@ export default function QuotaLimitRow({
   };
 
   return (
-    <Field orientation="horizontal" className="items-center justify-between py-3.5">
-      <FieldContent>
-        <FieldTitle>{title}</FieldTitle>
-      </FieldContent>
+    <Field orientation="horizontal" className="items-center justify-between py-0">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
             aria-label={title}
-            className="inline-flex h-9 min-w-28 items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm transition-colors hover:bg-accent/50 dark:bg-input/30"
+            className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-opacity active:opacity-70"
           >
-            <span className={enabled ? 'font-medium tabular-nums text-foreground' : 'text-muted-foreground'}>
-              {enabled ? `${value} ${unit}` : '不限'}
+            <span className="text-sm font-medium text-foreground">{title}</span>
+            <span className="inline-flex shrink-0 items-center gap-1 text-sm">
+              <span className={enabled ? 'tabular-nums text-muted-foreground' : 'text-muted-foreground'}>
+                {enabled ? `${value} ${unit}` : '不限'}
+              </span>
+              <ChevronRight className="size-4 text-muted-foreground/70" />
             </span>
-            <ChevronDown className="size-4 text-muted-foreground opacity-60" />
           </button>
         </PopoverTrigger>
         <PopoverContent align="end" collisionPadding={12} className="w-64 space-y-3 rounded-xl p-3">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClipboardCheck, History, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardCheck, History, LoaderCircle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -46,6 +46,10 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
   });
   const [dirty, setDirty] = useState(false);
   const [failedSignature, setFailedSignature] = useState('');
+  const [pendingIndex, setPendingIndex] = useState(0);
+  const pendingItems: any[] = pending.data?.items || [];
+  const safePendingIndex = pendingItems.length ? Math.min(pendingIndex, pendingItems.length - 1) : 0;
+  const activePending = pendingItems[safePendingIndex] || null;
 
   useEffect(() => {
     if (settings.data && !dirty) setConfig({ mode: 'manual', ...settings.data, apiKey: '' });
@@ -141,7 +145,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
               <span className="text-sm font-medium">及格分</span>
               <div className="flex items-center gap-2">
                 <Input
-                  className="h-9 w-20 text-center tabular-nums"
+                  className="h-8 w-16 text-center tabular-nums"
                   aria-label="及格分"
                   type="number"
                   inputMode="numeric"
@@ -179,12 +183,41 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
       <section className="space-y-2">
         <div className="flex items-center justify-between px-1">
           <p className="text-xs font-medium text-muted-foreground">
-            待批作答 · <span className="tabular-nums">{pending.data?.items?.length || 0}</span> 份
+            待批作答 · <span className="tabular-nums">{pendingItems.length}</span> 份
           </p>
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => pending.refetch()}>
-            <RefreshCw className="size-3.5" />
-            刷新
-          </Button>
+          <div className="flex items-center gap-1">
+            {pendingItems.length > 1 && (
+              <div className="me-1 inline-flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label="上一题"
+                  disabled={safePendingIndex <= 0}
+                  onClick={() => setPendingIndex(Math.max(0, safePendingIndex - 1))}
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {safePendingIndex + 1} / {pendingItems.length}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label="下一题"
+                  disabled={safePendingIndex >= pendingItems.length - 1}
+                  onClick={() => setPendingIndex(Math.min(pendingItems.length - 1, safePendingIndex + 1))}
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
+            )}
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => pending.refetch()}>
+              <RefreshCw className="size-3.5" />
+              刷新
+            </Button>
+          </div>
         </div>
         <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border sm:px-5">
           {pending.isLoading ? (
@@ -192,7 +225,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
               <LoaderCircle className="animate-spin" />
               正在读取作答
             </div>
-          ) : !pending.data?.items?.length ? (
+          ) : !activePending ? (
             <Empty className="rounded-none border-0 py-12">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -203,14 +236,12 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
               </EmptyHeader>
             </Empty>
           ) : (
-            pending.data.items.map((review: any) => (
-              <PendingReviewCard
-                key={review.id}
-                review={review}
-                sessionId={sessionId}
-                ai={config.mode === 'ai'}
-              />
-            ))
+            <PendingReviewCard
+              key={activePending.id}
+              review={activePending}
+              sessionId={sessionId}
+              ai={config.mode === 'ai'}
+            />
           )}
         </div>
       </section>

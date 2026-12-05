@@ -407,7 +407,16 @@ html:not(.tv-device) .btn-primary { background:#edaa5a;color:#fff; }
 html:not(.tv-device) .btn.focused { transform:none;box-shadow:0 0 0 3px #f9e6ce; }
 html:not(.tv-device) .written-answer { display:block;resize:vertical;min-height:170px;border:1px solid #e6ece0;border-radius:16px;padding:20px;font-size:20px;line-height:1.8;background:#fcfdfb;color:#2f3b31;font-family:inherit; }
 html:not(.tv-device) .written-answer:focus { outline:none;border-color:#e5bb87; }
-html:not(.tv-device) .answer-submit { margin:28px 0 0 auto;min-width:170px; }
+html:not(.tv-device) .answer-submit { margin:0;min-width:136px; }
+.answer-actions { display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-items:center;align-items:center;-webkit-justify-content:flex-end;justify-content:flex-end;width:100%;margin-top:16px; }
+.answer-actions > * + * { margin-left:10px; }
+.answer-actions .btn { margin-right:0;margin-bottom:8px; }
+.answer-actions .is-recording { background:#DC2626 !important;color:#FFFFFF !important;border-color:#DC2626 !important; }
+.inline-handwrite { width:100%;margin-top:14px;border:1px solid var(--m-line,#e5e7eb);border-radius:16px;overflow:hidden;background:#ffffff; }
+.inline-hw-bar { display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:space-between;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #eceef2;background:#f8f9fb;color:#52525b;font-size:13px; }
+.inline-hw-tools { display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center; }
+.inline-hw-btn { border:1px solid #e2e5ec;background:#ffffff;color:#27272a;border-radius:8px;padding:4px 10px;font-size:12px;font-family:inherit;margin-left:8px;cursor:pointer; }
+.inline-hw-canvas { display:block;width:100%;height:240px;touch-action:none;cursor:crosshair;background:#ffffff; }
 .input-tools { display:-webkit-flex;display:flex;width:100%;margin-top:8px; }
 .input-tools .btn { margin-right:0; }
 .input-tools > * + * { margin-left:12px; }
@@ -825,7 +834,7 @@ html:not(.tv-device) .feedback.is-wrong .btn, html:not(.tv-device) .btn-danger {
   html:not(.tv-device) .option { width: auto; margin: 0; min-height: 96px; padding: 22px 26px; font-size: 24px; }
   html:not(.tv-device) .option .letter { width: 44px; height: 44px; line-height: 44px; font-size: 17px; margin-right: 20px; }
   html:not(.tv-device) .written-answer { grid-column: 1 / -1; font-size: 22px; min-height: 200px; }
-  html:not(.tv-device) .input-tools, html:not(.tv-device) .answer-submit,
+  html:not(.tv-device) .input-tools, html:not(.tv-device) .answer-actions, html:not(.tv-device) .inline-handwrite, html:not(.tv-device) .answer-submit,
   #qOptions .drawing-preview, #qOptions [data-action="clear-drawing"] { grid-column: 1 / -1; }
   html:not(.tv-device) .btn { font-size: 18px; min-height: 56px; padding: 0 30px; }
   html:not(.tv-device) .feedback { padding: 22px max(40px, calc((100vw - 1100px) / 2)) 26px; }
@@ -874,6 +883,7 @@ html.tv-device .options.solo:not(.no-grid) { grid-template-columns: 1fr; }
 /* 输入框 / 工具条 / 操作提示 / 配图 / 按钮永远占满整行 */
 html.tv-device .options:not(.no-grid) > .written-answer,
 html.tv-device .options:not(.no-grid) > .input-tools,
+html.tv-device .options:not(.no-grid) > .answer-actions,
 html.tv-device .options:not(.no-grid) > .tv-input-hint,
 html.tv-device .options:not(.no-grid) > .drawing-preview,
 html.tv-device .options:not(.no-grid) > .btn { grid-column: 1 / -1; margin-left: 0; margin-right: 0; }

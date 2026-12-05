@@ -122,7 +122,7 @@ export function NumberStepper({
   return (
     <Input
       aria-label={label}
-      className="h-9 w-20 text-center tabular-nums"
+      className="h-8 w-16 text-center tabular-nums"
       type="number"
       inputMode="numeric"
       min={min}

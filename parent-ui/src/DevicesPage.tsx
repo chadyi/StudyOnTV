@@ -4,15 +4,10 @@ import {
   AlertCircle,
   LoaderCircle,
   MonitorSmartphone,
-  Plus,
-  Radar,
-  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { SectionHeading } from '@/components/ui/section-heading';
 import { api, getHost } from './api';
 import AddPeerDialog from './components/devices/AddPeerDialog';
 import BatchSyncSection from './components/devices/BatchSyncSection';
@@ -268,15 +263,12 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
         }}
       />
 
-      <section className="space-y-2.5">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <SectionHeading
-            icon={Radar}
-            title="其他设备"
-          />
+      <section className="space-y-2">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <p className="text-xs font-medium text-muted-foreground">其他设备</p>
           {peers.length > 0 && (
-            <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={toggleSelectAll}>
-              {allSelected ? '取消全选' : `全选 (${peers.length} 台)`}
+            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={toggleSelectAll}>
+              {allSelected ? '取消全选' : `全选 (${peers.length})`}
             </Button>
           )}
         </div>
@@ -285,40 +277,21 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
           <Alert variant="destructive">
             <AlertCircle className="size-4" />
             <AlertDescription>
-              扫描失败：{(peersQuery.error as any)?.message || '请检查网络'}，也可直接点「添加设备」。
+              扫描失败：{(peersQuery.error as any)?.message || '请检查网络'}
             </AlertDescription>
           </Alert>
         )}
 
         {peersQuery.isLoading && peers.length === 0 ? (
-          <Card className="shadow-xs">
-            <CardContent className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-              <LoaderCircle className="size-4 animate-spin" />
-              正在扫描设备…
-            </CardContent>
-          </Card>
+          <div className="flex items-center justify-center gap-2 rounded-2xl bg-card py-10 text-sm text-muted-foreground dark:border dark:border-border">
+            <LoaderCircle className="size-4 animate-spin" />
+            正在扫描设备…
+          </div>
         ) : peers.length === 0 ? (
-          <Card className="border-dashed shadow-xs">
-            <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-              <MonitorSmartphone className="size-9 text-muted-foreground/70" />
-              <div className="space-y-1">
-                <p className="text-sm font-medium">暂未发现其他设备</p>
-                <p className="max-w-md text-xs text-muted-foreground">
-                  请确认设备已打开「题了个题」；跨网段或未搜到可点「添加设备」。
-                </p>
-              </div>
-              <div className="flex flex-wrap justify-center gap-2 pt-1">
-                <Button variant="outline" size="sm" onClick={() => rescanMutation.mutate()} disabled={rescanMutation.isPending}>
-                  <RefreshCw className="size-4" />
-                  重新扫描
-                </Button>
-                <Button size="sm" onClick={() => setAddOpen(true)}>
-                  <Plus className="size-4" />
-                  添加设备
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="flex flex-col items-center gap-2 rounded-2xl bg-card py-9 text-center dark:border dark:border-border">
+            <MonitorSmartphone className="size-8 text-muted-foreground/60" />
+            <p className="text-sm font-medium text-muted-foreground">暂未发现其他设备</p>
+          </div>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {peers.map(peer => (

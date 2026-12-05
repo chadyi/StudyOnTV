@@ -240,7 +240,15 @@
   }
   function show(screen) {
     clearResumeTimer();
-    if (screen !== 'quiz') nativeCall('stopReading');
+    if (screen !== 'quiz') {
+      nativeCall('stopReading');
+      nativeCall('stopInlineVoice');
+    }
+    if (screen === 'lock') {
+      if ($('lockIcon')) $('lockIcon').style.display = '';
+      if ($('lockDesc')) $('lockDesc').style.display = '';
+      if ($('lockNote')) $('lockNote').style.display = '';
+    }
     all('.screen').forEach(function (el) { el.className = 'screen'; });
     var target = $('screen-' + screen);
     if (target) target.className = 'screen active';

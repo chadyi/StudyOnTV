@@ -186,6 +186,7 @@ open class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        InlineVoiceInput.cancel()
         Updater.removeApkReadyListener(onApkReady)
         if (!webReleased) {
             web?.evaluateJavascript("window.SOTV_PAUSE&&SOTV_PAUSE()", null)
@@ -229,7 +230,13 @@ open class MainActivity : Activity() {
         return remote.handle(view, event) || super.dispatchKeyEvent(event)
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (InlineVoiceInput.onPermissionResult(this, requestCode, grantResults)) return
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+    }
+
     override fun onDestroy() {
+        InlineVoiceInput.cancel()
         crashDialog?.dismiss()
         crashDialog = null
         val current = web

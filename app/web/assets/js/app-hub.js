@@ -166,12 +166,13 @@
   function chooseChild() {
     state.lockReason = state.learning.reason || 'timeup'; // 让 2 秒轮询不要把它冲掉
     state.wasFree = !!state.learning.free;
-    app.show('lock'); app.icon($('lockIcon'), 'pencil');
+    app.show('lock');
+    if ($('lockIcon')) { $('lockIcon').innerHTML = ''; $('lockIcon').style.display = 'none'; }
     $('lockTitle').textContent = '是谁在学？';
-    $('lockDesc').textContent = '每个孩子单独记录学习进度和使用时间';
+    if ($('lockDesc')) { $('lockDesc').textContent = ''; $('lockDesc').style.display = 'none'; }
     $('lockActions').innerHTML = '';
     appendChildChooser(false);
-    $('lockNote').textContent = '选自己的名字开始；家长可以在「设置 → 孩子」里添加或改名';
+    if ($('lockNote')) { $('lockNote').textContent = ''; $('lockNote').style.display = 'none'; }
     app.focusDefault();
   }
 

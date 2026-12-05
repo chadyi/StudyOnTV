@@ -66,7 +66,7 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
   onError:(e:any)=>toast.error(e.message),
  });
  const status=query.data?.status;
- const saveState:SaveState=save.isPending?'saving':(saveError||!valid)?'error':dirty?'pending':'saved';
+ const saveState:SaveState=save.isPending?'saving':saveError?'error':dirty?(valid?'pending':'saved'):'saved';
  return <Card className="mt-3 gap-0 overflow-hidden py-0 shadow-none">
   <Accordion type="single" collapsible>
    <AccordionItem value="automation" className="border-0">
@@ -76,21 +76,23 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
    </AccordionTrigger>
    <AccordionContent className="border-t p-0">
    <CardContent className="p-4 sm:p-5">
-    <FieldGroup className="gap-5">
-    <FieldSet>
-     <FieldLegend>远程 JSON 题库</FieldLegend>
-     <FieldDescription>每 15 分钟同步，移除来源后已下载题目保留在本地。</FieldDescription>
-     <div className="space-y-2">
+    <FieldGroup className="gap-4">
+    <FieldSet className="gap-2.5">
+     <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+       <FieldLegend className="mb-0">远程 JSON 题库</FieldLegend>
+       <FieldDescription className="mt-0.5 text-xs">每 15 分钟同步，移除来源后已下载题目保留在本地。</FieldDescription>
+      </div>
+      <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={form.sources.length>=20} onClick={()=>field('sources',[...form.sources,{name:'',url:'',enabled:true}])}>添加来源</Button>
+     </div>
+     {form.sources.length>0&&<div className="space-y-2">
       {form.sources.map((source:any,i:number)=><div key={i} className="grid gap-2 rounded-xl border border-border/60 bg-muted/20 p-3 lg:grid-cols-[9rem_minmax(0,1fr)_auto_auto] lg:items-center">
        <Input aria-label="远程题库名称" placeholder="名称" value={source.name} onChange={e=>field('sources',form.sources.map((s:any,j:number)=>i===j?{...s,name:e.target.value}:s))}/>
        <Input aria-label="远程 JSON 地址" placeholder="https://…/questions.json" value={source.url} onChange={e=>field('sources',form.sources.map((s:any,j:number)=>i===j?{...s,url:e.target.value}:s))}/>
        <Field orientation="horizontal" className="w-auto gap-2"><Checkbox id={`source-enabled-${i}`} checked={source.enabled!==false} onCheckedChange={checked=>field('sources',form.sources.map((s:any,j:number)=>i===j?{...s,enabled:checked===true}:s))}/><FieldLabel htmlFor={`source-enabled-${i}`} className="font-normal">启用</FieldLabel></Field>
        <Button type="button" variant="ghost" size="sm" onClick={()=>field('sources',form.sources.filter((_:any,j:number)=>i!==j))}>移除来源</Button>
       </div>)}
-     </div>
-     <div>
-      <Button type="button" variant="outline" size="sm" disabled={form.sources.length>=20} onClick={()=>field('sources',[...form.sources,{name:'',url:'',enabled:true}])}>添加来源</Button>
-     </div>
+     </div>}
      {hasDraftSource&&<FieldDescription className="text-xs text-amber-600 dark:text-amber-400">请填写完整的远程题库名称（1–40 字）和 http/https 地址，填完后会自动保存。</FieldDescription>}
      {sourceNameTooLong&&<FieldError>远程题库名称不能超过 40 个字</FieldError>}
      {sourceInvalidUrl&&<FieldError>远程地址须以 http:// 或 https:// 开头</FieldError>}
@@ -100,17 +102,17 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
 
     <Separator/>
 
-    <FieldSet>
-     <Field orientation="horizontal" className="items-center justify-between py-1">
+    <FieldSet className="gap-0">
+     <Field orientation="horizontal" className="items-center justify-between py-2.5">
       <FieldContent><FieldTitle className="text-sm font-semibold">题目掌握后自动补题</FieldTitle></FieldContent>
       <Switch aria-label="题目掌握后自动补题" className="w-8! shrink-0" checked={!!form.autoAi} onCheckedChange={v=>field('autoAi',v)}/>
      </Field>
      {form.autoAi&&<>
-      <Field orientation="horizontal" className="items-center justify-between border-b border-border/60 py-3.5"><FieldContent><FieldTitle>最少启用题数</FieldTitle></FieldContent><Input aria-label="最少启用题数" type="number" inputMode="numeric" min={1} max={500} className="h-9 w-20 text-center tabular-nums" value={form.minimum} onChange={e=>field('minimum',Number(e.target.value))}/></Field>
-      <Field orientation="horizontal" className="items-center justify-between border-b border-border/60 py-3.5"><FieldContent><FieldTitle>每批补充题数</FieldTitle></FieldContent><Input aria-label="每批补充题数" type="number" inputMode="numeric" min={1} max={20} className="h-9 w-20 text-center tabular-nums" value={form.batch} onChange={e=>field('batch',Number(e.target.value))}/></Field>
-      <Field orientation="horizontal" className="items-center justify-between border-b border-border/60 py-3.5"><FieldContent><FieldTitle>至少作答次数</FieldTitle></FieldContent><Input aria-label="至少作答次数" type="number" inputMode="numeric" min={1} max={100} className="h-9 w-20 text-center tabular-nums" value={form.masteryAttempts} onChange={e=>field('masteryAttempts',Number(e.target.value))}/></Field>
-      <Field orientation="horizontal" className="items-center justify-between border-b border-border/60 py-3.5"><FieldContent><FieldTitle>掌握正确率（%）</FieldTitle></FieldContent><Input aria-label="掌握正确率" type="number" inputMode="numeric" min={50} max={100} className="h-9 w-20 text-center tabular-nums" value={form.masteryAccuracy} onChange={e=>field('masteryAccuracy',Number(e.target.value))}/></Field>
-      <Field orientation="responsive" className="border-b border-border/60 py-3.5">
+      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-2.5"><FieldContent><FieldTitle>最少启用题数</FieldTitle></FieldContent><Input aria-label="最少启用题数" type="number" inputMode="numeric" min={1} max={500} className="h-8 w-16 text-center tabular-nums" value={form.minimum} onChange={e=>field('minimum',Number(e.target.value))}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-2.5"><FieldContent><FieldTitle>每批补充题数</FieldTitle></FieldContent><Input aria-label="每批补充题数" type="number" inputMode="numeric" min={1} max={20} className="h-8 w-16 text-center tabular-nums" value={form.batch} onChange={e=>field('batch',Number(e.target.value))}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-2.5"><FieldContent><FieldTitle>至少作答次数</FieldTitle></FieldContent><Input aria-label="至少作答次数" type="number" inputMode="numeric" min={1} max={100} className="h-8 w-16 text-center tabular-nums" value={form.masteryAttempts} onChange={e=>field('masteryAttempts',Number(e.target.value))}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-2.5"><FieldContent><FieldTitle>掌握正确率（%）</FieldTitle></FieldContent><Input aria-label="掌握正确率" type="number" inputMode="numeric" min={50} max={100} className="h-8 w-16 text-center tabular-nums" value={form.masteryAccuracy} onChange={e=>field('masteryAccuracy',Number(e.target.value))}/></Field>
+      <Field orientation="responsive" className="border-t border-border/60 py-3">
        <FieldContent><FieldTitle>补题题型</FieldTitle>{form.autoAi&&types.length===0&&<FieldError>请至少选择一种题型</FieldError>}</FieldContent>
        <div className="flex flex-wrap gap-x-4 gap-y-2">
         {typeOptions.map(([value,label])=><Field key={value} orientation="horizontal" className="w-auto gap-2">
@@ -119,7 +121,7 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
         </Field>)}
        </div>
       </Field>
-      <div className="space-y-1.5 pt-3">
+      <div className="space-y-1.5 border-t border-border/60 pt-3">
        <Textarea aria-label="自动补题范围" placeholder="例如：四年级上册数学，分数基础，附解析" value={form.topic} onChange={e=>field('topic',e.target.value)}/>
        {missingTopic&&<FieldDescription className="text-xs text-amber-600 dark:text-amber-400">请先填写出题范围，填完后会自动保存并开启自动补题。</FieldDescription>}
        {topicTooLong&&<FieldError>出题范围不能超过 2000 个字</FieldError>}
@@ -127,8 +129,14 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
      </>}
     </FieldSet>
 
-    {status?.at&&<FieldDescription className="space-y-1 rounded-xl bg-muted/40 p-3 text-xs"><p>上次执行：{new Date(status.at).toLocaleString()} {status.message||''}</p>{(status.sources||[]).map((s:any)=><p key={s.name}>{s.name}：{s.ok?`同步 ${s.imported} 题`:s.message}</p>)}{status.generated!==undefined&&<p>自动补题 {status.generated} 题；暂停已掌握 {status.pausedMastered||0} 题</p>}</FieldDescription>}
-    <div className="flex flex-wrap items-center justify-end gap-2"><Button type="button" variant="outline" onClick={()=>{client.invalidateQueries({queryKey:['bank']});client.invalidateQueries({queryKey:['bank-meta']});}}>刷新题库</Button><Button type="button" variant="outline" disabled={dirty||sync.isPending||query.data?.running} onClick={()=>sync.mutate()}>{query.data?.running?'同步中…':'立即同步 / 补题'}</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+     <div className="min-w-0 space-y-0.5 text-xs text-muted-foreground">
+      {status?.at&&<p className="tabular-nums">上次执行：{new Date(status.at).toLocaleString()} {status.message||''}</p>}
+      {(status?.sources||[]).map((s:any)=><p key={s.name}>{s.name}：{s.ok?`同步 ${s.imported} 题`:s.message}</p>)}
+      {status?.generated!==undefined&&<p>自动补题 {status.generated} 题；暂停已掌握 {status.pausedMastered||0} 题</p>}
+     </div>
+     <Button type="button" variant="outline" size="sm" className="ms-auto shrink-0" disabled={dirty||sync.isPending||query.data?.running} onClick={()=>sync.mutate()}>{query.data?.running?'同步中…':'立即同步 / 补题'}</Button>
+    </div>
     </FieldGroup>
    </CardContent>
    </AccordionContent>

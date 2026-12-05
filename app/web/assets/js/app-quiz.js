@@ -188,6 +188,11 @@
     options.className = 'options' + (optionCount > 4 ? ' many' : '') + (optionCount === 1 ? ' solo' : '') +
       (longest > 26 ? ' wordy' : '') + (app.supportsGrid() ? '' : ' no-grid');
     if (item.type === 'text' || item.type === 'subjective') {
+      if (state.draft && state.draft._qid !== item.id) {
+        state.draft._qid = item.id;
+        state.draft.handwriteOpen = false;
+        if (app.resetInlineHandwrite) app.resetInlineHandwrite();
+      }
       var input = document.createElement('textarea'); input.id = 'writtenAnswer'; input.className = 'written-answer';
       input.placeholder = item.type === 'subjective' ? '写下您的思路和答案…' : '请输入答案'; input.maxLength = 10000; input.autocomplete = 'off'; input.rows = 4;
       input.value = state.draft.text;
@@ -203,25 +208,51 @@
         var hint = document.createElement('div'); hint.className = 'tv-input-hint';
         hint.textContent = '▶  遥控器 OK 键打开键盘输入';
         options.appendChild(hint);
-      }
-      var tools = document.createElement('div'); tools.className = 'input-tools';
-      if (app.isTv()) {
-        // 电视端只有原生层真的支持语音才给按钮，文案直接说明按 OK 会做什么
+        var tvActions = document.createElement('div'); tvActions.className = 'answer-actions';
         if (app.canVoice()) {
           var voiceBtn = document.createElement('button'); voiceBtn.className = 'btn btn-ghost focusable';
           voiceBtn.setAttribute('data-action', 'voice'); voiceBtn.textContent = '按 OK 语音作答';
-          tools.appendChild(voiceBtn);
+          tvActions.appendChild(voiceBtn);
         }
+        addSubmit(tvActions, '提交答案');
+        options.appendChild(tvActions);
       } else {
-        tools.innerHTML = '<button class="btn btn-ghost focusable" data-action="voice">语音输入 / 重录</button>' +
-          '<button class="btn btn-ghost focusable" data-action="handwrite">手写作答</button>';
+        var hwBox = document.createElement('div');
+        hwBox.id = 'inlineHandwriteBox';
+        hwBox.className = 'inline-handwrite';
+        hwBox.style.display = state.draft.handwriteOpen ? '' : 'none';
+        hwBox.innerHTML = '<div class="inline-hw-bar"><span class="inline-hw-title">手写作答区</span>' +
+          '<div class="inline-hw-tools"><button type="button" class="inline-hw-btn focusable" data-action="hw-undo">撤销</button>' +
+          '<button type="button" class="inline-hw-btn focusable" data-action="hw-clear">清空</button></div></div>' +
+          '<canvas id="inlineHandwriteCanvas" class="inline-hw-canvas"></canvas>';
+        options.appendChild(hwBox);
+        var preview = document.createElement('img');
+        preview.id = 'inlineDrawingPreview';
+        preview.className = 'drawing-preview';
+        preview.alt = '手写作答预览';
+        if (state.draft.drawing && !state.draft.handwriteOpen) preview.src = state.draft.drawing;
+        else preview.style.display = 'none';
+        options.appendChild(preview);
+        var actions = document.createElement('div'); actions.className = 'answer-actions';
+        var inlineVoice = document.createElement('button');
+        inlineVoice.id = 'voiceInputBtn';
+        inlineVoice.className = 'btn btn-ghost focusable';
+        inlineVoice.setAttribute('data-action', 'voice');
+        inlineVoice.textContent = '语音输入';
+        actions.appendChild(inlineVoice);
+        var hwToggle = document.createElement('button');
+        hwToggle.id = 'handwriteToggleBtn';
+        hwToggle.className = 'btn btn-ghost focusable';
+        hwToggle.setAttribute('data-action', 'handwrite');
+        hwToggle.textContent = state.draft.handwriteOpen ? '收起手写' : '手写作答';
+        actions.appendChild(hwToggle);
+        addSubmit(actions, '提交答案');
+        options.appendChild(actions);
+        if (state.draft.handwriteOpen && app.bindHandwriteCanvas) {
+          app.bindHandwriteCanvas();
+          window.setTimeout(app.redrawInlineHandwrite, 0);
+        }
       }
-      if (tools.childNodes.length) options.appendChild(tools);
-      if (state.draft.drawing) {
-        var image = document.createElement('img'); image.className = 'drawing-preview'; image.src = state.draft.drawing; options.appendChild(image);
-        var clear = document.createElement('button'); clear.className = 'btn btn-ghost focusable'; clear.setAttribute('data-action', 'clear-drawing'); clear.textContent = '清除手写'; options.appendChild(clear);
-      }
-      addSubmit(options, '提交答案');
     } else {
       item.a.forEach(function (value, index) {
         var button = document.createElement('button'); button.className = 'option focusable';

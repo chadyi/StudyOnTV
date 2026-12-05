@@ -1,9 +1,11 @@
 import type { ComponentType, ReactNode } from 'react';
 import {
   BookOpen,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
   Globe,
+  MoreHorizontal,
   Plus,
   Search,
   Sparkles,
@@ -12,6 +14,12 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { FieldDescription } from '@/components/ui/field';
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from '@/components/ui/toolbar';
 import QuestionListRows from './QuestionListRows';
@@ -169,24 +177,40 @@ export default function QuestionList(props: Props) {
                 </div>
               </ToolbarGroup>
             )}
-            <ToolbarGroup className="ms-auto">
-              {bankFilter !== 'all' && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={deleteBankPending}
-                  onClick={() => {
-                    if (confirm(`删除整个「${bankFilter}」题库（包含暂停题）？请先导出备份。`)) {
-                      props.onDeleteBank(bankFilter);
-                    }
-                  }}
-                >
-                  删除此题库
-                </Button>
-              )}
-              <Button size="sm" variant="outline" disabled={!items.length} onClick={props.onSelectPage}>
-                选择本页
-              </Button>
+            <ToolbarGroup className="ms-auto shrink-0">
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-8"
+                    aria-label="题目列表更多操作"
+                    disabled={!items.length && bankFilter === 'all'}
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem disabled={!items.length} onSelect={props.onSelectPage}>
+                    <CheckSquare className="size-4" />
+                    选择本页
+                  </DropdownMenuItem>
+                  {bankFilter !== 'all' && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      disabled={deleteBankPending}
+                      onSelect={() => {
+                        if (confirm(`删除整个「${bankFilter}」题库（包含暂停题）？请先导出备份。`)) {
+                          props.onDeleteBank(bankFilter);
+                        }
+                      }}
+                    >
+                      <Trash2 className="size-4" />
+                      删除此题库
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </ToolbarGroup>
           </>
         )}
