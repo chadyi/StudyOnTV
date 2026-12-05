@@ -32,14 +32,14 @@ Subjective submissions can be graded by a parent, an authenticated Agent, or an 
 
 ## Screenshots
 
-![Tablet learning](./docs/screenshots/v0.3.0/tablet-quiz.png)
-![Tablet handwriting](./docs/screenshots/v0.3.0/tablet-handwriting.png)
+![Tablet learning](./docs/screenshots/tablet-quiz.png)
+![Tablet handwriting](./docs/screenshots/tablet-handwriting.png)
 <table><tr>
-<td align="center"><img src="./docs/screenshots/v0.3.0/phone-quiz.png" width="280" alt="Phone learning"><br><sub>Phone learning</sub></td>
-<td align="center"><img src="./docs/screenshots/v0.3.0/parent-review.png" width="280" alt="Parent review"><br><sub>Parent review and AI settings</sub></td>
+<td align="center"><img src="./docs/screenshots/phone-quiz.png" width="280" alt="Phone learning"><br><sub>Phone learning</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-review.png" width="280" alt="Parent review"><br><sub>Parent review and AI settings</sub></td>
 </tr></table>
-![Parent dashboard](./docs/screenshots/v0.3.0/parent-desktop.png)
-![TV learning](./docs/screenshots/v0.3.0/tv-quiz.png)
+![Parent dashboard](./docs/screenshots/parent-desktop.png)
+![TV learning](./docs/screenshots/tv-quiz.png)
 
 ## Screen-time limits
 

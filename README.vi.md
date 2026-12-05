@@ -32,14 +32,14 @@ Bài tự luận có thể được chấm bởi phụ huynh, một Agent đã x
 
 ## Ảnh chụp màn hình
 
-![Học trên máy tính bảng](./docs/screenshots/v0.3.0/tablet-quiz.png)
-![Viết tay trên máy tính bảng](./docs/screenshots/v0.3.0/tablet-handwriting.png)
+![Học trên máy tính bảng](./docs/screenshots/tablet-quiz.png)
+![Viết tay trên máy tính bảng](./docs/screenshots/tablet-handwriting.png)
 <table><tr>
-<td align="center"><img src="./docs/screenshots/v0.3.0/phone-quiz.png" width="280" alt="Học trên điện thoại"><br><sub>Học trên điện thoại</sub></td>
-<td align="center"><img src="./docs/screenshots/v0.3.0/parent-review.png" width="280" alt="Phụ huynh xem lại"><br><sub>Phụ huynh xem lại và cài đặt AI</sub></td>
+<td align="center"><img src="./docs/screenshots/phone-quiz.png" width="280" alt="Học trên điện thoại"><br><sub>Học trên điện thoại</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-review.png" width="280" alt="Phụ huynh xem lại"><br><sub>Phụ huynh xem lại và cài đặt AI</sub></td>
 </tr></table>
-![Bảng điều khiển của phụ huynh](./docs/screenshots/v0.3.0/parent-desktop.png)
-![Học trên TV](./docs/screenshots/v0.3.0/tv-quiz.png)
+![Bảng điều khiển của phụ huynh](./docs/screenshots/parent-desktop.png)
+![Học trên TV](./docs/screenshots/tv-quiz.png)
 
 ## Giới hạn thời gian màn hình
 
