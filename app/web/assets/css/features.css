@@ -213,31 +213,31 @@ html:not(.tv-device) .hub-note { font-size: 13px; color: var(--m-text-2); }
 .study-choices-preview {
   display: -webkit-flex; display: flex;
   -webkit-flex-wrap: wrap; flex-wrap: wrap;
-  margin: 0 -1.6rem 1.6rem 0;
+  margin: 0 -1.6rem 1rem 0;
 }
 .study-choice-item {
   width: calc(50% - 1.6rem);
-  margin: 0 1.6rem 1.2rem 0;
-  padding: 1.4rem 2rem;
+  margin: 0 1.6rem 1rem 0;
+  padding: 1.05rem 1.8rem;
   border-radius: 1.4rem;
   background: rgba(255,255,255,.05);
   color: #CFCFCF;
-  font-size: 2.3rem;
+  font-size: 2.15rem;
   display: -webkit-flex; display: flex;
   -webkit-align-items: center; align-items: center;
 }
 .study-choice-letter { font-weight: 700; margin-right: 1.2rem; opacity: .75; }
 .study-card-back {
   width: 100%;
-  padding: 2.4rem 3rem;
-  margin-bottom: 2.2rem;
+  padding: 1.8rem 2.6rem;
+  margin-bottom: 1.6rem;
   border-radius: 2rem;
   background: #1E2A23;
   border: 2px solid rgba(93,176,122,.45);
 }
-.study-back-label { font-size: 1.8rem; font-weight: 700; color: #7BC294; margin-bottom: .6rem; }
-.study-back-answer { font-size: 3.1rem; font-weight: 700; color: #F2F2F4; white-space: pre-wrap; line-height: 1.4; }
-.study-back-tip { margin-top: 1.4rem; padding-top: 1.4rem; border-top: 1px solid rgba(255,255,255,.1); font-size: 2.2rem; line-height: 1.55; color: #D4D4D8; white-space: pre-wrap; }
+.study-back-label { font-size: 1.7rem; font-weight: 700; color: #7BC294; margin-bottom: .45rem; }
+.study-back-answer { font-size: 2.8rem; font-weight: 700; color: #F2F2F4; white-space: pre-wrap; line-height: 1.35; }
+.study-back-tip { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,.1); font-size: 2.05rem; line-height: 1.48; color: #D4D4D8; white-space: pre-wrap; }
 .study-reveal-row, .memorize-nav-row {
   display: -webkit-flex; display: flex;
   -webkit-flex-wrap: wrap; flex-wrap: wrap;
@@ -252,12 +252,12 @@ html:not(.tv-device) .hub-note { font-size: 13px; color: var(--m-text-2); }
 .anki-rate-btn {
   -webkit-flex: 1 1 20%; flex: 1 1 20%;
   min-width: 16rem;
-  margin: 0 1.4rem 1.4rem 0 !important;
-  padding: 1.6rem 1.8rem !important;
+  margin: 0 1.4rem 1.2rem 0 !important;
+  padding: 1.25rem 1.6rem !important;
   -webkit-flex-direction: column; flex-direction: column;
 }
-.anki-rate-btn .rate-title { display: block; font-size: 2.3rem; font-weight: 700; }
-.anki-rate-btn .rate-sub { display: block; margin-top: .3rem; font-size: 1.6rem; opacity: .78; font-weight: 500; }
+.anki-rate-btn .rate-title { display: block; font-size: 2.15rem; font-weight: 700; }
+.anki-rate-btn .rate-sub { display: block; margin-top: .25rem; font-size: 1.55rem; opacity: .78; font-weight: 500; }
 .anki-rate-btn.rate-again { border-bottom: .35rem solid #E07870; }
 .anki-rate-btn.rate-hard { border-bottom: .35rem solid #EAB308; }
 .anki-rate-btn.rate-good { border-bottom: .35rem solid #5DB07A; }

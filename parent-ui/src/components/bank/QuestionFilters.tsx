@@ -36,8 +36,8 @@ export default function QuestionFilters({
   return (
     <>
       <Toolbar aria-label="题库工具栏" className="flex-wrap items-center justify-between gap-2 px-0">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <InputGroup className="h-8 max-w-xs min-w-0 flex-1">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:min-w-[240px] sm:flex-1">
+          <InputGroup className="h-8 min-w-0 flex-1 sm:max-w-xs">
             <InputGroupAddon>
               <Search />
             </InputGroupAddon>
