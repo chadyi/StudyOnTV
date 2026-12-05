@@ -102,13 +102,13 @@ export default function TimeRulesTab({
                 <>
                   <Field orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
-                      <FieldTitle>连续观看（分钟）</FieldTitle>
+                      <FieldTitle>连续观看</FieldTitle>
                     </FieldContent>
                     {number('restWatchMinutes', 1, 480)}
                   </Field>
                   <Field orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
-                      <FieldTitle>强制休息（分钟）</FieldTitle>
+                      <FieldTitle>强制休息</FieldTitle>
                     </FieldContent>
                     {number('restMinutes', 1, 120)}
                   </Field>
@@ -127,22 +127,25 @@ export default function TimeRulesTab({
                 {toggle('allowQuizUnlock')}
               </Field>
               <Field className="py-3.5">
-                <FieldContent>
-                  <FieldTitle>不计时的应用</FieldTitle>
-                  {!!(c.watchWhitelist && c.watchWhitelist.length > 0) &&
-                    deviceData?.monitor &&
-                    !deviceData.monitor.accessibility &&
-                    !deviceData.monitor.usage && (
-                      <p className="mt-1.5 text-xs leading-5 text-amber-600 dark:text-amber-400">
-                        请到「设置 → 设备」开启使用情况访问或无障碍服务，白名单才会生效。
-                      </p>
-                    )}
-                </FieldContent>
                 <Controller
                   name="watchWhitelist"
                   control={form.control}
                   render={({ field }) => (
-                    <WatchWhitelistField value={field.value || []} onChange={field.onChange} />
+                    <WatchWhitelistField
+                      title="不计时的应用"
+                      warning={
+                        !!(c.watchWhitelist && c.watchWhitelist.length > 0) &&
+                        deviceData?.monitor &&
+                        !deviceData.monitor.accessibility &&
+                        !deviceData.monitor.usage ? (
+                          <p className="text-xs leading-5 text-amber-600 dark:text-amber-400">
+                            请到「设置 → 设备」开启使用情况访问或无障碍服务，白名单才会生效。
+                          </p>
+                        ) : null
+                      }
+                      value={field.value || []}
+                      onChange={field.onChange}
+                    />
                   )}
                 />
               </Field>

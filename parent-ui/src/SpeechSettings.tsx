@@ -155,7 +155,7 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
      <ItemContent><ItemTitle>朗读内容</ItemTitle><FieldError>{errors.readScope}</FieldError></ItemContent>
      <ItemActions>
       <Select value={readScopeValue(form.readScope)} onValueChange={value=>change('readScope',value)}>
-       <SelectTrigger aria-label="朗读内容" aria-invalid={!!errors.readScope} className="w-40 sm:w-44"><SelectValue>{readScopes.find(([value])=>value===readScopeValue(form.readScope))?.[1]}</SelectValue></SelectTrigger>
+       <SelectTrigger variant="inline" aria-label="朗读内容" aria-invalid={!!errors.readScope}><SelectValue>{readScopes.find(([value])=>value===readScopeValue(form.readScope))?.[1]}</SelectValue></SelectTrigger>
        <SelectContent>{readScopes.map(([value,label])=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
       </Select>
      </ItemActions>
@@ -164,7 +164,7 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
      <ItemContent><ItemTitle>朗读语言</ItemTitle><FieldError>{errors.readLanguage}</FieldError></ItemContent>
      <ItemActions>
       <Select value={readLanguageValue(form.readLanguage)} onValueChange={value=>change('readLanguage',value==='auto'?'':value)}>
-       <SelectTrigger aria-label="朗读语言" aria-invalid={!!errors.readLanguage} className="w-40 sm:w-44"><SelectValue>{readLanguages.find(([value])=>value===readLanguageValue(form.readLanguage))?.[1]}</SelectValue></SelectTrigger>
+       <SelectTrigger variant="inline" aria-label="朗读语言" aria-invalid={!!errors.readLanguage}><SelectValue>{readLanguages.find(([value])=>value===readLanguageValue(form.readLanguage))?.[1]}</SelectValue></SelectTrigger>
        <SelectContent>{readLanguages.map(([value,label])=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
       </Select>
      </ItemActions>
@@ -173,7 +173,7 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
      <ItemContent><ItemTitle>声音来源</ItemTitle><ItemDescription className="text-xs">{modeHints[form.mode]||'自动优先使用已配置的云端密钥。'}</ItemDescription><FieldError>{errors.mode}</FieldError></ItemContent>
      <ItemActions>
      <Select value={form.mode} onValueChange={value=>change('mode',value)}>
-      <SelectTrigger aria-label="朗读声音来源" aria-invalid={!!errors.mode} className="w-40 sm:w-44"><SelectValue>{modeLabels[form.mode]||'请选择'}</SelectValue></SelectTrigger>
+      <SelectTrigger variant="inline" aria-label="朗读声音来源" aria-invalid={!!errors.mode}><SelectValue>{modeLabels[form.mode]||'请选择'}</SelectValue></SelectTrigger>
       <SelectContent>{modes.map(value=><SelectItem key={value} value={value}>{modeLabels[value]}</SelectItem>)}</SelectContent>
      </Select>
      </ItemActions>
@@ -182,7 +182,7 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
      <ItemContent><ItemTitle>朗读语速</ItemTitle></ItemContent>
      <ItemActions>
       <Select value={String(form.speechRate??1)} onValueChange={value=>change('speechRate',Number(value))}>
-       <SelectTrigger aria-label="朗读语速" className="w-40 sm:w-44"><SelectValue>{speechRates.find(([v])=>Number(v)===(Number(form.speechRate)||1))?.[1]||'1.0x（正常）'}</SelectValue></SelectTrigger>
+       <SelectTrigger variant="inline" aria-label="朗读语速"><SelectValue>{speechRates.find(([v])=>Number(v)===(Number(form.speechRate)||1))?.[1]||'1.0x（正常）'}</SelectValue></SelectTrigger>
        <SelectContent>{speechRates.map(([value,label])=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
       </Select>
      </ItemActions>
@@ -209,7 +209,7 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
      <ItemContent><ItemTitle>语音答题识别</ItemTitle><ItemDescription className="text-xs">口语题用；无系统识别且有 DeepSeek Key 时自动走云端。</ItemDescription><FieldError>{errors.recognizeMode}</FieldError></ItemContent>
      <ItemActions>
      <Select value={form.recognizeMode||'system'} onValueChange={value=>change('recognizeMode',value)}>
-      <SelectTrigger aria-label="语音答题识别" aria-invalid={!!errors.recognizeMode} className="w-full sm:w-44"><SelectValue>{recognizeModes.find(([value])=>value===(form.recognizeMode||'system'))?.[1]}</SelectValue></SelectTrigger>
+      <SelectTrigger variant="inline" aria-label="语音答题识别" aria-invalid={!!errors.recognizeMode}><SelectValue>{recognizeModes.find(([value])=>value===(form.recognizeMode||'system'))?.[1]}</SelectValue></SelectTrigger>
       <SelectContent>{recognizeModes.map(([value,label])=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
      </Select>
      </ItemActions>

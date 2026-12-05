@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.PixelCopy
@@ -30,8 +31,10 @@ import kotlin.math.hypot
  */
 internal object DebugCaptureOverlay {
     private const val FAB_TAG = "sotv_app_debug_fab"
+    private const val HIDE_DURATION_MS = 10_000L
     private var savedXRatio: Float? = null
     private var savedYRatio: Float? = null
+    private var hiddenUntilMs: Long = 0L
 
     fun isEnabled(): Boolean =
         !LocalOnlyGuard.enabled && !BuildConfig.LOCAL_ONLY && BuildConfig.DEBUG_RECEIVER_URL.isNotBlank()
@@ -117,7 +120,7 @@ internal object DebugCaptureOverlay {
         val existing = container.findViewWithTag<FabView>(FAB_TAG)
         if (existing != null) {
             existing.onTrigger = onTrigger
-            existing.visibility = View.VISIBLE
+            existing.syncHiddenState()
             existing.bringToFront()
             existing.post { existing.applySavedPosition(container) }
             return
@@ -137,6 +140,7 @@ internal object DebugCaptureOverlay {
             layoutParams = FrameLayout.LayoutParams(size, size)
         }
         container.addView(fab)
+        fab.syncHiddenState()
         fab.bringToFront()
         fab.post { fab.applySavedPosition(container) }
     }
@@ -247,6 +251,42 @@ internal object DebugCaptureOverlay {
         private var startY = 0f
         private var dragging = false
         private var pressed = false
+        private var longPressed = false
+        private val restoreRunnable = Runnable {
+            if (System.currentTimeMillis() >= hiddenUntilMs) {
+                visibility = VISIBLE
+                bringToFront()
+            }
+        }
+        private val longPressHideRunnable = Runnable {
+            if (!pressed || dragging) return@Runnable
+            longPressed = true
+            pressed = false
+            invalidate()
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            hiddenUntilMs = System.currentTimeMillis() + HIDE_DURATION_MS
+            visibility = GONE
+            removeCallbacks(restoreRunnable)
+            postDelayed(restoreRunnable, HIDE_DURATION_MS)
+            Toast.makeText(context.applicationContext, "已隐藏调试按钮 10 秒", Toast.LENGTH_SHORT).show()
+        }
+
+        fun syncHiddenState() {
+            removeCallbacks(restoreRunnable)
+            val remaining = hiddenUntilMs - System.currentTimeMillis()
+            if (remaining > 0L) {
+                visibility = GONE
+                postDelayed(restoreRunnable, remaining)
+            } else {
+                visibility = VISIBLE
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            removeCallbacks(longPressHideRunnable)
+            removeCallbacks(restoreRunnable)
+            super.onDetachedFromWindow()
+        }
 
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -311,14 +351,21 @@ internal object DebugCaptureOverlay {
                     startX = x
                     startY = y
                     dragging = false
+                    longPressed = false
                     pressed = true
+                    removeCallbacks(longPressHideRunnable)
+                    postDelayed(longPressHideRunnable, ViewConfiguration.getLongPressTimeout().toLong())
                     invalidate()
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (longPressed) return true
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
-                    if (!dragging && hypot(dx.toDouble(), dy.toDouble()) > touchSlop) dragging = true
+                    if (!dragging && hypot(dx.toDouble(), dy.toDouble()) > touchSlop) {
+                        dragging = true
+                        removeCallbacks(longPressHideRunnable)
+                    }
                     if (dragging) {
                         val padX = dp(8f)
                         val minY = dp(36f)
@@ -330,22 +377,28 @@ internal object DebugCaptureOverlay {
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
+                    removeCallbacks(longPressHideRunnable)
                     pressed = false
                     invalidate()
-                    if (dragging) {
-                        if (container.width > 0 && container.height > 0) {
-                            savedXRatio = x / container.width
-                            savedYRatio = y / container.height
+                    if (!longPressed) {
+                        if (dragging) {
+                            if (container.width > 0 && container.height > 0) {
+                                savedXRatio = x / container.width
+                                savedYRatio = y / container.height
+                            }
+                        } else {
+                            onTrigger(this)
                         }
-                    } else {
-                        onTrigger(this)
                     }
                     dragging = false
+                    longPressed = false
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    removeCallbacks(longPressHideRunnable)
                     pressed = false
                     dragging = false
+                    longPressed = false
                     invalidate()
                     return true
                 }

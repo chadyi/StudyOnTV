@@ -18,7 +18,9 @@
       var foot = screen.querySelector('.quiz-foot');
       if (foot) list = list.filter(function (el) { return !foot.contains(el); });
     }
-    // 右上角更新提示也要能用遥控器选中
+    // 右上角顶部导航与更新提示也要能用遥控器选中
+    var topNav = $('topNavBtn');
+    if (topNav && topNav.style.display !== 'none') list.push(topNav);
     if ($('updateTip').className.indexOf('show') >= 0) list = list.concat(all('#updateTip .focusable'));
     // 禁用的按钮不进焦点链：听力播完的「播放听力」不能把遥控器焦点吸住
     return list.filter(function (el) { return !el.disabled && (el.offsetWidth > 0 || el.offsetHeight > 0); });
@@ -111,6 +113,7 @@
     if (action === 'submit') app.submit();
     if (action === 'next') app.proceed();
     if (action === 'back-hub') { app.renderHub(); return; }
+    if (action === 'choose-child') { state.chosen = false; app.chooseChild(); return; }
     if (action === 'start-study') {
       app.start({ focus: el.getAttribute('data-focus') || 'quiz', memorizeFirst: el.getAttribute('data-memorize') === '1' });
       return;

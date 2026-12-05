@@ -3,10 +3,9 @@ import { Controller, type UseFormReturn } from 'react-hook-form';
 import { ChevronDown } from 'lucide-react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldSet, FieldTitle } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import type { Rules } from '@/schema';
-import { Choice, FIELD_GROUP_CLASS, Panel } from './RulePrimitives';
+import { Choice, FIELD_GROUP_CLASS, NumberValueButton, Panel } from './RulePrimitives';
 import QuotaLimitRow from './QuotaLimitRow';
 
 const parseVideoLines = (text: string) =>
@@ -52,23 +51,24 @@ export default function TaskRulesTab({
         [1, 2, 3, 4, 5].map(star => (
           <Field key={star} orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
-              <FieldTitle>{'★'.repeat(star)} 每题奖励（分）</FieldTitle>
+              <FieldTitle>{'★'.repeat(star)} 每题奖励</FieldTitle>
             </FieldContent>
-            <Input
-              className="h-8 w-20 text-center"
-              aria-label={star + '星奖励'}
-              type="number"
+            <NumberValueButton
+              label={star + '星奖励'}
+              value={Number((c.difficultyRewards as any)?.[star]) || 1}
               min={0.1}
               max={120}
               step={0.1}
-              {...form.register(`difficultyRewards.${star}`, { valueAsNumber: true })}
+              unit="分钟"
+              presets={[0.5, 1, 2, 3, 5, 10]}
+              onChange={v => change(`difficultyRewards.${star}`, v)}
             />
           </Field>
         ))
       ) : (
         <Field orientation="horizontal" className="items-center justify-between py-3.5">
           <FieldContent>
-            <FieldTitle>过关奖励（分钟）</FieldTitle>
+            <FieldTitle>过关奖励</FieldTitle>
           </FieldContent>
           {number('sessionMinutes', 1, 120)}
         </Field>
@@ -205,7 +205,7 @@ export default function TaskRulesTab({
                 <>
                   <Field orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
-                      <FieldTitle>每次视频学习（分）</FieldTitle>
+                      <FieldTitle>每次视频学习</FieldTitle>
                     </FieldContent>
                     {number('videoMinutes', 1, 30)}
                   </Field>
@@ -237,14 +237,14 @@ export default function TaskRulesTab({
                 <>
                   <Field orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
-                      <FieldTitle>每日免费时长（分）</FieldTitle>
+                      <FieldTitle>每日免费时长</FieldTitle>
                     </FieldContent>
                     {number('dailyFreeMinutes', 0, 120)}
                   </Field>
 
                   <Field orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
-                      <FieldTitle>开机免费时长（分）</FieldTitle>
+                      <FieldTitle>开机免费时长</FieldTitle>
                     </FieldContent>
                     {number('bootFreeMinutes', 0, 120)}
                   </Field>
@@ -254,7 +254,7 @@ export default function TaskRulesTab({
               {c.bootFreeMinutes > 0 && (
                 <Field orientation="horizontal" className="items-center justify-between py-3.5">
                   <FieldContent>
-                    <FieldTitle>开机免费冷却（分）</FieldTitle>
+                    <FieldTitle>开机免费冷却</FieldTitle>
                   </FieldContent>
                   {number('bootFreeIntervalMinutes', 0, 1440)}
                 </Field>
@@ -263,22 +263,20 @@ export default function TaskRulesTab({
               {c.playMode === 'round' && (
                 <Field orientation="horizontal" className="items-center justify-between py-3.5">
                   <FieldContent>
-                    <FieldTitle>过关正确率（%）</FieldTitle>
+                    <FieldTitle>过关正确率</FieldTitle>
                   </FieldContent>
                   <Controller
                     name="passRatio"
                     control={form.control}
                     render={({ field }) => (
-                      <Input
-                        className="h-8 w-20 text-center"
-                        type="number"
+                      <NumberValueButton
+                        label="过关所需正确率"
+                        value={Number.isFinite(field.value) ? Math.round(Number(field.value) * 100) : 60}
                         min={1}
                         max={100}
-                        aria-label="过关所需正确率"
-                        value={Number.isFinite(field.value) ? Math.round(Number(field.value) * 100) : ''}
-                        onChange={e =>
-                          field.onChange(e.target.value === '' ? NaN : Number(e.target.value) / 100)
-                        }
+                        unit="%"
+                        presets={[60, 70, 80, 90, 100]}
+                        onChange={v => field.onChange(v / 100)}
                       />
                     )}
                   />
@@ -287,7 +285,7 @@ export default function TaskRulesTab({
 
               <Field orientation="horizontal" className="items-center justify-between py-3.5">
                 <FieldContent>
-                  <FieldTitle>答错看解析停顿（秒）</FieldTitle>
+                  <FieldTitle>答错看解析停顿</FieldTitle>
                 </FieldContent>
                 {number('wrongReviewSeconds', 0, 300)}
               </Field>
@@ -343,7 +341,7 @@ export default function TaskRulesTab({
 
               <Field orientation="horizontal" className="items-center justify-between py-3.5">
                 <FieldContent>
-                  <FieldTitle>学习页字号（%）</FieldTitle>
+                  <FieldTitle>学习页字号</FieldTitle>
                 </FieldContent>
                 {number('fontScale', 75, 200)}
               </Field>

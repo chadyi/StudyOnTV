@@ -12,6 +12,7 @@ import {Input} from '@/components/ui/input';
 import {Separator} from '@/components/ui/separator';
 import {Textarea} from '@/components/ui/textarea';
 import {Switch} from '@/components/ui/switch';
+import {NumberValueButton} from '@/components/rules/RulePrimitives';
 
 const typeOptions:[string,string][]=[['single','单选'],['multiple','多选'],['boolean','判断'],['text','填空'],['subjective','主观题']];
 const inIntRange=(v:unknown,min:number,max:number)=>{const n=Number(v);return v!==''&&v!==null&&v!==undefined&&Number.isInteger(n)&&n>=min&&n<=max;};
@@ -108,10 +109,10 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
       <Switch aria-label="题目掌握后自动补题" className="w-8! shrink-0" checked={!!form.autoAi} onCheckedChange={v=>field('autoAi',v)}/>
      </Field>
      {form.autoAi&&<>
-      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-2.5"><FieldContent><FieldTitle>最少启用题数</FieldTitle></FieldContent><Input aria-label="最少启用题数" type="number" inputMode="numeric" min={1} max={500} className="h-8 w-16 text-center tabular-nums" value={form.minimum} onChange={e=>field('minimum',Number(e.target.value))}/></Field>
-      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-2.5"><FieldContent><FieldTitle>每批补充题数</FieldTitle></FieldContent><Input aria-label="每批补充题数" type="number" inputMode="numeric" min={1} max={20} className="h-8 w-16 text-center tabular-nums" value={form.batch} onChange={e=>field('batch',Number(e.target.value))}/></Field>
-      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-2.5"><FieldContent><FieldTitle>至少作答次数</FieldTitle></FieldContent><Input aria-label="至少作答次数" type="number" inputMode="numeric" min={1} max={100} className="h-8 w-16 text-center tabular-nums" value={form.masteryAttempts} onChange={e=>field('masteryAttempts',Number(e.target.value))}/></Field>
-      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-2.5"><FieldContent><FieldTitle>掌握正确率（%）</FieldTitle></FieldContent><Input aria-label="掌握正确率" type="number" inputMode="numeric" min={50} max={100} className="h-8 w-16 text-center tabular-nums" value={form.masteryAccuracy} onChange={e=>field('masteryAccuracy',Number(e.target.value))}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-3"><FieldContent><FieldTitle>最少启用题数</FieldTitle></FieldContent><NumberValueButton label="最少启用题数" value={Number(form.minimum)||30} min={1} max={500} unit="题" presets={[10,20,30,50,100]} onChange={v=>field('minimum',v)}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-3"><FieldContent><FieldTitle>每批补充题数</FieldTitle></FieldContent><NumberValueButton label="每批补充题数" value={Number(form.batch)||10} min={1} max={20} unit="题" presets={[5,10,15,20]} onChange={v=>field('batch',v)}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-3"><FieldContent><FieldTitle>至少作答次数</FieldTitle></FieldContent><NumberValueButton label="至少作答次数" value={Number(form.masteryAttempts)||5} min={1} max={100} unit="次" presets={[3,5,8,10,15]} onChange={v=>field('masteryAttempts',v)}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-3"><FieldContent><FieldTitle>掌握正确率</FieldTitle></FieldContent><NumberValueButton label="掌握正确率" value={Number(form.masteryAccuracy)||90} min={50} max={100} unit="%" presets={[70,80,85,90,95,100]} onChange={v=>field('masteryAccuracy',v)}/></Field>
       <Field orientation="responsive" className="border-t border-border/60 py-3">
        <FieldContent><FieldTitle>补题题型</FieldTitle>{form.autoAi&&types.length===0&&<FieldError>请至少选择一种题型</FieldError>}</FieldContent>
        <div className="flex flex-wrap gap-x-4 gap-y-2">

@@ -7,9 +7,9 @@ import {Card,CardContent} from '@/components/ui/card';
 import {SectionHeading} from '@/components/ui/section-heading';
 import {SaveStatus,type SaveState} from '@/components/ui/save-status';
 import {Field,FieldDescription,FieldError,FieldGroup,FieldLabel,FieldLegend,FieldSet} from '@/components/ui/field';
-import {Input} from '@/components/ui/input';
-import {Item,ItemActions,ItemContent,ItemDescription,ItemGroup,ItemTitle} from '@/components/ui/item';
+import {Item,ItemContent,ItemGroup,ItemTitle} from '@/components/ui/item';
 import {Textarea} from '@/components/ui/textarea';
+import {NumberValueButton} from '@/components/rules/RulePrimitives';
 import {api} from './api';
 
 const lines=(v:string)=>v.split('\n').map(s=>s.trim()).filter(Boolean);
@@ -89,7 +89,7 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
       <ItemTitle>自动下一题</ItemTitle>
       <FieldError>{autoError}</FieldError>
      </ItemContent>
-     <div className="flex items-center gap-2"><Input aria-label="自动下一题秒数" aria-invalid={!!autoError} className="h-8 w-16 text-center" type="number" min={0} max={30} value={auto} onChange={e=>change(setAuto,e.target.value)}/><span className="text-xs text-muted-foreground">秒（0=手动）</span></div>
+     <NumberValueButton label="自动下一题秒数" value={Number(auto)||0} min={0} max={30} unit="秒" zeroLabel="手动" presets={[0,2,3,5,10,15]} onChange={v=>change(setAuto,String(v))}/>
     </Item>
     <div className="grid gap-4 py-4 sm:grid-cols-2">
       <Field data-invalid={!!praiseError}>

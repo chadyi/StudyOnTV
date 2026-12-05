@@ -238,8 +238,22 @@
     window.clearTimeout(rt.toastTimer);
     rt.toastTimer = window.setTimeout(function () { box.className = 'toast'; }, 3000);
   }
+  function setTopNav(label, action) {
+    var btn = $('topNavBtn');
+    if (!btn) return;
+    if (label && action) {
+      btn.textContent = label;
+      btn.setAttribute('data-action', action);
+      btn.style.display = '';
+    } else {
+      btn.textContent = '';
+      btn.removeAttribute('data-action');
+      btn.style.display = 'none';
+    }
+  }
   function show(screen) {
     clearResumeTimer();
+    setTopNav('', '');
     if (screen !== 'quiz') {
       nativeCall('stopReading');
       nativeCall('stopInlineVoice');
@@ -392,6 +406,6 @@
   app.canUnlock = canUnlock; app.canUnlockSettings = canUnlockSettings; app.isSettingsLockActive = isSettingsLockActive;
   app.nativeCall = nativeCall; app.request = request; app.toast = toast; app.show = show;
   app.left2 = left2; app.unlockExpiry = unlockExpiry; app.childName = childName; app.findChild = findChild;
-  app.pill = pill; app.pollAllowed = pollAllowed; app.loadState = loadState;
+  app.setTopPill = setTopPill; app.setTopNav = setTopNav; app.pill = pill; app.pollAllowed = pollAllowed; app.loadState = loadState;
   app.applyFont = applyFont; app.applyTheme = applyTheme; app.icon = icon; app.isTv = isTv;
 })();

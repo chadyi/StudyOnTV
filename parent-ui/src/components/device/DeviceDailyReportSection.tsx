@@ -207,7 +207,7 @@ export default function DeviceDailyReportSection({
             setDirty(true);
           }}
         >
-          <SelectTrigger aria-label="推送渠道" className="w-48">
+          <SelectTrigger variant="inline" aria-label="推送渠道">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -430,6 +430,21 @@ html:not(.tv-device) .pin-actions > *:last-child { margin-right: 0; }
   box-shadow: 0 0 0 5px rgba(255, 176, 32, .32);
 }
 
+.top-nav-btn {
+  margin: 0 1.4rem 0 0 !important;
+  padding: .7rem 1.6rem !important;
+  font-size: 1.8rem !important;
+  border-radius: 999px !important;
+  line-height: 1.2 !important;
+}
+html:not(.tv-device) .top-nav-btn {
+  margin: 0 8px 0 0 !important;
+  padding: 6px 14px !important;
+  min-height: 32px !important;
+  font-size: 13px !important;
+  border-radius: 999px !important;
+}
+
 /* 横屏平板等短屏视口：收紧垂直留白与输入框高度，确保题干、作答区与操作按钮一屏完整显示 */
 @media (min-width: 700px) and (max-height: 820px) {
   html:not(.tv-device) .topbar { padding: 14px 32px 6px; }

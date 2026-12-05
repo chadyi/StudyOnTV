@@ -6,10 +6,12 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
+import android.widget.Toast
 import kotlin.math.hypot
 
 /**
@@ -19,8 +21,10 @@ import kotlin.math.hypot
  */
 internal object ParentDebugFab {
     private const val FAB_TAG = "sotv_parent_debug_fab"
+    private const val HIDE_DURATION_MS = 10_000L
     private var savedXRatio: Float? = null
     private var savedYRatio: Float? = null
+    private var hiddenUntilMs: Long = 0L
 
     fun attach(
         activity: Activity,
@@ -33,7 +37,7 @@ internal object ParentDebugFab {
         if (existing != null) {
             existing.pageProvider = pageProvider
             existing.hostProvider = hostProvider
-            existing.visibility = View.VISIBLE
+            existing.syncHiddenState()
             existing.bringToFront()
             existing.post { existing.applySavedPosition(decor) }
             return
@@ -49,6 +53,7 @@ internal object ParentDebugFab {
             layoutParams = FrameLayout.LayoutParams(size, size)
         }
         decor.addView(fab)
+        fab.syncHiddenState()
         fab.bringToFront()
         fab.post { fab.applySavedPosition(decor) }
     }
@@ -65,6 +70,42 @@ internal object ParentDebugFab {
         private var startY = 0f
         private var dragging = false
         private var pressed = false
+        private var longPressed = false
+        private val restoreRunnable = Runnable {
+            if (System.currentTimeMillis() >= hiddenUntilMs) {
+                visibility = VISIBLE
+                bringToFront()
+            }
+        }
+        private val longPressHideRunnable = Runnable {
+            if (!pressed || dragging) return@Runnable
+            longPressed = true
+            pressed = false
+            invalidate()
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            hiddenUntilMs = System.currentTimeMillis() + HIDE_DURATION_MS
+            visibility = GONE
+            removeCallbacks(restoreRunnable)
+            postDelayed(restoreRunnable, HIDE_DURATION_MS)
+            Toast.makeText(activity.applicationContext, "已隐藏调试按钮 10 秒", Toast.LENGTH_SHORT).show()
+        }
+
+        fun syncHiddenState() {
+            removeCallbacks(restoreRunnable)
+            val remaining = hiddenUntilMs - System.currentTimeMillis()
+            if (remaining > 0L) {
+                visibility = GONE
+                postDelayed(restoreRunnable, remaining)
+            } else {
+                visibility = VISIBLE
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            removeCallbacks(longPressHideRunnable)
+            removeCallbacks(restoreRunnable)
+            super.onDetachedFromWindow()
+        }
 
         private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
@@ -133,15 +174,20 @@ internal object ParentDebugFab {
                     startX = x
                     startY = y
                     dragging = false
+                    longPressed = false
                     pressed = true
+                    removeCallbacks(longPressHideRunnable)
+                    postDelayed(longPressHideRunnable, ViewConfiguration.getLongPressTimeout().toLong())
                     invalidate()
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (longPressed) return true
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
                     if (!dragging && hypot(dx.toDouble(), dy.toDouble()) > touchSlop) {
                         dragging = true
+                        removeCallbacks(longPressHideRunnable)
                     }
                     if (dragging) {
                         val padX = dp(8f)
@@ -154,22 +200,28 @@ internal object ParentDebugFab {
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
+                    removeCallbacks(longPressHideRunnable)
                     pressed = false
                     invalidate()
-                    if (dragging) {
-                        if (container.width > 0 && container.height > 0) {
-                            savedXRatio = x / container.width
-                            savedYRatio = y / container.height
+                    if (!longPressed) {
+                        if (dragging) {
+                            if (container.width > 0 && container.height > 0) {
+                                savedXRatio = x / container.width
+                                savedYRatio = y / container.height
+                            }
+                        } else {
+                            triggerCapture()
                         }
-                    } else {
-                        triggerCapture()
                     }
                     dragging = false
+                    longPressed = false
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    removeCallbacks(longPressHideRunnable)
                     pressed = false
                     dragging = false
+                    longPressed = false
                     invalidate()
                     return true
                 }

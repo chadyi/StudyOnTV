@@ -17,6 +17,11 @@
         if (app.isSettingsLockActive()) { app.lock('settings'); return; }
         state.settingsGate = false;
       }
+      if (!state.settingsGate && hash.indexOf('#/lock') !== 0 && !state.learning.awaitingReview && !state.learning.autoFeedbackPending &&
+          (state.children || []).length > 1 && !state.chosen) {
+        app.chooseChild();
+        return;
+      }
       if (app.isHubAvailable() && !state.learning.awaitingReview && !state.learning.autoFeedbackPending && (!state.round || hash.indexOf('#/hub') === 0)) {
         app.renderHub();
         return;

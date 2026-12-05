@@ -120,28 +120,15 @@
     var kidsBox = $('hubChildren');
     if (kidsBox) {
       kidsBox.innerHTML = '';
-      if ((state.children || []).length > 1) {
-        (state.children || []).forEach(function (kid) {
-          var btn = document.createElement('button');
-          var isAct = kid.id === state.activeChild || !!kid.active;
-          btn.className = 'btn ' + (isAct ? 'btn-primary' : 'btn-ghost') + ' focusable hub-child-btn';
-          btn.setAttribute('data-action', 'hub-switch-child');
-          btn.setAttribute('data-child', kid.id);
-          btn.textContent = (isAct ? '✓ ' : '') + kid.name + (kid.hasPin ? ' · 需密码' : '');
-          kidsBox.appendChild(btn);
-        });
-      }
+      kidsBox.style.display = 'none';
     }
     var actionsBox = $('hubActions');
-    if (actionsBox) {
-      actionsBox.innerHTML = '';
-      if (app.isPureStudyMode() || (state.learning && (state.learning.canExit || state.learning.free))) {
-        var homeBtn = document.createElement('button');
-        homeBtn.className = 'btn btn-ghost focusable';
-        homeBtn.setAttribute('data-action', 'home');
-        homeBtn.textContent = '退出回桌面';
-        actionsBox.appendChild(homeBtn);
-      }
+    if (actionsBox) actionsBox.innerHTML = '';
+    app.pill();
+    if ((state.children || []).length > 1) {
+      app.setTopNav('返回', 'choose-child');
+    } else if (app.isPureStudyMode() || (state.learning && (state.learning.canExit || state.learning.free))) {
+      app.setTopNav('退出回桌面', 'home');
     }
     if ($('hubNote')) $('hubNote').textContent = '';
     app.focusDefault();
@@ -167,6 +154,10 @@
     state.lockReason = state.learning.reason || 'timeup'; // 让 2 秒轮询不要把它冲掉
     state.wasFree = !!state.learning.free;
     app.show('lock');
+    app.setTopPill('');
+    if (app.isPureStudyMode() || (state.learning && (state.learning.canExit || state.learning.free))) {
+      app.setTopNav('退出回桌面', 'home');
+    }
     if ($('lockIcon')) { $('lockIcon').innerHTML = ''; $('lockIcon').style.display = 'none'; }
     $('lockTitle').textContent = '是谁在学？';
     if ($('lockDesc')) { $('lockDesc').textContent = ''; $('lockDesc').style.display = 'none'; }

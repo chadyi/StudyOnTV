@@ -72,13 +72,13 @@ export default function MemoryRulesTab({
               <>
                 <Field orientation="horizontal" className="items-center justify-between py-3.5">
                   <FieldContent>
-                    <FieldTitle>每累计答错（题）</FieldTitle>
+                    <FieldTitle>每累计答错</FieldTitle>
                   </FieldContent>
                   {number('wrongThreshold', 1, 100)}
                 </Field>
                 <Field orientation="horizontal" className="items-center justify-between py-3.5">
                   <FieldContent>
-                    <FieldTitle>自动多加练（题）</FieldTitle>
+                    <FieldTitle>自动多加练</FieldTitle>
                   </FieldContent>
                   {number('extraQuestions', 1, 100)}
                 </Field>

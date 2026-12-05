@@ -121,6 +121,7 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
     return (
       <NumberStepper
         key={key}
+        fieldKey={key}
         value={Number.isFinite(current) ? current : min}
         min={min}
         max={max}

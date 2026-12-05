@@ -35,10 +35,29 @@ export default function ScopeRulesTab({
   change,
   toggle,
 }: Props) {
-  const inScope = (key: any, value: string) => Array.isArray((c as any)[key]) && (c as any)[key].includes(value);
-  const toggleScope = (key: any, value: string) => {
-    const list = Array.isArray((c as any)[key]) ? (c as any)[key] : [];
-    change(key, list.includes(value) ? list.filter((v: string) => v !== value) : [...list, value]);
+  const inScope = (key: 'quizBanks' | 'quizSubjects' | 'quizLevels', value: string) => {
+    const list: string[] = Array.isArray((c as any)[key]) ? (c as any)[key] : [];
+    return list.length === 0 || list.includes(value);
+  };
+  const toggleScope = (
+    key: 'quizBanks' | 'quizSubjects' | 'quizLevels',
+    value: string,
+    allItems: string[],
+  ) => {
+    const list: string[] = Array.isArray((c as any)[key]) ? (c as any)[key] : [];
+    const current = list.length === 0 ? [...allItems] : list;
+    let next: string[];
+    if (current.includes(value)) {
+      next = current.filter(v => v !== value);
+      if (next.length === 0) {
+        toast.message('至少保留一项');
+        return;
+      }
+    } else {
+      next = [...current, value];
+    }
+    const isAll = allItems.length > 0 && allItems.every(item => next.includes(item));
+    change(key, isAll ? [] : next);
   };
 
   const gradeSubjects = (c.gradeSubjects || {}) as Record<string, string[]>;
@@ -66,12 +85,21 @@ export default function ScopeRulesTab({
     change('gradeSubjects', next);
   };
 
-  const toggleSubjectInGrade = (level: string, subject: string) => {
-    const current = Array.isArray(gradeSubjects[level]) ? gradeSubjects[level] : [];
-    const nextSubs = current.includes(subject)
-      ? current.filter(s => s !== subject)
-      : [...current, subject];
-    change('gradeSubjects', { ...gradeSubjects, [level]: nextSubs });
+  const toggleSubjectInGrade = (level: string, subject: string, allSubs: string[]) => {
+    const raw = Array.isArray(gradeSubjects[level]) ? gradeSubjects[level] : [];
+    const current = raw.length === 0 ? [...allSubs] : raw;
+    let nextSubs: string[];
+    if (current.includes(subject)) {
+      nextSubs = current.filter(s => s !== subject);
+      if (nextSubs.length === 0) {
+        toast.message('至少保留一个科目');
+        return;
+      }
+    } else {
+      nextSubs = [...current, subject];
+    }
+    const isAll = allSubs.length > 0 && allSubs.every(item => nextSubs.includes(item));
+    change('gradeSubjects', { ...gradeSubjects, [level]: isAll ? [] : nextSubs });
   };
 
   const importFromFlatScope = () => {
@@ -90,7 +118,7 @@ export default function ScopeRulesTab({
   };
 
   return (
-    <Panel title="出题范围与顺序" description="不勾选则默认全部题目">
+    <Panel title="出题范围与顺序">
       <FieldSet className="gap-0">
         <FieldGroup className={FIELD_GROUP_CLASS}>
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
@@ -121,7 +149,10 @@ export default function ScopeRulesTab({
                     key={v}
                     className="cursor-pointer rounded-lg border border-border/70 px-3 py-2 font-normal transition-colors hover:bg-muted/40 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-primary/5"
                   >
-                    <Checkbox checked={inScope('quizBanks', v)} onCheckedChange={() => toggleScope('quizBanks', v)} />
+                    <Checkbox
+                      checked={inScope('quizBanks', v)}
+                      onCheckedChange={() => toggleScope('quizBanks', v, scopeBanks)}
+                    />
                     <span>{v}</span>
                   </FieldLabel>
                 ))
@@ -188,10 +219,7 @@ export default function ScopeRulesTab({
                             )}
                           </div>
                           {enabled && (
-                            <div className="mt-2.5 space-y-1.5 border-t border-border/50 pt-2.5">
-                              <p className="text-[11px] text-muted-foreground">
-                                选择该年级要练习的科目（不勾选表示该年级全部科目）：
-                              </p>
+                            <div className="mt-2.5 border-t border-border/50 pt-2.5">
                               {levelSubjects.length ? (
                                 <div className="flex flex-wrap gap-2">
                                   {levelSubjects.map(sub => (
@@ -200,8 +228,8 @@ export default function ScopeRulesTab({
                                       className="cursor-pointer rounded-md border border-border/70 bg-background px-2.5 py-1.5 text-xs font-normal transition-colors hover:bg-muted/40 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-primary/10"
                                     >
                                       <Checkbox
-                                        checked={chosenSubs.includes(sub)}
-                                        onCheckedChange={() => toggleSubjectInGrade(lvl, sub)}
+                                        checked={chosenSubs.length === 0 || chosenSubs.includes(sub)}
+                                        onCheckedChange={() => toggleSubjectInGrade(lvl, sub, levelSubjects)}
                                       />
                                       <span>{sub}</span>
                                     </FieldLabel>
@@ -209,7 +237,7 @@ export default function ScopeRulesTab({
                                 </div>
                               ) : (
                                 <p className="text-xs text-muted-foreground">
-                                  题库里还没有科目，将练习该年级全部题目
+                                  题库里还没有科目
                                 </p>
                               )}
                             </div>
@@ -238,7 +266,7 @@ export default function ScopeRulesTab({
                       >
                         <Checkbox
                           checked={inScope('quizSubjects', v)}
-                          onCheckedChange={() => toggleScope('quizSubjects', v)}
+                          onCheckedChange={() => toggleScope('quizSubjects', v, scopeSubjects)}
                         />
                         <span>{v}</span>
                       </FieldLabel>
@@ -261,7 +289,7 @@ export default function ScopeRulesTab({
                       >
                         <Checkbox
                           checked={inScope('quizLevels', v)}
-                          onCheckedChange={() => toggleScope('quizLevels', v)}
+                          onCheckedChange={() => toggleScope('quizLevels', v, scopeLevels)}
                         />
                         <span>{v}</span>
                       </FieldLabel>

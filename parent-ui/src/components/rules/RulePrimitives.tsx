@@ -1,5 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export const FIELD_GROUP_CLASS =
@@ -93,58 +96,165 @@ export function collectErrorMessages(errors: any) {
   return out;
 }
 
-/** 数字输入：输入过程中先保留原始文本，失焦时再夹到 min–max。
- *  直接在 onChange 里夹紧会把「8」立刻改成 75，再输入「0」就变成 750 → 200。 */
+const NUMBER_META: Record<string, { unit?: string; presets?: number[]; zeroLabel?: string }> = {
+  questionsPerRound: { unit: '题', presets: [3, 5, 8, 10, 15, 20] },
+  sessionMinutes: { unit: '分钟', presets: [5, 10, 15, 20, 30, 45] },
+  videoMinutes: { unit: '分钟', presets: [3, 5, 10, 15, 20, 30] },
+  dailyFreeMinutes: { unit: '分钟', presets: [0, 10, 15, 20, 30, 60] },
+  bootFreeMinutes: { unit: '分钟', presets: [0, 5, 10, 15, 20, 30] },
+  bootFreeIntervalMinutes: { unit: '分钟', presets: [0, 30, 60, 120, 240, 480] },
+  wrongReviewSeconds: { unit: '秒', presets: [0, 3, 5, 10, 15, 30] },
+  fontScale: { unit: '%', presets: [80, 90, 100, 115, 130, 150] },
+  restWatchMinutes: { unit: '分钟', presets: [15, 20, 30, 45, 60, 90] },
+  restMinutes: { unit: '分钟', presets: [5, 10, 15, 20, 30, 45] },
+  wrongThreshold: { unit: '题', presets: [1, 2, 3, 5, 8, 10] },
+  extraQuestions: { unit: '题', presets: [1, 2, 3, 5, 8, 10] },
+};
+
+function formatNumberValue(value: number, unit: string, zeroLabel?: string): string {
+  if (value === 0 && zeroLabel) return zeroLabel;
+  if (!unit) return String(value);
+  return unit === '%' ? `${value}%` : `${value} ${unit}`;
+}
+
+/** 无边框右箭头数值触发器：点击弹出快捷档位与自定义数字输入，行高与开关行保持一致。 */
+export function NumberValueButton({
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  unit = '',
+  label,
+  presets,
+  zeroLabel,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  min: number;
+  max: number;
+  step?: number;
+  unit?: string;
+  label: string;
+  presets?: number[];
+  zeroLabel?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => {
+    if (open) setDraft(String(value));
+  }, [open, value]);
+
+  const clamp = (n: number) => {
+    const safe = Number.isNaN(n) ? value : n;
+    const bounded = Math.min(max, Math.max(min, safe));
+    return step < 1 ? Math.round(bounded * 10) / 10 : Math.round(bounded);
+  };
+
+  const applyCustom = () => {
+    const next = clamp(draft.trim() === '' ? value : Number(draft));
+    setDraft(String(next));
+    if (next !== value) onChange(next);
+    setOpen(false);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          className="inline-flex shrink-0 items-center gap-1 py-0.5 text-sm text-muted-foreground transition-opacity hover:text-foreground active:opacity-70"
+        >
+          <span className="tabular-nums">{formatNumberValue(value, unit, zeroLabel)}</span>
+          <ChevronRight className="size-4 text-muted-foreground/70" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={12} className="w-64 space-y-3 rounded-xl p-3">
+        {presets && presets.length > 0 && (
+          <div className="grid grid-cols-3 gap-1.5">
+            {presets.map(preset => {
+              const active = value === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    if (preset !== value) onChange(preset);
+                    setOpen(false);
+                  }}
+                  className={`rounded-lg border px-2 py-1.5 text-xs tabular-nums transition-colors ${
+                    active
+                      ? 'border-primary bg-primary/10 font-medium text-primary'
+                      : 'border-border/70 text-foreground hover:bg-muted/50'
+                  }`}
+                >
+                  {formatNumberValue(preset, unit, zeroLabel)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div
+          className={`flex items-center gap-2 ${
+            presets && presets.length > 0 ? 'border-t border-border/60 pt-2.5' : ''
+          }`}
+        >
+          <span className="shrink-0 text-xs text-muted-foreground">自定义</span>
+          <Input
+            aria-label={`自定义${label}`}
+            type="number"
+            inputMode={step < 1 ? 'decimal' : 'numeric'}
+            min={min}
+            max={max}
+            step={step}
+            value={draft}
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                applyCustom();
+              }
+            }}
+            className="h-8 min-w-0 flex-1 text-center tabular-nums"
+          />
+          {unit && <span className="shrink-0 text-xs text-muted-foreground">{unit}</span>}
+          <Button type="button" size="sm" className="h-8 shrink-0 px-2.5 text-xs" onClick={applyCustom}>
+            确定
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** 规则页数字设置项：统一展示为右箭头弹窗行。 */
 export function NumberStepper({
+  fieldKey,
   value,
   onChange,
   min,
   max,
   label,
 }: {
+  fieldKey?: string;
   value: number;
   onChange: (value: number) => void;
   min: number;
   max: number;
   label: string;
 }) {
-  const clamp = (n: number) => (Number.isNaN(n) ? min : Math.min(max, Math.max(min, n)));
-  const [text, setText] = useState(String(value));
-  const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (!focused) setText(String(value));
-  }, [value, focused]);
-  const commit = (raw: string) => {
-    const next = clamp(raw.trim() === '' ? min : Number(raw));
-    setText(String(next));
-    if (next !== value) onChange(next);
-  };
+  const meta = (fieldKey && NUMBER_META[fieldKey]) || {};
   return (
-    <Input
-      aria-label={label}
-      className="h-8 w-16 text-center tabular-nums"
-      type="number"
-      inputMode="numeric"
+    <NumberValueButton
+      value={value}
+      onChange={onChange}
       min={min}
       max={max}
-      value={text}
-      onFocus={() => setFocused(true)}
-      onChange={e => {
-        const raw = e.target.value;
-        setText(raw);
-        const n = Number(raw);
-        if (raw.trim() !== '' && !Number.isNaN(n) && n >= min && n <= max) onChange(n);
-      }}
-      onBlur={e => {
-        setFocused(false);
-        commit(e.target.value);
-      }}
-      onKeyDown={e => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          e.currentTarget.blur();
-        }
-      }}
+      unit={meta.unit || ''}
+      presets={meta.presets}
+      zeroLabel={meta.zeroLabel}
+      label={label}
     />
   );
 }
@@ -162,7 +272,7 @@ export function Choice({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className="min-w-32">
+      <SelectTrigger variant="inline" aria-label={label}>
         <SelectValue>{options.find(([v]) => v === value)?.[1] || '请选择'}</SelectValue>
       </SelectTrigger>
       <SelectContent>

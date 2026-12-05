@@ -11,8 +11,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { NumberValueButton } from '@/components/rules/RulePrimitives';
 import { api } from './api';
 import GradedReviewItem from './components/grading/GradedReviewItem';
 import PendingReviewCard from './components/grading/PendingReviewCard';
@@ -130,7 +130,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
             <div className="flex items-center justify-between gap-3 py-3.5">
               <span className="text-sm font-medium">批改方式</span>
               <Select value={config.mode || 'manual'} onValueChange={value => change('mode', value)}>
-                <SelectTrigger aria-label="批改方式" className="w-40 sm:w-44">
+                <SelectTrigger variant="inline" aria-label="批改方式">
                   <SelectValue>
                     {config.mode === 'ai' ? 'AI 自动批改' : '家长手动批改'}
                   </SelectValue>
@@ -143,19 +143,15 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
             </div>
             <div className="flex items-center justify-between gap-3 py-3.5">
               <span className="text-sm font-medium">及格分</span>
-              <div className="flex items-center gap-2">
-                <Input
-                  className="h-8 w-16 text-center tabular-nums"
-                  aria-label="及格分"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={100}
-                  value={config.passScore}
-                  onChange={event => change('passScore', event.target.value)}
-                />
-                <span className="text-sm text-muted-foreground">分</span>
-              </div>
+              <NumberValueButton
+                label="及格分"
+                value={Number.isFinite(passScoreNum) && passScoreNum >= 1 ? passScoreNum : 60}
+                min={1}
+                max={100}
+                unit="分"
+                presets={[60, 70, 75, 80, 85, 90]}
+                onChange={v => change('passScore', v)}
+              />
             </div>
             {config.mode === 'ai' && (
               <div className="flex items-center justify-between gap-3 py-3.5">
