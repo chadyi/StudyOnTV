@@ -75,17 +75,23 @@
 ## 截图
 
 <div align="center">
-<img src="./docs/screenshots/tablet-quiz.png" width="780" alt="平板公式与主观题作答"><br><sub>平板学习 · 公式、文字与手写作答</sub><br><br>
-<img src="./docs/screenshots/tablet-handwriting.png" width="780" alt="平板手写作答"><br><sub>手写过程可提交家长、Agent 或图像模型批改</sub><br><br>
+<img src="./docs/screenshots/tablet-hub.png" width="780" alt="自主学习中心"><br><sub>自主学习中心 · 记忆复习、错题先背再测、闪卡背诵与闯关刷题</sub><br><br>
+<img src="./docs/screenshots/tablet-quiz.png" width="780" alt="平板公式与主观题作答"><br><sub>平板学习 · 公式、语音与文字作答</sub><br><br>
+<img src="./docs/screenshots/tablet-handwriting.png" width="780" alt="平板手写作答"><br><sub>页内手写作答 · 可提交家长、Agent 或多模态模型批改</sub><br><br>
 <table><tr>
 <td align="center"><img src="./docs/screenshots/phone-quiz.png" width="280" alt="手机公式与主观题作答"><br><sub>手机学习 · 与平板共用题库和规则</sub></td>
-<td align="center"><img src="./docs/screenshots/parent-review.png" width="280" alt="家长批改与 AI 设置"><br><sub>家长批改与 AI 设置</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-review.png" width="280" alt="家长批改与 AI 设置"><br><sub>家长批改与 AI 自动批改</sub></td>
 </tr></table>
 
 <br>
 
 <img src="./docs/screenshots/tv-quiz.png" width="780" alt="电视端答题">
-<br><sub>遥控器选题，答完在下方显示对错、正确答案与解析</sub>
+<br><sub>电视端答题 · 遥控器方向键选题，支持题目朗读</sub>
+
+<br><br>
+
+<img src="./docs/screenshots/tv-flashcard.png" width="780" alt="电视端艾宾浩斯闪卡背诵">
+<br><sub>艾宾浩斯闪卡背诵 · 翻看解析并按熟练度自动安排下次复习间隔</sub>
 
 <br><br>
 
@@ -100,12 +106,22 @@
 <br><br>
 
 <table><tr>
-<td align="center"><img src="./docs/screenshots/parent-rules.png" width="220" alt="按周设置可用时间"><br><sub>按周设置可用时间，节假日可同步</sub></td>
-<td align="center"><img src="./docs/screenshots/parent-bank.png" width="220" alt="题库表格与 AI 出题"><br><sub>题库表格 · AI 出题</sub></td>
-<td align="center"><img src="./docs/screenshots/parent-log.png" width="220" alt="使用记录"><br><sub>7天使用记录</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-home.png" width="220" alt="家长首页与临时解锁"><br><sub>首页状态 · 一键临时解锁与近 7 天记录</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-rules.png" width="220" alt="按周设置可用时间"><br><sub>学习计划 · 按周时段与节假日同步</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-wrongbook.png" width="220" alt="错题库与加练池"><br><sub>错题库 · 一键加入加练池</sub></td>
 </tr></table>
 
-<img src="./docs/screenshots/parent-desktop.png" width="780" alt="电脑上的家长管理面板"><br><sub>电脑管理 · 规则、题库、批改与学习记录</sub>
+<br>
+
+<table><tr>
+<td align="center"><img src="./docs/screenshots/parent-bank.png" width="220" alt="题库管理"><br><sub>题库管理 · 分库筛选与公式预览</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-ai-generate.png" width="220" alt="AI 错题举一反三出题"><br><sub>AI 智能出题 · 错题举一反三</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-log.png" width="220" alt="学情诊断与分科掌握度"><br><sub>学情诊断 · 记忆成熟度与分科掌握</sub></td>
+</tr></table>
+
+<br>
+
+<img src="./docs/screenshots/parent-desktop.png" width="780" alt="电脑上的家长管理面板"><br><sub>电脑管理 · 规则、题库、批改与学情总览</sub>
 
 </div>
 

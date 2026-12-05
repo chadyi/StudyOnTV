@@ -32,14 +32,22 @@ Subjective submissions can be graded by a parent, an authenticated Agent, or an 
 
 ## Screenshots
 
+![Self-study hub](./docs/screenshots/tablet-hub.png)
 ![Tablet learning](./docs/screenshots/tablet-quiz.png)
 ![Tablet handwriting](./docs/screenshots/tablet-handwriting.png)
 <table><tr>
-<td align="center"><img src="./docs/screenshots/phone-quiz.png" width="280" alt="Phone learning"><br><sub>Phone learning</sub></td>
-<td align="center"><img src="./docs/screenshots/parent-review.png" width="280" alt="Parent review"><br><sub>Parent review and AI settings</sub></td>
+<td align="center"><img src="./docs/screenshots/phone-quiz.png" width="240" alt="Phone learning"><br><sub>Phone learning</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-home.png" width="240" alt="Parent home"><br><sub>Parent home & quick unlock</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-review.png" width="240" alt="Parent review"><br><sub>Parent review & AI grading</sub></td>
+</tr></table>
+<table><tr>
+<td align="center"><img src="./docs/screenshots/parent-wrongbook.png" width="240" alt="Wrong book"><br><sub>Wrong-question pool</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-ai-generate.png" width="240" alt="AI generation"><br><sub>AI question generator</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-log.png" width="240" alt="Learning analytics"><br><sub>Learning analytics</sub></td>
 </tr></table>
 ![Parent dashboard](./docs/screenshots/parent-desktop.png)
 ![TV learning](./docs/screenshots/tv-quiz.png)
+![TV spaced-repetition flashcards](./docs/screenshots/tv-flashcard.png)
 
 ## Screen-time limits
 

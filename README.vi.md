@@ -32,14 +32,22 @@ Bài tự luận có thể được chấm bởi phụ huynh, một Agent đã x
 
 ## Ảnh chụp màn hình
 
+![Trung tâm tự học](./docs/screenshots/tablet-hub.png)
 ![Học trên máy tính bảng](./docs/screenshots/tablet-quiz.png)
 ![Viết tay trên máy tính bảng](./docs/screenshots/tablet-handwriting.png)
 <table><tr>
-<td align="center"><img src="./docs/screenshots/phone-quiz.png" width="280" alt="Học trên điện thoại"><br><sub>Học trên điện thoại</sub></td>
-<td align="center"><img src="./docs/screenshots/parent-review.png" width="280" alt="Phụ huynh xem lại"><br><sub>Phụ huynh xem lại và cài đặt AI</sub></td>
+<td align="center"><img src="./docs/screenshots/phone-quiz.png" width="240" alt="Học trên điện thoại"><br><sub>Học trên điện thoại</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-home.png" width="240" alt="Trang chủ phụ huynh"><br><sub>Trang chủ & mở khóa nhanh</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-review.png" width="240" alt="Phụ huynh xem lại"><br><sub>Chấm bài & AI</sub></td>
+</tr></table>
+<table><tr>
+<td align="center"><img src="./docs/screenshots/parent-wrongbook.png" width="240" alt="Kho câu sai"><br><sub>Kho câu sai & luyện thêm</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-ai-generate.png" width="240" alt="AI tạo đề"><br><sub>AI tạo đề ôn tập</sub></td>
+<td align="center"><img src="./docs/screenshots/parent-log.png" width="240" alt="Thống kê học tập"><br><sub>Phân tích tiến độ học</sub></td>
 </tr></table>
 ![Bảng điều khiển của phụ huynh](./docs/screenshots/parent-desktop.png)
 ![Học trên TV](./docs/screenshots/tv-quiz.png)
+![Thẻ ghi nhớ trên TV](./docs/screenshots/tv-flashcard.png)
 
 ## Giới hạn thời gian màn hình
 
