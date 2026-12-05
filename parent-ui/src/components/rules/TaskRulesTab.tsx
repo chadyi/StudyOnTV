@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import type { Rules } from '@/schema';
 import { Choice, FIELD_GROUP_CLASS, Panel } from './RulePrimitives';
+import QuotaLimitRow from './QuotaLimitRow';
 
 const parseVideoLines = (text: string) =>
   text
@@ -73,35 +74,33 @@ export default function TaskRulesTab({
         </Field>
       )}
 
-      <Field orientation="horizontal" className="items-center justify-between py-3.5">
-        <FieldContent>
-          <FieldTitle>每日观看上限</FieldTitle>
-        </FieldContent>
-        {toggle('dailyLimitEnabled')}
-      </Field>
-      {c.dailyLimitEnabled && (
-        <Field orientation="horizontal" className="items-center justify-between py-3.5">
-          <FieldContent>
-            <FieldTitle>每天最多看（分钟）</FieldTitle>
-          </FieldContent>
-          {number('dailyMinutes', 1, 480)}
-        </Field>
-      )}
+      <QuotaLimitRow
+        title="每日观看上限"
+        enabled={!!c.dailyLimitEnabled}
+        value={Number.isFinite(Number(c.dailyMinutes)) ? Number(c.dailyMinutes) : 40}
+        unit="分钟"
+        min={1}
+        max={480}
+        presets={[20, 30, 40, 60, 90]}
+        onChange={(enabled, val) => {
+          change('dailyLimitEnabled', enabled);
+          if (val !== undefined) change('dailyMinutes', val);
+        }}
+      />
 
-      <Field orientation="horizontal" className="items-center justify-between py-3.5">
-        <FieldContent>
-          <FieldTitle>每日过关次数上限</FieldTitle>
-        </FieldContent>
-        {toggle('roundsLimitEnabled')}
-      </Field>
-      {c.roundsLimitEnabled && (
-        <Field orientation="horizontal" className="items-center justify-between py-3.5">
-          <FieldContent>
-            <FieldTitle>每天最多过关（次）</FieldTitle>
-          </FieldContent>
-          {number('roundsPerDay', 1, 100)}
-        </Field>
-      )}
+      <QuotaLimitRow
+        title="每日过关上限"
+        enabled={!!c.roundsLimitEnabled}
+        value={Number.isFinite(Number(c.roundsPerDay)) ? Number(c.roundsPerDay) : 3}
+        unit="次"
+        min={1}
+        max={100}
+        presets={[1, 2, 3, 5, 8]}
+        onChange={(enabled, val) => {
+          change('roundsLimitEnabled', enabled);
+          if (val !== undefined) change('roundsPerDay', val);
+        }}
+      />
     </FieldGroup>
   );
 

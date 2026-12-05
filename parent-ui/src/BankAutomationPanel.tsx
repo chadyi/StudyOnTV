@@ -79,7 +79,7 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
     <FieldGroup className="gap-5">
     <FieldSet>
      <FieldLegend>远程 JSON 题库</FieldLegend>
-     <FieldDescription>每 15 分钟同步；只替换该来源，失败保留本地。</FieldDescription>
+     <FieldDescription>每 15 分钟同步，移除来源后已下载题目保留在本地。</FieldDescription>
      <div className="space-y-2">
       {form.sources.map((source:any,i:number)=><div key={i} className="grid gap-2 rounded-xl border border-border/60 bg-muted/20 p-3 lg:grid-cols-[9rem_minmax(0,1fr)_auto_auto] lg:items-center">
        <Input aria-label="远程题库名称" placeholder="名称" value={source.name} onChange={e=>field('sources',form.sources.map((s:any,j:number)=>i===j?{...s,name:e.target.value}:s))}/>
@@ -88,9 +88,8 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
        <Button type="button" variant="ghost" size="sm" onClick={()=>field('sources',form.sources.filter((_:any,j:number)=>i!==j))}>移除来源</Button>
       </div>)}
      </div>
-     <div className="flex flex-wrap items-center gap-3">
+     <div>
       <Button type="button" variant="outline" size="sm" disabled={form.sources.length>=20} onClick={()=>field('sources',[...form.sources,{name:'',url:'',enabled:true}])}>添加来源</Button>
-      <FieldDescription className="text-xs">移除后停止同步；已下载的题库需单独删除。</FieldDescription>
      </div>
      {hasDraftSource&&<FieldDescription className="text-xs text-amber-600 dark:text-amber-400">请填写完整的远程题库名称（1–40 字）和 http/https 地址，填完后会自动保存。</FieldDescription>}
      {sourceNameTooLong&&<FieldError>远程题库名称不能超过 40 个字</FieldError>}
@@ -102,19 +101,17 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
     <Separator/>
 
     <FieldSet>
-     <FieldLegend>题目掌握后自动补题</FieldLegend>
-     <FieldDescription>可能消耗 AI 额度；掌握题暂停保留，题量不足自动补题。</FieldDescription>
-     <Field orientation="responsive" className="border-b border-border/60 py-4">
-      <FieldContent><FieldTitle>启用 AI 自动补题</FieldTitle></FieldContent>
-      <div><Switch aria-label="启用 AI 自动补题" checked={!!form.autoAi} onCheckedChange={v=>field('autoAi',v)}/></div>
+     <Field orientation="horizontal" className="items-center justify-between py-1">
+      <FieldContent><FieldTitle className="text-sm font-semibold">题目掌握后自动补题</FieldTitle></FieldContent>
+      <Switch aria-label="题目掌握后自动补题" className="w-8! shrink-0" checked={!!form.autoAi} onCheckedChange={v=>field('autoAi',v)}/>
      </Field>
      {form.autoAi&&<>
-      <Field orientation="responsive" className="border-b border-border/60 py-4"><FieldContent><FieldTitle>最少启用题数</FieldTitle></FieldContent><Input aria-label="最少启用题数" type="number" min={1} max={500} className="w-24" value={form.minimum} onChange={e=>field('minimum',Number(e.target.value))}/></Field>
-      <Field orientation="responsive" className="border-b border-border/60 py-4"><FieldContent><FieldTitle>每批补充题数</FieldTitle></FieldContent><Input aria-label="每批补充题数" type="number" min={1} max={20} className="w-24" value={form.batch} onChange={e=>field('batch',Number(e.target.value))}/></Field>
-      <Field orientation="responsive" className="border-b border-border/60 py-4"><FieldContent><FieldTitle>至少作答次数</FieldTitle></FieldContent><Input aria-label="至少作答次数" type="number" min={1} max={100} className="w-24" value={form.masteryAttempts} onChange={e=>field('masteryAttempts',Number(e.target.value))}/></Field>
-      <Field orientation="responsive" className="border-b border-border/60 py-4"><FieldContent><FieldTitle>掌握正确率 · %</FieldTitle></FieldContent><Input aria-label="掌握正确率" type="number" min={50} max={100} className="w-24" value={form.masteryAccuracy} onChange={e=>field('masteryAccuracy',Number(e.target.value))}/></Field>
-      <Field orientation="responsive" className="border-b border-border/60 py-4">
-       <FieldContent><FieldTitle>补题题型</FieldTitle><FieldDescription className="text-xs">至少选一种题型。</FieldDescription>{form.autoAi&&types.length===0&&<FieldError>请至少选择一种题型</FieldError>}</FieldContent>
+      <Field orientation="horizontal" className="items-center justify-between border-b border-border/60 py-3.5"><FieldContent><FieldTitle>最少启用题数</FieldTitle></FieldContent><Input aria-label="最少启用题数" type="number" inputMode="numeric" min={1} max={500} className="h-9 w-20 text-center tabular-nums" value={form.minimum} onChange={e=>field('minimum',Number(e.target.value))}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-b border-border/60 py-3.5"><FieldContent><FieldTitle>每批补充题数</FieldTitle></FieldContent><Input aria-label="每批补充题数" type="number" inputMode="numeric" min={1} max={20} className="h-9 w-20 text-center tabular-nums" value={form.batch} onChange={e=>field('batch',Number(e.target.value))}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-b border-border/60 py-3.5"><FieldContent><FieldTitle>至少作答次数</FieldTitle></FieldContent><Input aria-label="至少作答次数" type="number" inputMode="numeric" min={1} max={100} className="h-9 w-20 text-center tabular-nums" value={form.masteryAttempts} onChange={e=>field('masteryAttempts',Number(e.target.value))}/></Field>
+      <Field orientation="horizontal" className="items-center justify-between border-b border-border/60 py-3.5"><FieldContent><FieldTitle>掌握正确率（%）</FieldTitle></FieldContent><Input aria-label="掌握正确率" type="number" inputMode="numeric" min={50} max={100} className="h-9 w-20 text-center tabular-nums" value={form.masteryAccuracy} onChange={e=>field('masteryAccuracy',Number(e.target.value))}/></Field>
+      <Field orientation="responsive" className="border-b border-border/60 py-3.5">
+       <FieldContent><FieldTitle>补题题型</FieldTitle>{form.autoAi&&types.length===0&&<FieldError>请至少选择一种题型</FieldError>}</FieldContent>
        <div className="flex flex-wrap gap-x-4 gap-y-2">
         {typeOptions.map(([value,label])=><Field key={value} orientation="horizontal" className="w-auto gap-2">
          <Checkbox id={`auto-type-${value}`} checked={types.includes(value)} onCheckedChange={checked=>field('types',checked?[...types,value]:types.filter((t:string)=>t!==value))}/>

@@ -273,7 +273,6 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
           <SectionHeading
             icon={Radar}
             title="其他设备"
-            description="同 Wi-Fi 自动发现与手动收藏的设备。"
           />
           {peers.length > 0 && (
             <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={toggleSelectAll}>

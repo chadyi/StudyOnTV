@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -94,7 +93,7 @@ export function collectErrorMessages(errors: any) {
   return out;
 }
 
-/** 数字步进器：输入过程中先保留原始文本，失焦时再夹到 min–max。
+/** 数字输入：输入过程中先保留原始文本，失焦时再夹到 min–max。
  *  直接在 onChange 里夹紧会把「8」立刻改成 75，再输入「0」就变成 750 → 200。 */
 export function NumberStepper({
   value,
@@ -120,61 +119,33 @@ export function NumberStepper({
     setText(String(next));
     if (next !== value) onChange(next);
   };
-  const bump = (delta: number) => {
-    const base = focused ? (text.trim() === '' ? min : Number(text)) : value;
-    const next = clamp(base + delta);
-    setText(String(next));
-    onChange(next);
-  };
   return (
-    <div className="flex items-center gap-1">
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="size-8"
-        aria-label={'减少' + label}
-        onClick={() => bump(-1)}
-      >
-        −
-      </Button>
-      <Input
-        aria-label={label}
-        className="h-8 w-14 text-center"
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        value={text}
-        onFocus={() => setFocused(true)}
-        onChange={e => {
-          const raw = e.target.value;
-          setText(raw);
-          const n = Number(raw);
-          if (raw.trim() !== '' && !Number.isNaN(n) && n >= min && n <= max) onChange(n);
-        }}
-        onBlur={e => {
-          setFocused(false);
-          commit(e.target.value);
-        }}
-        onKeyDown={e => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            e.currentTarget.blur();
-          }
-        }}
-      />
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="size-8"
-        aria-label={'增加' + label}
-        onClick={() => bump(1)}
-      >
-        +
-      </Button>
-    </div>
+    <Input
+      aria-label={label}
+      className="h-9 w-20 text-center tabular-nums"
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      value={text}
+      onFocus={() => setFocused(true)}
+      onChange={e => {
+        const raw = e.target.value;
+        setText(raw);
+        const n = Number(raw);
+        if (raw.trim() !== '' && !Number.isNaN(n) && n >= min && n <= max) onChange(n);
+      }}
+      onBlur={e => {
+        setFocused(false);
+        commit(e.target.value);
+      }}
+      onKeyDown={e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+    />
   );
 }
 

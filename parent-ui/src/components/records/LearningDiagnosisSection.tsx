@@ -1,11 +1,30 @@
-import { Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronRight, LoaderCircle, Sparkles } from 'lucide-react';
+import { api } from '@/api';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { FieldDescription } from '@/components/ui/field';
 import type { AiGeneratePreset } from '@/components/bank/AiGenerateDialog';
 import { answerOf, MathText } from '@/components/bank/shared';
 import { accuracyTone, clampPercent, toNumber } from './record-metrics';
+
+type SubjectSummary = {
+  subject: string;
+  total: number;
+  answered: number;
+  mastered: number;
+  wrong: number;
+  accuracy: number;
+};
 
 type Props = {
   maturity: { unseen: number; learning: number; young: number; mature: number; total: number };
@@ -21,6 +40,20 @@ export default function LearningDiagnosisSection({
   onSelectAiPreset,
 }: Props) {
   const { unseen: matUnseen, learning: matLearning, young: matYoung, mature: matMature, total: matTotal } = maturity;
+  const [detailSubject, setDetailSubject] = useState<SubjectSummary | null>(null);
+  const subjectQuestions = useQuery({
+    queryKey: ['subject-detail-questions', detailSubject?.subject],
+    queryFn: () =>
+      api(
+        `/api/questions?limit=30&offset=0${
+          detailSubject && detailSubject.subject !== '未分类'
+            ? `&subject=${encodeURIComponent(detailSubject.subject)}`
+            : ''
+        }`,
+      ),
+    enabled: !!detailSubject,
+  });
+  const detailItems: any[] = subjectQuestions.data?.items || [];
 
   return (
     <div className="space-y-5">
@@ -94,54 +127,55 @@ export default function LearningDiagnosisSection({
               const answered = Math.max(0, toNumber(item.answered));
               const acc = clampPercent(item.accuracy);
               const mastered = Math.max(0, toNumber(item.mastered ?? item.covered));
-              const wrong = Math.max(0, toNumber(item.wrong ?? item.wrongCount));
-              const isWeak = wrong > 0 || (answered >= 3 && acc < 80);
-              const tone = accuracyTone(acc, answered > 0);
-              return (
-                <div key={`${subj}-${idx}`} className="space-y-2.5 py-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium">{subj}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {mastered}/{total} 题
-                      </span>
-                      {wrong > 0 && (
-                        <Badge variant="destructive" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">
-                          错 {wrong}
-                        </Badge>
-                      )}
-                      {answered > 0 && (
-                        <span className={`text-xs font-medium tabular-nums ${tone.text}`}>
-                          {acc}%
-                        </span>
-                      )}
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={isWeak ? 'default' : 'secondary'}
-                      className="h-7 gap-1 px-2.5 text-xs"
-                      onClick={() =>
-                        onSelectAiPreset({
-                          fromWrongBook: wrong > 0,
-                          subject: subj === '未分类' ? '' : subj,
-                          topic: wrong > 0 ? '' : `${subj}核心易错考点巩固练习`,
-                          bank: wrong > 0 ? `${subj}错题变式` : '默认题库',
-                        })
-                      }
-                    >
-                      <Sparkles className="size-3" />
-                      举一反三
-                    </Button>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                    <span
-                      className={`block h-full rounded-full ${answered > 0 ? tone.dot : 'bg-primary'}`}
-                      style={{ width: `${total > 0 ? Math.min(100, (mastered * 100) / total) : 0}%` }}
-                    />
-                  </div>
-                </div>
-              );
+               const wrong = Math.max(0, toNumber(item.wrong ?? item.wrongCount));
+               const tone = accuracyTone(acc, answered > 0);
+               return (
+                 <div key={`${subj}-${idx}`} className="space-y-2.5 py-3.5">
+                   <div className="flex items-center justify-between gap-2">
+                     <div className="flex min-w-0 flex-wrap items-center gap-2">
+                       <span className="text-sm font-medium">{subj}</span>
+                       <span className="text-xs text-muted-foreground tabular-nums">
+                         {mastered}/{total} 题
+                       </span>
+                       {wrong > 0 && (
+                         <Badge variant="destructive" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">
+                           错 {wrong}
+                         </Badge>
+                       )}
+                       {answered > 0 && (
+                         <span className={`text-xs font-medium tabular-nums ${tone.text}`}>
+                           {acc}%
+                         </span>
+                       )}
+                     </div>
+                     <Button
+                       type="button"
+                       size="sm"
+                       variant="ghost"
+                       className="h-7 shrink-0 gap-0.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+                       onClick={() =>
+                         setDetailSubject({
+                           subject: subj,
+                           total,
+                           answered,
+                           mastered,
+                           wrong,
+                           accuracy: acc,
+                         })
+                       }
+                     >
+                       详情
+                       <ChevronRight className="size-3.5" />
+                     </Button>
+                   </div>
+                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                     <span
+                       className={`block h-full rounded-full ${answered > 0 ? tone.dot : 'bg-primary'}`}
+                       style={{ width: `${total > 0 ? Math.min(100, (mastered * 100) / total) : 0}%` }}
+                     />
+                   </div>
+                 </div>
+               );
             })
           )}
           </div>
@@ -175,30 +209,17 @@ export default function LearningDiagnosisSection({
               const ansText = q.answerDisplay || answerOf(q);
               return (
                 <div key={q.id || idx} className="py-3.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                      <Badge variant="destructive" className="mt-0.5 shrink-0 tabular-nums">
-                        错 {wrongTimes} 次
-                      </Badge>
-                      <div className="min-w-0 flex-1">
-                        <MathText
-                          text={q.q || '（题目内容）'}
-                          className="whitespace-pre-wrap text-sm font-medium leading-6"
-                        />
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                          {q.subject && <span>{q.subject}</span>}
-                          {q.level && <span>· {q.level}</span>}
-                          <span>
-                            作答 {attempts} 次 · 正确率 {acc}%
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <Button
+                  <div className="text-sm font-medium leading-6">
+                    <Badge
+                      variant="destructive"
+                      className="me-1.5 inline-flex h-5 align-middle px-1.5 text-[11px] font-normal tabular-nums"
+                    >
+                      错 {wrongTimes} 次
+                    </Badge>
+                    <MathText text={q.q || '（题目内容）'} className="inline whitespace-pre-wrap align-middle" />
+                    <button
                       type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-7 shrink-0 gap-1 px-2.5 text-xs"
+                      className="ms-1.5 inline-flex h-6 items-center gap-1 rounded-full border border-border bg-secondary/60 px-2 align-middle text-[11px] font-medium text-foreground transition-colors hover:bg-secondary"
                       onClick={() =>
                         onSelectAiPreset({
                           fromWrongBook: true,
@@ -212,7 +233,14 @@ export default function LearningDiagnosisSection({
                     >
                       <Sparkles className="size-3 text-primary" />
                       生成变式题
-                    </Button>
+                    </button>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                    {q.subject && <span>{q.subject}</span>}
+                    {q.level && <span>· {q.level}</span>}
+                    <span>
+                      作答 {attempts} 次 · 正确率 {acc}%
+                    </span>
                   </div>
                   <Accordion type="single" collapsible className="mt-1">
                     <AccordionItem value="detail" className="border-0">
@@ -246,6 +274,92 @@ export default function LearningDiagnosisSection({
           </div>
         </div>
       </section>
+      <Dialog open={!!detailSubject} onOpenChange={open => !open && setDetailSubject(null)}>
+        <DialogContent className="grid max-h-[82vh] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-3 sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{detailSubject?.subject} · 掌握详情</DialogTitle>
+          </DialogHeader>
+          {detailSubject && (
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-secondary/60 p-3 text-center">
+              <div>
+                <div className="text-[11px] text-muted-foreground">已掌握</div>
+                <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  {detailSubject.mastered}/{detailSubject.total}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-muted-foreground">正确率</div>
+                <div className="mt-0.5 text-base font-semibold tabular-nums">
+                  {detailSubject.answered > 0 ? `${detailSubject.accuracy}%` : '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-muted-foreground">待巩固错题</div>
+                <div className="mt-0.5 text-base font-semibold tabular-nums text-destructive">
+                  {detailSubject.wrong}
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="min-h-0 overflow-y-auto divide-y divide-border/60 rounded-xl border border-border/60 px-3">
+            {subjectQuestions.isLoading ? (
+              <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
+                <LoaderCircle className="size-4 animate-spin" />
+                加载题目中…
+              </div>
+            ) : detailItems.length === 0 ? (
+              <p className="py-8 text-center text-xs text-muted-foreground">暂无该科目题目</p>
+            ) : (
+              detailItems.map((q: any, i: number) => {
+                const ans = toNumber(q.stats?.answered);
+                const cor = toNumber(q.stats?.correct);
+                const wr = Math.max(0, ans - cor);
+                return (
+                  <div key={q.id || i} className="space-y-1 py-2.5 text-xs">
+                    <div className="font-medium leading-5 text-foreground">
+                      {wr > 0 && (
+                        <Badge
+                          variant="destructive"
+                          className="me-1.5 inline-flex h-4 align-middle px-1 text-[10px] font-normal tabular-nums"
+                        >
+                          错 {wr}
+                        </Badge>
+                      )}
+                      <MathText text={q.q || '（题目）'} className="inline whitespace-pre-wrap align-middle" />
+                    </div>
+                    <div className="text-[11px] text-muted-foreground tabular-nums">
+                      {q.level ? `${q.level} · ` : ''}
+                      {ans > 0 ? `作答 ${ans} 次 · 正确率 ${Math.round((cor * 100) / ans)}%` : '未作答'}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailSubject(null)}>
+              关闭
+            </Button>
+            {detailSubject && (
+              <Button
+                onClick={() => {
+                  const target = detailSubject;
+                  setDetailSubject(null);
+                  onSelectAiPreset({
+                    fromWrongBook: target.wrong > 0,
+                    subject: target.subject === '未分类' ? '' : target.subject,
+                    topic: target.wrong > 0 ? '' : `${target.subject}核心易错考点巩固练习`,
+                    bank: target.wrong > 0 ? `${target.subject}错题变式` : '默认题库',
+                  });
+                }}
+              >
+                <Sparkles className="size-3.5" />
+                举一反三
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

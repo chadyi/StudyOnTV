@@ -239,7 +239,7 @@ function GlobalSearch({go,localOnly}:{go:(p:PageId,s?:SectionId)=>void,localOnly
  return <>
   <Button variant="ghost" size="icon" aria-label="搜索设置" onClick={()=>setOpen(true)}><Search className="size-[18px]"/></Button>
   <Dialog open={open} onOpenChange={setOpen}>
-   <DialogContent className="top-20 max-h-[70vh] translate-y-0 gap-3 sm:max-w-lg">
+   <DialogContent className="top-20 bottom-auto my-0 max-h-[70vh] gap-3 sm:max-w-lg">
     <DialogHeader><DialogTitle>搜索设置与功能</DialogTitle></DialogHeader>
     <InputGroup className="h-10">
      <InputGroupAddon><Search/></InputGroupAddon>

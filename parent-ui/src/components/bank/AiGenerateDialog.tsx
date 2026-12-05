@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {BookOpen,ClipboardCopy,Copy,ExternalLink,FileJson,RefreshCw,Sparkles,Target} from 'lucide-react';
+import {BookOpen,ClipboardCopy,Copy,ExternalLink,FileJson,Sparkles,Target} from 'lucide-react';
 import {toast} from 'sonner';
 import {Alert,AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
@@ -165,42 +165,32 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
    </Tabs>
    <div className="min-h-0 overflow-y-auto px-5 py-4">
     {aiTab==='api'?<>
-     <Toolbar className="mb-4 flex-wrap gap-2">
-      <ToolbarGroup className="min-w-0">
-       <Badge variant={configured?'secondary':'outline'}>{configured?'已配置':'未配置'}</Badge>
-       <span className="truncate text-xs text-muted-foreground">{configured?`${aiProvider} · ${grading.data?.model}`:'尚未配置模型 API，点击右侧去设置即可使用'}</span>
-      </ToolbarGroup>
-      <ToolbarGroup className="ms-auto"><Button size="sm" variant="ghost" onClick={()=>{onOpenChange(false);location.hash='/settings/ai';}}>去设置</Button></ToolbarGroup>
-     </Toolbar>
+     <div className={`mb-4 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs ${configured?'bg-secondary/60 text-muted-foreground':'bg-amber-500/10 text-amber-700 dark:text-amber-400'}`}>
+      <span className="min-w-0 truncate">{configured?`${aiProvider} · ${grading.data?.model}`:'尚未配置模型 API'}</span>
+      <Button size="sm" variant={configured?'ghost':'outline'} className="h-7 shrink-0 px-2.5 text-xs" onClick={()=>{onOpenChange(false);location.hash='/settings/ai';}}>去设置</Button>
+     </div>
      {aiItems.length===0?<FieldGroup className="gap-4">
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
        <button
         type="button"
         onClick={()=>setAiForm(f=>({...f,fromWrongBook:true,bank:f.bank==='默认题库'?'错题巩固题库':f.bank}))}
-        className={`flex flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${aiForm.fromWrongBook?'border-primary bg-primary/5 ring-1 ring-primary/30':'border-border/70 hover:bg-muted/40'}`}
+        className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-colors ${aiForm.fromWrongBook?'border-primary bg-primary/5 ring-1 ring-primary/30':'border-border/70 hover:bg-muted/40'}`}
        >
-        <div className="flex w-full items-center justify-between gap-2">
-         <span className="flex items-center gap-1.5 text-sm font-semibold"><Target className="size-4 text-primary"/>错题举一反三</span>
-         <Badge variant="secondary" className="text-[11px]">提分推荐{meta.wrong?` · ${meta.wrong} 错题`:''}</Badge>
-        </div>
-        <span className="text-xs leading-5 text-muted-foreground">无需手写提示词，自动提取孩子近期错题生成同考点变式巩固题</span>
+        <span className="flex items-center gap-1.5 text-sm font-semibold"><Target className="size-4 text-primary"/>错题举一反三</span>
+        {meta.wrong?<Badge variant="secondary" className="text-[11px] tabular-nums">{meta.wrong} 错题</Badge>:null}
        </button>
        <button
         type="button"
         onClick={()=>setAiForm(f=>({...f,fromWrongBook:false}))}
-        className={`flex flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${!aiForm.fromWrongBook?'border-primary bg-primary/5 ring-1 ring-primary/30':'border-border/70 hover:bg-muted/40'}`}
+        className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-colors ${!aiForm.fromWrongBook?'border-primary bg-primary/5 ring-1 ring-primary/30':'border-border/70 hover:bg-muted/40'}`}
        >
-        <div className="flex w-full items-center justify-between gap-2">
-         <span className="flex items-center gap-1.5 text-sm font-semibold"><BookOpen className="size-4 text-primary"/>按考点 / 模板出题</span>
-         <Badge variant="outline" className="text-[11px]">10 秒上手</Badge>
-        </div>
-        <span className="text-xs leading-5 text-muted-foreground">点选常用学科模板或输入单元知识点，快速生成同步练习题</span>
+        <span className="flex items-center gap-1.5 text-sm font-semibold"><BookOpen className="size-4 text-primary"/>按考点 / 模板出题</span>
        </button>
       </div>
 
       {!aiForm.fromWrongBook&&(
        <UiField>
-        <FieldLabel>快捷出题模板（点击一键填入）</FieldLabel>
+        <FieldLabel>快捷模板</FieldLabel>
         <div className="flex flex-wrap gap-1.5">
          {PROMPT_TEMPLATES.map(tpl=>(
           <Button
@@ -225,8 +215,8 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
 
       <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-3">
        <UiField>
-        <FieldLabel htmlFor="ai-subject">{aiForm.fromWrongBook?'限定错题科目（可选）':'科目'}</FieldLabel>
-        <Input id="ai-subject" list="ai-meta-subjects" placeholder={aiForm.fromWrongBook?'全部科目错题':'例如：数学'} value={aiForm.subject} onChange={e=>setAiForm({...aiForm,subject:e.target.value})}/>
+        <FieldLabel htmlFor="ai-subject">{aiForm.fromWrongBook?'限定科目（可选）':'科目'}</FieldLabel>
+        <Input id="ai-subject" list="ai-meta-subjects" placeholder={aiForm.fromWrongBook?'全部科目':'例如：数学'} value={aiForm.subject} onChange={e=>setAiForm({...aiForm,subject:e.target.value})}/>
         <datalist id="ai-meta-subjects">{(meta.subjects||[]).map((v:string)=><option key={v} value={v}/>)}</datalist>
        </UiField>
        <UiField>
@@ -242,9 +232,8 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
       </FieldGroup>
 
       <UiField>
-       <FieldLabel htmlFor="ai-topic">{aiForm.fromWrongBook?'补充焦点考点（可选，留空自动按错题分析）':'出题范围 / 考点'}</FieldLabel>
-       <Input id="ai-topic" placeholder={aiForm.fromWrongBook?'留空则自动读取近期错题考点，也可补充如：重点练分数应用题':'例如：五年级数学 异分母分数加减法与简便运算'} value={aiForm.topic} onChange={e=>setAiForm({...aiForm,topic:e.target.value})}/>
-       <FieldDescription>{aiForm.fromWrongBook?'设备会自动挑选近期答错过的题目作为参考原型，生成换数字/换场景的同考点新题。':'可以写教材版本、单元名称或薄弱知识点。'}</FieldDescription>
+       <FieldLabel htmlFor="ai-topic">{aiForm.fromWrongBook?'补充考点（可选）':'出题范围 / 考点'}</FieldLabel>
+       <Input id="ai-topic" placeholder={aiForm.fromWrongBook?'留空则自动按近期错题出变式题':'例如：五年级数学 异分母分数加减法'} value={aiForm.topic} onChange={e=>setAiForm({...aiForm,topic:e.target.value})}/>
       </UiField>
 
       <UiField><FieldLabel>题型</FieldLabel><FieldGroup data-slot="checkbox-group" className="flex flex-row flex-wrap gap-4">{Object.entries(labels).map(([k,v])=><UiField key={k} orientation="horizontal" className="w-auto"><Checkbox id={`ai-type-${k}`} checked={!!aiForm.types[k]} onCheckedChange={checked=>setAiForm({...aiForm,types:{...aiForm.types,[k]:checked===true}})}/><FieldLabel htmlFor={`ai-type-${k}`} className="font-normal">{v}</FieldLabel></UiField>)}</FieldGroup></UiField>
@@ -252,12 +241,11 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
        <UiField><FieldLabel htmlFor="ai-count">数量</FieldLabel><ChoiceSelect id="ai-count" label="生成数量" value={String(aiForm.count)} onChange={value=>setAiForm({...aiForm,count:Number(value)})} options={[5,10,15,20].map(n=>[String(n),`${n} 题`])}/></UiField>
        <UiField><FieldLabel htmlFor="ai-difficulty">难度</FieldLabel><ChoiceSelect id="ai-difficulty" label="生成难度" value={aiForm.difficulty} onChange={value=>setAiForm({...aiForm,difficulty:value})} options={[['mixed','混合（由易到难）'],...[1,2,3,4,5].map(n=>[String(n),'全部 '+'★'.repeat(n)] as [string,string])]}/></UiField>
       </FieldGroup>
-      <UiField><FieldLabel htmlFor="ai-extra">额外要求（可选）</FieldLabel><Textarea id="ai-extra" rows={2} placeholder="例如：结合生活场景；不要出现超纲负数；每题附通俗易懂的分步解析。" value={aiForm.extra} onChange={e=>setAiForm({...aiForm,extra:e.target.value})}/></UiField>
+      <UiField><FieldLabel htmlFor="ai-extra">额外要求（可选）</FieldLabel><Textarea id="ai-extra" rows={2} placeholder="例如：结合生活场景；每题附分步解析" value={aiForm.extra} onChange={e=>setAiForm({...aiForm,extra:e.target.value})}/></UiField>
       <FieldGroup data-slot="checkbox-group" className="flex flex-row flex-wrap gap-4">
        <UiField orientation="horizontal" className="w-auto"><Checkbox id="ai-with-tip" checked={aiForm.withTip} onCheckedChange={checked=>setAiForm({...aiForm,withTip:checked===true})}/><FieldLabel htmlFor="ai-with-tip" className="font-normal">自动生成解析</FieldLabel></UiField>
        <UiField orientation="horizontal" className="w-auto"><Checkbox id="ai-skip-duplicates" checked={aiForm.skipDuplicates} onCheckedChange={checked=>setAiForm({...aiForm,skipDuplicates:checked===true})}/><FieldLabel htmlFor="ai-skip-duplicates" className="font-normal">跳过已有题干</FieldLabel></UiField>
       </FieldGroup>
-      <Alert><RefreshCw/><AlertDescription>生成结果会先预览，一次最多 20 题。API Key 只保存在设备上。</AlertDescription></Alert>
       {aiError&&<FieldError>{aiError}</FieldError>}
      </FieldGroup>:<>
       <Toolbar className="mb-3 flex-wrap gap-2"><ToolbarGroup><span className="text-xs text-muted-foreground">{aiItems.length} 题待预览 · 将存入「{aiForm.bank.trim()||'默认题库'}」</span></ToolbarGroup><ToolbarGroup className="ms-auto"><Button size="sm" variant="ghost" onClick={()=>setAiItems([])}>重新生成</Button></ToolbarGroup></Toolbar>
@@ -313,7 +301,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
     </FieldGroup>}
    </div>
    <DialogFooter className="border-t px-5 py-3">
-    {aiTab==='api'&&aiItems.length===0&&<><FieldDescription className="me-auto hidden sm:block">{!configured?'请先点击上方「去设置」配置模型 API':aiLoading?'正在调用模型生成题目…':aiForm.fromWrongBook?'将自动分析近期错题生成巩固变式题':'生成结果会先预览'}</FieldDescription><Button variant="outline" onClick={()=>onOpenChange(false)} disabled={aiLoading}>取消</Button><Button onClick={generate} disabled={aiLoading||!configured}><Sparkles/>{aiLoading?'生成中…':aiForm.fromWrongBook?'一键生成错题变式':'生成题目'}</Button></>}
+    {aiTab==='api'&&aiItems.length===0&&<><Button variant="outline" onClick={()=>onOpenChange(false)} disabled={aiLoading}>取消</Button><Button onClick={generate} disabled={aiLoading||!configured}><Sparkles/>{aiLoading?'生成中…':aiForm.fromWrongBook?'一键生成错题变式':'生成题目'}</Button></>}
     {aiTab==='api'&&aiItems.length>0&&<><Button variant="outline" className="me-auto" onClick={()=>setAiItems([])} disabled={saveGenerated.isPending}>重新生成</Button><Button disabled={!aiSelected||saveGenerated.isPending} onClick={()=>{const fbBank=aiForm.bank.trim()||'默认题库',fbSubj=aiForm.subject.trim(),fbLvl=aiForm.level.trim();saveGenerated.mutate(aiItems.filter((q:any)=>q.include).map(({include,...q}:any)=>({...q,bank:q.bank||fbBank,subject:q.subject||fbSubj,level:q.level||fbLvl})));}}>{saveGenerated.isPending?'保存中…':`保存 ${aiSelected} 题到题库`}</Button></>}
     {aiTab==='agent'&&<Button variant="outline" onClick={()=>onOpenChange(false)}>关闭</Button>}
    </DialogFooter>

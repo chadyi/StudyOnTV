@@ -228,7 +228,6 @@ export default function ScopeRulesTab({
               <Field orientation="responsive" className="py-3.5">
                 <FieldContent>
                   <FieldTitle>科目</FieldTitle>
-                  <FieldDescription className="text-xs leading-5">只从选中的科目抽题</FieldDescription>
                 </FieldContent>
                 <div className="flex min-w-0 flex-wrap gap-2">
                   {scopeSubjects.length ? (
