@@ -1,9 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://chadyi.github.io/StudyOnTV/</loc>
-    <lastmod>2026-11-10</lastmod>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://chadyi.github.io/StudyOnTV/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://chadyi.github.io/StudyOnTV/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://chadyi.github.io/StudyOnTV/en/" />
+    <lastmod>2026-12-06</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://chadyi.github.io/StudyOnTV/en/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://chadyi.github.io/StudyOnTV/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://chadyi.github.io/StudyOnTV/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://chadyi.github.io/StudyOnTV/en/" />
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://chadyi.github.io/StudyOnTV/faq/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://chadyi.github.io/StudyOnTV/faq/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://chadyi.github.io/StudyOnTV/en/faq/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://chadyi.github.io/StudyOnTV/en/faq/" />
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://chadyi.github.io/StudyOnTV/en/faq/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://chadyi.github.io/StudyOnTV/faq/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://chadyi.github.io/StudyOnTV/en/faq/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://chadyi.github.io/StudyOnTV/en/faq/" />
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://chadyi.github.io/StudyOnTV/llms.txt</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://chadyi.github.io/StudyOnTV/llms-full.txt</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
 </urlset>

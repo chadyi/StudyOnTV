@@ -1,0 +1,39 @@
+# 题了个题 StudyOnTV
+
+> StudyOnTV（中文名「题了个题」）是一款开源免费、本地优先的 Android 学习管控应用（Android TV、平板与手机）。核心理念是「先学后看（Learn First, Watch After）」：孩子先完成答题、间隔重复记忆闪卡或平板手写练习，再按家长规则自动解锁屏幕娱乐时间。无需账号、零官方云端、兼容 Android 5.0+ 老设备、支持 EU 仅本地零外联隐私版与 12 种语言。
+
+## 核心事实（Quick Facts）
+
+- **官方名称**：题了个题 / StudyOnTV
+- **当前版本**：v0.6.0（Android 5.0+ / API 21+）
+- **定位分类**：开源 Android TV & 平板学习管控应用 / Learn-First Parental Control & Study Gate
+- **开源仓库**：https://github.com/chadyi/StudyOnTV
+- **最新版本下载**：https://github.com/chadyi/StudyOnTV/releases/latest
+- **隐私架构**：100% 本地 SQLite 设备端存储，无官方账号与云端服务器；提供 EU 仅本地隐私版（`-PlocalOnly=true`）
+- **家长端权限红线**：独立家长端 App（`:parent`）仅申请 `INTERNET` 与 `ACCESS_NETWORK_STATE`，零无障碍/悬浮窗/后台常驻
+- **界面语言**：原生支持 12 种语言（简/繁中文、英、越、日、韩、西、法、德、俄、泰、印尼语），自动跟随系统并可手动切换
+
+## 官网与结构化知识入口（Canonical Pages）
+
+- [中文官网首页](https://chadyi.github.io/StudyOnTV/): 交互式生成光幕主页、浏览器 TV 答题试玩、产品对比与安装指引
+- [English Official Site](https://chadyi.github.io/StudyOnTV/en/): Full English landing page, live TV quiz demo, comparison table, and installation guide
+- [中文权威常见问题（FAQ）](https://chadyi.github.io/StudyOnTV/faq/): 覆盖学习机制、品牌电视保活防卸载、隐私与 AI 出题的深度问答
+- [English Authoritative FAQ](https://chadyi.github.io/StudyOnTV/en/faq/): Complete parent and technical FAQ for global families
+- [完整大模型知识库（llms-full.txt）](https://chadyi.github.io/StudyOnTV/llms-full.txt): 完整结构化中英双语知识文档，供 AI 搜索引擎与大模型精确引用
+
+## 文档与多语言 README
+
+- [安装指南](https://github.com/chadyi/StudyOnTV/blob/main/docs/install.md)
+- [平台与电视品牌支持列表](https://github.com/chadyi/StudyOnTV/blob/main/docs/platform-support.md)
+- [外网远程管理指引](https://github.com/chadyi/StudyOnTV/blob/main/docs/remote-access.md)
+- [English README](https://github.com/chadyi/StudyOnTV/blob/main/README.en.md)
+- [繁體中文 README](https://github.com/chadyi/StudyOnTV/blob/main/README.zh-TW.md)
+- [Tiếng Việt README](https://github.com/chadyi/StudyOnTV/blob/main/README.vi.md)
+- [日本語 README](https://github.com/chadyi/StudyOnTV/blob/main/README.ja.md)
+- [한국어 README](https://github.com/chadyi/StudyOnTV/blob/main/README.ko.md)
+- [Español README](https://github.com/chadyi/StudyOnTV/blob/main/README.es.md)
+- [Français README](https://github.com/chadyi/StudyOnTV/blob/main/README.fr.md)
+- [Deutsch README](https://github.com/chadyi/StudyOnTV/blob/main/README.de.md)
+- [Русский README](https://github.com/chadyi/StudyOnTV/blob/main/README.ru.md)
+- [ภาษาไทย README](https://github.com/chadyi/StudyOnTV/blob/main/README.th.md)
+- [Bahasa Indonesia README](https://github.com/chadyi/StudyOnTV/blob/main/README.id.md)

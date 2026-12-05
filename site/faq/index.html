@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>权威常见问题与完整指南（FAQ）· 题了个题 StudyOnTV</title>
+  <meta name="description" content="题了个题（StudyOnTV）官方完整权威 FAQ：涵盖先学后看机制、Android TV 安装与小米/海信/创维/TCL 保活防卸载、本地 SQLite 隐私与 EU 零外联版、BYOK AI 出题批改、家长端零敏感权限、广域网远程管理与 12 语言支持。">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+  <link rel="canonical" href="https://chadyi.github.io/StudyOnTV/faq/">
+  <link rel="alternate" hreflang="zh-CN" href="https://chadyi.github.io/StudyOnTV/faq/">
+  <link rel="alternate" hreflang="en" href="https://chadyi.github.io/StudyOnTV/en/faq/">
+  <link rel="alternate" hreflang="x-default" href="https://chadyi.github.io/StudyOnTV/en/faq/">
+  <link rel="alternate" type="text/plain" title="LLMs Full Knowledge" href="https://chadyi.github.io/StudyOnTV/llms-full.txt">
+  <meta name="theme-color" content="#080d0b" id="theme-color-dark">
+  <meta name="theme-color" content="#080d0b" id="theme-color-light">
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/icon-32.png">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="权威常见问题与完整指南（FAQ）· 题了个题 StudyOnTV">
+  <meta property="og:description" content="20+ 家长与技术高频问答：先学后看原理、各品牌电视安装保活、隐私架构、AI 出题批改、无线 ADB 与多语言支持。">
+  <meta property="og:url" content="https://chadyi.github.io/StudyOnTV/faq/">
+  <meta property="og:image" content="https://chadyi.github.io/StudyOnTV/assets/og.png">
+
+  <script>
+    (function () {
+      var theme;
+      try { theme = localStorage.getItem('studyontv-theme'); } catch (error) {}
+      if (theme !== 'light' && theme !== 'dark') theme = 'dark';
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.style.colorScheme = theme;
+    }());
+  </script>
+  <link rel="stylesheet" href="../styles.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://chadyi.github.io/StudyOnTV/#organization",
+        "name": "题了个题 StudyOnTV",
+        "url": "https://chadyi.github.io/StudyOnTV/",
+        "sameAs": ["https://github.com/chadyi/StudyOnTV", "https://chadyi.github.io/StudyOnTV/llms.txt"]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "首页", "item": "https://chadyi.github.io/StudyOnTV/" },
+          { "@type": "ListItem", "position": 2, "name": "权威 FAQ", "item": "https://chadyi.github.io/StudyOnTV/faq/" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          { "@type": "Question", "name": "题了个题（StudyOnTV）的核心定位是什么？", "acceptedAnswer": { "@type": "Answer", "text": "题了个题是一款免费开源、本地优先的 Android 学习管控应用。它不卖硬件也不绑云端，让孩子先在电视、平板或手机上完成答题或记忆闪卡任务，再按家长设定的规则解锁娱乐屏幕时间。" } },
+          { "@type": "Question", "name": "可以只学习不锁屏吗？", "acceptedAnswer": { "@type": "Answer", "text": "可以。在家长面板首页顶部可直接切换「纯学习（不锁屏）」与「先学后看（管控模式）」，满足寒暑假自主刷题、平板手写练习或日常背诵打卡。" } },
+          { "@type": "Question", "name": "支持哪些题型和学科？", "acceptedAnswer": { "@type": "Answer", "text": "原生支持单选题、多选题、判断题、填空题、主观题以及 FSRS/SM-2 间隔重复记忆闪卡；支持离线 KaTeX 数学公式、平板手写画板和朗读播报，覆盖语数英科史地等任意自定义学科。" } },
+          { "@type": "Question", "name": "如何批量导入学校试卷或家庭题库？", "acceptedAnswer": { "@type": "Answer", "text": "在局域网家长面板「题库」页可直接拖入 Word (.docx)、PDF、Excel/CSV、Markdown 或 JSON 文件；也支持用家长自己的 AI API Key 一键将文档或错题变式解析为结构化题目。" } },
+          { "@type": "Question", "name": "什么是错题加练与自动复习？", "acceptedAnswer": { "@type": "Answer", "text": "孩子答错的题目会自动进入错题本并可配置错题加练池，在后续轮次中优先回炉，也可开启 FSRS/SM-2 遗忘曲线记忆复习，真正做到错一题会一类。" } },
+          { "@type": "Question", "name": "支持一名以上孩子共用一台电视或平板吗？", "acceptedAnswer": { "@type": "Answer", "text": "支持。单台设备可建立多个孩子档案，每个孩子拥有独立的题库范围、学习记录、错题本和每日屏幕配额，互不串数据。" } },
+          { "@type": "Question", "name": "支持哪些品牌的电视、机顶盒和平板？", "acceptedAnswer": { "@type": "Answer", "text": "兼容 Android 5.0（API 21）及以上的几乎所有 Android TV、投影仪、机顶盒、平板与手机，涵盖小米/红米、海信/VIDDA、创维、TCL/雷鸟、索尼、当贝、华为/荣耀、Google TV、NVIDIA Shield 等。不支持三星 Tizen、LG webOS 和鸿蒙 NEXT。" } },
+          { "@type": "Question", "name": "TV 版、Mobile 版和 Parent 家长端三个安装包有什么区别？", "acceptedAnswer": { "@type": "Answer", "text": "TV 版装在电视/盒子/投影仪上，针对遥控器方向键和电视大屏优化；Mobile 版装在孩子用的平板或手机上，支持触屏与手写画板；Parent 家长端装在家长自己手机上，零敏感权限，用于管理多台设备和无线 ADB 一键给电视装机配权。" } },
+          { "@type": "Question", "name": "小米、海信 VIDDA、创维等国产电视容易杀后台怎么解决？", "acceptedAnswer": { "@type": "Answer", "text": "在家长端 App 中使用「无线 ADB 一键装机 / 权限修复」，可自动为电视授予悬浮窗、使用情况访问、无障碍与电池优化白名单；电视端也可配合看门狗脚本（scripts/device-watchdog.py）静默保活。" } },
+          { "@type": "Question", "name": "怎么防止孩子重启电视时抢先卸载应用？", "acceptedAnswer": { "@type": "Answer", "text": "从 v0.6.0 起，一方面在系统设置守护中补齐了服务启动前的即时拦截，另一方面家长端 App 的权限修复流程会自动静默尝试激活 Device Owner 级防卸载保护，不需要家长手动敲复杂命令。" } },
+          { "@type": "Question", "name": "电视锁屏时按遥控器电源键还能正常关机吗？", "acceptedAnswer": { "@type": "Answer", "text": "可以。任何学习或锁屏界面都严格不拦截电源键、休眠键和待机键，保证电视随时可以正常关机或待机。" } },
+          { "@type": "Question", "name": "题了个题需要注册账号吗？数据存在哪里？", "acceptedAnswer": { "@type": "Answer", "text": "不需要任何账号，也没有官方云端服务器。所有题库、配置、答题历史与手写图都保存在孩子设备的本地 SQLite 数据库中，局域网内直接管理。" } },
+          { "@type": "Question", "name": "什么是 EU 仅本地隐私版（-PlocalOnly=true）？", "acceptedAnswer": { "@type": "Answer", "text": "EU 仅本地隐私版在编译期启用 LocalOnlyGuard 强约束，彻底阻断在线更新检查、在线题库、节假日接口、云端 AI/TTS 等一切公网外联，适合对隐私或 GDPR 有严格要求的家庭与学校。" } },
+          { "@type": "Question", "name": "独立家长端 App 会读取手机通讯录或后台监控吗？", "acceptedAnswer": { "@type": "Answer", "text": "绝不会。独立家长端 App 有自动化 CI 权限红线守卫，AndroidManifest 仅允许 INTERNET 和 ACCESS_NETWORK_STATE 两项权限，无任何无障碍、悬浮窗、定位、存储或后台常驻服务。" } },
+          { "@type": "Question", "name": "AI 出题和主观题批改怎么收费？支持哪些模型？", "acceptedAnswer": { "@type": "Answer", "text": "题了个题本身完全免费，AI 能力采用 BYOK（家长自带 Key）模式，直接请求家长配置的 OpenAI 兼容接口（如 DeepSeek、通义千问、OpenAI、Gemini、Ollama 本地模型等），费用直接按对应服务商计费。" } },
+          { "@type": "Question", "name": "家里没有公网 IP，出门在外也能管理家里电视吗？", "acceptedAnswer": { "@type": "Answer", "text": "支持。默认通过同一 Wi-Fi 局域网零配置直连；如需外网远程管理，可配合 Tailscale、Cloudflare Tunnel、FRP 或反向代理域名（HTTPS），家长端 App 已原生支持自定义域名与 HTTPS 连接。" } },
+          { "@type": "Question", "name": "换了新电视或新平板怎么迁移题库和记录？", "acceptedAnswer": { "@type": "Answer", "text": "在家长面板「设置 / 备份」中可一键导出完整 JSON 备份（含题库、规则与记录），在新设备导入即可恢复，支持增量合并，不会丢失旧题。" } },
+          { "@type": "Question", "name": "支持哪些界面语言？如何切换？", "acceptedAnswer": { "@type": "Answer", "text": "四端原生内置 12 种语言：简体中文、繁体中文、英语、越南语、日语、韩语、西班牙语、法语、德语、俄语、泰语、印尼语。首次启动自动匹配系统语言，家长可在家长面板「设置 → 界面与反馈」或家长端 App 顶部随时切换。" } }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="nav-shell">
+      <a class="brand" href="../">
+        <img src="../assets/icons/icon-192.png" width="32" height="32" alt="题了个题图标">
+        <span class="brand-name">题了个题</span>
+        <span class="brand-tag">FAQ</span>
+      </a>
+      <nav class="nav-links" id="site-nav" aria-label="主导航">
+        <a href="../">返回首页</a>
+        <a href="#core">学习机制</a>
+        <a href="#tv">电视保活</a>
+        <a href="#privacy">隐私安全</a>
+        <a href="#ai">AI 与远程</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../en/faq/" hreflang="en">EN</a>
+        <button class="icon-button theme-toggle" type="button" id="theme-toggle" aria-label="切换深浅色">◐</button>
+        <a class="pill pill-lime nav-cta" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">下载最新版</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="faq-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="面包屑导航">
+          <a href="../">首页</a><span>/</span><span>权威常见问题（FAQ）</span>
+        </nav>
+        <p class="section-label">AUTHORITATIVE KNOWLEDGE BASE</p>
+        <h1>题了个题（StudyOnTV）权威问答</h1>
+        <p class="section-lede">面向家长、极客与 AI 搜索引擎整理的最全结构化问答，覆盖原理、各品牌电视安装保活、本地隐私架构、AI 出题批改与 12 语言支持。</p>
+        <div class="faq-toc">
+          <a href="#core">1. 核心原理与学习机制</a>
+          <a href="#tv">2. 电视安装、保活与防卸载</a>
+          <a href="#privacy">3. 隐私安全与零权限红线</a>
+          <a href="#ai">4. AI、外网远程、备份与多语言</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:16px">
+      <div class="container">
+        <div class="faq-group" id="core">
+          <h2>1. 核心原理与学习机制</h2>
+          <div class="faq-list">
+            <details open><summary>题了个题（StudyOnTV）的核心定位是什么？</summary><p>题了个题是一款免费开源、本地优先的 Android 学习管控应用。它不卖硬件也不绑云端，让孩子先在电视、平板或手机上完成答题或记忆闪卡任务，再按家长设定的规则解锁娱乐屏幕时间。</p></details>
+            <details><summary>可以只学习不锁屏吗？</summary><p>可以。在家长面板首页顶部可直接切换「纯学习（不锁屏）」与「先学后看（管控模式）」，满足寒暑假自主刷题、平板手写练习或日常背诵打卡。</p></details>
+            <details><summary>支持哪些题型和学科？</summary><p>原生支持单选题、多选题、判断题、填空题、主观题以及 FSRS/SM-2 间隔重复记忆闪卡；支持离线 KaTeX 数学公式、平板手写画板和朗读播报，覆盖语数英科史地等任意自定义学科。</p></details>
+            <details><summary>如何批量导入学校试卷或家庭题库？</summary><p>在局域网家长面板「题库」页可直接拖入 Word (.docx)、PDF、Excel/CSV、Markdown 或 JSON 文件；也支持用家长自己的 AI API Key 一键将文档或错题变式解析为结构化题目。</p></details>
+            <details><summary>什么是错题加练与自动复习？</summary><p>孩子答错的题目会自动进入错题本并可配置错题加练池，在后续轮次中优先回炉，也可开启 FSRS/SM-2 遗忘曲线记忆复习，真正做到错一题会一类。</p></details>
+            <details><summary>支持一名以上孩子共用一台电视或平板吗？</summary><p>支持。单台设备可建立多个孩子档案，每个孩子拥有独立的题库范围、学习记录、错题本和每日屏幕配额，互不串数据。</p></details>
+          </div>
+        </div>
+
+        <div class="faq-group" id="tv">
+          <h2>2. 电视安装、保活与防卸载</h2>
+          <div class="faq-list">
+            <details><summary>支持哪些品牌的电视、机顶盒和平板？</summary><p>兼容 Android 5.0（API 21）及以上的几乎所有 Android TV、投影仪、机顶盒、平板与手机，涵盖小米/红米、海信/VIDDA、创维、TCL/雷鸟、索尼、当贝、华为/荣耀、Google TV、NVIDIA Shield 等。不支持三星 Tizen、LG webOS 和鸿蒙 NEXT。</p></details>
+            <details><summary>TV 版、Mobile 版和 Parent 家长端三个安装包有什么区别？</summary><p>TV 版装在电视/盒子/投影仪上，针对遥控器方向键和电视大屏优化；Mobile 版装在孩子用的平板或手机上，支持触屏与手写画板；Parent 家长端装在家长自己手机上，零敏感权限，用于管理多台设备和无线 ADB 一键给电视装机配权。</p></details>
+            <details><summary>小米、海信 VIDDA、创维等国产电视容易杀后台怎么解决？</summary><p>在家长端 App 中使用「无线 ADB 一键装机 / 权限修复」，可自动为电视授予悬浮窗、使用情况访问、无障碍与电池优化白名单；电视端也可配合看门狗脚本（<code>scripts/device-watchdog.py</code>）静默保活。</p></details>
+            <details><summary>怎么防止孩子重启电视时抢先卸载应用？</summary><p>从 v0.6.0 起，一方面在系统设置守护中补齐了服务启动前的即时拦截，另一方面家长端 App 的权限修复流程会自动静默尝试激活 Device Owner 级防卸载保护，不需要家长手动敲复杂命令。</p></details>
+            <details><summary>电视锁屏时按遥控器电源键还能正常关机吗？</summary><p>可以。任何学习或锁屏界面都严格不拦截电源键、休眠键和待机键，保证电视随时可以正常关机或待机。</p></details>
+          </div>
+        </div>
+
+        <div class="faq-group" id="privacy">
+          <h2>3. 隐私安全与零权限红线</h2>
+          <div class="faq-list">
+            <details><summary>题了个题需要注册账号吗？数据存在哪里？</summary><p>不需要任何账号，也没有官方云端服务器。所有题库、配置、答题历史与手写图都保存在孩子设备的本地 SQLite 数据库中，局域网内直接管理。</p></details>
+            <details><summary>什么是 EU 仅本地隐私版（-PlocalOnly=true）？</summary><p>EU 仅本地隐私版在编译期启用 <code>LocalOnlyGuard</code> 强约束，彻底阻断在线更新检查、在线题库、节假日接口、云端 AI/TTS 等一切公网外联，适合对隐私或 GDPR 有严格要求的家庭与学校。</p></details>
+            <details><summary>独立家长端 App 会读取手机通讯录或后台监控吗？</summary><p>绝不会。独立家长端 App 有自动化 CI 权限红线守卫，AndroidManifest 仅允许 <code>INTERNET</code> 和 <code>ACCESS_NETWORK_STATE</code> 两项权限，无任何无障碍、悬浮窗、定位、存储或后台常驻服务。</p></details>
+          </div>
+        </div>
+
+        <div class="faq-group" id="ai">
+          <h2>4. AI、外网远程、备份与多语言</h2>
+          <div class="faq-list">
+            <details><summary>AI 出题和主观题批改怎么收费？支持哪些模型？</summary><p>题了个题本身完全免费，AI 能力采用 BYOK（家长自带 Key）模式，直接请求家长配置的 OpenAI 兼容接口（如 DeepSeek、通义千问、OpenAI、Gemini、Ollama 本地模型等），费用直接按对应服务商计费。</p></details>
+            <details><summary>家里没有公网 IP，出门在外也能管理家里电视吗？</summary><p>支持。默认通过同一 Wi-Fi 局域网零配置直连；如需外网远程管理，可配合 Tailscale、Cloudflare Tunnel、FRP 或反向代理域名（HTTPS），家长端 App 已原生支持自定义域名与 HTTPS 连接。</p></details>
+            <details><summary>换了新电视或新平板怎么迁移题库和记录？</summary><p>在家长面板「设置 / 备份」中可一键导出完整 JSON 备份（含题库、规则与记录），在新设备导入即可恢复，支持增量合并，不会丢失旧题。</p></details>
+            <details><summary>支持哪些界面语言？如何切换？</summary><p>四端原生内置 12 种语言：简体中文、繁体中文、英语、越南语、日语、韩语、西班牙语、法语、德语、俄语、泰语、印尼语。首次启动自动匹配系统语言，家长可在家长面板「设置 → 界面与反馈」或家长端 App 顶部随时切换。</p></details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom">
+        <a class="brand" href="../">题了个题 StudyOnTV</a>
+        <nav class="footer-links">
+          <a href="../">返回首页</a>
+          <a href="../en/faq/" hreflang="en">English FAQ</a>
+          <a href="../llms.txt">llms.txt</a>
+          <a href="../llms-full.txt">llms-full.txt</a>
+          <a href="https://github.com/chadyi/StudyOnTV/issues" target="_blank" rel="noopener">GitHub Issues</a>
+        </nav>
+        <p>© <span id="year">2026</span> 题了个题 StudyOnTV</p>
+      </div>
+    </div>
+  </footer>
+  <script src="../main.js" defer></script>
+</body>
+</html>

@@ -4,17 +4,45 @@
   var root = document.getElementById('tv-demo');
   if (!root) return;
 
-  var questions = [
-    { subject: '数学 · 二年级', q: '42 - 26 = ?', options: ['18', '7', '6', '16'], correct: 3, tip: '答案是 16。' },
-    { subject: '数学 · 二年级', q: '5 + 54 = ?', options: ['59', '68', '58', '50'], correct: 0, tip: '答案是 59。' },
-    { subject: '数学 · 二年级', q: '29 - 19 = ?', options: ['9', '19', '10', '0'], correct: 2, tip: '答案是 10。' }
-  ];
+  var isEn = (document.documentElement.lang || '').toLowerCase().indexOf('en') === 0;
 
+  var copy = isEn ? {
+    questions: [
+      { subject: 'Math · Grade 2', q: '42 - 26 = ?', options: ['18', '7', '6', '16'], correct: 3, tip: '42 - 20 = 22, then 22 - 6 = 16.' },
+      { subject: 'Science · Grade 4', q: 'Which planet is known as the Red Planet?', options: ['Mars', 'Venus', 'Jupiter', 'Saturn'], correct: 0, tip: 'Iron oxide on the surface gives Mars its reddish color.' },
+      { subject: 'Math · Grade 3', q: '7 × 8 = ?', options: ['54', '63', '56', '48'], correct: 2, tip: '7 groups of 8 equals 56.' }
+    ],
+    left: function (n) { return n + ' left'; },
+    correctTitle: 'Spot on!',
+    wrongTitle: 'Try again next time',
+    correctPrefix: 'Correct answer: ',
+    rewardPass: '+10 minutes unlocked',
+    rewardFail: '0 minutes earned',
+    notePass: '3/3 correct — 10 minutes of TV time unlocked (demo rule).',
+    noteFail: function (miss) { return miss + ' missed. Get all 3 right to unlock 10 minutes (demo rule).'; }
+  } : {
+    questions: [
+      { subject: '数学 · 二年级', q: '42 - 26 = ?', options: ['18', '7', '6', '16'], correct: 3, tip: '42 减 20 得 22，再减 6 得 16。' },
+      { subject: '科学 · 四年级', q: '太阳系中被称为「红色星球」的是哪一颗？', options: ['火星', '金星', '木星', '土星'], correct: 0, tip: '火星表面富含氧化铁，因此呈现橘红色。' },
+      { subject: '数学 · 三年级', q: '7 × 8 = ?', options: ['54', '63', '56', '48'], correct: 2, tip: '七八五十六，答案是 56。' }
+    ],
+    left: function (n) { return '还剩 ' + n + ' 题'; },
+    correctTitle: '答对了',
+    wrongTitle: '再想一想',
+    correctPrefix: '正确答案：',
+    rewardPass: '获得 10 分钟',
+    rewardFail: '获得 0 分钟',
+    notePass: '三题全对，按演示设定解锁 10 分钟。',
+    noteFail: function (miss) { return '还差 ' + miss + ' 题。三题全对可解锁 10 分钟（演示设定）。'; }
+  };
+
+  var questions = copy.questions;
   var letters = ['A', 'B', 'C', 'D'];
   var state = { started: false, index: 0, focused: 0, answered: false, score: 0 };
 
   var subject = document.getElementById('demo-subject');
   var current = document.getElementById('demo-current');
+  var leftPill = document.getElementById('demo-left-pill');
   var question = document.getElementById('demo-question');
   var options = document.getElementById('demo-options');
   var dots = document.getElementById('demo-dots');
@@ -30,6 +58,12 @@
   var reward = document.getElementById('demo-reward');
   var resultNote = document.getElementById('demo-result-note');
   var retryButton = document.getElementById('demo-retry');
+
+  function pulseStage(intensity) {
+    try {
+      window.dispatchEvent(new CustomEvent('sotv:ripple', { detail: { intensity: intensity } }));
+    } catch (e) {}
+  }
 
   function renderDots() {
     if (!dots) return;
@@ -54,6 +88,7 @@
     var item = questions[state.index];
     subject.textContent = item.subject;
     current.textContent = String(state.index + 1);
+    if (leftPill) leftPill.textContent = copy.left(questions.length - state.index);
     question.textContent = item.q;
     state.answered = false;
     state.focused = 0;
@@ -62,7 +97,7 @@
     result.hidden = true;
 
     options.innerHTML = item.options.map(function (value, index) {
-      return '<button class="demo-option' + (index === 0 ? ' is-focused' : '') + '" type="button" data-index="' + index + '" aria-label="' + letters[index] + '，' + value + '">' +
+      return '<button class="demo-option' + (index === 0 ? ' is-focused' : '') + '" type="button" data-index="' + index + '" aria-label="' + letters[index] + ': ' + value + '">' +
         '<span class="letter" aria-hidden="true">' + letters[index] + '</span>' +
         '<span>' + value + '</span>' +
       '</button>';
@@ -87,7 +122,10 @@
     var right = index === item.correct;
     state.answered = true;
     state.focused = index;
-    if (right) state.score += 1;
+    if (right) {
+      state.score += 1;
+      pulseStage(1.25);
+    }
 
     Array.prototype.forEach.call(options.querySelectorAll('.demo-option'), function (button, i) {
       button.classList.remove('is-focused');
@@ -96,8 +134,8 @@
       if (i === index && !right) button.classList.add('is-wrong');
     });
 
-    feedbackTitle.textContent = right ? '答对了' : '再想一想';
-    feedbackAnswer.textContent = '正确答案：' + item.options[item.correct];
+    feedbackTitle.textContent = right ? copy.correctTitle : copy.wrongTitle;
+    feedbackAnswer.textContent = copy.correctPrefix + item.options[item.correct];
     feedbackTip.textContent = item.tip;
     feedback.classList.toggle('is-wrong', !right);
     feedback.hidden = false;
@@ -109,8 +147,9 @@
     result.hidden = false;
     score.textContent = String(state.score);
     var passed = state.score === questions.length;
-    reward.textContent = passed ? '获得 10 分钟' : '获得 0 分钟';
-    resultNote.textContent = passed ? '三题全对，按演示设定解锁 10 分钟。' : '还差 ' + (questions.length - state.score) + ' 题。三题全对可解锁 10 分钟（演示设定）。';
+    reward.textContent = passed ? copy.rewardPass : copy.rewardFail;
+    resultNote.textContent = passed ? copy.notePass : copy.noteFail(questions.length - state.score);
+    if (passed) pulseStage(1.6);
     retryButton.focus({ preventScroll: true });
   }
 
@@ -176,14 +215,14 @@
   var resetButton = document.getElementById('demo-reset');
   if (resetButton) resetButton.addEventListener('click', resetDemo);
 
-  Array.prototype.forEach.call(root.querySelectorAll('[data-dir]'), function (button) {
+  Array.prototype.forEach.call(document.querySelectorAll('.demo-remote [data-dir]'), function (button) {
     button.addEventListener('click', function () {
       if (!state.started) startDemo();
       moveFocus(button.getAttribute('data-dir'));
     });
   });
 
-  var okButton = root.querySelector('[data-ok]');
+  var okButton = document.querySelector('.demo-remote [data-ok]');
   if (okButton) {
     okButton.addEventListener('click', function () {
       if (!state.started) startDemo();

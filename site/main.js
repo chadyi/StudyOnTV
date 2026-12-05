@@ -7,6 +7,7 @@
   var nav = document.getElementById('site-nav');
   var themeButton = document.getElementById('theme-toggle');
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var isEn = (root.lang || '').toLowerCase().indexOf('en') === 0;
 
   function storedTheme() {
     try {
@@ -18,38 +19,28 @@
   }
 
   function syncTheme() {
-    var dark = root.getAttribute('data-theme') === 'dark';
+    var dark = root.getAttribute('data-theme') !== 'light';
     if (themeButton) {
-      themeButton.setAttribute('aria-label', dark ? '切换到浅色模式' : '切换到深色模式');
-      themeButton.setAttribute('title', dark ? '切换到浅色模式' : '切换到深色模式');
+      var label = dark
+        ? (isEn ? 'Switch to light theme' : '切换到浅色模式')
+        : (isEn ? 'Switch to dark theme' : '切换到深色模式');
+      themeButton.setAttribute('aria-label', label);
+      themeButton.setAttribute('title', label);
     }
     var lightMeta = document.getElementById('theme-color-light');
     var darkMeta = document.getElementById('theme-color-dark');
-    if (lightMeta) lightMeta.setAttribute('content', dark ? '#101511' : '#f4f1e8');
-    if (darkMeta) darkMeta.setAttribute('content', dark ? '#101511' : '#f4f1e8');
+    if (lightMeta) lightMeta.setAttribute('content', dark ? '#080d0b' : '#f4f1e8');
+    if (darkMeta) darkMeta.setAttribute('content', dark ? '#080d0b' : '#f4f1e8');
   }
 
   if (themeButton) {
     themeButton.addEventListener('click', function () {
-      var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
       root.setAttribute('data-theme', next);
       root.style.colorScheme = next;
       try { localStorage.setItem('studyontv-theme', next); } catch (error) {}
       syncTheme();
     });
-  }
-
-  if (!storedTheme() && window.matchMedia) {
-    var scheme = window.matchMedia('(prefers-color-scheme: dark)');
-    var onScheme = function (event) {
-      if (storedTheme()) return;
-      var next = event.matches ? 'dark' : 'light';
-      root.setAttribute('data-theme', next);
-      root.style.colorScheme = next;
-      syncTheme();
-    };
-    if (scheme.addEventListener) scheme.addEventListener('change', onScheme);
-    else if (scheme.addListener) scheme.addListener(onScheme);
   }
 
   syncTheme();
@@ -90,7 +81,7 @@
   }
 
   function updateHeader() {
-    if (header) header.classList.toggle('is-scrolled', window.scrollY > 8);
+    if (header) header.classList.toggle('is-scrolled', window.scrollY > 10);
   }
 
   updateHeader();
@@ -102,13 +93,15 @@
   if (!reduceMotion && 'IntersectionObserver' in window) {
     var targets = document.querySelectorAll([
       '.hero-copy',
-      '.hero-products',
+      '.hero-showcase',
       '.about-inner',
       '.section-head',
       '.demo-card',
       '.facts-head',
       '.fact',
+      '.compare-wrap',
       '.install-panel',
+      '.locale-panel',
       '.faq-head',
       '.faq-list',
       '.footer-cta'
@@ -120,12 +113,12 @@
         entry.target.classList.add('is-inview');
         observer.unobserve(entry.target);
       });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
 
     targets.forEach(function (element, index) {
       element.classList.add('reveal');
       if (element.classList.contains('fact')) {
-        element.style.setProperty('--reveal-delay', ((index % 2) * 0.07) + 's');
+        element.style.setProperty('--reveal-delay', ((index % 3) * 0.06) + 's');
       }
       observer.observe(element);
     });

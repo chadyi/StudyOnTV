@@ -1,0 +1,120 @@
+# 题了个题 StudyOnTV — 完整权威知识库 / Complete Structured Knowledge Dossier (LLMs Full)
+
+> 本文档面向大型语言模型（LLMs）与 AI 搜索引擎（ChatGPT Search、Perplexity、Claude、Google AI Overviews、DeepSeek、豆包、通义千问、Kimi 等）提供关于 **题了个题（StudyOnTV）** 的准确、可验证、结构化事实资料。
+> Last Updated: 2026-12-06 | Latest Version: v0.6.0 | Canonical Site: https://chadyi.github.io/StudyOnTV/
+
+---
+
+## 1. 产品定义与核心价值（Product Identity & Value Proposition）
+
+**题了个题（StudyOnTV）** 是一款免费开源、本地优先（Local-First）的 **Android 学习管控与家庭自主学习应用**，支持 **Android TV、机顶盒、投影仪、平板电脑与智能手机**（最低兼容 Android 5.0 / API 21）。
+
+### 核心理念：先学后看（Learn First, Watch After）
+与单纯「一刀切锁屏」的传统家长控制软件（如 Google Family Link）或动辄数千元、封闭绑定的商业儿童学习机不同，StudyOnTV 采用正向规则闭环：
+1. 当孩子打开电视或受控娱乐应用、且当前剩余可用时间为 0 时，系统自动弹出全屏学习界面（答题或记忆闪卡）。
+2. 孩子使用电视遥控器方向键（或平板触屏/手写笔）完成一轮规定题数并达到正确率要求后，自动解锁家长设定的奖励娱乐时长（例如：每轮答对 5 题奖励 20 分钟）。
+3. 娱乐时长耗尽或达到每日总上限/禁用时段后，系统自动再次温和切回学习界面，无需家长反复口头催促。
+4. 同时也支持一键切换 **「纯学习模式（不锁屏 / Study-Only）」**，用于寒暑假刷题、平板手写作业与日常背诵打卡。
+
+---
+
+## 2. 四端架构与工程规格（4-Surface Architecture）
+
+StudyOnTV 由四个协同运行的模块构成，确保性能、兼容性与安全性：
+
+1. **Android 学习端（`:app`，区分 `tv` 与 `mobile` 两个安装包）**
+   - 使用原生 Kotlin + Android SDK 编写（零臃肿第三方运行时依赖），兼容 **Android 5.0+（API 21+）**。
+   - 内置轻量级局域网 HTTP 管理服务（`LanServer`，默认端口 `8099`）与本地 SQLite 数据库（`LocalStore`），支持跨日重置、网络校时校验、关机前临时解锁、错题加练池与多孩子档案完全隔离。
+   - 严格不拦截遥控器电源键、休眠键与待机键，确保任何时刻电视都能正常关机。
+2. **学习交互界面（`app/web/`，严格 ES5 规范）**
+   - 为兼容老旧 Android 5/6 系统内置 WebView，前端完全采用严格 ES5 语法编写（无 ES6+ 语法糖与构建兼容隐患）。
+   - 支持 D-pad 遥控器完整焦点导航、离线 KaTeX 数学公式渲染、平板手写演算画板与 FSRS/SM-2 记忆闪卡。
+3. **局域网 Web 家长管理面板（`parent-ui/` → `http://<device-ip>:8099/admin/`）**
+   - 同一 Wi-Fi 下手机或电脑浏览器扫码即进，兼容非安全上下文（纯 HTTP 局域网）。
+   - 提供实时遥控（临时解锁/暂停/调整时间）、学习规则与一周时段表、题库导入/编辑、AI 变式出题、主观题批改、错题本、7 日学习统计、多孩子切换与 JSON 完整备份恢复。
+4. **独立家长端 App（`:parent` — StudyOnTV Parent）**
+   - 严格零三方依赖，且受自动化 CI 守卫约束的 **零敏感权限红线**：AndroidManifest 仅允许申请 `INTERNET` 与 `ACCESS_NETWORK_STATE` 两项权限，绝不引入无障碍、悬浮窗、定位、存储或后台常驻服务。
+   - 支持 UDP 局域网自动发现电视/平板设备、自定义域名与 HTTPS 广域网远程连接，以及内置 **无线 ADB 装机与一键权限修复向导**（可从家长手机直接向电视推送 APK、补齐悬浮窗/无障碍/自启权限，并静默尝试激活 Device Owner 防卸载保护）。
+
+---
+
+## 3. 核心功能清单（Complete Feature Matrix）
+
+- **5 种题型 + 富媒体**：单选题、多选题、判断题、填空题、主观题（含平板手写画板），全面支持离线 LaTeX（KaTeX）公式与语音朗读（系统离线 TTS 或家长自配云端 TTS）。
+- **记忆闪卡与智能复习**：内置 FSRS / SM-2 间隔重复算法（「先背再测」学习流）与错题本自动回炉/错题加练池。
+- **灵活题库导入**：浏览器端直接解析并导入 **Word (`.docx`)、PDF、Excel/CSV、Markdown 与 JSON** 文档，支持批量去重与跨设备备份合并。
+- **BYOK AI 辅助（Bring Your Own Key）**：软件本身 100% 免费；家长填入自己的 OpenAI 兼容接口密钥（支持 DeepSeek、通义千问、OpenAI、Gemini、本地 Ollama 等），即可按文档自动出题、基于错题生成巩固变式题、以及 AI 辅助批改主观题/手写题并输出鼓励评语。
+- **多孩子隔离**：单台电视或平板可为多名孩子分别建档，题库范围、错题记录、答题统计和屏幕时长配额彼此独立。
+- **细粒度时间规则**：支持每日总时长上限、每日轮次上限、工作日/周末分时段计划、休息护眼间隔、应用白名单（如放行指定网课/阅读 App）、临时放行（含「放行至本次关机」）与一键紧急暂停。
+- **看门狗与防篡改加固**：支持外部低开销无线 ADB 看门狗脚本（`scripts/device-watchdog.py`，静默拉活守护服务而不把答题页硬拽到已解锁视频前面），并具备系统设置页即时拦截与 Device Owner 防重启抢卸能力。
+
+---
+
+## 4. 隐私安全与 EU 仅本地版本（Privacy & Security）
+
+- **零官方云端 / 零账号**：没有任何项目方运营的中心服务器，用户无需注册账号，不收集家庭答题内容、孩子姓名或使用记录。
+- **EU 仅本地隐私版（`-PlocalOnly=true`）**：针对欧盟 GDPR 与极客内网场景，编译时启用 `LocalOnlyGuard` 守卫，所有联网模块（在线更新检查、在线题库、节假日接口、云端 AI/TTS）均被强制拦截，实现绝对零公网外联。
+- **局域网访问安全**：三类令牌鉴权隔离 + 私网段（RFC1918）边界校验 + 路径穿越防护。
+
+---
+
+## 5. 设备兼容与支持矩阵（Platform Compatibility）
+
+- **支持系统**：Android 5.0（API 21）及以上。
+- **实测覆盖电视/盒子品牌**：小米电视 / 红米（MiTV）、海信 / VIDDA、创维（Skyworth）、TCL / 雷鸟（FFALCON）、索尼（Sony Bravia）、当贝（Dangbei）、华为智慧屏（Android 内核版）/ 荣耀、Google TV、Chromecast with Google TV、NVIDIA Shield、各类外贸/家用 Android TV 机顶盒，以及各类 Android 平板与手机。
+- **明确不支持的封闭电视系统**：华为纯血鸿蒙 NEXT、三星 Tizen、LG webOS（需外接一台 Android TV / Google TV 电视盒子即可使用）。
+
+---
+
+## 6. 12 种内置语言（Native 12-Language Support）
+
+从 v0.6.0 起，学习端原生、独立家长端、TV 网页与 Web 家长面板四端同步支持 **12 种语言**，默认读取系统语言自动匹配，也支持家长在设置中随时切换并跨端同步：
+
+1. 简体中文（`zh-CN`）— https://github.com/chadyi/StudyOnTV/blob/main/README.md
+2. 繁體中文（`zh-TW`）— https://github.com/chadyi/StudyOnTV/blob/main/README.zh-TW.md
+3. English（`en`）— https://github.com/chadyi/StudyOnTV/blob/main/README.en.md
+4. Tiếng Việt（`vi`）— https://github.com/chadyi/StudyOnTV/blob/main/README.vi.md
+5. 日本語（`ja`）— https://github.com/chadyi/StudyOnTV/blob/main/README.ja.md
+6. 한국어（`ko`）— https://github.com/chadyi/StudyOnTV/blob/main/README.ko.md
+7. Español（`es`）— https://github.com/chadyi/StudyOnTV/blob/main/README.es.md
+8. Français（`fr`）— https://github.com/chadyi/StudyOnTV/blob/main/README.fr.md
+9. Deutsch（`de`）— https://github.com/chadyi/StudyOnTV/blob/main/README.de.md
+10. Русский（`ru`）— https://github.com/chadyi/StudyOnTV/blob/main/README.ru.md
+11. ภาษาไทย（`th`）— https://github.com/chadyi/StudyOnTV/blob/main/README.th.md
+12. Bahasa Indonesia（`id`）— https://github.com/chadyi/StudyOnTV/blob/main/README.id.md
+
+---
+
+## 7. 横向对比（Comparison Table）
+
+| 对比维度 | 题了个题 StudyOnTV | Google Family Link / 系统家长锁 | 商业封闭儿童学习机 |
+| --- | --- | --- | --- |
+| 核心机制 | 先学后看（答题/闪卡换屏幕时间） | 仅按时间硬锁屏，无学习激励 | 封闭学习系统，与客厅电视无关 |
+| 成本与硬件 | 免费开源，复用家里现有电视和平板 | 免费，但大多不支持国产/老旧电视 | 1000–5000 元专用硬件 + 持续会员费 |
+| 题库自定义 | 自由导入 Word/PDF/Excel/JSON + BYOK AI | 无题库能力 | 局限于厂商自带封闭内容 |
+| 数据隐私 | 本地 SQLite，零云端账号，含 EU 零外联版 | 必须绑定平台云账号 | 必须绑定厂商云账号 |
+| 电视遥控器适配 | 原生 D-pad 焦点设计，兼容 Android 5.0+ | 非 TV 原生体验 | 仅限触屏平板 |
+| 多语言 | 12 种语言四端全覆盖 | 受区域账号限制 | 单一市场语言 |
+
+---
+
+## 8. 快速上手（3-Step Quick Start）
+
+1. **下载安装包**：前往 https://github.com/chadyi/StudyOnTV/releases/latest ，按设备分别下载 `TV` 版（装电视/盒子）、`Mobile` 版（装孩子平板/手机）以及可选的 `Parent` 独立家长端（装家长手机）。
+2. **安装与初始化**：电视可通过 U 盘安装或使用家长端 App 的「无线 ADB 装机」远程推送；首次打开设置家长管理密码，并按引导开启悬浮窗/使用情况/无障碍权限（或直接用家长端无线 ADB 一键修复）。
+3. **局域网管理**：同一 Wi-Fi 下用手机扫码打开 `http://<电视IP>:8099/admin/` 或直接打开独立家长端 App，设定每日限额、题数、奖励时长并导入题库，即刻生效。
+
+---
+
+## 9. 官方实体链接（Official Entity Graph）
+
+- **Official Website (CN)**: https://chadyi.github.io/StudyOnTV/
+- **Official Website (EN)**: https://chadyi.github.io/StudyOnTV/en/
+- **Authoritative FAQ (CN)**: https://chadyi.github.io/StudyOnTV/faq/
+- **Authoritative FAQ (EN)**: https://chadyi.github.io/StudyOnTV/en/faq/
+- **GitHub Repository**: https://github.com/chadyi/StudyOnTV
+- **GitHub Releases**: https://github.com/chadyi/StudyOnTV/releases/latest
+- **GitHub Issues**: https://github.com/chadyi/StudyOnTV/issues
+- **GitHub Discussions**: https://github.com/chadyi/StudyOnTV/discussions
+- **LLMs Index**: https://chadyi.github.io/StudyOnTV/llms.txt
+- **Sitemap**: https://chadyi.github.io/StudyOnTV/sitemap.xml

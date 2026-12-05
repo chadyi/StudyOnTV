@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>StudyOnTV · Open-Source Learn-First Parental Control for Android TV &amp; Tablets</title>
+  <meta name="description" content="StudyOnTV is a free, open-source, local-first Android learning gate: kids complete quizzes, spaced-repetition flashcards, or handwritten math before unlocking TV, tablet, or phone screen time. Android 5.0+, zero vendor cloud, EU local-only privacy build, 12 languages.">
+  <meta name="keywords" content="StudyOnTV,Android TV parental control,learn first watch after,quiz to unlock TV,kids screen time lock,open source parental control,local-first education app,tablet math handwriting,spaced repetition kids,offline KaTeX quiz">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+  <link rel="canonical" href="https://chadyi.github.io/StudyOnTV/en/">
+  <link rel="alternate" hreflang="zh-CN" href="https://chadyi.github.io/StudyOnTV/">
+  <link rel="alternate" hreflang="en" href="https://chadyi.github.io/StudyOnTV/en/">
+  <link rel="alternate" hreflang="x-default" href="https://chadyi.github.io/StudyOnTV/en/">
+  <link rel="alternate" type="text/plain" title="LLMs Index" href="https://chadyi.github.io/StudyOnTV/llms.txt">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#080d0b" id="theme-color-light">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080d0b" id="theme-color-dark">
+  <meta name="color-scheme" content="dark light">
+
+  <link rel="icon" type="image/png" sizes="16x16" href="../assets/icons/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta property="og:site_name" content="StudyOnTV">
+  <meta property="og:title" content="StudyOnTV · Turn Every Screen Into a Learn-First Study Station">
+  <meta property="og:description" content="Free, open-source, local-first Android TV &amp; tablet parental control. Kids earn screen time by answering quizzes &amp; flashcards. 12 languages, zero vendor cloud.">
+  <meta property="og:url" content="https://chadyi.github.io/StudyOnTV/en/">
+  <meta property="og:image" content="https://chadyi.github.io/StudyOnTV/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="StudyOnTV running on Android TV, tablet, phone, and parent web panel">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="StudyOnTV · Open-Source Learn-First Parental Control for Android TV">
+  <meta name="twitter:description" content="Kids finish a short quiz or flashcard round before unlocking TV or tablet time. Local SQLite storage, 12 languages, zero subscription.">
+  <meta name="twitter:image" content="https://chadyi.github.io/StudyOnTV/assets/og.png">
+
+  <script>
+    (function () {
+      var theme;
+      try { theme = localStorage.getItem('studyontv-theme'); } catch (error) {}
+      if (theme !== 'light' && theme !== 'dark') theme = 'dark';
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.style.colorScheme = theme;
+      document.documentElement.classList.add('js');
+    }());
+  </script>
+  <link rel="preload" as="image" href="../assets/shots/en/tv-quiz.webp" type="image/webp" fetchpriority="high">
+  <link rel="stylesheet" href="../styles.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://chadyi.github.io/StudyOnTV/#organization",
+        "name": "StudyOnTV",
+        "alternateName": ["题了个题", "题了个题 StudyOnTV"],
+        "url": "https://chadyi.github.io/StudyOnTV/en/",
+        "logo": "https://chadyi.github.io/StudyOnTV/assets/icons/icon-192.png",
+        "sameAs": [
+          "https://github.com/chadyi/StudyOnTV",
+          "https://github.com/chadyi/StudyOnTV/releases",
+          "https://github.com/chadyi/StudyOnTV/discussions",
+          "https://github.com/chadyi/StudyOnTV/issues",
+          "https://chadyi.github.io/StudyOnTV/llms.txt"
+        ]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://chadyi.github.io/StudyOnTV/en/#website",
+        "name": "StudyOnTV Official Website",
+        "url": "https://chadyi.github.io/StudyOnTV/en/",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://chadyi.github.io/StudyOnTV/#organization" }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://chadyi.github.io/StudyOnTV/#app",
+        "name": "StudyOnTV",
+        "alternateName": "题了个题",
+        "description": "Free, open-source, local-first learn-first parental control app for Android TV, tablets, and phones. Kids complete quizzes, spaced-repetition flashcards, or handwritten solutions before unlocking screen time.",
+        "url": "https://chadyi.github.io/StudyOnTV/en/",
+        "applicationCategory": "EducationalApplication",
+        "applicationSubCategory": "Parental Control & Learning Gate",
+        "operatingSystem": "Android 5.0+ (Android TV, Google TV, Tablet, Phone)",
+        "softwareVersion": "0.6.0",
+        "downloadUrl": "https://github.com/chadyi/StudyOnTV/releases/latest",
+        "screenshot": [
+          "https://chadyi.github.io/StudyOnTV/assets/shots/en/tv-quiz.webp",
+          "https://chadyi.github.io/StudyOnTV/assets/shots/en/tablet-screen.webp",
+          "https://chadyi.github.io/StudyOnTV/assets/shots/en/parent-dashboard.webp"
+        ],
+        "inLanguage": ["zh-CN", "zh-TW", "en", "vi", "ja", "ko", "es", "fr", "de", "ru", "th", "id"],
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "featureList": [
+          "Learn-first screen-time engine: answer quizzes or flashcards to earn viewing minutes with daily quotas and schedules",
+          "5 question types (single/multiple choice, true/false, fill-in-the-blank, open-ended) + offline KaTeX math + tablet handwriting",
+          "Built-in FSRS/SM-2 spaced-repetition flashcards and automatic mistake review",
+          "Local-first SQLite storage with zero vendor cloud and EU zero-outbound privacy build (-PlocalOnly=true)",
+          "LAN Web parent dashboard and zero-sensitive-permission companion Parent App with wireless ADB TV provisioning",
+          "Bring-Your-Own-Key (BYOK) AI question generation and open-ended grading",
+          "12 built-in languages with automatic system-locale detection and manual override"
+        ],
+        "author": { "@id": "https://chadyi.github.io/StudyOnTV/#organization" },
+        "license": "https://github.com/chadyi/StudyOnTV/blob/main/LICENSE"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "StudyOnTV Home", "item": "https://chadyi.github.io/StudyOnTV/en/" }
+        ]
+      },
+      {
+        "@type": "HowTo",
+        "name": "How to Turn Your Android TV into a Learn-First Study Station in 3 Steps",
+        "totalTime": "PT5M",
+        "step": [
+          {
+            "@type": "HowToStep",
+            "position": 1,
+            "name": "Install the APK for your device",
+            "text": "Install StudyOnTV TV APK on Android TV / Google TV (via USB drive or the Parent App's wireless ADB wizard), or Mobile APK on tablets and phones."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 2,
+            "name": "Set a parent PIN and enable guard permissions",
+            "text": "Create a parent password on first launch and grant overlay/usage/accessibility permissions as needed, or let the Parent App provision permissions over wireless ADB."
+          },
+          {
+            "@type": "HowToStep",
+            "position": 3,
+            "name": "Open the LAN Parent Panel on your phone",
+            "text": "Scan the on-screen QR code on the same Wi-Fi (or use StudyOnTV Parent App) to configure daily limits, import Word/PDF/JSON banks, or generate AI questions."
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does StudyOnTV's learn-first screen time lock work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Whenever a child turns on the TV or opens a supervised app with zero remaining time, StudyOnTV displays a full-screen quiz or flashcard round. Finishing the required questions unlocks a set reward (for example, 5 correct answers unlock 20 minutes). When time expires, the learning gate returns automatically."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does StudyOnTV upload family data to any cloud server?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. StudyOnTV is strictly local-first with zero vendor accounts or hosted servers. All question banks, schedules, scores, and handwritten answers stay in an on-device SQLite database. Optional AI features only call endpoints configured with your own API key, and an EU local-only build (-PlocalOnly=true) blocks all external internet requests."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which TVs, streaming boxes, and tablets are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Any Android 5.0+ (API 21+) TV, box, tablet, or phone, including Google TV, NVIDIA Shield, Sony Bravia, Xiaomi/Redmi TV, Hisense/VIDDA, TCL, Skyworth, and Amazon Fire/Android tablets. Samsung Tizen and LG webOS are not supported."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What permissions does the companion Parent App require?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The standalone StudyOnTV Parent App follows a strict zero-sensitive-permission policy: its manifest requests only INTERNET and ACCESS_NETWORK_STATE—no accessibility, no overlay, no location, and no background daemon."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which languages are built into StudyOnTV?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "StudyOnTV ships with 12 complete languages across all four surfaces (TV app, Parent app, quiz webview, and Web admin panel): English, Simplified Chinese, Traditional Chinese, Vietnamese, Japanese, Korean, Spanish, French, German, Russian, Thai, and Indonesian."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 2.7a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 0 1.6 1 1.6 1 .9 1.5 2.3 1.1 2.9.8.1-.6.4-1 .7-1.2-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5a9.5 9.5 0 0 0-3-18.5Z" fill="currentColor"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M9 7.5 17 12l-8 4.5v-9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><rect x="3.5" y="4" width="17" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v5.5c0 4.5-3.2 7.7-8 9.5-4.8-1.8-8-5-8-9.5V6l8-3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 11.7 2.3 2.3 4.7-4.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 21h7M12 16.5V21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 18.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.5 18.5h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+    <symbol id="i-menus" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.2A8.5 8.5 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.5 8.5a13 13 0 0 1 17 0M6.5 12a9 9 0 0 1 11 0M9.5 15.5a5 5 0 0 1 5 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.2 4.2L19 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header" id="site-header">
+    <div class="nav-shell">
+      <a class="brand" href="#top" aria-label="StudyOnTV Home">
+        <img src="../assets/icons/icon-192.png" width="32" height="32" alt="StudyOnTV icon">
+        <span class="brand-name">StudyOnTV</span>
+        <span class="brand-tag">v0.6</span>
+      </a>
+
+      <nav class="nav-links" id="site-nav" aria-label="Primary navigation">
+        <a href="#demo">Live Demo</a>
+        <a href="#facts">Features</a>
+        <a href="#compare">Compare</a>
+        <a href="#devices">Install</a>
+        <a href="faq/">Full FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="lang-switch" href="../" hreflang="zh-CN" title="切换到简体中文">
+          <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
+          <span>中文</span>
+        </a>
+        <button class="icon-button theme-toggle" type="button" id="theme-toggle" aria-label="Switch to light theme">
+          <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+          <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+        </button>
+        <a class="pill pill-lime nav-cta" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
+          <span>Download</span>
+          <span class="pill-dot" aria-hidden="true"><svg class="icon"><use href="#i-arrow"></use></svg></span>
+        </a>
+        <button class="icon-button menu-toggle" type="button" id="menu-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
+          <svg class="icon icon-menu" aria-hidden="true"><use href="#i-menus"></use></svg>
+          <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-stage">
+        <canvas id="luminous-canvas" aria-hidden="true"></canvas>
+        <div class="hero-vignette" aria-hidden="true"></div>
+
+        <div class="hero-top">
+          <div class="hero-copy">
+            <p class="hero-eyebrow"><span class="eyebrow-dot"></span>OPEN SOURCE · LOCAL-FIRST · 12 LANGUAGES</p>
+            <h1 id="hero-title">Turn a Page,<br>Unlock the <em>Screen</em>.</h1>
+            <p class="hero-lede">
+              StudyOnTV is a free, open-source, local-first learning gate for Android TV, tablets, and phones. Kids finish a quick quiz, spaced-repetition flashcard deck, or handwritten math problem before unlocking screen time—zero cloud accounts, zero subscriptions.
+            </p>
+            <div class="hero-actions">
+              <a class="pill pill-lime pill-lg" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
+                Download on GitHub Releases
+                <span class="pill-dot" aria-hidden="true"><svg class="icon"><use href="#i-arrow"></use></svg></span>
+              </a>
+              <a class="pill pill-glass pill-lg" href="#demo">
+                <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+                Try Live TV Quiz
+              </a>
+            </div>
+            <div class="stage-controls">
+              <span>Click or move across the aurora to stir the starlight</span>
+              <button type="button" class="motion-chip" id="motion-toggle" aria-pressed="false">Pause Motion</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-showcase" aria-label="StudyOnTV screenshots in English">
+          <figure class="shot-card">
+            <img src="../assets/shots/en/tv-quiz.webp" width="1280" height="720" alt="StudyOnTV Android TV quiz screen controlled by D-pad remote" fetchpriority="high" decoding="async">
+            <figcaption class="shot-caption">Android TV · D-pad Quiz Gate</figcaption>
+          </figure>
+          <figure class="shot-card">
+            <img src="../assets/shots/en/tablet-screen.webp" width="1760" height="1100" alt="StudyOnTV tablet handwriting canvas with LaTeX math equations" loading="lazy" decoding="async">
+            <figcaption class="shot-caption">Tablet · Handwriting &amp; LaTeX Math</figcaption>
+          </figure>
+          <figure class="shot-card">
+            <img src="../assets/shots/en/parent-phone.webp" width="780" height="1688" alt="StudyOnTV LAN parent control panel on smartphone" loading="lazy" decoding="async">
+            <figcaption class="shot-caption">Parent Panel · Instant LAN Control</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="platform-strip" aria-label="Supported platforms">
+        <ul>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>Android TV &amp; Google TV</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-tablet"></use></svg>Tablets &amp; Phones</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>Zero Cloud · EU Local-Only Build</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>12 Built-in Languages</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Android 5.0+ (API 21+)</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="about" aria-labelledby="about-title">
+      <div class="container">
+        <div class="about-inner">
+          <div>
+            <p class="section-label">WHY STUDYONTV</p>
+            <h2 id="about-title">Shift screen time from constant negotiation to visible daily progress.</h2>
+          </div>
+          <div>
+            <p class="about-note">
+              Instead of repeating "turn off the TV," turn family rules into calm, transparent milestones. StudyOnTV puts quizzes, spaced-repetition flashcards, screen-time quotas, and a local parent dashboard directly on the devices you already own—no paid memberships, no cloud lock-in.
+            </p>
+            <div class="about-stats">
+              <div class="about-stat"><strong>$0</strong><span>Free &amp; open source</span></div>
+              <div class="about-stat"><strong>5 Types</strong><span>Quiz, fill-in, handwriting &amp; flashcards</span></div>
+              <div class="about-stat"><strong>12 Locales</strong><span>Auto-follows system language</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="demo" aria-labelledby="demo-title">
+      <div class="container">
+        <div class="section-head section-head-center">
+          <p class="section-label">INTERACTIVE DEMO</p>
+          <h2 id="demo-title">Pick up the remote.<br>Try a live TV round right here.</h2>
+          <p class="section-lede">A browser replica of the actual Android TV quiz screen. Use arrow keys, the on-screen D-pad, or tap answers directly—every right answer sends a ripple through the aurora above.</p>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-layout">
+            <div class="demo-stage" id="tv-demo" tabindex="0" aria-label="Interactive Android TV quiz demo">
+              <div class="demo-screen">
+                <div class="demo-top">
+                  <div class="demo-brand"><span class="demo-logo" aria-hidden="true"></span>StudyOnTV</div>
+                  <div class="demo-top-right"><span class="demo-pill" id="demo-left-pill">3 left</span><span>19:30</span></div>
+                </div>
+
+                <div class="demo-meta">
+                  <span id="demo-subject">Math · Grade 2</span>
+                  <span>Q <b id="demo-current">1</b> / 3</span>
+                </div>
+
+                <p class="demo-question" id="demo-question">42 - 26 = ?</p>
+                <div class="demo-options" id="demo-options" role="group" aria-label="Options"></div>
+
+                <div class="demo-foot">
+                  <span class="demo-dots" id="demo-dots" aria-hidden="true"><i class="is-now"></i><i></i><i></i></span>
+                  <span><span class="demo-keys">◀ ▶ ▲ ▼</span> Navigate <span class="demo-keys">OK</span> Confirm</span>
+                </div>
+
+                <div class="demo-start" id="demo-start">
+                  <p class="demo-kicker">BROWSER REPLICA OF ANDROID TV UI</p>
+                  <h3>Answer 3 quick questions.</h3>
+                  <p>Get 3/3 right to unlock 10 minutes of screen time (demo rule).</p>
+                  <button class="demo-btn demo-btn-light" type="button" id="demo-start-btn">Start Demo Round</button>
+                  <p class="demo-start-note">Arrow keys and Enter activate once started.</p>
+                </div>
+
+                <div class="demo-feedback" id="demo-feedback" hidden aria-live="polite">
+                  <div>
+                    <p class="demo-feedback-title" id="demo-feedback-title">Spot on!</p>
+                    <p class="demo-feedback-answer" id="demo-feedback-answer"></p>
+                    <p class="demo-feedback-tip" id="demo-feedback-tip"></p>
+                  </div>
+                  <button class="demo-btn demo-btn-light" type="button" id="demo-continue">Continue</button>
+                </div>
+
+                <div class="demo-result" id="demo-result" hidden aria-live="polite">
+                  <p class="demo-kicker">ROUND COMPLETE</p>
+                  <p class="demo-result-score">Score <b id="demo-score">0</b> / 3</p>
+                  <p class="demo-result-reward" id="demo-reward"></p>
+                  <p class="demo-result-note" id="demo-result-note"></p>
+                  <div class="demo-result-actions">
+                    <button class="demo-btn demo-btn-light" type="button" id="demo-retry">Play Again</button>
+                    <a class="demo-btn demo-btn-ghost" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">Get Android TV APK</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <aside aria-label="On-screen remote">
+              <div class="demo-remote">
+                <span class="remote-label">TV REMOTE</span>
+                <div class="remote-dpad">
+                  <button type="button" class="remote-key remote-up" data-dir="up" aria-label="Up">▲</button>
+                  <button type="button" class="remote-key remote-left" data-dir="left" aria-label="Left">◀</button>
+                  <button type="button" class="remote-key remote-ok" data-ok aria-label="OK">OK</button>
+                  <button type="button" class="remote-key remote-right" data-dir="right" aria-label="Right">▶</button>
+                  <button type="button" class="remote-key remote-down" data-dir="down" aria-label="Down">▼</button>
+                </div>
+                <button type="button" class="remote-back" id="demo-reset">Reset Demo</button>
+              </div>
+              <p class="demo-side-note">Click options or press arrow keys</p>
+            </aside>
+          </div>
+          <p class="demo-caption"><span>Fully Configurable</span> Question count, pass threshold, reward duration, daily caps, and schedules are all controlled by parents.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="facts" aria-labelledby="facts-title">
+      <div class="container">
+        <div class="facts-head">
+          <div>
+            <p class="section-label">CAPABILITIES</p>
+            <h2 id="facts-title">Built for real living rooms,<br>not cloud subscriptions.</h2>
+          </div>
+          <p class="facts-lede">Runs smoothly on older Android 5.0+ TVs and modern tablets alike, keeping every byte of family study data at home.</p>
+        </div>
+
+        <div class="fact-grid">
+          <article class="fact fact-accent">
+            <p class="fact-number">0</p>
+            <div>
+              <h3>Vendor Cloud · EU Privacy Ready</h3>
+              <p>Zero accounts and zero hosted backend. All question banks and history live in on-device SQLite. An EU local-only build (<code>-PlocalOnly=true</code>) guarantees zero external network calls.</p>
+            </div>
+          </article>
+          <article class="fact">
+            <p class="fact-number">5+</p>
+            <div>
+              <h3>Rich Question Formats</h3>
+              <p>Single/multiple choice, true/false, fill-in-the-blank, and open-ended prompts with offline KaTeX math equations, tablet handwriting canvas, and text-to-speech read-aloud.</p>
+            </div>
+          </article>
+          <article class="fact">
+            <p class="fact-number">FSRS</p>
+            <div>
+              <h3>Spaced Repetition &amp; Mistake Book</h3>
+              <p>Built-in FSRS/SM-2 flashcard scheduler and automatic wrong-answer recycling. Supports both Learn-First lock mode and Study-Only (No Lock) mode.</p>
+            </div>
+          </article>
+          <article class="fact">
+            <p class="fact-number">BYOK</p>
+            <div>
+              <h3>Bring-Your-Own-Key AI</h3>
+              <p>Connect any OpenAI-compatible API key to parse Word/PDF worksheets, generate mistake variations, or assist with grading handwritten/open-ended answers.</p>
+            </div>
+          </article>
+          <article class="fact">
+            <p class="fact-number">2</p>
+            <div>
+              <h3>Zero-Permission Parent App + LAN Web</h3>
+              <p>Manage rules from any browser on your home Wi-Fi, or install the standalone Parent App (only <code>INTERNET</code> + <code>ACCESS_NETWORK_STATE</code>) with wireless ADB TV setup.</p>
+            </div>
+          </article>
+          <article class="fact">
+            <p class="fact-number">API 21+</p>
+            <div>
+              <h3>Multi-Child &amp; Wide Compatibility</h3>
+              <p>Supports multiple child profiles with isolated banks and quotas on Android 5.0+ TVs, streaming boxes, and tablets—plus JSON backup &amp; device migration.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="compare" aria-labelledby="compare-title">
+      <div class="container">
+        <div class="section-head section-head-center">
+          <p class="section-label">COMPARISON</p>
+          <h2 id="compare-title">How StudyOnTV compares to standard screen locks &amp; kids tablets</h2>
+        </div>
+
+        <div class="compare-wrap">
+          <div class="compare-scroll">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th>Dimension</th>
+                  <th class="col-ours">StudyOnTV</th>
+                  <th>Google Family Link / OS Locks</th>
+                  <th>Closed Kids Learning Tablets</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Core Philosophy</td>
+                  <td class="col-ours">Earn screen time through quizzes &amp; flashcards</td>
+                  <td>Time cutoffs only; no built-in learning loop</td>
+                  <td>Walled garden disconnected from living-room TV</td>
+                </tr>
+                <tr>
+                  <td>Cost &amp; Hardware</td>
+                  <td class="col-ours">$0 open source; runs on existing TVs &amp; tablets</td>
+                  <td>Free, limited Android TV / box coverage</td>
+                  <td>$150–$600 dedicated hardware + subscriptions</td>
+                </tr>
+                <tr>
+                  <td>Custom Curriculum</td>
+                  <td class="col-ours">Import Word/PDF/Excel/JSON + BYOK AI generation</td>
+                  <td>No curriculum or mistake tracking</td>
+                  <td>Locked to vendor content catalog</td>
+                </tr>
+                <tr>
+                  <td>Data &amp; Privacy</td>
+                  <td class="col-ours">Local SQLite on device; EU zero-outbound option</td>
+                  <td>Cloud account mandatory</td>
+                  <td>Vendor cloud account mandatory</td>
+                </tr>
+                <tr>
+                  <td>TV Remote UX</td>
+                  <td class="col-ours">Native D-pad focus engine, Android 5.0+ compatible</td>
+                  <td>Phone-first; weak support on older TVs</td>
+                  <td>Touchscreen tablet only</td>
+                </tr>
+                <tr>
+                  <td>Languages</td>
+                  <td class="col-ours">12 native UI languages out of the box</td>
+                  <td>Varies by region</td>
+                  <td>Usually single-market language</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="devices" aria-labelledby="devices-title">
+      <div class="container">
+        <div class="install-panel">
+          <div>
+            <p class="section-label">INSTALLATION</p>
+            <h2 id="devices-title">Up and running in 3 steps—data stays home.</h2>
+            <p class="section-lede">Download the matching APK directly from GitHub Releases. No Play Store lock-in, no account signup, no cloud servers.</p>
+
+            <ul class="platform-list">
+              <li>
+                <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
+                <div><h3>Android TV / Box (TV APK)</h3><p>Google TV, NVIDIA Shield, Sony, Xiaomi, Hisense, TCL, Skyworth. Install via USB or wireless ADB from the Parent App.</p></div>
+              </li>
+              <li>
+                <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-tablet"></use></svg></span>
+                <div><h3>Tablet &amp; Phone (Mobile APK)</h3><p>Touchscreen quiz UI, handwriting math canvas, offline KaTeX formulas, TTS read-aloud, and study hub.</p></div>
+              </li>
+              <li>
+                <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg></span>
+                <div><h3>Companion Parent App (Parent APK)</h3><p>Strict zero-sensitive-permission manifest. Auto-discovers LAN devices and guides wireless ADB TV setup.</p></div>
+              </li>
+            </ul>
+
+            <div class="local-pills">
+              <span><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>No Account Needed</span>
+              <span><svg class="icon" aria-hidden="true"><use href="#i-wifi"></use></svg>Same-Wi-Fi Panel</span>
+              <span><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>EU Local-Only Build</span>
+            </div>
+
+            <div class="install-links">
+              <a class="text-link" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">GitHub Releases <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+              <a class="text-link" href="https://github.com/chadyi/StudyOnTV/blob/main/README.en.md" target="_blank" rel="noopener">English README <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+              <a class="text-link" href="../llms.txt">AI Index (llms.txt) <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+            </div>
+          </div>
+
+          <div class="install-visual">
+            <figure class="install-shot">
+              <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>http://192.168.1.88:8099/admin/</span></div>
+              <img src="../assets/shots/en/parent-dashboard.webp" width="1280" height="800" alt="StudyOnTV English parent web dashboard on desktop browser" loading="lazy" decoding="async">
+            </figure>
+            <figure class="install-phone">
+              <img src="../assets/shots/en/parent-phone.webp" width="780" height="1688" alt="StudyOnTV English parent control panel on smartphone" loading="lazy" decoding="async">
+            </figure>
+            <p class="install-caption">Scan QR code on the same Wi-Fi to manage rules, question banks, AI grading, and 7-day analytics</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="languages" aria-labelledby="languages-title">
+      <div class="container">
+        <div class="locale-panel">
+          <p class="section-label">WORLDWIDE · 12 LANGUAGES</p>
+          <h2 id="languages-title">Built natively for multilingual families.</h2>
+          <p class="section-lede">StudyOnTV automatically detects your device language across TV, mobile, quiz webview, and parent panel—and lets you switch manually anytime.</p>
+          <div class="locale-grid">
+            <a class="locale-chip" href="../" hreflang="zh-CN">简体中文 (Site)</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.zh-TW.md" target="_blank" rel="noopener">繁體中文</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.en.md" target="_blank" rel="noopener">English</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.vi.md" target="_blank" rel="noopener">Tiếng Việt</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.ja.md" target="_blank" rel="noopener">日本語</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.ko.md" target="_blank" rel="noopener">한국어</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.es.md" target="_blank" rel="noopener">Español</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.fr.md" target="_blank" rel="noopener">Français</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.de.md" target="_blank" rel="noopener">Deutsch</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.ru.md" target="_blank" rel="noopener">Русский</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.th.md" target="_blank" rel="noopener">ภาษาไทย</a>
+            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.id.md" target="_blank" rel="noopener">Bahasa Indonesia</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="container faq-wrap">
+        <div class="faq-head">
+          <p class="section-label">FAQ</p>
+          <h2 id="faq-title">Key answers for parents.</h2>
+          <p>Explore how the learning gate, local privacy, TV compatibility, and wireless ADB setup work—or browse all 20+ answers in our dedicated FAQ hub.</p>
+          <a class="text-link" href="faq/">Read Full Authoritative FAQ <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+        </div>
+
+        <div class="faq-list">
+          <details open>
+            <summary>How does StudyOnTV's learn-first screen time lock work?</summary>
+            <p>Whenever a child turns on the TV or opens a supervised app with zero remaining time, StudyOnTV displays a full-screen quiz or flashcard round. Finishing the required questions unlocks a set reward (for example, 5 correct answers unlock 20 minutes). When time expires, the learning gate returns automatically.</p>
+          </details>
+          <details>
+            <summary>Does StudyOnTV upload family data to any cloud server?</summary>
+            <p>No. StudyOnTV is strictly local-first with zero vendor accounts or hosted servers. All question banks, schedules, scores, and handwritten answers stay in an on-device SQLite database. Optional AI features only call endpoints configured with your own API key, and an EU local-only build (<code>-PlocalOnly=true</code>) blocks all external internet requests.</p>
+          </details>
+          <details>
+            <summary>Which TVs, streaming boxes, and tablets are supported?</summary>
+            <p>Any Android 5.0+ (API 21+) TV, box, tablet, or phone, including Google TV, NVIDIA Shield, Sony Bravia, Xiaomi/Redmi TV, Hisense/VIDDA, TCL, Skyworth, and Android tablets. Samsung Tizen and LG webOS are not supported.</p>
+          </details>
+          <details>
+            <summary>What permissions does the companion Parent App require?</summary>
+            <p>The standalone StudyOnTV Parent App follows a strict zero-sensitive-permission policy: its manifest requests only <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code>—no accessibility, no overlay, no location, and no background daemon.</p>
+          </details>
+          <details>
+            <summary>Which languages are built into StudyOnTV?</summary>
+            <p>StudyOnTV ships with 12 complete languages across all four surfaces: English, Simplified Chinese, Traditional Chinese, Vietnamese, Japanese, Korean, Spanish, French, German, Russian, Thai, and Indonesian.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-cta">
+        <div>
+          <p class="section-label">GET STARTED</p>
+          <h2>Tonight's screen time starts with one question.</h2>
+          <p>Free, open-source, and stored entirely in your home. Download the latest APK directly from GitHub Releases.</p>
+        </div>
+        <div class="footer-actions">
+          <a class="pill pill-lime pill-lg" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
+            Download Latest APK
+            <span class="pill-dot" aria-hidden="true"><svg class="icon"><use href="#i-download"></use></svg></span>
+          </a>
+          <a class="pill pill-outline pill-lg" href="https://github.com/chadyi/StudyOnTV" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+            GitHub Repository
+          </a>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <a class="brand" href="#top" aria-label="Back to top">
+          <img src="../assets/icons/icon-192.png" width="28" height="28" alt="">
+          <span class="brand-name">StudyOnTV</span>
+        </a>
+        <nav class="footer-links" aria-label="Footer links">
+          <a href="faq/">Full FAQ</a>
+          <a href="../" hreflang="zh-CN">简体中文</a>
+          <a href="../llms.txt">llms.txt</a>
+          <a href="../llms-full.txt">llms-full.txt</a>
+          <a href="https://github.com/chadyi/StudyOnTV/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+        </nav>
+        <p>© <span id="year">2026</span> StudyOnTV · Open Source Personal Use</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../luminous-stage.js" defer></script>
+  <script src="../main.js" defer></script>
+  <script src="../tv-demo.js" defer></script>
+</body>
+</html>

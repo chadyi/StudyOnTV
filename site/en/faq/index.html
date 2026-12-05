@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Complete Authoritative FAQ · StudyOnTV</title>
+  <meta name="description" content="Complete authoritative FAQ for StudyOnTV: learn-first screen time lock, Android TV &amp; Google TV installation, wireless ADB provisioning, local-first SQLite privacy, EU local-only build, BYOK AI grading, and 12 built-in languages.">
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+  <link rel="canonical" href="https://chadyi.github.io/StudyOnTV/en/faq/">
+  <link rel="alternate" hreflang="zh-CN" href="https://chadyi.github.io/StudyOnTV/faq/">
+  <link rel="alternate" hreflang="en" href="https://chadyi.github.io/StudyOnTV/en/faq/">
+  <link rel="alternate" hreflang="x-default" href="https://chadyi.github.io/StudyOnTV/en/faq/">
+  <link rel="alternate" type="text/plain" title="LLMs Full Knowledge" href="https://chadyi.github.io/StudyOnTV/llms-full.txt">
+  <meta name="theme-color" content="#080d0b" id="theme-color-dark">
+  <meta name="theme-color" content="#080d0b" id="theme-color-light">
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/icons/icon-32.png">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Complete Authoritative FAQ · StudyOnTV">
+  <meta property="og:description" content="In-depth answers on StudyOnTV learn-first parental control, Android TV compatibility, local-first privacy, EU zero-outbound mode, BYOK AI, and 12 languages.">
+  <meta property="og:url" content="https://chadyi.github.io/StudyOnTV/en/faq/">
+  <meta property="og:image" content="https://chadyi.github.io/StudyOnTV/assets/og.png">
+
+  <script>
+    (function () {
+      var theme;
+      try { theme = localStorage.getItem('studyontv-theme'); } catch (error) {}
+      if (theme !== 'light' && theme !== 'dark') theme = 'dark';
+      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.style.colorScheme = theme;
+    }());
+  </script>
+  <link rel="stylesheet" href="../../styles.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://chadyi.github.io/StudyOnTV/#organization",
+        "name": "StudyOnTV",
+        "url": "https://chadyi.github.io/StudyOnTV/en/",
+        "sameAs": ["https://github.com/chadyi/StudyOnTV", "https://chadyi.github.io/StudyOnTV/llms.txt"]
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "StudyOnTV Home", "item": "https://chadyi.github.io/StudyOnTV/en/" },
+          { "@type": "ListItem", "position": 2, "name": "Full FAQ", "item": "https://chadyi.github.io/StudyOnTV/en/faq/" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          { "@type": "Question", "name": "What is StudyOnTV?", "acceptedAnswer": { "@type": "Answer", "text": "StudyOnTV is a free, open-source, local-first parental control and learning app for Android TV, tablets, and phones. Kids earn entertainment screen time by completing quizzes, spaced-repetition flashcards, or handwritten math solutions." } },
+          { "@type": "Question", "name": "Can we use StudyOnTV purely for study without locking the TV?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Parents can toggle between Study-Only (No Lock) and Learn-First mode at any time from the top of the Parent Panel." } },
+          { "@type": "Question", "name": "Which question formats and subjects are supported?", "acceptedAnswer": { "@type": "Answer", "text": "Single choice, multiple choice, true/false, fill-in-the-blank, open-ended questions, and FSRS/SM-2 flashcards—complete with offline KaTeX math rendering, tablet handwriting canvas, and text-to-speech." } },
+          { "@type": "Question", "name": "How do I import custom school worksheets or question banks?", "acceptedAnswer": { "@type": "Answer", "text": "Drag and drop Word (.docx), PDF, Excel/CSV, Markdown, or JSON files directly in the LAN Parent Panel, or use your own AI API key to parse worksheets and generate mistake variations." } },
+          { "@type": "Question", "name": "Can multiple children share one TV or tablet?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. A single device supports multiple child profiles, each with isolated question banks, review schedules, mistake logs, and daily screen-time quotas." } },
+          { "@type": "Question", "name": "Which TVs and Android versions are supported?", "acceptedAnswer": { "@type": "Answer", "text": "Android 5.0 (API 21) and newer across Google TV, Android TV boxes, NVIDIA Shield, Sony Bravia, Xiaomi, Hisense, TCL, Skyworth, and Android tablets/phones. Samsung Tizen and LG webOS are not supported." } },
+          { "@type": "Question", "name": "What is the difference between the TV, Mobile, and Parent APKs?", "acceptedAnswer": { "@type": "Answer", "text": "The TV APK installs on TVs/boxes with D-pad remote navigation; the Mobile APK installs on kids' tablets/phones with touch and handwriting support; the Parent APK installs on the parent's phone with zero sensitive permissions to manage devices and provision TVs over wireless ADB." } },
+          { "@type": "Question", "name": "How does StudyOnTV prevent kids from uninstalling the app on reboot?", "acceptedAnswer": { "@type": "Answer", "text": "StudyOnTV guards system settings immediately on tamper detection, and the Parent App's wireless ADB permission repair silently attempts Device Owner anti-uninstall protection with zero extra setup steps." } },
+          { "@type": "Question", "name": "Does StudyOnTV block the TV power button?", "acceptedAnswer": { "@type": "Answer", "text": "Never. Power, sleep, and standby keys always pass directly through to Android so the TV can turn off normally at any time." } },
+          { "@type": "Question", "name": "What is the EU Local-Only privacy build (-PlocalOnly=true)?", "acceptedAnswer": { "@type": "Answer", "text": "Compiling with -PlocalOnly=true activates LocalOnlyGuard, blocking all outbound internet calls (updates, online banks, holidays, cloud AI/TTS) for strict GDPR or air-gapped home deployments." } },
+          { "@type": "Question", "name": "Does the standalone Parent App ask for intrusive permissions?", "acceptedAnswer": { "@type": "Answer", "text": "No. Automated CI checks enforce that the Parent App manifest contains only INTERNET and ACCESS_NETWORK_STATE—zero accessibility, overlay, location, or background services." } },
+          { "@type": "Question", "name": "How does Bring-Your-Own-Key (BYOK) AI work?", "acceptedAnswer": { "@type": "Answer", "text": "StudyOnTV itself is 100% free. Parents optionally configure any OpenAI-compatible API endpoint (OpenAI, DeepSeek, Gemini, Anthropic proxy, or local Ollama) for question generation and open-ended grading." } },
+          { "@type": "Question", "name": "Can I manage the home TV while away from home?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. By default management runs directly over home Wi-Fi; for remote access, pair it with Tailscale, Cloudflare Tunnel, or an HTTPS reverse proxy—the Parent App natively supports custom domains and HTTPS." } },
+          { "@type": "Question", "name": "Which 12 languages are included?", "acceptedAnswer": { "@type": "Answer", "text": "English, Simplified Chinese, Traditional Chinese, Vietnamese, Japanese, Korean, Spanish, French, German, Russian, Thai, and Indonesian—auto-following system language with manual override." } }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header" id="site-header">
+    <div class="nav-shell">
+      <a class="brand" href="../">
+        <img src="../../assets/icons/icon-192.png" width="32" height="32" alt="StudyOnTV icon">
+        <span class="brand-name">StudyOnTV</span>
+        <span class="brand-tag">FAQ</span>
+      </a>
+      <nav class="nav-links" id="site-nav" aria-label="Primary navigation">
+        <a href="../">Home</a>
+        <a href="#core">Learning Loop</a>
+        <a href="#tv">TV &amp; ADB</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#ai">AI &amp; Remote</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="lang-switch" href="../../faq/" hreflang="zh-CN">中文</a>
+        <button class="icon-button theme-toggle" type="button" id="theme-toggle" aria-label="Toggle theme">◐</button>
+        <a class="pill pill-lime nav-cta" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="faq-hero">
+      <div class="container">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="../">Home</a><span>/</span><span>Authoritative FAQ</span>
+        </nav>
+        <p class="section-label">AUTHORITATIVE KNOWLEDGE BASE</p>
+        <h1>StudyOnTV Frequently Asked Questions</h1>
+        <p class="section-lede">Complete technical and parent reference covering the learn-first screen lock, Android TV compatibility, local-first SQLite privacy, EU zero-outbound mode, BYOK AI, and 12 built-in languages.</p>
+        <div class="faq-toc">
+          <a href="#core">1. Learning Loop &amp; Curricula</a>
+          <a href="#tv">2. TV Setup, Keep-Alive &amp; Anti-Uninstall</a>
+          <a href="#privacy">3. Privacy &amp; Zero-Permission Policy</a>
+          <a href="#ai">4. BYOK AI, Remote Access &amp; 12 Languages</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top:16px">
+      <div class="container">
+        <div class="faq-group" id="core">
+          <h2>1. Learning Loop &amp; Curricula</h2>
+          <div class="faq-list">
+            <details open><summary>What is StudyOnTV?</summary><p>StudyOnTV is a free, open-source, local-first parental control and learning app for Android TV, tablets, and phones. Kids earn entertainment screen time by completing quizzes, spaced-repetition flashcards, or handwritten math solutions.</p></details>
+            <details><summary>Can we use StudyOnTV purely for study without locking the TV?</summary><p>Yes. Parents can toggle between Study-Only (No Lock) and Learn-First mode at any time from the top of the Parent Panel.</p></details>
+            <details><summary>Which question formats and subjects are supported?</summary><p>Single choice, multiple choice, true/false, fill-in-the-blank, open-ended questions, and FSRS/SM-2 flashcards—complete with offline KaTeX math rendering, tablet handwriting canvas, and text-to-speech.</p></details>
+            <details><summary>How do I import custom school worksheets or question banks?</summary><p>Drag and drop Word (.docx), PDF, Excel/CSV, Markdown, or JSON files directly in the LAN Parent Panel, or use your own AI API key to parse worksheets and generate mistake variations.</p></details>
+            <details><summary>Can multiple children share one TV or tablet?</summary><p>Yes. A single device supports multiple child profiles, each with isolated question banks, review schedules, mistake logs, and daily screen-time quotas.</p></details>
+          </div>
+        </div>
+
+        <div class="faq-group" id="tv">
+          <h2>2. TV Setup, Keep-Alive &amp; Anti-Uninstall</h2>
+          <div class="faq-list">
+            <details><summary>Which TVs and Android versions are supported?</summary><p>Android 5.0 (API 21) and newer across Google TV, Android TV boxes, NVIDIA Shield, Sony Bravia, Xiaomi, Hisense, TCL, Skyworth, and Android tablets/phones. Samsung Tizen and LG webOS are not supported.</p></details>
+            <details><summary>What is the difference between the TV, Mobile, and Parent APKs?</summary><p>The TV APK installs on TVs/boxes with D-pad remote navigation; the Mobile APK installs on kids' tablets/phones with touch and handwriting support; the Parent APK installs on the parent's phone with zero sensitive permissions to manage devices and provision TVs over wireless ADB.</p></details>
+            <details><summary>How does StudyOnTV prevent kids from uninstalling the app on reboot?</summary><p>StudyOnTV guards system settings immediately on tamper detection, and the Parent App's wireless ADB permission repair silently attempts Device Owner anti-uninstall protection with zero extra setup steps.</p></details>
+            <details><summary>Does StudyOnTV block the TV power button?</summary><p>Never. Power, sleep, and standby keys always pass directly through to Android so the TV can turn off normally at any time.</p></details>
+          </div>
+        </div>
+
+        <div class="faq-group" id="privacy">
+          <h2>3. Privacy &amp; Zero-Permission Policy</h2>
+          <div class="faq-list">
+            <details><summary>What is the EU Local-Only privacy build (-PlocalOnly=true)?</summary><p>Compiling with <code>-PlocalOnly=true</code> activates <code>LocalOnlyGuard</code>, blocking all outbound internet calls (updates, online banks, holidays, cloud AI/TTS) for strict GDPR or air-gapped home deployments.</p></details>
+            <details><summary>Does the standalone Parent App ask for intrusive permissions?</summary><p>No. Automated CI checks enforce that the Parent App manifest contains only <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code>—zero accessibility, overlay, location, or background services.</p></details>
+          </div>
+        </div>
+
+        <div class="faq-group" id="ai">
+          <h2>4. BYOK AI, Remote Access &amp; 12 Languages</h2>
+          <div class="faq-list">
+            <details><summary>How does Bring-Your-Own-Key (BYOK) AI work?</summary><p>StudyOnTV itself is 100% free. Parents optionally configure any OpenAI-compatible API endpoint (OpenAI, DeepSeek, Gemini, Anthropic proxy, or local Ollama) for question generation and open-ended grading.</p></details>
+            <details><summary>Can I manage the home TV while away from home?</summary><p>Yes. By default management runs directly over home Wi-Fi; for remote access, pair it with Tailscale, Cloudflare Tunnel, or an HTTPS reverse proxy—the Parent App natively supports custom domains and HTTPS.</p></details>
+            <details><summary>Which 12 languages are included?</summary><p>English, Simplified Chinese, Traditional Chinese, Vietnamese, Japanese, Korean, Spanish, French, German, Russian, Thai, and Indonesian—auto-following system language with manual override.</p></details>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom">
+        <a class="brand" href="../">StudyOnTV</a>
+        <nav class="footer-links">
+          <a href="../">Home</a>
+          <a href="../../faq/" hreflang="zh-CN">中文 FAQ</a>
+          <a href="../../llms.txt">llms.txt</a>
+          <a href="../../llms-full.txt">llms-full.txt</a>
+          <a href="https://github.com/chadyi/StudyOnTV/issues" target="_blank" rel="noopener">GitHub Issues</a>
+        </nav>
+        <p>© <span id="year">2026</span> StudyOnTV</p>
+      </div>
+    </div>
+  </footer>
+  <script src="../../main.js" defer></script>
+</body>
+</html>
