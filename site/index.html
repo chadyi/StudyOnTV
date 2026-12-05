@@ -12,8 +12,8 @@
   <link rel="alternate" hreflang="en" href="https://chadyi.github.io/StudyOnTV/en/">
   <link rel="alternate" hreflang="x-default" href="https://chadyi.github.io/StudyOnTV/en/">
   <link rel="alternate" type="text/plain" title="LLMs Index" href="https://chadyi.github.io/StudyOnTV/llms.txt">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#080d0b" id="theme-color-light">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080d0b" id="theme-color-dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#08090a" id="theme-color-light">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a" id="theme-color-dark">
   <meta name="color-scheme" content="dark light">
 
   <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png">
@@ -25,7 +25,7 @@
   <meta property="og:locale" content="zh_CN">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:site_name" content="题了个题 StudyOnTV">
-  <meta property="og:title" content="题了个题 StudyOnTV · 翻开一页光，再亮一块屏">
+  <meta property="og:title" content="题了个题 StudyOnTV · 先学再看，把客厅变成学习站">
   <meta property="og:description" content="开源本地优先 Android 学习管控：孩子先完成答题/记忆闪卡任务，再解锁电视、平板和手机屏幕时间。支持 Android 5.0+ 与 12 种语言。">
   <meta property="og:url" content="https://chadyi.github.io/StudyOnTV/">
   <meta property="og:image" content="https://chadyi.github.io/StudyOnTV/assets/og.png">
@@ -44,7 +44,6 @@
       if (theme !== 'light' && theme !== 'dark') theme = 'dark';
       document.documentElement.setAttribute('data-theme', theme);
       document.documentElement.style.colorScheme = theme;
-      document.documentElement.classList.add('js');
     }());
   </script>
   <link rel="preload" as="image" href="assets/shots/tv-quiz.webp" type="image/webp" fetchpriority="high">
@@ -89,7 +88,6 @@
         "operatingSystem": "Android 5.0+ (Android TV, Tablet, Phone)",
         "softwareVersion": "0.6.0",
         "downloadUrl": "https://github.com/chadyi/StudyOnTV/releases/latest",
-        "releaseNotes": "https://github.com/chadyi/StudyOnTV/releases/latest",
         "screenshot": [
           "https://chadyi.github.io/StudyOnTV/assets/shots/tv-quiz.webp",
           "https://chadyi.github.io/StudyOnTV/assets/shots/tablet-screen.webp",
@@ -97,11 +95,7 @@
         ],
         "inLanguage": ["zh-CN", "zh-TW", "en", "vi", "ja", "ko", "es", "fr", "de", "ru", "th", "id"],
         "isAccessibleForFree": true,
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "CNY"
-        },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
         "featureList": [
           "先学后看规则引擎：答题解锁屏幕时长、每日上限、时段计划与错题加练",
           "5 种题型（单选/多选/判断/填空/主观题）+ 离线 LaTeX 数学公式 + 平板手写作答",
@@ -127,90 +121,28 @@
       },
       {
         "@type": "BreadcrumbList",
-        "@id": "https://chadyi.github.io/StudyOnTV/#breadcrumb",
         "itemListElement": [
           { "@type": "ListItem", "position": 1, "name": "题了个题首页", "item": "https://chadyi.github.io/StudyOnTV/" }
         ]
       },
       {
         "@type": "HowTo",
-        "@id": "https://chadyi.github.io/StudyOnTV/#howto-setup",
         "name": "3 步把家用电视或平板变成先学后看学习打卡机",
-        "description": "无需 root、无需注册云端账号，通过下载对应版本 APK 并连接家庭 Wi-Fi 即可完成部署。",
         "totalTime": "PT5M",
         "step": [
-          {
-            "@type": "HowToStep",
-            "position": 1,
-            "name": "下载对应设备安装包",
-            "text": "电视/盒子安装 StudyOnTV TV 版 APK（可通过 U 盘或家长端无线 ADB 推送）；平板/手机安装 Mobile 版 APK。"
-          },
-          {
-            "@type": "HowToStep",
-            "position": 2,
-            "name": "设置家长管理密码并按需授权",
-            "text": "首次打开设置家长密码，按屏幕引导开启悬浮窗、使用情况访问或无障碍等守护权限；也可由家长端 App 无线 ADB 一键修复权限。"
-          },
-          {
-            "@type": "HowToStep",
-            "position": 3,
-            "name": "同一 Wi-Fi 扫码进入家长面板",
-            "text": "用手机浏览器扫码或打开独立家长端 App，设置每日看电视时长、每轮题数、导入/AI 生成题库，即可开始先学后看。"
-          }
+          { "@type": "HowToStep", "position": 1, "name": "下载对应设备安装包", "text": "电视/盒子安装 StudyOnTV TV 版 APK（U 盘或家长端无线 ADB 推送）；平板/手机安装 Mobile 版 APK。" },
+          { "@type": "HowToStep", "position": 2, "name": "设置家长管理密码并按需授权", "text": "首次打开设置家长密码，按屏幕引导开启守护权限；或由家长端 App 无线 ADB 一键修复权限。" },
+          { "@type": "HowToStep", "position": 3, "name": "同一 Wi-Fi 扫码进入家长面板", "text": "用手机浏览器扫码或打开独立家长端 App，设置每日看电视时长、每轮题数与导入题库。" }
         ]
       },
       {
         "@type": "FAQPage",
-        "@id": "https://chadyi.github.io/StudyOnTV/#faq",
         "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "题了个题（StudyOnTV）是怎么实现「先学后看」的？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "当孩子打开电视或受控应用且剩余可用时长为 0 时，系统会自动弹出全屏答题或记忆闪卡界面。完成本轮规定题数并达标后，自动解锁对应分钟数（如答对 5 题解锁 20 分钟）；时间用尽后自动再次锁屏，无需家长口头催促。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "数据会上传到服务器吗？隐私安全如何保障？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "题了个题坚持本地优先架构，没有官方账号或云端服务器。题库、规则、学习记录和手写答案全部保存在设备本地 SQLite 数据库中。AI 出题/批改由家长自行配置 API Key 才会触发请求；另有 EU 仅本地隐私版（-PlocalOnly=true），彻底禁止任何公网外联。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "支持哪些品牌电视、盒子和平板？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "支持 Android 5.0（API 21）及以上的电视、机顶盒、平板与手机，涵盖小米/红米、海信/VIDDA、创维、TCL/雷鸟、索尼、当贝、华为/荣耀以及 Google TV / NVIDIA Shield 等主流设备。暂不支持鸿蒙 NEXT、三星 Tizen 与 LG webOS。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "孩子强行退出、切换桌面或重启抢卸怎么办？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "开启悬浮窗、无障碍与自启动守护后，退出会被立即拉回；配合独立家长端 App 的无线 ADB 一键权限修复，还可自动补齐后台权限与防卸载保护（Device Owner），有效防止重启瞬间抢卸。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "家长端 App 会不会索取手机隐私权限？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "不会。独立家长端 App（StudyOnTV Parent）遵守严格的零敏感权限红线，清单仅申请 INTERNET 与 ACCESS_NETWORK_STATE 两项基础网络权限，绝不包含无障碍、悬浮窗、定位或后台常驻服务。"
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "支持多语言吗？海外家庭能否使用？",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "支持。从 v0.6.0 起，学习端、家长端 App、TV 网页与 Web 管理面板四端原生内置 12 种语言（简/繁中文、英、越、日、韩、西、法、德、俄、泰、印尼语），默认跟随系统语言并可在设置中随时切换。"
-            }
-          }
+          { "@type": "Question", "name": "题了个题（StudyOnTV）是怎么实现「先学后看」的？", "acceptedAnswer": { "@type": "Answer", "text": "当孩子打开电视或受控应用且剩余可用时长为 0 时，系统会自动弹出全屏答题或记忆闪卡界面。完成本轮规定题数并达标后，自动解锁对应分钟数；时间用尽后自动再次锁屏。" } },
+          { "@type": "Question", "name": "数据会上传到服务器吗？隐私安全如何保障？", "acceptedAnswer": { "@type": "Answer", "text": "题了个题坚持本地优先架构，没有官方账号或云端服务器。题库、规则、学习记录全部保存在设备本地 SQLite；另有 EU 仅本地隐私版（-PlocalOnly=true），彻底禁止任何公网外联。" } },
+          { "@type": "Question", "name": "支持哪些品牌电视、盒子和平板？", "acceptedAnswer": { "@type": "Answer", "text": "支持 Android 5.0（API 21）及以上的电视、机顶盒、平板与手机，涵盖小米/红米、海信/VIDDA、创维、TCL/雷鸟、索尼、当贝、Google TV 与 NVIDIA Shield 等。暂不支持鸿蒙 NEXT、三星 Tizen 与 LG webOS。" } },
+          { "@type": "Question", "name": "家长端 App 会不会索取手机隐私权限？", "acceptedAnswer": { "@type": "Answer", "text": "不会。独立家长端 App 仅申请 INTERNET 与 ACCESS_NETWORK_STATE 两项基础网络权限，绝不包含无障碍、悬浮窗、定位或后台常驻服务。" } },
+          { "@type": "Question", "name": "支持多语言吗？海外家庭能否使用？", "acceptedAnswer": { "@type": "Answer", "text": "支持。四端原生内置 12 种语言（简/繁中文、英、越、日、韩、西、法、德、俄、泰、印尼语），默认跟随系统语言并可在设置中随时切换。" } }
         ]
       }
     ]
@@ -222,52 +154,52 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 2.7a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 0 1.6 1 1.6 1 .9 1.5 2.3 1.1 2.9.8.1-.6.4-1 .7-1.2-2.2-.3-4.5-1.1-4.5-4.8 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.6 9.6 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.7-2.3 4.5-4.5 4.8.4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5a9.5 9.5 0 0 0-3-18.5Z" fill="currentColor"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="M9 7.5 17 12l-8 4.5v-9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><rect x="3.5" y="4" width="17" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v5.5c0 4.5-3.2 7.7-8 9.5-4.8-1.8-8-5-8-9.5V6l8-3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 11.7 2.3 2.3 4.7-4.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 21h7M12 16.5V21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
-    <symbol id="i-tablet" viewBox="0 0 24 24"><rect x="4.5" y="2.5" width="15" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 18.5h4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
-    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.5 18.5h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 6.5 18 12 8 17.5v-11Z" fill="currentColor"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
     <symbol id="i-menus" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15.2A8.5 8.5 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
-    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3.5 8.5a13 13 0 0 1 17 0M6.5 12a9 9 0 0 1 11 0M9.5 15.5a5 5 0 0 1 5 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.2 4.2L19 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
   <a class="skip-link" href="#main">跳到主要内容</a>
 
-  <header class="site-header" id="site-header">
-    <div class="nav-shell">
-      <a class="brand" href="#top" aria-label="题了个题首页">
-        <img src="assets/icons/icon-192.png" width="32" height="32" alt="题了个题图标">
-        <span class="brand-name">题了个题</span>
-        <span class="brand-tag">StudyOnTV</span>
-      </a>
-
-      <nav class="nav-links" id="site-nav" aria-label="主导航">
-        <a href="#demo">在线试玩</a>
-        <a href="#facts">核心能力</a>
-        <a href="#compare">对比</a>
-        <a href="#devices">安装</a>
-        <a href="faq/">权威 FAQ</a>
-      </nav>
+  <header class="site-header">
+    <div class="nav-inner">
+      <div class="nav-left">
+        <a class="brand" href="#top" aria-label="题了个题首页">
+          <img src="assets/icons/icon-192.png" width="24" height="24" alt="题了个题图标">
+          <span>题了个题</span>
+          <span class="brand-sub">StudyOnTV</span>
+        </a>
+        <nav class="nav-links" id="site-nav" aria-label="主导航">
+          <a href="#feature-loop">功能</a>
+          <a href="#demo">在线试玩</a>
+          <a href="#compare">对比</a>
+          <a href="#devices">安装</a>
+          <a href="faq/">FAQ</a>
+        </nav>
+      </div>
 
       <div class="nav-actions">
-        <a class="lang-switch" href="en/" hreflang="en" title="Switch to English">
+        <a class="nav-ghost" href="en/" hreflang="en" title="Switch to English">
           <svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>
           <span>EN</span>
         </a>
-        <button class="icon-button theme-toggle" type="button" id="theme-toggle" aria-label="切换到浅色模式">
+        <a class="nav-outline" href="https://github.com/chadyi/StudyOnTV" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
+          <span>GitHub</span>
+        </a>
+        <button class="icon-btn theme-toggle" type="button" id="theme-toggle" aria-label="切换浅色模式">
           <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
           <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
         </button>
-        <a class="pill pill-lime nav-cta" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
-          <span>免费下载</span>
-          <span class="pill-dot" aria-hidden="true"><svg class="icon"><use href="#i-arrow"></use></svg></span>
+        <a class="nav-primary" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+          <span>下载</span>
         </a>
-        <button class="icon-button menu-toggle" type="button" id="menu-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="打开导航菜单">
+        <button class="icon-btn menu-toggle" type="button" id="menu-toggle" aria-controls="site-nav" aria-expanded="false" aria-label="打开菜单">
           <svg class="icon icon-menu" aria-hidden="true"><use href="#i-menus"></use></svg>
           <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"></use></svg>
         </button>
@@ -277,88 +209,177 @@
 
   <main id="main">
     <section class="hero" id="top" aria-labelledby="hero-title">
-      <div class="hero-shell">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <p class="hero-eyebrow"><span class="eyebrow-dot"></span>OPEN SOURCE · LOCAL-FIRST · 12 LANGUAGES</p>
-            <h1 id="hero-title">先答几道题，<br>再点亮<em>客厅</em>。</h1>
-            <p class="hero-lede">
-              题了个题（StudyOnTV）是开源免费的本地优先学习管控应用：孩子先在电视、平板或手机上完成几道练习或记忆闪卡，再按规则解锁屏幕时间。把客厅从反复拉扯，变成每天看得见的积累。
-            </p>
-            <div class="hero-actions">
-              <a class="pill pill-lime pill-lg" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
-                下载 Android 版 (v0.6.0)
-                <span class="pill-dot" aria-hidden="true"><svg class="icon"><use href="#i-arrow"></use></svg></span>
-              </a>
-              <a class="pill pill-glass pill-lg" href="#demo">
-                <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
-                浏览器试做一题
-              </a>
-            </div>
+      <div class="container">
+        <a class="announce-pill" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
+          <span class="announce-badge">New</span>
+          <span>支持 12 种界面语言与独立家长端无线 ADB 一键配权</span>
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+        </a>
+
+        <h1 id="hero-title">先学再看，把客厅变成学习站</h1>
+        <p class="hero-sub">
+          开源免费的本地优先 Android 学习管控应用。孩子先在电视、平板或手机上完成答题或记忆闪卡，再按规则解锁屏幕时间——零官方云端、零账号、兼容 Android 5.0+。
+        </p>
+
+        <div class="hero-cta-row">
+          <div class="cta-col">
+            <a class="btn btn-primary" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+              下载 Android 安装包
+            </a>
+            <span class="cta-meta">提供 TV 版 · 手机/平板版 · 零权限家长端 · EU 零外联版</span>
+          </div>
+          <a class="btn btn-secondary" href="#demo">
+            <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+            浏览器在线试玩
+          </a>
+        </div>
+
+        <div class="showcase-wrap" id="hero-showcase">
+          <div class="tab-strip" role="tablist" aria-label="产品界面切换">
+            <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="tv" data-title="StudyOnTV · Android TV 答题锁屏">电视答题锁屏</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="flashcard" data-title="StudyOnTV · 间隔重复记忆闪卡">记忆闪卡</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="tablet" data-title="StudyOnTV · 平板手写与公式">平板手写公式</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="desktop" data-title="http://192.168.1.88:8099/admin/">电脑家长面板</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="phone" data-title="StudyOnTV · 手机局域网管控">手机家长端</button>
           </div>
 
-          <div class="kinetic-card" aria-label="StudyOnTV 先学后看交互解锁演示">
-            <div class="kinetic-bar">
-              <span>STUDYONTV · TV GATE</span>
-              <span class="status-pill" id="stage-status-pill">答题解锁中 · 1 / 3</span>
+          <div class="app-window">
+            <div class="window-chrome">
+              <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span data-window-title>StudyOnTV · Android TV 答题锁屏</span>
+              <span>Local SQLite</span>
             </div>
-            <div class="kinetic-canvas-wrap">
-              <canvas id="unlock-canvas" aria-label="点击模拟孩子答对题目并点亮电视解锁光环"></canvas>
-            </div>
-            <div class="kinetic-foot">
-              <button type="button" class="charge-btn" id="stage-charge-btn">模拟答对 +1 题 → 解锁电视</button>
-              <button type="button" class="motion-chip" id="motion-toggle" aria-pressed="false">暂停动效</button>
+            <div class="window-body">
+              <div class="showcase-panel is-active" data-panel="tv">
+                <img class="showcase-shot" src="assets/shots/tv-quiz.webp" width="1920" height="1080" alt="电视端全屏答题界面，支持遥控器方向键直接选择" fetchpriority="high" decoding="async">
+                <div class="showcase-caption-bar">
+                  <span><strong>Android TV 遥控器原生体验</strong> · 方向键即可完成选择、填空、朗读与解锁</span>
+                  <span>兼容 Android 5.0+</span>
+                </div>
+              </div>
+              <div class="showcase-panel" data-panel="flashcard">
+                <img class="showcase-shot" src="assets/shots/tv-flashcard.webp" width="1416" height="918" alt="电视端艾宾浩斯记忆闪卡界面" loading="lazy" decoding="async">
+                <div class="showcase-caption-bar">
+                  <span><strong>FSRS / SM-2 记忆闪卡</strong> · 按熟练度自动安排下次复习时间，跨重启保留</span>
+                  <span>先背再测</span>
+                </div>
+              </div>
+              <div class="showcase-panel" data-panel="tablet">
+                <img class="showcase-shot" src="assets/shots/tablet-screen.webp" width="1280" height="776" alt="平板端主观题手写与离线 KaTeX 数学公式作答界面" loading="lazy" decoding="async">
+                <div class="showcase-caption-bar">
+                  <span><strong>平板手写与离线公式</strong> · 内置 KaTeX 渲染与页内手写板，可交由家长或 AI 批改</span>
+                  <span>离线可用</span>
+                </div>
+              </div>
+              <div class="showcase-panel" data-panel="desktop">
+                <img class="showcase-shot" src="assets/shots/parent-dashboard.webp" width="1280" height="800" alt="电脑浏览器局域网家长管理面板" loading="lazy" decoding="async">
+                <div class="showcase-caption-bar">
+                  <span><strong>局域网 Web 管理后台</strong> · 同一 Wi-Fi 打开浏览器即可配规则、导题库、看 7 日学情</span>
+                  <span>零自建服务器</span>
+                </div>
+              </div>
+              <div class="showcase-panel" data-panel="phone">
+                <img class="showcase-shot showcase-shot-phone" src="assets/shots/parent-phone.webp" width="390" height="844" alt="手机端家长控制与临时解锁界面" loading="lazy" decoding="async">
+                <div class="showcase-caption-bar">
+                  <span><strong>手机随时远程遥控</strong> · 一键临时放行、暂停使用、调时长与批改主观题</span>
+                  <span>零敏感权限家长端</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
+    </section>
 
-      <div class="platform-strip" aria-label="核心特性与兼容平台">
-        <ul>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>Android TV &amp; 盒子</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-tablet"></use></svg>平板 &amp; 手机</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>0 官方云端 · 本地 SQLite</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>12 种语言自适应</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Android 5.0+ 老设备兼容</li>
+    <div class="trust-strip" aria-label="兼容设备与系统">
+      <div class="container">
+        <p class="trust-label">已在主流家用电视、机顶盒与平板上稳定运行</p>
+        <ul class="trust-logos">
+          <li>Xiaomi / Redmi TV</li>
+          <li>Hisense VIDDA</li>
+          <li>Sony Bravia</li>
+          <li>TCL / FFALCON</li>
+          <li>Skyworth</li>
+          <li>Google TV</li>
+          <li>NVIDIA Shield</li>
+          <li>Android 5.0+</li>
         </ul>
       </div>
-    </section>
+    </div>
 
-    <section class="section section-tight" aria-label="四端真实界面">
+    <section class="section" id="feature-loop" aria-labelledby="loop-title">
       <div class="container">
-        <div class="gallery-grid">
-          <figure class="shot-card">
-            <img src="assets/shots/tv-quiz.webp" width="1920" height="1080" alt="电视端全屏答题锁屏界面，支持遥控器方向键直接选择" fetchpriority="high" decoding="async">
-            <figcaption class="shot-caption">Android TV · 遥控器答题解锁</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/shots/tablet-screen.webp" width="1280" height="776" alt="平板端主观题手写与公式作答界面" loading="lazy" decoding="async">
-            <figcaption class="shot-caption">平板端 · 手写演算与公式</figcaption>
-          </figure>
-          <figure class="shot-card">
-            <img src="assets/shots/parent-phone.webp" width="390" height="844" alt="手机局域网家长面板，随时调整观看时长与批改作业" loading="lazy" decoding="async">
-            <figcaption class="shot-caption">家长面板 · 局域网直连</figcaption>
-          </figure>
+        <div class="section-head">
+          <p class="section-kicker">Core Workflow</p>
+          <h2 id="loop-title">把家庭学习闭环，收口在一套规则里</h2>
+          <p class="section-lede">不靠反复催促，也不绑定昂贵学习机硬件。从出题、作答、复习到屏幕管控，全部在设备本地完成。</p>
         </div>
-      </div>
-    </section>
 
-    <section class="section" id="about" aria-labelledby="about-title">
-      <div class="container">
-        <div class="about-inner">
-          <div>
-            <p class="section-label">设计理念</p>
-            <h2 id="about-title">让屏幕时间，从「现在能不能看」，变成「今天完成了什么」。</h2>
+        <div class="loop-tabs" role="tablist" aria-label="核心能力标签">
+          <button class="loop-tab is-active" type="button" role="tab" aria-selected="true" data-tab="gate">先学后看规则</button>
+          <button class="loop-tab" type="button" role="tab" aria-selected="false" data-tab="bank">题型、公式与手写</button>
+          <button class="loop-tab" type="button" role="tab" aria-selected="false" data-tab="ai">BYOK AI 辅助</button>
+          <button class="loop-tab" type="button" role="tab" aria-selected="false" data-tab="privacy">本地隐私与零权限</button>
+        </div>
+
+        <div class="loop-panel is-active" data-panel="gate">
+          <div class="loop-copy">
+            <h3>答题换时长，到点温和切回</h3>
+            <p>可设定每轮题量、合格正确率、星级奖励时长、每日总上限与分时段计划；也支持一键切换「纯学习不锁屏」模式。</p>
+            <ul class="loop-points">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>支持「仅时段内需要答题」——白天老人看电视不受影响，晚间自动管控</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>答错自动汇入错题本与加练池，跨天重启不丢进度</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>任意界面均不拦截遥控器电源键，随时可正常关机</span></li>
+            </ul>
           </div>
-          <div>
-            <p class="about-note">
-              与其一遍遍催促关电视，不如把约定写进清晰、温和、可预期的规则里。题了个题将学习任务、使用配额、错题复习和家长管理装进同一台家用设备——不卖会员、不绑云端、不逼换硬件，家里现成的电视和平板就是最好的学习站。
-            </p>
-            <div class="about-stats">
-              <div class="about-stat"><strong>0 元</strong><span>完全开源免费使用</span></div>
-              <div class="about-stat"><strong>5 类题型</strong><span>单/多/判/填/主观+闪卡</span></div>
-              <div class="about-stat"><strong>12 语言</strong><span>四端跟随系统自适应</span></div>
-            </div>
+          <div class="loop-visual">
+            <img src="assets/shots/tv-quiz.webp" width="1920" height="1080" alt="电视先学后看答题界面" loading="lazy" decoding="async">
+          </div>
+        </div>
+
+        <div class="loop-panel" data-panel="bank">
+          <div class="loop-copy">
+            <h3>5 种题型 + 离线公式 + 记忆闪卡</h3>
+            <p>不再局限于枯燥选择题。平板可手写演算，电视可用遥控器顺滑背闪卡，低龄儿童可开启离线/云端语音自动读题。</p>
+            <ul class="loop-points">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>单选、多选、判断、填空、主观题，内置 KaTeX 离线渲染 LaTeX 公式</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>直接拖入 Word (.docx)、PDF、Excel/CSV、Markdown 或 JSON 批量导题</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>内置 FSRS/SM-2 间隔重复算法，优先复习临近遗忘的题目</span></li>
+            </ul>
+          </div>
+          <div class="loop-visual">
+            <img src="assets/shots/tablet-screen.webp" width="1280" height="776" alt="平板手写与数学公式作答界面" loading="lazy" decoding="async">
+          </div>
+        </div>
+
+        <div class="loop-panel" data-panel="ai">
+          <div class="loop-copy">
+            <h3>家长自带 Key（BYOK），拒绝套壳订阅</h3>
+            <p>软件本身完全免费。填入你自己的 DeepSeek、通义千问、OpenAI 或局域网 Ollama 接口，即可解锁 AI 变式出题与主观题自动批改。</p>
+            <ul class="loop-points">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>按孩子错题一键举一反三生成巩固变式题</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>支持多模态模型识别平板手写过程并给出针对性评语</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>开放局域网 REST API，支持 Home Assistant 与自动化联动</span></li>
+            </ul>
+          </div>
+          <div class="loop-visual">
+            <img src="assets/shots/parent-dashboard.webp" width="1280" height="800" alt="家长面板题库与学情管理界面" loading="lazy" decoding="async">
+          </div>
+        </div>
+
+        <div class="loop-panel" data-panel="privacy">
+          <div class="loop-copy">
+            <h3>零官方云端，数据永远留在家里</h3>
+            <p>无中心服务器、无强制账号体系。所有孩子档案、题库与记录全部保存在被控设备本地 SQLite，并经三类令牌与私网段边界严格鉴权。</p>
+            <ul class="loop-points">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>EU 仅本地隐私版（<code>-PlocalOnly=true</code>）：编译期强阻断一切公网外联</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>独立家长端 App 遵守零敏感权限红线：清单仅含网络权限，无后台常驻</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>支持完整 JSON 备份导出与跨设备增量合并迁移</span></li>
+            </ul>
+          </div>
+          <div class="loop-visual">
+            <img src="assets/shots/setup-tv.webp" width="1920" height="1080" alt="电视本地权限与设备守护设置界面" loading="lazy" decoding="async">
           </div>
         </div>
       </div>
@@ -366,13 +387,13 @@
 
     <section class="section" id="demo" aria-labelledby="demo-title">
       <div class="container">
-        <div class="section-head section-head-center">
-          <p class="section-label">真实交互体验</p>
-          <h2 id="demo-title">按一下遥控器，<br>感受孩子眼里的答题流程。</h2>
-          <p class="section-lede">这是 TV 端界面的浏览器实时复刻。用键盘方向键、右侧屏幕遥控器或直接点击选项，答对时上方星涟光幕会同步回应。</p>
+        <div class="section-head">
+          <p class="section-kicker">Interactive Demo</p>
+          <h2 id="demo-title">无需下载，先在浏览器试做一轮</h2>
+          <p class="section-lede">这是 TV 端界面的实时浏览器复刻。用键盘方向键、屏幕遥控器或直接点击选项即可体验完整答题解锁流程。</p>
         </div>
 
-        <div class="demo-card">
+        <div class="demo-shell">
           <div class="demo-layout">
             <div class="demo-stage" id="tv-demo" tabindex="0" aria-label="题了个题电视端答题演示">
               <div class="demo-screen">
@@ -395,9 +416,9 @@
                 </div>
 
                 <div class="demo-start" id="demo-start">
-                  <p class="demo-kicker">TV 端界面浏览器复刻</p>
-                  <h3>按遥控器，做一轮题。</h3>
-                  <p>3 道示例题。全对即按演示规则解锁 10 分钟。</p>
+                  <p class="demo-kicker">TV UI BROWSER REPLICA</p>
+                  <h3>按遥控器，完成一轮答题。</h3>
+                  <p>3 道示例题，全对按演示规则解锁 10 分钟。</p>
                   <button class="demo-btn demo-btn-light" type="button" id="demo-start-btn">开始试一题</button>
                   <p class="demo-start-note">开始后支持键盘方向键与 Enter 确认。</p>
                 </div>
@@ -412,7 +433,7 @@
                 </div>
 
                 <div class="demo-result" id="demo-result" hidden aria-live="polite">
-                  <p class="demo-kicker">本轮完成</p>
+                  <p class="demo-kicker">ROUND COMPLETE</p>
                   <p class="demo-result-score">答对 <b id="demo-score">0</b> / 3</p>
                   <p class="demo-result-reward" id="demo-reward"></p>
                   <p class="demo-result-note" id="demo-result-note"></p>
@@ -426,7 +447,7 @@
 
             <aside aria-label="屏幕遥控器">
               <div class="demo-remote">
-                <span class="remote-label">REMOTE CONTROL</span>
+                <span class="remote-label">TV REMOTE</span>
                 <div class="remote-dpad">
                   <button type="button" class="remote-key remote-up" data-dir="up" aria-label="上">▲</button>
                   <button type="button" class="remote-key remote-left" data-dir="left" aria-label="左">◀</button>
@@ -439,63 +460,47 @@
               <p class="demo-side-note">点击选项或使用方向键均可作答</p>
             </aside>
           </div>
-          <p class="demo-caption"><span>真实可配</span> 实际题量、正确率门槛、奖励时长、每日总上限与时段表均可在家长面板自由设定。</p>
         </div>
       </div>
     </section>
 
     <section class="section" id="facts" aria-labelledby="facts-title">
       <div class="container">
-        <div class="facts-head">
-          <div>
-            <p class="section-label">产品能力矩阵</p>
-            <h2 id="facts-title">六块扎实积木，<br>支撑家庭长期学习闭环。</h2>
-          </div>
-          <p class="facts-lede">每一个设计都来自真实客厅场景：不挑老旧设备，不绑云端账号，家长配一次省心一整学期。</p>
+        <div class="section-head">
+          <p class="section-kicker">Architecture</p>
+          <h2 id="facts-title">面向老旧电视与严谨隐私的工程底座</h2>
         </div>
 
-        <div class="fact-grid">
-          <article class="fact fact-accent">
-            <p class="fact-number">0</p>
-            <div>
-              <h3>官方云端 · 本地优先</h3>
-              <p>无需注册账号，题库、规则与学习记录全保存在设备本地 SQLite。另提供 EU 仅本地隐私版（<code>-PlocalOnly=true</code>），彻底拦截一切公网外联。</p>
-            </div>
+        <div class="bento-grid">
+          <article class="bento-card">
+            <span class="bento-meta">01 · LOCAL SQLITE</span>
+            <h3>零官方云端与账号</h3>
+            <p>所有题库、规则与历史保存在被控设备本地，断网也能完整运行；另提供 EU 零外联编译版。</p>
           </article>
-          <article class="fact">
-            <p class="fact-number">5+</p>
-            <div>
-              <h3>全题型 · 公式 · 手写 · 朗读</h3>
-              <p>原生支持单选、多选、判断、填空与主观题，内置离线 KaTeX 数学公式渲染、平板手写画板以及低龄儿童语音朗读（离线 TTS / 云端语音）。</p>
-            </div>
+          <article class="bento-card">
+            <span class="bento-meta">02 · ZERO SENSITIVE PERMS</span>
+            <h3>独立家长端零敏感权限</h3>
+            <p>家长手机 App 清单受 CI 守卫严格限定仅含网络权限，内置无线 ADB 一键给电视装机与配权。</p>
           </article>
-          <article class="fact">
-            <p class="fact-number">FSRS</p>
-            <div>
-              <h3>记忆闪卡与智能错题本</h3>
-              <p>内置间隔重复记忆（FSRS / SM-2）与自动错题回炉。可选择「先背再测」或纯学习不锁屏模式，每天 10 分钟自然记牢知识点。</p>
-            </div>
+          <article class="bento-card">
+            <span class="bento-meta">03 · API 21+ &amp; ES5</span>
+            <h3>兼容 10 年前老旧电视</h3>
+            <p>Kotlin 零三方运行时依赖 + 严格 ES5 学习页，在 Android 5.0 电视与低配平板上依然流畅。</p>
           </article>
-          <article class="fact">
-            <p class="fact-number">BYOK</p>
-            <div>
-              <h3>AI 出题与主观题批改</h3>
-              <p>家长填入自己的 OpenAI / DeepSeek / 通义千问等兼容接口，即可拍文档、按错题变式批量生成新题，或由 AI 辅助批改主观题并写评语。</p>
-            </div>
+          <article class="bento-card">
+            <span class="bento-meta">04 · MULTI-CHILD</span>
+            <h3>多孩子档案完全隔离</h3>
+            <p>一台电视可为多名孩子建立独立档案，各自的题库范围、错题本、每日时长互不干扰。</p>
           </article>
-          <article class="fact">
-            <p class="fact-number">2</p>
-            <div>
-              <h3>零敏感权限家长端 + 局域网面板</h3>
-              <p>同一 Wi-Fi 浏览器扫码即管；独立家长端 App 严格仅申请基础网络权限，并内置无线 ADB 向导，一键给电视装机、补权限与防抢卸。</p>
-            </div>
+          <article class="bento-card">
+            <span class="bento-meta">05 · REMOTE ACCESS</span>
+            <h3>局域网直连 + 广域网扩展</h3>
+            <p>同一 Wi-Fi 扫码即管；出门在外可配合 Tailscale / Cloudflare Tunnel / HTTPS 域名远程管理。</p>
           </article>
-          <article class="fact">
-            <p class="fact-number">API 21+</p>
-            <div>
-              <h3>老旧电视与多孩子兼容</h3>
-              <p>兼容 Android 5.0+ 低配电视与平板，单设备支持多名孩子独立题库、进度与配额隔离，支持多设备局域网集中管理与 JSON 备份迁移。</p>
-            </div>
+          <article class="bento-card">
+            <span class="bento-meta">06 · 12 LANGUAGES</span>
+            <h3>四端 12 种语言原生自适应</h3>
+            <p>自动跟随设备系统语言，并在设置里随时一键切换，适合海内外及双语家庭长期使用。</p>
           </article>
         </div>
       </div>
@@ -503,9 +508,9 @@
 
     <section class="section" id="compare" aria-labelledby="compare-title">
       <div class="container">
-        <div class="section-head section-head-center">
-          <p class="section-label">方案对比</p>
-          <h2 id="compare-title">为什么很多家庭选 StudyOnTV，<br>而不是纯锁屏或高价学习机？</h2>
+        <div class="section-head">
+          <p class="section-kicker">Comparison</p>
+          <h2 id="compare-title">对比系统锁屏与商业学习机</h2>
         </div>
 
         <div class="compare-wrap">
@@ -522,38 +527,38 @@
               <tbody>
                 <tr>
                   <td>管控逻辑</td>
-                  <td class="col-ours">先学后看（答题/闪卡换时长 + 时段与上限）</td>
-                  <td>单纯限制时长，孩子只感到被剥夺</td>
+                  <td class="col-ours">先学后看（答题/闪卡换时长 + 时段上限）</td>
+                  <td>单纯限时锁屏，缺少学习激励</td>
                   <td>封闭系统，与客厅电视娱乐割裂</td>
                 </tr>
                 <tr>
                   <td>硬件与费用</td>
                   <td class="col-ours">0 元开源，复用家中现有电视/平板/手机</td>
-                  <td>免费，但大多不支持国产智能电视</td>
-                  <td>动辄数千元硬件 + 持续内容订阅</td>
+                  <td>免费，但多数国产/老电视不可用</td>
+                  <td>数千元专用硬件 + 持续内容会员</td>
                 </tr>
                 <tr>
                   <td>题库自由度</td>
-                  <td class="col-ours">自由导入 Word/PDF/Excel/JSON + BYOK AI 生成变式</td>
+                  <td class="col-ours">导入 Word/PDF/Excel/JSON + BYOK AI 变式</td>
                   <td>无内置学习题库与错题机制</td>
-                  <td>局限于厂商封闭题库，难按校内进度定制</td>
+                  <td>局限于厂商封闭题库</td>
                 </tr>
                 <tr>
                   <td>隐私与数据归属</td>
-                  <td class="col-ours">本地 SQLite 存储，零官方账号，支持 EU 零外联版</td>
-                  <td>强绑定云端账号，数据留在平台侧</td>
-                  <td>强绑定厂商云端与账号体系</td>
+                  <td class="col-ours">本地 SQLite，零账号，支持 EU 零外联版</td>
+                  <td>强绑定平台云账号</td>
+                  <td>强绑定厂商云端账号</td>
                 </tr>
                 <tr>
                   <td>电视遥控器体验</td>
-                  <td class="col-ours">专为 Android TV D-pad 焦点设计，兼容 Android 5.0+</td>
-                  <td>非 TV 原生，老电视几乎不可用</td>
-                  <td>仅限自带触屏平板</td>
+                  <td class="col-ours">专为 Android TV D-pad 设计，支持 API 21+</td>
+                  <td>非 TV 原生，体验受限</td>
+                  <td>仅限触屏平板</td>
                 </tr>
                 <tr>
                   <td>多语言支持</td>
-                  <td class="col-ours">12 种语言四端原生自适应（适合海内外及双语家庭）</td>
-                  <td>依赖系统生态区域限制</td>
+                  <td class="col-ours">12 种语言四端原生自适应</td>
+                  <td>受区域账号生态限制</td>
                   <td>通常仅支持单一市场语言</td>
                 </tr>
               </tbody>
@@ -565,49 +570,36 @@
 
     <section class="section" id="devices" aria-labelledby="devices-title">
       <div class="container">
-        <div class="install-panel">
-          <div>
-            <p class="section-label">安装与部署</p>
-            <h2 id="devices-title">3 步装上，数据留在家里。</h2>
-            <p class="section-lede">TV 版与手机/平板版分开提供，按设备下载对应 APK 即可。家长用手机同一 Wi-Fi 即可远程管题、看记录、临时放行或一键暂停。</p>
+        <div class="section-head">
+          <p class="section-kicker">Get Started</p>
+          <h2 id="devices-title">3 步部署，5 分钟上手</h2>
+          <p class="section-lede">无需 root、无需注册云端账号，按设备下载对应 APK 即可。</p>
+        </div>
 
-            <ul class="platform-list">
-              <li>
-                <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg></span>
-                <div><h3>电视 / 盒子（TV 版 APK）</h3><p>支持小米、海信/VIDDA、创维、TCL/雷鸟、索尼、当贝、Google TV 等；U 盘或家长端无线 ADB 一键安装。</p></div>
-              </li>
-              <li>
-                <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-tablet"></use></svg></span>
-                <div><h3>平板 / 手机（Mobile 版 APK）</h3><p>支持触屏、平板手写画板、离线公式、语音朗读与学习中心，同样支持仅学习不锁屏模式。</p></div>
-              </li>
-              <li>
-                <span class="platform-icon"><svg class="icon" aria-hidden="true"><use href="#i-phone"></use></svg></span>
-                <div><h3>独立家长端（Parent 版 APK）</h3><p>零敏感权限红线（仅网络权限）；自动发现局域网设备，内置无线 ADB 装机与权限修复向导。</p></div>
-              </li>
-            </ul>
-
-            <div class="local-pills">
-              <span><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>无需注册账号</span>
-              <span><svg class="icon" aria-hidden="true"><use href="#i-wifi"></use></svg>局域网直连面板</span>
-              <span><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>权限按需开启</span>
-            </div>
-
-            <div class="install-links">
-              <a class="text-link" href="https://github.com/chadyi/StudyOnTV/blob/main/docs/install.md" target="_blank" rel="noopener">完整安装指南 <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
-              <a class="text-link" href="https://github.com/chadyi/StudyOnTV/blob/main/docs/platform-support.md" target="_blank" rel="noopener">机型与保活支持 <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
-              <a class="text-link" href="llms.txt">AI 索引 (llms.txt) <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
-            </div>
+        <div class="install-grid">
+          <div class="install-card">
+            <span class="install-step">STEP 01 · DOWNLOAD</span>
+            <h3>选择对应设备 APK</h3>
+            <p>电视/盒子安装 TV 版；孩子平板/手机安装 Mobile 版；家长安卓手机可装零权限独立家长端 App。</p>
           </div>
+          <div class="install-card">
+            <span class="install-step">STEP 02 · PROVISION</span>
+            <h3>设置密码并一键配权</h3>
+            <p>首次打开设好家长密码；给电视装机可直接用家长端无线 ADB 推送安装包并自动修复守护权限。</p>
+          </div>
+          <div class="install-card">
+            <span class="install-step">STEP 03 · MANAGE</span>
+            <h3>同一 Wi-Fi 扫码开管</h3>
+            <p>扫码打开局域网面板，设定每日时长、每轮题量并导入试卷/题库，即刻进入先学后看闭环。</p>
+          </div>
+        </div>
 
-          <div class="install-visual">
-            <figure class="install-shot">
-              <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>http://192.168.x.x:8099/admin/</span></div>
-              <img src="assets/shots/parent-dashboard.webp" width="1280" height="800" alt="电脑浏览器中的题了个题家长管理面板" loading="lazy" decoding="async">
-            </figure>
-            <figure class="install-phone">
-              <img src="assets/shots/parent-phone.webp" width="390" height="844" alt="手机浏览器中的家长控制界面" loading="lazy" decoding="async">
-            </figure>
-            <p class="install-caption">同一 Wi-Fi 扫码即进 · 题库导入、AI 变式出题、作业批改与 7 日学情一屏掌握</p>
+        <div class="install-bar">
+          <span>所有版本均在 GitHub Releases 公开构建并附带 SHA256 校验。</span>
+          <div class="install-links">
+            <a class="text-link" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">GitHub Releases <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+            <a class="text-link" href="https://github.com/chadyi/StudyOnTV/blob/main/docs/install.md" target="_blank" rel="noopener">安装指南 <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+            <a class="text-link" href="llms.txt">llms.txt <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
           </div>
         </div>
       </div>
@@ -615,63 +607,57 @@
 
     <section class="section" id="languages" aria-labelledby="languages-title">
       <div class="container">
-        <div class="locale-panel">
-          <p class="section-label">GLOBAL · 12 LANGUAGES</p>
-          <h2 id="languages-title">原生支持 12 种语言，面向全球家庭。</h2>
-          <p class="section-lede">App 与管理面板默认跟随系统语言自动切换，也可在设置中一键指定语言。点击下方查看对应语种的完整项目说明：</p>
-          <div class="locale-grid">
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.md" target="_blank" rel="noopener">简体中文</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.zh-TW.md" target="_blank" rel="noopener">繁體中文</a>
-            <a class="locale-chip" href="en/" hreflang="en">English (Site)</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.vi.md" target="_blank" rel="noopener">Tiếng Việt</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.ja.md" target="_blank" rel="noopener">日本語</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.ko.md" target="_blank" rel="noopener">한국어</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.es.md" target="_blank" rel="noopener">Español</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.fr.md" target="_blank" rel="noopener">Français</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.de.md" target="_blank" rel="noopener">Deutsch</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.ru.md" target="_blank" rel="noopener">Русский</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.th.md" target="_blank" rel="noopener">ภาษาไทย</a>
-            <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.id.md" target="_blank" rel="noopener">Bahasa Indonesia</a>
-          </div>
+        <div class="section-head">
+          <p class="section-kicker">Worldwide · 12 Languages</p>
+          <h2 id="languages-title">面向全球家庭的多语言支持</h2>
+          <p class="section-lede">自动跟随系统语言，并提供 12 份完整本地化说明文档与实机截图。</p>
+        </div>
+        <div class="locale-grid">
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.md" target="_blank" rel="noopener">简体中文</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.zh-TW.md" target="_blank" rel="noopener">繁體中文</a>
+          <a class="locale-chip" href="en/" hreflang="en">English (Site)</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.vi.md" target="_blank" rel="noopener">Tiếng Việt</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.ja.md" target="_blank" rel="noopener">日本語</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.ko.md" target="_blank" rel="noopener">한국어</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.es.md" target="_blank" rel="noopener">Español</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.fr.md" target="_blank" rel="noopener">Français</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.de.md" target="_blank" rel="noopener">Deutsch</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.ru.md" target="_blank" rel="noopener">Русский</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.th.md" target="_blank" rel="noopener">ภาษาไทย</a>
+          <a class="locale-chip" href="https://github.com/chadyi/StudyOnTV/blob/main/README.id.md" target="_blank" rel="noopener">Bahasa Indonesia</a>
         </div>
       </div>
     </section>
 
     <section class="section" id="faq" aria-labelledby="faq-title">
-      <div class="container faq-wrap">
-        <div class="faq-head">
-          <p class="section-label">常见问题</p>
-          <h2 id="faq-title">家长最关心的六个问题。</h2>
-          <p>覆盖原理、隐私、老电视保活、防卸载与权限红线；更多 20+ 深度问答已整理在独立权威 FAQ 页。</p>
-          <a class="text-link" href="faq/">查看完整权威 FAQ（20+ 问） <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a>
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">FAQ</p>
+          <h2 id="faq-title">常见问题</h2>
         </div>
-
         <div class="faq-list">
           <details open>
             <summary>题了个题是怎么实现「先学后看」的？</summary>
-            <p>当孩子打开电视或受控应用且剩余可用时长为 0 时，系统会自动弹出全屏答题或记忆闪卡界面。完成本轮规定题数并达标后，自动解锁对应分钟数（如答对 5 题解锁 20 分钟）；时间用尽后自动再次锁屏，无需家长口头催促。</p>
+            <p>当孩子打开电视或受控应用且剩余可用时长为 0 时，系统会自动弹出全屏答题或记忆闪卡界面。完成本轮规定题数并达标后，自动解锁对应分钟数；时间用尽后自动再次锁屏。</p>
           </details>
           <details>
             <summary>数据会上传到服务器吗？隐私安全如何保障？</summary>
-            <p>题了个题坚持本地优先架构，没有官方账号或云端服务器。题库、规则、学习记录和手写答案全部保存在设备本地 SQLite 数据库中。AI 出题/批改由家长自行配置 API Key 才会触发请求；另有 EU 仅本地隐私版（<code>-PlocalOnly=true</code>），彻底禁止任何公网外联。</p>
+            <p>不会。题了个题坚持本地优先架构，没有官方账号或云端服务器。题库、规则与学习记录全部保存在设备本地 SQLite；另有 EU 仅本地隐私版（<code>-PlocalOnly=true</code>），彻底禁止任何公网外联。</p>
           </details>
           <details>
             <summary>支持哪些品牌电视、盒子和平板？</summary>
-            <p>支持 Android 5.0（API 21）及以上的电视、机顶盒、平板与手机，涵盖小米/红米、海信/VIDDA、创维、TCL/雷鸟、索尼、当贝、华为/荣耀以及 Google TV / NVIDIA Shield 等主流设备。暂不支持鸿蒙 NEXT、三星 Tizen 与 LG webOS。</p>
-          </details>
-          <details>
-            <summary>孩子强行退出、切换桌面或重启抢卸怎么办？</summary>
-            <p>开启悬浮窗、无障碍与自启动守护后，退出会被立即拉回；配合独立家长端 App 的无线 ADB 一键权限修复，还可自动补齐后台权限与防卸载保护（Device Owner），有效防止重启瞬间抢卸。</p>
+            <p>支持 Android 5.0（API 21）及以上的电视、机顶盒、平板与手机，涵盖小米/红米、海信/VIDDA、创维、TCL/雷鸟、索尼、当贝、Google TV 与 NVIDIA Shield 等。暂不支持鸿蒙 NEXT、三星 Tizen 与 LG webOS。</p>
           </details>
           <details>
             <summary>家长端 App 会不会索取手机隐私权限？</summary>
-            <p>不会。独立家长端 App（StudyOnTV Parent）遵守严格的零敏感权限红线，清单仅申请 <code>INTERNET</code> 与 <code>ACCESS_NETWORK_STATE</code> 两项基础网络权限，绝不包含无障碍、悬浮窗、定位或后台常驻服务。</p>
+            <p>不会。独立家长端 App 仅申请 <code>INTERNET</code> 与 <code>ACCESS_NETWORK_STATE</code> 两项基础网络权限，绝不包含无障碍、悬浮窗、定位或后台常驻服务。</p>
           </details>
           <details>
             <summary>支持多语言吗？海外家庭能否使用？</summary>
-            <p>支持。从 v0.6.0 起，学习端、家长端 App、TV 网页与 Web 管理面板四端原生内置 12 种语言（简/繁中文、英、越、日、韩、西、法、德、俄、泰、印尼语），默认跟随系统语言并可在设置中随时切换。</p>
+            <p>支持。四端原生内置 12 种语言（简/繁中文、英、越、日、韩、西、法、德、俄、泰、印尼语），默认跟随系统语言并可在设置中随时切换。</p>
           </details>
         </div>
+        <p class="faq-more"><a class="text-link" href="faq/">查看完整权威 FAQ（20+ 问） <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg></a></p>
       </div>
     </section>
   </main>
@@ -679,27 +665,24 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-cta">
-        <div>
-          <p class="section-label">START TONIGHT</p>
-          <h2>今晚的屏幕时间，从一道题开始。</h2>
-          <p>完全免费开源。下载对应版本 APK，设置家长密码，把家里的电视和平板变成温柔坚定的学习伙伴。</p>
-        </div>
-        <div class="footer-actions">
-          <a class="pill pill-lime pill-lg" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
+        <h2>今晚的屏幕时间，从一道题开始。</h2>
+        <p>完全免费开源，数据留在家里。下载对应版本 APK 即可开始体验。</p>
+        <div class="hero-cta-row">
+          <a class="btn btn-primary" href="https://github.com/chadyi/StudyOnTV/releases/latest" target="_blank" rel="noopener">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
             下载最新版
-            <span class="pill-dot" aria-hidden="true"><svg class="icon"><use href="#i-download"></use></svg></span>
           </a>
-          <a class="pill pill-outline pill-lg" href="https://github.com/chadyi/StudyOnTV" target="_blank" rel="noopener">
+          <a class="btn btn-secondary" href="https://github.com/chadyi/StudyOnTV" target="_blank" rel="noopener">
             <svg class="icon" aria-hidden="true"><use href="#i-github"></use></svg>
-            GitHub 开源仓库
+            GitHub 仓库
           </a>
         </div>
       </div>
 
       <div class="footer-bottom">
-        <a class="brand" href="#top" aria-label="回到顶部">
-          <img src="assets/icons/icon-192.png" width="28" height="28" alt="">
-          <span class="brand-name">题了个题 StudyOnTV</span>
+        <a class="brand" href="#top">
+          <img src="assets/icons/icon-192.png" width="22" height="22" alt="">
+          <span>题了个题 StudyOnTV</span>
         </a>
         <nav class="footer-links" aria-label="页脚链接">
           <a href="faq/">权威 FAQ</a>
@@ -709,12 +692,11 @@
           <a href="https://github.com/chadyi/StudyOnTV/blob/main/docs/install.md" target="_blank" rel="noopener">安装指南</a>
           <a href="https://github.com/chadyi/StudyOnTV/blob/main/LICENSE" target="_blank" rel="noopener">许可证</a>
         </nav>
-        <p>© <span id="year">2026</span> 题了个题 StudyOnTV · Open Source Personal Use</p>
+        <p>© <span id="year">2026</span> 题了个题 StudyOnTV · Personal Use Only</p>
       </div>
     </div>
   </footer>
 
-  <script src="unlock-stage.js" defer></script>
   <script src="main.js" defer></script>
   <script src="tv-demo.js" defer></script>
 </body>
