@@ -43,12 +43,24 @@ object ParentDebugCapture {
     fun isEnabled(): Boolean =
         !BuildConfig.LOCAL_ONLY && BuildConfig.DEBUG_RECEIVER_URL.isNotBlank()
 
-    fun captureAndAnnotate(activity: Activity, pageLabel: String, targetHost: String = "") {
-        if (!isEnabled() || activity.isFinishing || activity.isDestroyed) return
-        val root = activity.window?.decorView ?: return
+    fun captureAndAnnotate(
+        activity: Activity,
+        pageLabel: String,
+        targetHost: String = "",
+        onCaptured: (() -> Unit)? = null
+    ) {
+        if (!isEnabled() || activity.isFinishing || activity.isDestroyed) {
+            onCaptured?.invoke()
+            return
+        }
+        val root = activity.window?.decorView ?: run {
+            onCaptured?.invoke()
+            return
+        }
         val w = root.width
         val h = root.height
         if (w <= 0 || h <= 0) {
+            onCaptured?.invoke()
             Toast.makeText(activity, "当前页面尚未渲染完成", Toast.LENGTH_SHORT).show()
             return
         }
@@ -60,26 +72,35 @@ object ParentDebugCapture {
                     bitmap,
                     { res ->
                         if (res == PixelCopy.SUCCESS) {
+                            onCaptured?.invoke()
                             openAnnotateDialog(activity, bitmap, pageLabel, targetHost)
                         } else {
-                            fallbackDrawCapture(activity, bitmap, pageLabel, targetHost)
+                            fallbackDrawCapture(activity, bitmap, pageLabel, targetHost, onCaptured)
                         }
                     },
                     Handler(Looper.getMainLooper())
                 )
             } catch (_: Exception) {
-                fallbackDrawCapture(activity, bitmap, pageLabel, targetHost)
+                fallbackDrawCapture(activity, bitmap, pageLabel, targetHost, onCaptured)
             }
         } else {
-            fallbackDrawCapture(activity, bitmap, pageLabel, targetHost)
+            fallbackDrawCapture(activity, bitmap, pageLabel, targetHost, onCaptured)
         }
     }
 
-    private fun fallbackDrawCapture(activity: Activity, bitmap: Bitmap, pageLabel: String, targetHost: String) {
+    private fun fallbackDrawCapture(
+        activity: Activity,
+        bitmap: Bitmap,
+        pageLabel: String,
+        targetHost: String,
+        onCaptured: (() -> Unit)? = null
+    ) {
         try {
             activity.window.decorView.draw(Canvas(bitmap))
+            onCaptured?.invoke()
             openAnnotateDialog(activity, bitmap, pageLabel, targetHost)
         } catch (e: Exception) {
+            onCaptured?.invoke()
             Toast.makeText(activity, "截图失败：${e.message}", Toast.LENGTH_SHORT).show()
         }
     }

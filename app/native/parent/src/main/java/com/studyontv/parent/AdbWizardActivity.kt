@@ -83,6 +83,11 @@ class AdbWizardActivity : Activity() {
         syncModeAndSource()
     }
 
+    override fun onResume() {
+        super.onResume()
+        ParentDebugFab.attach(this, { "parent-adb-wizard" })
+    }
+
     override fun onDestroy() {
         worker.shutdownNow()
         super.onDestroy()

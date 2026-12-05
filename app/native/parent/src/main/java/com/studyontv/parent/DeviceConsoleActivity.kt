@@ -100,17 +100,6 @@ class DeviceConsoleActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun canDebugCapture(): Boolean = ParentDebugCapture.isEnabled()
-
-        @JavascriptInterface
-        fun openDebugCapture(page: String?) {
-            runOnUiThread {
-                val route = page.orEmpty().trim().ifEmpty { "console" }
-                ParentDebugCapture.captureAndAnnotate(this@DeviceConsoleActivity, route, targetHost.host)
-            }
-        }
-
-        @JavascriptInterface
         fun openAdbFix() {
             runOnUiThread {
                 startActivity(
@@ -207,6 +196,17 @@ class DeviceConsoleActivity : Activity() {
         configureWebView()
         ParentDiag.info("Console", "open host=${targetHost.host} device=$deviceName")
         loadAdminHome()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ParentDebugFab.attach(this, { currentRouteLabel() }, { targetHost.host })
+    }
+
+    private fun currentRouteLabel(): String {
+        val url = views.webView.url.orEmpty()
+        val hashIdx = url.indexOf('#')
+        return if (hashIdx >= 0) url.substring(hashIdx).ifBlank { "parent-console" } else "parent-console"
     }
 
     @SuppressLint("SetJavaScriptEnabled")

@@ -27,6 +27,7 @@ object DeviceRuntime {
             override fun onActivityResumed(activity: android.app.Activity) {
                 Foreground.resumeOwn(activity)
                 GateService.onOwnActivityResumed()
+                DebugCaptureOverlay.attachToActivity(activity)
             }
             override fun onActivityPaused(activity: android.app.Activity) { Foreground.pauseOwn(activity) }
             override fun onActivityCreated(activity: android.app.Activity, state: android.os.Bundle?) = Unit

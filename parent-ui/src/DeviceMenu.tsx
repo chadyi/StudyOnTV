@@ -24,8 +24,6 @@ import { copyText } from './lib/clipboard';
 export interface ParentShellBridge {
   closeConsole?: () => void;
   setNativeTopBarVisible?: (visible: boolean) => void;
-  canDebugCapture?: () => boolean;
-  openDebugCapture?: (page: string) => void;
   openAdbFix?: () => void;
   openAdbInstall?: () => void;
   isPinned?: () => boolean;

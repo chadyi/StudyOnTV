@@ -56,6 +56,7 @@ class ParentHomeActivity : Activity() {
         devices = DeviceStore.load(this)
         updateNetworkSubtitle()
         renderDevices()
+        ParentDebugFab.attach(this, { "parent-home" })
     }
 
     override fun onDestroy() {
@@ -97,13 +98,6 @@ class ParentHomeActivity : Activity() {
         }
         titleCol.addView(subtitleView)
         header.addView(titleCol)
-        if (ParentDebugCapture.isEnabled()) {
-            header.addView(ParentUi.badge(this, "Debug", p.accentSoft, p.accentText).apply {
-                isClickable = true
-                setOnClickListener { ParentDebugCapture.captureAndAnnotate(this@ParentHomeActivity, "parent-home") }
-            })
-            header.addView(ParentUi.spacer(this, 1, 6))
-        }
         header.addView(ParentUi.badge(this, "v${BuildConfig.VERSION_NAME}", p.surfaceAlt, p.textMuted).apply {
             isClickable = true
             setOnClickListener { ParentDiag.showMenuDialog(this@ParentHomeActivity) }
