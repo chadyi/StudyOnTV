@@ -35,6 +35,7 @@ class UpdateActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UpdateDownload.attach(this)
         UpdateDownload.cancelInstallReadyNotification(this)
         if (LocalOnlyGuard.enabled) {
             finish()
@@ -329,7 +330,8 @@ class UpdateActivity : Activity() {
                     runOnUiThread {
                         if (installed) {
                             button.text = "正在安装…"
-                            armInstallProbe(button)
+                            // 会话安装有系统结果回调；再开 versionCode 轮询会在慢安装时误判失败并重复提交
+                            if (!ApkInstaller.lastInstallUsedSession) armInstallProbe(button)
                         } else {
                             button.isEnabled = true
                             button.text = "安装失败，重试"
@@ -359,7 +361,8 @@ class UpdateActivity : Activity() {
                 runOnUiThread {
                     if (installed) {
                         button.text = "正在安装…"
-                        armInstallProbe(button)
+                        // 会话安装有系统结果回调，不再用 versionCode 轮询兜底
+                        if (!ApkInstaller.lastInstallUsedSession) armInstallProbe(button)
                     } else {
                         button.isEnabled = true
                         button.text = if (file == null) "下载失败，重试" else "安装失败，重试"
