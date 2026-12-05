@@ -154,7 +154,7 @@ export default function TimeRulesTab({
                     !deviceData.monitor.accessibility &&
                     !deviceData.monitor.usage && (
                       <p className="mt-1.5 text-xs leading-5 text-amber-600 dark:text-amber-400">
-                        ⚠ 当前设备未开启「使用情况访问」和「无障碍服务」，系统无法识别正在运行的应用，白名单暂不会生效；请到「设置 → 设备」开启其中任意一项。
+                        当前设备未开启「使用情况访问」和「无障碍服务」，系统无法识别正在运行的应用，白名单暂不会生效；请到「设置 → 设备」开启其中任意一项。
                       </p>
                     )}
                 </FieldContent>

@@ -180,7 +180,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
         className={`flex flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${aiForm.fromWrongBook?'border-primary bg-primary/5 ring-1 ring-primary/30':'border-border/70 hover:bg-muted/40'}`}
        >
         <div className="flex w-full items-center justify-between gap-2">
-         <span className="flex items-center gap-1.5 text-sm font-semibold"><Target className="size-4 text-primary"/>🎯 错题举一反三</span>
+         <span className="flex items-center gap-1.5 text-sm font-semibold"><Target className="size-4 text-primary"/>错题举一反三</span>
          <Badge variant="secondary" className="text-[11px]">提分推荐{meta.wrong?` · ${meta.wrong} 错题`:''}</Badge>
         </div>
         <span className="text-xs leading-5 text-muted-foreground">无需手写提示词，自动提取孩子近期错题生成同考点变式巩固题</span>
@@ -191,7 +191,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
         className={`flex flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${!aiForm.fromWrongBook?'border-primary bg-primary/5 ring-1 ring-primary/30':'border-border/70 hover:bg-muted/40'}`}
        >
         <div className="flex w-full items-center justify-between gap-2">
-         <span className="flex items-center gap-1.5 text-sm font-semibold"><BookOpen className="size-4 text-primary"/>📚 按考点 / 模板出题</span>
+         <span className="flex items-center gap-1.5 text-sm font-semibold"><BookOpen className="size-4 text-primary"/>按考点 / 模板出题</span>
          <Badge variant="outline" className="text-[11px]">10 秒上手</Badge>
         </div>
         <span className="text-xs leading-5 text-muted-foreground">点选常用学科模板或输入单元知识点，快速生成同步练习题</span>

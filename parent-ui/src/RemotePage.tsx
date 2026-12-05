@@ -115,7 +115,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
   const title = !supervisionEnabled
     ? '只学习，不锁屏'
     : mode === 'indefinite'
-      ? '管控已关闭（无限时）'
+      ? '管控已暂停（无限时）'
       : mode === 'unlock'
         ? '已临时解锁'
         : mode === 'lock'
@@ -207,14 +207,14 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
                 <DialogTrigger asChild>
                   <Button variant="destructive" size="sm" disabled={run.isPending}>
                     <LockKeyholeOpen />
-                    关闭管控
+                    暂停管控
                   </Button>
                 </DialogTrigger>
                 <DialogContent className="max-w-md">
                   <DialogHeader>
-                    <DialogTitle>确认关闭管控？</DialogTitle>
+                    <DialogTitle>确认暂停管控？</DialogTitle>
                     <DialogDescription>
-                      关闭后孩子可以无限使用，直到您手动恢复。如果只想当刷题背诵软件用，建议直接切换上方的「只学习，不锁屏」。
+                      暂停后孩子可以无限使用，直到您点「恢复管控」。
                     </DialogDescription>
                   </DialogHeader>
                   <DialogFooter>
@@ -225,11 +225,11 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
                       variant="destructive"
                       disabled={run.isPending}
                       onClick={() => {
-                        go('indefinite', 0, '管控已关闭');
+                        go('indefinite', 0, '管控已暂停');
                         setConfirmOpen(false);
                       }}
                     >
-                      确认关闭
+                      确认暂停
                     </Button>
                   </DialogFooter>
                 </DialogContent>

@@ -86,6 +86,18 @@ class DeviceConsoleActivity : Activity() {
         fun saveToken(token: String?) {
             DeviceStore.saveSessionToken(this@DeviceConsoleActivity, deviceId, token.orEmpty())
         }
+
+        @JavascriptInterface
+        fun closeConsole() {
+            runOnUiThread { finish() }
+        }
+
+        @JavascriptInterface
+        fun setNativeTopBarVisible(visible: Boolean) {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) views.setTopBarVisible(visible)
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")

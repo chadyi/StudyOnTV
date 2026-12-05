@@ -154,7 +154,7 @@ export default function LearningDiagnosisSection({
                       }
                     >
                       <Sparkles className="size-3.5" />
-                      ✨ AI 举一反三出巩固题
+                      AI 举一反三出巩固题
                     </Button>
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -207,7 +207,7 @@ export default function LearningDiagnosisSection({
         <CardContent className="divide-y divide-border/70 px-4 sm:px-5">
           {hardQuestions.length === 0 ? (
             <FieldDescription className="py-10 text-center">
-              🎉 太棒了！目前没有反复出错的顽固错题
+              目前没有反复出错的顽固错题
             </FieldDescription>
           ) : (
             hardQuestions.slice(0, 10).map((q: any, idx: number) => {

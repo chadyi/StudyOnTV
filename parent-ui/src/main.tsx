@@ -1,7 +1,7 @@
 import {Component,useEffect,useRef,useState,lazy,Suspense,type ErrorInfo,type ReactNode} from 'react';
 import {root} from './react-root';
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
-import {AlertCircle,LoaderCircle,BookOpen,BookX,ClipboardCheck,SlidersHorizontal,ChartColumn,Leaf,LogOut,ArrowRight,ArrowLeftRight,LockKeyhole,Monitor,MonitorSmartphone,Settings,Sun,Moon,Laptop,ChevronsUpDown,Tv,Palette,KeyRound,CloudDownload,RadioTower,FileText,Bot,Eye,EyeOff,House,ShieldCheck,Users,Search,Volume2,X,RefreshCw} from 'lucide-react';
+import {AlertCircle,ArrowLeft,ArrowRight,Eye,EyeOff,Laptop,Leaf,LoaderCircle,LockKeyhole,Monitor,Moon,RefreshCw,Search,Sun,Tv,X} from 'lucide-react';
 import {Toaster,toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
@@ -10,22 +10,15 @@ import {Checkbox} from '@/components/ui/checkbox';
 import {Field,FieldContent,FieldError,FieldGroup,FieldLabel} from '@/components/ui/field';
 import {Badge} from '@/components/ui/badge';
 import {Alert,AlertDescription} from '@/components/ui/alert';
-import {Separator} from '@/components/ui/separator';
 import {InputGroup,InputGroupAddon,InputGroupButton,InputGroupInput} from '@/components/ui/input-group';
-import {Tabs,TabsContent,TabsList,TabsTrigger} from '@/components/ui/tabs';
-import {Sidebar,SidebarContent,SidebarFooter,SidebarGroup,SidebarGroupLabel,SidebarHeader,SidebarInset,SidebarMenu,SidebarMenuBadge,SidebarMenuButton,SidebarMenuItem,SidebarProvider,SidebarRail,SidebarTrigger,useSidebar} from '@/components/ui/sidebar';
-import {DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuLabel,DropdownMenuSeparator,DropdownMenuTrigger,DropdownMenuRadioGroup,DropdownMenuRadioItem} from '@/components/ui/dropdown-menu';
+import {SidebarInset,SidebarProvider} from '@/components/ui/sidebar';
+import {DropdownMenu,DropdownMenuContent,DropdownMenuTrigger,DropdownMenuRadioGroup,DropdownMenuRadioItem} from '@/components/ui/dropdown-menu';
 import {api,getHost,setHost,setToken,enablePreview} from './api';
 import {forgetHostSession,getRememberPreference,getSavedTokenForHost,restoreInitialSession,saveHostSession,setRememberPreference} from './session-storage';
 import RemotePage from './RemotePage';
-import DevicePanel from './DevicePanel';
-import SpeechSettings from './SpeechSettings';
-import KeepAlivePanel from './KeepAlivePanel';
-import LogsPage from './LogsPage';
-import AiSettings from './AiSettings';
-import ChildrenPanel from './ChildrenPanel';
-import FeedbackPanel from './FeedbackPanel';
 import InstallPrompt from './InstallPrompt';
+import {AppSidebar,BottomNav,DeviceMenu,Header,pages,useUnifiedParentTopBar,type PageId} from './AppNav';
+import {SettingsPage,sections,type SectionId} from './SettingsPage';
 import {useIsMobile} from './hooks/use-mobile';
 const RulesPage=lazy(()=>import('./RulesPage'));
 const QuestionBank=lazy(()=>import('./QuestionBank'));
@@ -66,18 +59,6 @@ class ErrorBoundary extends Component<{resetKey?:string;children:ReactNode},{err
  }
 }
 
-type PageId='remote'|'rules'|'bank'|'wrong'|'grading'|'records'|'devices'|'settings';
-const pages:{id:PageId,title:string,short:string,icon:any,description:string}[]=[
- {id:'remote',title:'首页',short:'首页',icon:House,description:'状态、学习模式与今日概览'},
- {id:'grading',title:'作答批改',short:'批改',icon:ClipboardCheck,description:'处理待批作业'},
- {id:'bank',title:'题库',short:'题库',icon:BookOpen,description:'题目、分类与导入导出'},
- {id:'wrong',title:'错题库',short:'错题',icon:BookX,description:'错题沉淀、筛选与一键加练'},
- {id:'rules',title:'学习计划',short:'计划',icon:SlidersHorizontal,description:'背诵模式、范围、时段与奖励'},
- {id:'records',title:'学情与记录',short:'学情',icon:ChartColumn,description:'薄弱项诊断、记忆曲线与使用时长'},
- {id:'devices',title:'多设备',short:'设备',icon:MonitorSmartphone,description:'局域网多设备发现、一键切换与批量同步'},
- {id:'settings',title:'设置',short:'设置',icon:Settings,description:'设备、备份、外观、更新与安全'}];
-type SectionId='device'|'children'|'keepalive'|'display'|'update'|'security'|'integration'|'logs'|'ai'|'speech';
-const sections:{id:SectionId,title:string,icon:any}[]=[{id:'device',title:'设备',icon:Tv},{id:'children',title:'孩子',icon:Users},{id:'speech',title:'朗读',icon:Volume2},{id:'keepalive',title:'后台保活',icon:ShieldCheck},{id:'display',title:'界面与反馈',icon:Palette},{id:'update',title:'版本更新',icon:CloudDownload},{id:'security',title:'管理密码',icon:KeyRound},{id:'integration',title:'推送与集成',icon:RadioTower},{id:'logs',title:'诊断日志',icon:FileText},{id:'ai',title:'模型 API（高级）',icon:Bot}];
 // 全局面板搜索：一个输入框查设置分区、其它页面和常用功能，选中后直接跳过去
 type SearchEntry={id:string,page:PageId,section?:SectionId,where:string,title:string,keywords:string,anchor?:string};
 const searchEntries:SearchEntry[]=[
@@ -157,12 +138,13 @@ function useRoute(){const[route,set]=useState(parseHash);useEffect(()=>{const on
 function App(){const[session,setSession]=useState(()=>restoreSession()?1:0),[next,setNext]=useState(2);const theme=useTheme();function logout(remote=true){if(remote)api('/api/logout','POST',{}).catch(()=>{});forgetHostSession(getHost());setToken('',false);setSession(0);client.clear();}function switchHost(targetHost:string,name?:string){try{setHost(targetHost);const saved=getSavedTokenForHost(getHost());client.clear();if(saved){setToken(saved,false);setSession(next);setNext(n=>n+1);toast.success(`已切换到 ${name||targetHost}`);}else{setToken('',false);setSession(0);toast.message(`已切换到 ${name||targetHost}，请输入管理密码登录`);}}catch(e:any){toast.error(e?.message||'切换设备失败');}}useEffect(()=>{const handler=()=>{logout(false);toast.error('登录已失效，请重新验证管理密码');};window.addEventListener('session-expired',handler);return()=>window.removeEventListener('session-expired',handler);},[]);return <><Toaster richColors position="top-center" theme={theme.theme}/><InstallPrompt enabled={session!==0}/>{session?<Dashboard sessionId={session} logout={logout} onSwitchHost={switchHost} theme={theme}/>:<Login onLogin={()=>{setSession(next);setNext(n=>n+1);}} theme={theme}/>}</>}
 
 function Login({onLogin,theme}:{onLogin:()=>void,theme:ReturnType<typeof useTheme>}){
+ const parentShell=useUnifiedParentTopBar();
  const[host,updateHost]=useState(getHost()),[secret,setSecret]=useState(''),[remember,setRemember]=useState(()=>getRememberPreference()),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const[visible,setVisible]=useState(false),[accepted,setAccepted]=useState(true),[crashReports,setCrashReports]=useState(true),[crashTouched,setCrashTouched]=useState(false),[docType,setDocType]=useState<'terms'|'privacy'|null>(null);
  async function submit(e:any){e.preventDefault();if(busy)return;setError('');if(!accepted)return setError('请先同意使用说明和隐私条款');if(!secret)return setError('请输入管理密码');if(secret.length<6)return setError('管理密码至少 6 位');setBusy(true);try{setHost(host);setRememberPreference(remember);const result=await api('/api/auth','POST',{passphrase:secret,remember});setToken(result.token,false);saveHostSession(getHost(),result.token,remember);if(crashTouched&&!result?.localOnly){const deviceInfo=await api('/api/device').catch(()=>null);if(!deviceInfo?.localOnly){await api('/api/device/crash','PUT',{consent:crashReports}).catch(()=>{});}}setSecret('');onLogin();}catch(e:any){setError(e.message==='Failed to fetch'?'无法连接设备，请检查设备地址和 WiFi':e.message);}finally{setBusy(false);}}
  return <main className="relative min-h-svh overflow-hidden bg-background">
   <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklab,var(--border)_45%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklab,var(--border)_45%,transparent)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:linear-gradient(to_bottom,black,transparent_78%)]"/>
-  <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6"><div className="flex items-center gap-2 text-sm font-semibold"><span className="brand-icon size-8"><Leaf className="size-4"/></span><span>题了个题</span></div><ThemeSwitch {...theme}/></header>
+  <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6"><div className="flex items-center gap-2 text-sm font-semibold">{parentShell?.closeConsole?<Button type="button" variant="ghost" size="icon" className="size-8" aria-label="返回设备列表" onClick={()=>parentShell.closeConsole?.()}><ArrowLeft className="size-[18px]"/></Button>:<span className="brand-icon size-8"><Leaf className="size-4"/></span>}<span>题了个题</span></div><ThemeSwitch {...theme}/></header>
   <div className="relative z-10 mx-auto grid min-h-[calc(100svh-4rem)] w-full max-w-6xl items-center gap-8 px-4 pb-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12 lg:px-6">
    <section className="hidden max-w-xl lg:block">
     <Badge variant="outline" className="bg-background px-3 py-1 text-xs font-normal text-muted-foreground">家长控制台</Badge>
@@ -197,7 +179,7 @@ function Login({onLogin,theme}:{onLogin:()=>void,theme:ReturnType<typeof useThem
        <FieldGroup className="gap-3 pt-1">
         <Field orientation="horizontal" className="items-start gap-3">
          <Checkbox id="login-remember" className="mt-0.5" checked={remember} onCheckedChange={value=>setRemember(value===true)}/>
-         <FieldContent><FieldLabel htmlFor="login-remember" className="font-normal">记住登录状态（30 天免密码）</FieldLabel></FieldContent>
+         <FieldContent><FieldLabel htmlFor="login-remember" className="font-normal">30 天免密码登录</FieldLabel></FieldContent>
         </Field>
         <Field orientation="horizontal" className="items-start gap-3">
          <Checkbox id="login-accepted" className="mt-0.5" checked={accepted} onCheckedChange={value=>setAccepted(value===true)}/>
@@ -245,35 +227,6 @@ function Login({onLogin,theme}:{onLogin:()=>void,theme:ReturnType<typeof useThem
  </main>;
 }
 
-function AppSidebar({page,go,pending,device,logout}:{page:PageId,go:(p:PageId)=>void,pending:number,device:any,logout:()=>void}){
- const groups:[string,PageId[]][]=[['学习',['remote','rules','bank','wrong','grading','records']],['系统',['devices','settings']]];
- const {isMobile,setOpenMobile}=useSidebar();
- const navigate=(p:PageId)=>{go(p);if(isMobile)setOpenMobile(false);};
- return <Sidebar collapsible="icon" variant="sidebar">
-  <SidebarHeader><SidebarMenu><SidebarMenuItem><SidebarMenuButton size="lg" onClick={()=>navigate('remote')} tooltip="题了个题"><span className="brand-icon size-8"><Leaf className="size-4"/></span><div className="grid flex-1 text-start text-sm leading-tight"><span className="truncate font-semibold">题了个题</span><span className="truncate text-xs text-muted-foreground">家长管理</span></div></SidebarMenuButton></SidebarMenuItem><SidebarMenuItem><SidebarMenuButton size="sm" isActive={page==='devices'} onClick={()=>navigate('devices')} tooltip={`切换设备（当前：${device?.name||'被控设备'}）`} className="mt-1 text-xs text-muted-foreground"><ArrowLeftRight className="size-3.5 shrink-0"/><span className="truncate">{device?.name||'当前设备'}</span><span className="ms-auto shrink-0 text-[11px] opacity-75">切换</span></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarHeader>
-  <SidebarContent>{groups.map(([label,ids])=><SidebarGroup key={label}><SidebarGroupLabel>{label}</SidebarGroupLabel><SidebarMenu>{ids.map(id=>{const p=pages.find(x=>x.id===id)!;return <SidebarMenuItem key={id}><SidebarMenuButton isActive={page===id} tooltip={p.title} onClick={()=>navigate(id)}><p.icon/><span>{p.title}</span></SidebarMenuButton>{id==='grading'&&pending>0&&<SidebarMenuBadge>{pending}</SidebarMenuBadge>}</SidebarMenuItem>;})}</SidebarMenu></SidebarGroup>)}</SidebarContent>
-  <SidebarFooter><SidebarMenu><SidebarMenuItem><DeviceMenu device={device} logout={logout} side="right"><SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent"><span className="flex size-8 items-center justify-center text-muted-foreground"><Tv className="size-[18px]"/></span><div className="grid flex-1 text-start text-sm leading-tight"><span className="truncate font-semibold">{device?.name||'被控设备'}</span><span className="truncate text-xs text-muted-foreground"><span className="me-1.5 inline-block size-1.5 rounded-full bg-emerald-500"/>{getHost()}</span></div><ChevronsUpDown className="ms-auto size-4"/></SidebarMenuButton></DeviceMenu></SidebarMenuItem></SidebarMenu></SidebarFooter>
-  <SidebarRail/>
- </Sidebar>;}
-
-function DeviceMenu({device,logout,children,side='bottom'}:{device:any,logout:()=>void,children:ReactNode,side?:'right'|'bottom'}){return <DropdownMenu modal={false}><DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger><DropdownMenuContent className="min-w-56 rounded-lg" side={side} align="end" sideOffset={4}><DropdownMenuLabel className="font-normal"><div className="grid text-sm leading-tight"><span className="font-semibold">{device?.name||'被控设备'}</span><span className="text-xs text-muted-foreground">{device?`${device.flavor==='tv'?'电视版':'手机 / 平板版'} v${device.version}`:getHost()}</span></div></DropdownMenuLabel><DropdownMenuSeparator/><DropdownMenuItem onClick={()=>{location.hash='/devices';}}><MonitorSmartphone/>多设备管理与同步</DropdownMenuItem><DropdownMenuItem onClick={()=>{location.hash='/settings/device';}}><Settings/>设备设置</DropdownMenuItem><DropdownMenuItem onClick={logout} variant="destructive"><LogOut/>断开并重新连接</DropdownMenuItem></DropdownMenuContent></DropdownMenu>;}
-
-function Header({title,children}:{title:string,children:ReactNode}){
- const isMobile=useIsMobile();
- return <header className="app-header sticky top-0 z-30 h-10"><div className="app-header-inner relative flex h-full items-center gap-2 px-3 md:px-5">{!isMobile&&<><SidebarTrigger variant="ghost"/><Separator orientation="vertical" className="h-5"/></>}<span className="md:hidden flex"><span className="brand-icon size-7"><Leaf className="size-4"/></span></span><h2 className="text-sm font-semibold truncate">{title}</h2><div className="ms-auto flex items-center gap-1">{children}</div></div></header>;}
-
-function BottomNav({page,go,pending}:{page:PageId,go:(p:PageId)=>void,pending:number}){return <nav className="bottom-nav" aria-label="主导航">{pages.map(p=><Button key={p.id} type="button" variant="ghost" aria-current={page===p.id?'page':undefined} onClick={()=>go(p.id)}><p.icon/><span>{p.short}</span>{p.id==='grading'&&pending>0&&<Badge className="badge" variant="destructive">{pending>99?'99+':pending}</Badge>}</Button>)}</nav>;}
-
-function SettingsPage({section,go,sessionId,state,logout,localOnly}:{section:SectionId,go:(p:PageId,s:SectionId)=>void,sessionId:number,state:any,logout:()=>void,localOnly:boolean}){
- const visibleSections=localOnly?sections.filter(s=>s.id!=='update'):sections;
- const activeSection:SectionId=localOnly&&section==='update'?'device':section;
- return <Tabs value={activeSection} orientation="vertical" onValueChange={value=>go('settings',value as SectionId)} className="gap-4 xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:items-start xl:gap-6">
-  <TabsList aria-label="设置分区" className="sticky top-10 z-20 -mx-4 flex w-[calc(100%+2rem)] flex-nowrap justify-start gap-1 overflow-x-auto bg-background/95 px-3 py-2 backdrop-blur xl:sticky xl:top-14 xl:mx-0 xl:block xl:w-full xl:space-y-1 xl:overflow-visible xl:bg-transparent xl:px-0 xl:py-0 xl:backdrop-blur-none">
-   {visibleSections.map(s=><TabsTrigger key={s.id} value={s.id} className="shrink-0 whitespace-nowrap justify-start gap-2 px-3 max-[520px]:px-2.5 max-[520px]:text-xs xl:flex xl:w-full xl:justify-start"><s.icon/>{s.title}</TabsTrigger>)}
-  </TabsList>
-  <TabsContent value={activeSection} className="m-0 w-full min-w-0">{activeSection==='children'?<ChildrenPanel sessionId={sessionId}/>:activeSection==='speech'?<SpeechSettings sessionId={sessionId}/>:activeSection==='keepalive'?<KeepAlivePanel sessionId={sessionId}/>:activeSection==='display'?<FeedbackPanel state={state} sessionId={sessionId}/>:activeSection==='logs'?<LogsPage sessionId={sessionId}/>:activeSection==='ai'?<AiSettings sessionId={sessionId}/>:<DevicePanel sessionId={sessionId} only={activeSection} onPasswordChanged={logout} onOpenKeepAlive={()=>go('settings','keepalive')}/>}</TabsContent>
- </Tabs>;}
-
 /** 面板全局搜索：设置分区、其它页面和常用功能都在里面，选中后跳过去并按需滚动到具体设置项 */
 function GlobalSearch({go,localOnly}:{go:(p:PageId,s?:SectionId)=>void,localOnly:boolean}){
  const[open,setOpen]=useState(false),[query,setQuery]=useState('');
@@ -304,6 +257,7 @@ function GlobalSearch({go,localOnly}:{go:(p:PageId,s?:SectionId)=>void,localOnly
  </>;}
 
 function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logout:()=>void,onSwitchHost:(host:string,name?:string)=>void,theme:ReturnType<typeof useTheme>}){
+ useUnifiedParentTopBar();
  const isMobile=useIsMobile();
  const{page,section,go}=useRoute();
  const state=useQuery({queryKey:['state',sessionId],queryFn:()=>api('/api/state'),refetchInterval:5000});
