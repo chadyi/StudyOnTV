@@ -2,10 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, GraduationCap } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
 import { FieldError } from '@/components/ui/field';
 import { SaveStatus, type SaveState } from '@/components/ui/save-status';
 import { Switch } from '@/components/ui/switch';
@@ -152,81 +149,59 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
         v => save.mutate(v),
         () => toast.error('请检查设置中的输入'),
       )}
-      className="rules-form space-y-5"
+      className="rules-form space-y-4"
     >
-      <Card className="gap-0 border-primary/20 bg-gradient-to-br from-primary/[0.03] via-card to-card py-4 shadow-xs">
-        <CardContent className="space-y-3 px-4 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <GraduationCap className="size-4 text-primary" />
-              运行模式
-            </div>
-            {statusNode}
-          </div>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => change('supervisionEnabled', false)}
-              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${
-                !supervisionEnabled
-                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                  : 'border-border/70 bg-background/60 hover:bg-muted/40'
-              }`}
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="text-sm font-semibold">📚 只学习，不锁屏</span>
-                {!supervisionEnabled && (
-                  <Badge variant="default" className="h-5 px-1.5 text-[11px]">
-                    <Check className="me-0.5 size-3" />
-                    启用中
-                  </Badge>
-                )}
-              </div>
-              <span className="text-xs leading-5 text-muted-foreground">
-                不限制看电视，孩子随时打开刷题、背诵和复习错题
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => change('supervisionEnabled', true)}
-              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors ${
-                supervisionEnabled
-                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                  : 'border-border/70 bg-background/60 hover:bg-muted/40'
-              }`}
-            >
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="text-sm font-semibold">⏳ 先答题，再看电视</span>
-                {supervisionEnabled && (
-                  <Badge variant="default" className="h-5 px-1.5 text-[11px]">
-                    <Check className="me-0.5 size-3" />
-                    启用中
-                  </Badge>
-                )}
-              </div>
-              <span className="text-xs leading-5 text-muted-foreground">
-                答对题赚取观看时间，到点自动弹题并限制每日时长
-              </span>
-            </button>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="flex items-center gap-2">
+        <div
+          className="grid flex-1 grid-cols-2 rounded-xl bg-secondary p-1"
+          role="tablist"
+          aria-label="运行模式"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!supervisionEnabled}
+            onClick={() => change('supervisionEnabled', false)}
+            className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
+              !supervisionEnabled
+                ? 'bg-card font-semibold text-foreground shadow-xs'
+                : 'font-normal text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            只学习，不锁屏
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={supervisionEnabled}
+            onClick={() => change('supervisionEnabled', true)}
+            className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
+              supervisionEnabled
+                ? 'bg-card font-semibold text-foreground shadow-xs'
+                : 'font-normal text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            先答题，再看电视
+          </button>
+        </div>
+        {statusNode}
+      </div>
 
-      <Tabs value={tab} onValueChange={value => setTab(value as typeof tab)} className="gap-5">
-        <TabsList className="flex w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto sm:justify-center">
+      <Tabs value={tab} onValueChange={value => setTab(value as typeof tab)} className="gap-4">
+        <TabsList className="grid w-full grid-cols-4 rounded-xl bg-secondary p-1">
           {(
             [
-              ['task', '答题与奖励'],
-              ['scope', '出题范围与顺序'],
-              ['more', '复习与加练'],
-              ['time', supervisionEnabled ? '时间与防护' : '时间管控（未启用）'],
+              ['task', '答题奖励'],
+              ['scope', '出题范围'],
+              ['more', '复习加练'],
+              ['time', supervisionEnabled ? '时间防护' : '时间管控'],
             ] as const
           ).map(([id, label]) => (
             <TabsTrigger
               key={id}
               type="button"
               value={id}
-              className="shrink-0 whitespace-nowrap max-[420px]:px-2 max-[420px]:text-xs"
+              className="rounded-lg px-1.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-xs sm:text-[13px]"
             >
               {label}
             </TabsTrigger>

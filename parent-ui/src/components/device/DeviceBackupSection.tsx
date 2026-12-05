@@ -101,16 +101,8 @@ export default function DeviceBackupSection() {
 
   return (
     <>
-      <SettingsCard
-        title="数据备份与换机"
-        icon={HardDriveDownload}
-        description="打包孩子档案、规则、记录与题库，换设备可直接恢复。"
-      >
-        <SettingItem
-          title="导出备份"
-          description="导出为 JSON 文件（不含密码与密钥）。"
-          wideControl
-        >
+      <SettingsCard title="数据备份与换机">
+        <SettingItem title="导出备份" wideControl>
           <div className="flex flex-wrap items-center justify-end gap-3">
             <Field orientation="horizontal" className="w-auto gap-2">
               <Checkbox
@@ -128,11 +120,7 @@ export default function DeviceBackupSection() {
             </Button>
           </div>
         </SettingItem>
-        <SettingItem
-          title="恢复备份"
-          description="选择备份 JSON，支持覆盖恢复或合并导入。"
-          wideControl
-        >
+        <SettingItem title="恢复备份" wideControl>
           <div
             className="flex flex-wrap items-center justify-end gap-2 rounded-md data-[file-drag]:bg-accent"
             {...(canDrop ? singleFileDrop(readBackupFile, backupBusy) : {})}

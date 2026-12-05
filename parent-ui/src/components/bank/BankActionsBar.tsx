@@ -32,23 +32,23 @@ export default function BankActionsBar(props: Props) {
     <>
       <Button size="sm" onClick={props.onCreate}>
         <Plus />
-        新增题目
+        新增
       </Button>
-      <Button variant="outline" size="sm" onClick={props.onOpenMarket}>
-        <Globe />
-        在线题库市场
-      </Button>
-      <Button variant="outline" size="sm" onClick={props.onOpenImport}>
+      <Button variant="secondary" size="sm" onClick={props.onOpenImport}>
         <Upload />
-        导入 Word/PDF/JSON
+        导入
       </Button>
-      <Button variant="outline" size="sm" onClick={props.onOpenAi}>
+      <Button variant="secondary" size="sm" onClick={props.onOpenAi}>
         <Sparkles />
         AI 出题
       </Button>
+      <Button variant="secondary" size="sm" onClick={props.onOpenMarket}>
+        <Globe />
+        题库市场
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" className="size-8" aria-label="更多题库操作">
+          <Button variant="secondary" size="icon" className="size-8" aria-label="更多题库操作">
             <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>

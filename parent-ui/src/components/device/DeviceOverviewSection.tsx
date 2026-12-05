@@ -121,10 +121,7 @@ export default function DeviceOverviewSection({ sessionId, deviceData, onOpenKee
 
       {!localOnly && (
         <>
-          <SettingItem
-            title="参与软件体验提升计划"
-            description="帮助我们持续优化设备兼容性与使用体验，可随时关闭。"
-          >
+          <SettingItem title="参与软件体验提升计划">
             <Switch
               aria-label="参与软件体验提升计划"
               checked={!!deviceData?.crashUpload?.consent}

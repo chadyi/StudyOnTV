@@ -4,7 +4,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Toolbar, ToolbarGroup } from '@/components/ui/toolbar';
 import { MathText, Stars, answerOf, dot, labels, questionImages } from './shared';
 
 type Props = {
@@ -161,78 +160,76 @@ export default function QuestionListRows(props: Props) {
         </Table>
       </div>
 
-      <div className="divide-y md:hidden">
+      <div className="divide-y divide-border/60 md:hidden">
         {items.map((q: any) => {
           const thumb = firstPreviewMedia(q);
           return (
-            <div key={q.id} className="space-y-2 px-4 py-3">
-              <Toolbar className="gap-2">
-                <ToolbarGroup className="min-w-0">
+            <div
+              key={q.id}
+              onClick={() => props.onOpen(q.id)}
+              className="space-y-1.5 px-4 py-3.5 transition-colors active:bg-accent/60"
+            >
+              <div className="flex items-center gap-2">
+                <span onClick={e => e.stopPropagation()} className="flex items-center">
                   <Checkbox
                     aria-label="选择题目"
                     checked={selected.includes(q.id)}
                     onCheckedChange={() => props.onToggle(q.id)}
                   />
-                  <Badge variant="secondary">{labels[q.type] || '单选'}</Badge>
-                  <Stars n={q.difficulty || 2} />
-                  {q.enabled === false && (
-                    <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                      已暂停
-                    </Badge>
-                  )}
-                </ToolbarGroup>
-                <ToolbarGroup className="ms-auto">
-                  <Button size="icon" variant="ghost" aria-label="查看题目" onClick={() => props.onOpen(q.id)}>
-                    <ChevronRight />
-                  </Button>
-                </ToolbarGroup>
-              </Toolbar>
+                </span>
+                <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal">
+                  {labels[q.type] || '单选'}
+                </Badge>
+                <Stars n={q.difficulty || 2} />
+                {q.enabled === false && (
+                  <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+                    已暂停
+                  </Badge>
+                )}
+                <ChevronRight className="ms-auto size-4 shrink-0 text-muted-foreground/50" />
+              </div>
               <div className="flex items-start gap-2.5">
-                <MathText text={q.q} className="min-w-0 flex-1 text-sm font-medium leading-6" />
+                <MathText text={q.q} className="min-w-0 flex-1 text-[14.5px] font-medium leading-snug" />
                 {thumb && (
                   <img
                     src={resolveMediaUrl(thumb)}
                     alt="题目配图"
                     loading="lazy"
-                    className="size-12 shrink-0 rounded border bg-muted/20 object-contain"
+                    className="size-11 shrink-0 rounded-lg bg-secondary object-contain"
                   />
                 )}
               </div>
               <MathText text={'答案：' + answerOf(q)} className="truncate text-xs text-muted-foreground" />
-              <Toolbar className="gap-1">
-                <ToolbarGroup>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {q.subject || '未分类'}
-                    {q.level ? ' · ' + q.level : ''}
-                    {' · ' + (q.bank || '默认题库')}
-                  </span>
-                </ToolbarGroup>
-                <ToolbarGroup className="ms-auto">
+              <div className="flex items-center gap-2 pt-0.5" onClick={e => e.stopPropagation()}>
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground/80">
+                  {q.subject || '未分类'}
+                  {q.level ? ' · ' + q.level : ''}
+                  {' · ' + (q.bank || '默认题库')}
+                </span>
+                <div className="flex shrink-0 items-center gap-0.5">
                   {q.enabled === false && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="ghost"
+                      className="h-7 px-2 text-xs"
                       disabled={props.togglePending}
                       onClick={() => props.onToggleEnabled(q.id, true)}
                     >
-                      <Play />
+                      <Play className="size-3.5" />
                       恢复
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" onClick={() => props.onEdit(q)}>
-                    <Pencil />
-                    编辑
+                  <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label="编辑题目" onClick={() => props.onEdit(q)}>
+                    <Pencil className="size-3.5" />
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => props.onEdit(q, true)}>
-                    <Copy />
-                    复制
+                  <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label="复制题目" onClick={() => props.onEdit(q, true)}>
+                    <Copy className="size-3.5" />
                   </Button>
-                  <Button size="sm" variant="ghost" className="text-destructive" onClick={() => props.onRemove(q)}>
-                    <Trash2 />
-                    删除
+                  <Button size="icon" variant="ghost" className="size-7 text-destructive/80" aria-label="删除题目" onClick={() => props.onRemove(q)}>
+                    <Trash2 className="size-3.5" />
                   </Button>
-                </ToolbarGroup>
-              </Toolbar>
+                </div>
+              </div>
             </div>
           );
         })}

@@ -4,6 +4,7 @@ import {
   BookOpen,
   BookX,
   ChartColumn,
+  ChevronLeft,
   ChevronsUpDown,
   ClipboardCheck,
   House,
@@ -152,35 +153,56 @@ export function AppSidebar({
   );
 }
 
-export function Header({ title, children }: { title: string; children: ReactNode }) {
+export function Header({
+  title,
+  onBack,
+  children,
+}: {
+  title: string;
+  onBack?: () => void;
+  children: ReactNode;
+}) {
   const isMobile = useIsMobile();
   const shell = getParentShell();
   return (
-    <header className="app-header sticky top-0 z-30 h-10">
+    <header className="app-header sticky top-0 z-30 h-11">
       <div className="app-header-inner relative flex h-full items-center gap-2 px-3 md:px-5">
-        {shell?.closeConsole ? (
+        {onBack && (
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0"
-            aria-label="返回设备列表"
-            onClick={() => shell.closeConsole?.()}
+            className="size-8 shrink-0 rounded-full bg-secondary/80 xl:hidden"
+            aria-label="返回上一级"
+            onClick={onBack}
           >
-            <ArrowLeft className="size-[18px]" />
+            <ChevronLeft className="size-[18px]" />
           </Button>
-        ) : !isMobile ? (
-          <>
-            <SidebarTrigger variant="ghost" />
-            <Separator orientation="vertical" className="h-5" />
-          </>
-        ) : (
-          <span className="flex md:hidden">
-            <span className="brand-icon size-7">
-              <Leaf className="size-4" />
-            </span>
-          </span>
         )}
-        <h2 className="truncate text-sm font-semibold">{title}</h2>
+        <div className={onBack ? 'hidden items-center gap-2 xl:flex' : 'flex items-center gap-2'}>
+          {shell?.closeConsole ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 shrink-0"
+              aria-label="返回设备列表"
+              onClick={() => shell.closeConsole?.()}
+            >
+              <ArrowLeft className="size-[18px]" />
+            </Button>
+          ) : !isMobile ? (
+            <>
+              <SidebarTrigger variant="ghost" />
+              <Separator orientation="vertical" className="h-5" />
+            </>
+          ) : (
+            <span className="flex md:hidden">
+              <span className="brand-icon size-7">
+                <Leaf className="size-4" />
+              </span>
+            </span>
+          )}
+        </div>
+        <h2 className="truncate text-[15px] font-semibold">{title}</h2>
         <div className="ms-auto flex items-center gap-1">{children}</div>
       </div>
     </header>

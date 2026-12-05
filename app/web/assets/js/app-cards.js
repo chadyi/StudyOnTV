@@ -30,13 +30,14 @@
     var idx = Math.max(0, Math.min(state.cardIndex || 0, cards.length - 1));
     state.cardIndex = idx;
     var card = cards[idx];
-    if (window.SOTV_RICH) window.SOTV_RICH($('qText'), card.q);
-    else $('qText').textContent = card.q;
+    var qBody = $('qBody') || $('qText');
+    if (window.SOTV_RICH) window.SOTV_RICH(qBody, card.q);
+    else qBody.textContent = card.q;
     $('qIndex').textContent = idx + 1;
     $('qTotal').textContent = '/ ' + cards.length;
-    $('qMode').textContent = (round.focus === 'memorize' ? '闪卡背诵' : round.focus === 'wrong' ? '错题先背再测' : '先背再测') + ' · 背诵 ' + (idx + 1) + '/' + cards.length;
+    $('qMode').textContent = '';
     $('qPool').textContent = '';
-    $('qDots').textContent = round.focus === 'memorize' ? '先回想答案，翻面后选择记忆程度' : '先记住答案与解析，背完马上小测';
+    $('qDots').textContent = '';
     var qLength = app.speakable(card.q).length;
     $('qText').className = 'question' + (qLength > 120 ? ' longer' : qLength > 56 ? ' long' : '');
     app.renderMedia(card);

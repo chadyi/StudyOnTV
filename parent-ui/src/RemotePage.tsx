@@ -115,7 +115,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
 
   const [adjustSign, setAdjustSign] = useState(1);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
+  const [showHistory, setShowHistory] = useState(true);
   const [custom, setCustom] = useState<CustomRemoteAction | null>(null);
 
   function submitCustom() {

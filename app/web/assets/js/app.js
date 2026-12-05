@@ -12,7 +12,7 @@
     state.settingsGate = hash.indexOf('reason=settings') >= 0;
     if (hash.indexOf('#/pair') === 0) return app.pair();
     app.loadState(function (error) {
-      if (error) { app.show('quiz'); $('qText').textContent = error; return; }
+      if (error) { app.show('quiz'); ($('qBody') || $('qText')).textContent = error; if ($('readAloudBtn')) $('readAloudBtn').style.display = 'none'; return; }
       if (state.settingsGate) {
         if (app.isSettingsLockActive()) { app.lock('settings'); return; }
         state.settingsGate = false;

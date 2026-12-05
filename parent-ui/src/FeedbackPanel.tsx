@@ -60,53 +60,55 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
  const current=['dark','light','system'].includes(config?.theme)?config.theme:'dark';
 
  return <section className="space-y-2">
-  <SectionHeading icon={MessageCircleHeart} title="界面与反馈" action={<SaveStatus state={saveState}/>}/>
-  <Card className="gap-0 overflow-hidden py-0 shadow-xs">
-  <CardContent className="px-4 sm:px-5">
+  <div className="flex items-center justify-between px-1">
+   <span className="text-xs font-medium text-muted-foreground">学习页外观与答题反馈</span>
+   <SaveStatus state={saveState}/>
+  </div>
+  <div className="overflow-hidden rounded-2xl bg-card">
+  <div className="px-4">
    <ItemGroup className="divide-y divide-border/60">
     <Item size="sm" className="flex-col items-stretch rounded-none px-0 py-4">
      <FieldSet className="gap-3">
-     <FieldLegend variant="label" className="mb-0">电视学习页外观</FieldLegend>
+     <FieldLegend variant="label" className="mb-0">学习页主题</FieldLegend>
      <div className="grid grid-cols-3 gap-2">
       {themes.map(t=>{
        const on=current===t.id;
-       return <Button key={t.id} type="button" variant={on?'secondary':'outline'} aria-pressed={on} disabled={theme.isPending} onClick={()=>theme.mutate(t.id)} className="h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 whitespace-normal rounded-lg p-1.5 text-left">
-        <div className="flex h-14 w-full flex-col justify-between rounded-md p-2 sm:h-16" style={{background:t.bg}}>
+       return <Button key={t.id} type="button" variant={on?'secondary':'outline'} aria-pressed={on} disabled={theme.isPending} onClick={()=>theme.mutate(t.id)} className="h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 whitespace-normal rounded-xl p-1.5 text-left">
+        <div className="flex h-12 w-full flex-col justify-between rounded-lg p-2 sm:h-14" style={{background:t.bg}}>
          <div className="h-1.5 w-8 rounded-full" style={{background:t.text,opacity:.85}}/>
-         <div className="flex gap-1"><div className="h-4 flex-1 rounded-sm sm:h-5" style={{background:t.focus,boxShadow:`inset 0 0 0 2px ${t.ring}`}}/><div className="h-4 flex-1 rounded-sm sm:h-5" style={{background:t.card}}/></div>
+         <div className="flex gap-1"><div className="h-3.5 flex-1 rounded-sm sm:h-4" style={{background:t.focus,boxShadow:`inset 0 0 0 2px ${t.ring}`}}/><div className="h-3.5 flex-1 rounded-sm sm:h-4" style={{background:t.card}}/></div>
         </div>
-        <div className="w-full px-0.5 pb-0.5"><div className="text-xs font-medium">{t.name}{on&&' ✓'}</div><div className="line-clamp-1 text-xs leading-4 text-muted-foreground">{t.note}</div></div>
+        <div className="w-full px-0.5 pb-0.5"><div className="text-xs font-medium">{t.name}{on&&' ✓'}</div></div>
        </Button>;
       })}
      </div>
     </FieldSet>
     </Item>
-    <Item size="sm" className="rounded-none px-0 py-4" data-invalid={!!autoError}>
+    <Item size="sm" className="rounded-none px-0 py-3.5" data-invalid={!!autoError}>
      <ItemContent>
-      <ItemTitle>进入下一题</ItemTitle>
-      <ItemDescription className="text-xs">0 表示由孩子手动选择“继续”。</ItemDescription>
+      <ItemTitle>自动下一题</ItemTitle>
       <FieldError>{autoError}</FieldError>
      </ItemContent>
-     <div className="flex items-center gap-2"><Input aria-label="自动下一题秒数" aria-invalid={!!autoError} className="h-8 w-16 text-center" type="number" min={0} max={30} value={auto} onChange={e=>change(setAuto,e.target.value)}/><span className="text-xs text-muted-foreground">秒后自动</span></div>
+     <div className="flex items-center gap-2"><Input aria-label="自动下一题秒数" aria-invalid={!!autoError} className="h-8 w-16 text-center" type="number" min={0} max={30} value={auto} onChange={e=>change(setAuto,e.target.value)}/><span className="text-xs text-muted-foreground">秒（0=手动）</span></div>
     </Item>
     <div className="grid gap-4 py-4 sm:grid-cols-2">
       <Field data-invalid={!!praiseError}>
-       <FieldLabel htmlFor="feedback-praise">答对时（每行一句，随机显示）</FieldLabel>
+       <FieldLabel htmlFor="feedback-praise">答对鼓励语</FieldLabel>
        <Textarea id="feedback-praise" aria-invalid={!!praiseError} className="min-h-24 resize-y" rows={4} value={praise} onChange={e=>change(setPraise,e.target.value)}/>
        <FieldError>{praiseError}</FieldError>
       </Field>
       <Field data-invalid={!!encourageError}>
-       <FieldLabel htmlFor="feedback-encourage">答错时（之后会显示正确答案）</FieldLabel>
+       <FieldLabel htmlFor="feedback-encourage">答错鼓励语</FieldLabel>
        <Textarea id="feedback-encourage" aria-invalid={!!encourageError} className="min-h-24 resize-y" rows={4} value={encourage} onChange={e=>change(setEncourage,e.target.value)}/>
        <FieldError>{encourageError}</FieldError>
       </Field>
     </div>
     {saveError&&<div className="py-3"><FieldError>{saveError}</FieldError></div>}
    </ItemGroup>
-   <div className="flex justify-end gap-2 border-t py-3">
+   <div className="flex justify-end gap-2 border-t border-border/60 py-3">
     <Button type="button" variant="ghost" size="sm" disabled={save.isPending} onClick={restoreDefaults}>恢复默认</Button>
    </div>
-  </CardContent>
- </Card>
+  </div>
+ </div>
  </section>;
 }

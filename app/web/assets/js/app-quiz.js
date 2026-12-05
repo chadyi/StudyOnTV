@@ -32,7 +32,9 @@
     app.request('/api/quiz/start', payload, function (error, result) {
       state.busy = false;
       if (error) {
-        app.show('quiz'); $('qText').textContent = error;
+        app.show('quiz');
+        ($('qBody') || $('qText')).textContent = error;
+        if ($('readAloudBtn')) $('readAloudBtn').style.display = 'none';
         $('qOptions').className = 'options solo';
         $('qOptions').innerHTML = '<button class="btn btn-primary focusable" data-action="retry">重试</button>' +
           (app.isHubAvailable() ? '<button class="btn btn-ghost focusable" data-action="back-hub">返回学习中心</button>' : '');
@@ -137,7 +139,8 @@
   function quizEmpty(message) {
     state.round = null; state.busy = false; app.clearRound();
     app.show('quiz');
-    $('qText').textContent = message || '题库为空，请由家长添加题目';
+    ($('qBody') || $('qText')).textContent = message || '题库为空，请由家长添加题目';
+    if ($('readAloudBtn')) $('readAloudBtn').style.display = 'none';
     $('qOptions').className = 'options solo';
     $('qOptions').innerHTML = '<button class="btn btn-primary focusable" data-action="retry">重试</button>' +
       (app.isHubAvailable() ? '<button class="btn btn-ghost focusable" data-action="back-hub">返回学习中心</button>' : '');
@@ -158,11 +161,12 @@
     if (window._pendingInput) { state.draft = { nonce: round.nonce, text: window._pendingInput.text || '', drawing: window._pendingInput.drawing || '' }; window._pendingInput = null; }
     else if (!state.draft || state.draft.nonce !== round.nonce) state.draft = { nonce: round.nonce, text: '', drawing: '' };
     state.selected = [];
-    if (window.SOTV_RICH) window.SOTV_RICH($('qText'), item.q);
-    else $('qText').textContent = item.q;
+    var qBody = $('qBody') || $('qText');
+    if (window.SOTV_RICH) window.SOTV_RICH(qBody, item.q);
+    else qBody.textContent = item.q;
     $('qIndex').textContent = round.mode === 'count' ? round.correct || 0 : round.mode === 'streak' ? round.streak : round.mode === 'practice' ? round.answered + 1 : Math.min(round.answered + 1, round.target);
     $('qTotal').textContent = round.mode === 'practice' ? '题' : '/ ' + round.target;
-    $('qMode').textContent = (round.extra ? '加练任务' : round.focus === 'wrong' ? '错题闯关' : round.focus === 'due' ? '记忆复习' : round.mode === 'streak' ? '连续答对' : round.mode === 'count' ? '答对指定题数' : round.mode === 'practice' ? '自由练习' : '本组任务') + ' · ' + renderStars(item.difficulty);
+    $('qMode').textContent = round.extra ? '加练任务' : '';
     $('qPool').textContent = round.extraPool > 0 ? '加练池还剩 ' + round.extraPool + ' 题' : '';
     $('qDots').textContent = round.mode === 'streak' ? '连续答对 ' + round.streak + ' 题' : '';
     var backHubBtn = $('quizBackHubBtn');

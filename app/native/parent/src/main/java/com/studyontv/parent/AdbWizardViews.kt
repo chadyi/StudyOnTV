@@ -38,9 +38,6 @@ internal class AdbWizardViews(
     val rootView: View
     private lateinit var mainScroll: ScrollView
     private var selectedBrandIdx = 0
-    private var guideExpanded = false
-    private lateinit var guideToggleView: TextView
-    private lateinit var guideBody: LinearLayout
     private lateinit var brandTabsRow: LinearLayout
     private lateinit var guideStepsView: TextView
     private lateinit var guideTipView: TextView
@@ -126,22 +123,11 @@ internal class AdbWizardViews(
 
     private fun buildBrandGuideCard(): LinearLayout {
         val guideCard = ParentUi.card(activity, p, paddingDp = 12)
-        guideToggleView = label("▸ 如何开启设备调试？", 13.5f, p.textSecondary, bold = true).apply {
-            isClickable = true
-            isFocusable = true
-            setPadding(dp(2), dp(2), dp(2), dp(2))
-            setOnClickListener {
-                guideExpanded = !guideExpanded
-                renderGuideVisibility()
-            }
-        }
-        guideCard.addView(guideToggleView)
-        guideBody = col {
-            visibility = View.GONE
-            setPadding(0, dp(10), 0, 0)
-        }
+        guideCard.addView(label("如何开启设备调试", 13.5f, p.textSecondary, bold = true).apply {
+            setPadding(dp(2), dp(2), dp(2), dp(10))
+        })
         brandTabsRow = row()
-        guideBody.addView(HorizontalScrollView(activity).apply {
+        guideCard.addView(HorizontalScrollView(activity).apply {
             isHorizontalScrollBarEnabled = false
             addView(brandTabsRow)
         })
@@ -149,34 +135,15 @@ internal class AdbWizardViews(
             setPadding(0, dp(10), 0, dp(4))
         }
         guideTipView = label(sizeSp = 12f, color = p.textMuted, lineMult = 1.25f)
-        guideBody.addView(guideStepsView)
-        guideBody.addView(guideTipView)
-        guideCard.addView(guideBody)
+        guideCard.addView(guideStepsView)
+        guideCard.addView(guideTipView)
         return guideCard
-    }
-
-    private fun renderGuideVisibility() {
-        guideToggleView.text = if (guideExpanded) "▾ 如何开启设备调试？" else "▸ 如何开启设备调试？"
-        guideBody.visibility = if (guideExpanded) View.VISIBLE else View.GONE
     }
 
     private fun buildTargetCard(prefillIp: String): LinearLayout {
         val targetCard = ParentUi.card(activity, p, paddingDp = 14)
-        scanAdbBtn = ParentUi.tintedButton(activity, p.accentSoft, p.accentText, "扫描设备") {
-            callbacks.onScanAdb()
-        }
-        scanAdbStatus = label(sizeSp = 12f, color = p.textMuted).apply {
-            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
-        }
-        targetCard.addView(row(center = true) {
-            addView(scanAdbBtn)
-            addView(ParentUi.spacer(activity, 1, 10))
-            addView(scanAdbStatus)
-        })
-        candidatesContainer = col { setPadding(0, dp(8), 0, 0) }
-        targetCard.addView(candidatesContainer)
         targetCard.addView(label("设备 IP", 12f, p.textMuted).apply {
-            setPadding(0, dp(8), 0, dp(4))
+            setPadding(0, 0, 0, dp(6))
         })
         ipInput = EditText(activity).apply {
             hint = "如 192.168.31.66"
@@ -188,8 +155,23 @@ internal class AdbWizardViews(
             setHintTextColor(p.textMuted)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = ParentUi.roundedBg(activity, p.surfaceAlt, radiusDp = 10, strokeColor = p.border)
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         }
-        targetCard.addView(ipInput)
+        scanAdbBtn = ParentUi.tintedButton(activity, p.accentSoft, p.accentText, "扫描设备") {
+            callbacks.onScanAdb()
+        }
+        targetCard.addView(row(center = true) {
+            addView(ipInput)
+            addView(ParentUi.spacer(activity, 1, 8))
+            addView(scanAdbBtn)
+        })
+        scanAdbStatus = label(sizeSp = 12f, color = p.textMuted).apply {
+            visibility = View.GONE
+            setPadding(0, dp(6), 0, 0)
+        }
+        targetCard.addView(scanAdbStatus)
+        candidatesContainer = col { setPadding(0, dp(4), 0, 0) }
+        targetCard.addView(candidatesContainer)
         return targetCard
     }
 
@@ -349,6 +331,7 @@ internal class AdbWizardViews(
     fun setScanningState(scanning: Boolean, statusText: String, clearCandidates: Boolean = false) {
         scanAdbBtn.isEnabled = !scanning
         scanAdbStatus.text = statusText
+        scanAdbStatus.visibility = if (statusText.isBlank()) View.GONE else View.VISIBLE
         if (clearCandidates) candidatesContainer.removeAllViews()
     }
 

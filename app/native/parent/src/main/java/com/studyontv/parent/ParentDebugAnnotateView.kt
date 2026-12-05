@@ -27,7 +27,7 @@ internal class ParentDebugAnnotateView(
         class Box(color: Int, val rect: RectF) : Mark(color)
     }
 
-    var tool: Tool = Tool.BOX
+    var tool: Tool = Tool.PEN
     var strokeColor: Int = Color.parseColor("#EF4444")
 
     private val marks = ArrayList<Mark>()

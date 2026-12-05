@@ -126,6 +126,7 @@
 }
 
 [data-slot="sidebar-menu-button"][data-active="true"] {
+  background: rgba(37, 99, 235, 0.11);
   background: color-mix(in oklab, var(--primary) 11%, transparent);
   color: var(--primary);
   font-weight: 500;

@@ -1,8 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { SectionHeading } from '@/components/ui/section-heading';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export const FIELD_GROUP_CLASS =
@@ -234,7 +232,6 @@ export function Panel({
   hint,
   children,
   footer,
-  icon: Icon,
   status,
 }: {
   title: string;
@@ -247,21 +244,20 @@ export function Panel({
 }) {
   return (
     <section className="space-y-2">
-      <SectionHeading
-        icon={Icon}
-        title={title}
-        description={description}
-        action={
-          <>
-            {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-            {status}
-          </>
-        }
-      />
-      <Card className="gap-0 overflow-hidden border-border/60 py-0 shadow-sm">
-        <CardContent className="px-4 sm:px-5">{children}</CardContent>
-        {footer && <div className="flex justify-end gap-2 border-t border-border/60 py-3">{footer}</div>}
-      </Card>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted-foreground">{title}</p>
+          {description && <p className="mt-0.5 text-[11px] text-muted-foreground/80">{description}</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+          {status}
+        </div>
+      </div>
+      <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
+        <div className="px-4 sm:px-5">{children}</div>
+        {footer && <div className="flex justify-end gap-2 border-t border-border/60 px-4 py-3">{footer}</div>}
+      </div>
     </section>
   );
 }

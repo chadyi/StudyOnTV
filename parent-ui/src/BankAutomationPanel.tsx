@@ -67,10 +67,10 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
  });
  const status=query.data?.status;
  const saveState:SaveState=save.isPending?'saving':(saveError||!valid)?'error':dirty?'pending':'saved';
- return <Card className="mt-5 gap-0 overflow-hidden py-0 shadow-xs">
+ return <Card className="mt-3 gap-0 overflow-hidden py-0 shadow-none">
   <Accordion type="single" collapsible>
    <AccordionItem value="automation" className="border-0">
-   <AccordionTrigger className="px-5 py-4 hover:no-underline">
+   <AccordionTrigger className="px-4 py-3.5 hover:no-underline">
     <span className="me-auto text-start text-sm font-semibold">远程题库与自动补题</span>
     <SaveStatus state={saveState}/>
    </AccordionTrigger>

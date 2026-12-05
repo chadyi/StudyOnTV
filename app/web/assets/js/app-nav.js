@@ -55,7 +55,20 @@
     }
   }
 
-  function focusDefault() { if (app.isTv()) setFocus(0); }
+  function focusDefault() {
+    if (!app.isTv()) return;
+    // 朗读按钮现位于题干末尾，电视端默认焦点仍落到第一个选项/主操作，避免误落在朗读按钮上
+    if (state.screen === 'quiz') {
+      var list = focusables();
+      var optionsBox = $('qOptions');
+      if (optionsBox) {
+        for (var i = 0; i < list.length; i++) {
+          if (optionsBox.contains(list[i])) { setFocus(i); return; }
+        }
+      }
+    }
+    setFocus(0);
+  }
 
   // 返回 true 表示焦点移动了；false 表示已到边缘（原生层据此判断“在最上方连按 ↑”打开家长入口）
   function move(dir) {

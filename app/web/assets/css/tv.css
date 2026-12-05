@@ -896,19 +896,38 @@ html.tv-device .tv-input-hint {
 html.tv-device .written-answer.focused + .tv-input-hint { color: #A3A3A3; }
 html.tv-device[data-mode="light"] .tv-input-hint { color: #8A8A8A; background: rgba(0,0,0,.04); }
 
-/* 「朗读」按钮固定在页脚，不占用选项区，避免遥控器在选项之间误选 */
+/* 「朗读」按钮紧跟题干最后一行末尾，与题干末行齐平 */
 .quiz-foot-right { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-html.tv-device .read-aloud-btn { font-size: 1.8rem; padding: 1rem 2rem; margin-right: 2.4rem; opacity: .6; }
-html.tv-device .read-aloud-btn.focused { opacity: 1; }
-/* 手机 / 平板保留「朗读」按钮：用 px 与同排触控按钮比例一致，避免 rem 缩成失调的小字方块 */
-html:not(.tv-device) .read-aloud-btn {
+.read-aloud-btn {
   display: -webkit-inline-flex; display: inline-flex;
   -webkit-align-items: center; align-items: center;
   -webkit-justify-content: center; justify-content: center;
-  font-size: 15px; min-height: 44px; padding: 0 20px; margin-left: 12px;
+  vertical-align: middle;
+  white-space: nowrap;
+  line-height: 1;
+  border-radius: 999px;
 }
+.read-aloud-btn svg { display: block; -webkit-flex-shrink: 0; flex-shrink: 0; }
+html.tv-device .read-aloud-btn { font-size: 1.9rem; font-weight: 600; padding: .9rem 1.8rem; margin: 0 0 0 1.8rem; opacity: .75; }
+html.tv-device .read-aloud-btn svg { width: 2rem; height: 2rem; margin-right: .7rem; }
+html.tv-device .read-aloud-btn.focused { opacity: 1; }
+/* 手机 / 平板内联朗读胶囊：紧跟题目末行，与文字视觉中线齐平 */
+html:not(.tv-device) .read-aloud-btn {
+  font-size: 14px; font-weight: 500;
+  height: 34px; min-height: 34px;
+  padding: 0 12px; margin: 0 0 0 10px;
+  border-radius: 999px;
+  transform: translateY(-2px);
+}
+html:not(.tv-device) .read-aloud-btn svg { width: 15px; height: 15px; margin-right: 5px; }
 @media (min-width: 900px) {
-  html:not(.tv-device) .read-aloud-btn { font-size: 17px; min-height: 48px; padding: 0 24px; margin-left: 14px; }
+  html:not(.tv-device) .read-aloud-btn {
+    font-size: 16px;
+    height: 40px; min-height: 40px;
+    padding: 0 16px; margin: 0 0 0 14px;
+    transform: translateY(-3px);
+  }
+  html:not(.tv-device) .read-aloud-btn svg { width: 17px; height: 17px; margin-right: 6px; }
 }
 /* 反馈条内的「朗读」保持次按钮样式，不与主操作「继续」抢视觉焦点 */
 html.tv-device .feedback .fb-read-btn, html.tv-device .feedback.is-wrong .fb-read-btn { min-width: auto; background: #2E2E2E; color: #E8E8E8; }

@@ -1,85 +1,85 @@
 :root {
-  /* 现代清爽微冷白底 + 唯一主蓝强调色，卡片与分组靠柔和层次区分 */
+  /* 现代清爽微冷白底 + 唯一主蓝强调色；使用标准 sRGB 色值兼容老旧 Android/华为 WebView */
   --radius: 0.625rem;
-  --background: oklch(0.978 0.003 255);
-  --foreground: oklch(0.205 0.014 255);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.205 0.014 255);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.205 0.014 255);
+  --background: #F7F8FA;
+  --foreground: #161922;
+  --card: #FFFFFF;
+  --card-foreground: #161922;
+  --popover: #FFFFFF;
+  --popover-foreground: #161922;
   /* 全站唯一强调色：现代钴蓝 */
-  --primary: oklch(0.546 0.215 263);
-  --primary-foreground: oklch(0.985 0.002 247);
-  --secondary: oklch(0.955 0.006 255);
-  --secondary-foreground: oklch(0.205 0.014 255);
-  --muted: oklch(0.955 0.006 255);
-  --muted-foreground: oklch(0.51 0.014 255);
-  --accent: oklch(0.945 0.012 255);
-  --accent-foreground: oklch(0.205 0.014 255);
-  --destructive: oklch(0.577 0.22 27);
-  --border: oklch(0.915 0.006 255);
-  --input: oklch(0.915 0.006 255);
-  --ring: oklch(0.546 0.215 263);
-  --floating-surface: rgb(247 248 250 / 0.86);
-  --floating-border: rgb(15 23 42 / 0.08);
-  --status-success: oklch(0.52 0.14 152);
-  --status-warning: oklch(0.68 0.16 76);
+  --primary: #2563EB;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F0F2F6;
+  --secondary-foreground: #161922;
+  --muted: #F0F2F6;
+  --muted-foreground: #667085;
+  --accent: #EAECEF;
+  --accent-foreground: #161922;
+  --destructive: #DC2626;
+  --border: #E5E7EB;
+  --input: #E2E5EC;
+  --ring: #2563EB;
+  --floating-surface: rgba(247, 248, 250, 0.9);
+  --floating-border: rgba(15, 23, 42, 0.08);
+  --status-success: #16A34A;
+  --status-warning: #D97706;
 
-  --chart-1: oklch(0.546 0.215 263);
-  --chart-2: oklch(0.6 0.14 165);
-  --chart-3: oklch(0.72 0.15 72);
-  --chart-4: oklch(0.62 0.12 215);
-  --chart-5: oklch(0.62 0.2 25);
+  --chart-1: #2563EB;
+  --chart-2: #10B981;
+  --chart-3: #F59E0B;
+  --chart-4: #0EA5E9;
+  --chart-5: #EF4444;
 
-  --sidebar: oklch(0.988 0.002 255);
-  --sidebar-foreground: oklch(0.205 0.014 255);
-  --sidebar-primary: oklch(0.546 0.215 263);
-  --sidebar-primary-foreground: oklch(0.985 0.002 247);
-  --sidebar-accent: oklch(0.945 0.012 255);
-  --sidebar-accent-foreground: oklch(0.205 0.014 255);
-  --sidebar-border: oklch(0.915 0.006 255);
-  --sidebar-ring: oklch(0.546 0.215 263);
+  --sidebar: #FAFBFC;
+  --sidebar-foreground: #161922;
+  --sidebar-primary: #2563EB;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #EEF1F6;
+  --sidebar-accent-foreground: #161922;
+  --sidebar-border: #E5E7EB;
+  --sidebar-ring: #2563EB;
 }
 
 .dark {
-  --background: oklch(0.165 0.01 255);
-  --foreground: oklch(0.955 0.004 255);
-  --card: oklch(0.205 0.011 255);
-  --card-foreground: oklch(0.955 0.004 255);
-  --popover: oklch(0.205 0.011 255);
-  --popover-foreground: oklch(0.955 0.004 255);
+  --background: #0F1218;
+  --foreground: #F1F5F9;
+  --card: #171B24;
+  --card-foreground: #F1F5F9;
+  --popover: #171B24;
+  --popover-foreground: #F1F5F9;
   /* 深色下用更明亮的蓝，文字用深色保证对比度 */
-  --primary: oklch(0.65 0.175 259);
-  --primary-foreground: oklch(0.15 0.014 255);
-  --secondary: oklch(0.25 0.012 255);
-  --secondary-foreground: oklch(0.955 0.004 255);
-  --muted: oklch(0.25 0.012 255);
-  --muted-foreground: oklch(0.72 0.012 255);
-  --accent: oklch(0.265 0.014 255);
-  --accent-foreground: oklch(0.955 0.004 255);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: rgb(255 255 255 / 0.09);
-  --input: rgb(255 255 255 / 0.15);
-  --ring: oklch(0.68 0.15 259);
-  --floating-surface: rgb(15 18 24 / 0.84);
-  --floating-border: rgb(255 255 255 / 0.10);
-  --status-success: oklch(0.8 0.14 155);
-  --status-warning: oklch(0.81 0.16 84);
+  --primary: #60A5FA;
+  --primary-foreground: #0F1218;
+  --secondary: #222836;
+  --secondary-foreground: #F1F5F9;
+  --muted: #222836;
+  --muted-foreground: #94A3B8;
+  --accent: #272E3E;
+  --accent-foreground: #F1F5F9;
+  --destructive: #F87171;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.15);
+  --ring: #60A5FA;
+  --floating-surface: rgba(15, 18, 24, 0.88);
+  --floating-border: rgba(255, 255, 255, 0.1);
+  --status-success: #4ADE80;
+  --status-warning: #FBBF24;
 
-  --chart-1: oklch(0.65 0.175 259);
-  --chart-2: oklch(0.72 0.12 165);
-  --chart-3: oklch(0.78 0.14 72);
-  --chart-4: oklch(0.7 0.1 215);
-  --chart-5: oklch(0.7 0.17 25);
+  --chart-1: #60A5FA;
+  --chart-2: #34D399;
+  --chart-3: #FBBF24;
+  --chart-4: #38BDF8;
+  --chart-5: #FB7185;
 
-  --sidebar: oklch(0.185 0.01 255);
-  --sidebar-foreground: oklch(0.955 0.004 255);
-  --sidebar-primary: oklch(0.65 0.175 259);
-  --sidebar-primary-foreground: oklch(0.15 0.014 255);
-  --sidebar-accent: oklch(0.255 0.012 255);
-  --sidebar-accent-foreground: oklch(0.955 0.004 255);
-  --sidebar-border: rgb(255 255 255 / 0.09);
-  --sidebar-ring: oklch(0.68 0.15 259);
+  --sidebar: #131720;
+  --sidebar-foreground: #F1F5F9;
+  --sidebar-primary: #60A5FA;
+  --sidebar-primary-foreground: #0F1218;
+  --sidebar-accent: #222836;
+  --sidebar-accent-foreground: #F1F5F9;
+  --sidebar-border: rgba(255, 255, 255, 0.09);
+  --sidebar-ring: #60A5FA;
 }
 
 @theme inline {

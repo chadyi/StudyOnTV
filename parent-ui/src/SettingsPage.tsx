@@ -1,6 +1,5 @@
 import {
   Bot,
-  ChevronLeft,
   ChevronRight,
   CloudDownload,
   FileText,
@@ -101,7 +100,6 @@ export function SettingsPage({
   const visibleSections = localOnly ? sections.filter((s) => s.id !== 'update') : sections;
   const resolvedSection: SectionId =
     section && !(localOnly && section === 'update') ? section : 'device';
-  const activeMeta = visibleSections.find((s) => s.id === resolvedSection);
 
   const previewText = (id: SectionId): string => {
     if (id === 'device') return device?.name || '';
@@ -149,21 +147,8 @@ export function SettingsPage({
             })}
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                aria-label="返回设置列表"
-                onClick={() => go('settings')}
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground transition-colors active:bg-accent"
-              >
-                <ChevronLeft className="size-[18px]" />
-              </button>
-              <h2 className="truncate text-base font-semibold text-foreground">
-                {activeMeta?.title || '设置'}
-              </h2>
-            </div>
-            <div className="min-w-0">{renderSectionBody(resolvedSection, sessionId, state, logout, go)}</div>
+          <div className="min-w-0">
+            {renderSectionBody(resolvedSection, sessionId, state, logout, go)}
           </div>
         )}
       </div>

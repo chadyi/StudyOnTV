@@ -37,9 +37,7 @@ export default function DeviceSecuritySection({ onPasswordChanged }: { onPasswor
 
   return (
     <SettingsCard
-      title="管理密码"
-      icon={KeyRound}
-      description="修改后其他设备需重新登录。"
+      description="修改后其他设备需重新登录"
       footer={
         <Button
           disabled={changePassword.isPending || !password.current || !password.next || !password.confirm}

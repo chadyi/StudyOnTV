@@ -140,60 +140,62 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
  };
 
  return <section className="space-y-2">
-  <SectionHeading icon={Volume2} title="题目朗读" description="无内置语音的电视选「自动」或「DeepSeek 语音」" action={<SaveStatus state={saveState}/>}/>
-  <Card className="gap-0 overflow-hidden py-0 shadow-xs">
-  <CardContent className="px-4 sm:px-5">
+  <div className="flex items-center justify-between px-1">
+   <span className="text-xs font-medium text-muted-foreground">语音朗读与识别</span>
+   <SaveStatus state={saveState}/>
+  </div>
+  <div className="overflow-hidden rounded-2xl bg-card">
+  <div className="px-4">
    <ItemGroup className="divide-y divide-border/60">
-    <Item size="sm" className="rounded-none px-0 py-4" id="setting-auto-read">
+    <Item size="sm" className="rounded-none px-0 py-3.5" id="setting-auto-read">
      <ItemContent><ItemTitle>自动朗读题目</ItemTitle></ItemContent>
      <ItemActions><Switch aria-label="自动朗读题目" checked={!!form.autoRead} onCheckedChange={value=>change('autoRead',value)}/></ItemActions>
     </Item>
-    <Item size="sm" className="rounded-none px-0 py-4" id="setting-read-scope" data-invalid={!!errors.readScope}>
-     <ItemContent><ItemTitle>朗读内容</ItemTitle><ItemDescription className="text-xs">选「和答案」时答完再读，不会提前剧透。</ItemDescription><FieldError>{errors.readScope}</FieldError></ItemContent>
+    <Item size="sm" className="rounded-none px-0 py-3.5" id="setting-read-scope" data-invalid={!!errors.readScope}>
+     <ItemContent><ItemTitle>朗读内容</ItemTitle><FieldError>{errors.readScope}</FieldError></ItemContent>
      <ItemActions>
       <Select value={readScopeValue(form.readScope)} onValueChange={value=>change('readScope',value)}>
-       <SelectTrigger aria-label="朗读内容" aria-invalid={!!errors.readScope} className="w-full sm:w-44"><SelectValue>{readScopes.find(([value])=>value===readScopeValue(form.readScope))?.[1]}</SelectValue></SelectTrigger>
+       <SelectTrigger aria-label="朗读内容" aria-invalid={!!errors.readScope} className="w-40 sm:w-44"><SelectValue>{readScopes.find(([value])=>value===readScopeValue(form.readScope))?.[1]}</SelectValue></SelectTrigger>
        <SelectContent>{readScopes.map(([value,label])=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
       </Select>
      </ItemActions>
     </Item>
-    <Item size="sm" className="rounded-none px-0 py-4" data-invalid={!!errors.readLanguage}>
-     <ItemContent><ItemTitle>朗读语言</ItemTitle><ItemDescription className="text-xs">粤语 / 繁体系统选「跟随设备系统语言」。</ItemDescription><FieldError>{errors.readLanguage}</FieldError></ItemContent>
+    <Item size="sm" className="rounded-none px-0 py-3.5" data-invalid={!!errors.readLanguage}>
+     <ItemContent><ItemTitle>朗读语言</ItemTitle><FieldError>{errors.readLanguage}</FieldError></ItemContent>
      <ItemActions>
       <Select value={readLanguageValue(form.readLanguage)} onValueChange={value=>change('readLanguage',value==='auto'?'':value)}>
-       <SelectTrigger aria-label="朗读语言" aria-invalid={!!errors.readLanguage} className="w-full sm:w-44"><SelectValue>{readLanguages.find(([value])=>value===readLanguageValue(form.readLanguage))?.[1]}</SelectValue></SelectTrigger>
+       <SelectTrigger aria-label="朗读语言" aria-invalid={!!errors.readLanguage} className="w-40 sm:w-44"><SelectValue>{readLanguages.find(([value])=>value===readLanguageValue(form.readLanguage))?.[1]}</SelectValue></SelectTrigger>
        <SelectContent>{readLanguages.map(([value,label])=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
       </Select>
      </ItemActions>
     </Item>
-    <Item size="sm" className="rounded-none px-0 py-4" data-invalid={!!errors.mode}>
-     <ItemContent><ItemTitle>朗读声音来源</ItemTitle><ItemDescription className="text-xs">{modeHints[form.mode]||'自动优先使用已配置的云端密钥。'}</ItemDescription><FieldError>{errors.mode}</FieldError></ItemContent>
+    <Item size="sm" className="rounded-none px-0 py-3.5" data-invalid={!!errors.mode}>
+     <ItemContent><ItemTitle>声音来源</ItemTitle><ItemDescription className="text-xs">{modeHints[form.mode]||'自动优先使用已配置的云端密钥。'}</ItemDescription><FieldError>{errors.mode}</FieldError></ItemContent>
      <ItemActions>
      <Select value={form.mode} onValueChange={value=>change('mode',value)}>
-      <SelectTrigger aria-label="朗读声音来源" aria-invalid={!!errors.mode} className="w-full sm:w-44"><SelectValue>{modeLabels[form.mode]||'请选择'}</SelectValue></SelectTrigger>
+      <SelectTrigger aria-label="朗读声音来源" aria-invalid={!!errors.mode} className="w-40 sm:w-44"><SelectValue>{modeLabels[form.mode]||'请选择'}</SelectValue></SelectTrigger>
       <SelectContent>{modes.map(value=><SelectItem key={value} value={value}>{modeLabels[value]}</SelectItem>)}</SelectContent>
      </Select>
      </ItemActions>
     </Item>
-    <Item size="sm" className="rounded-none px-0 py-4">
-     <ItemContent><ItemTitle>朗读语速</ItemTitle><ItemDescription className="text-xs">适用于本地系统语音与免费 Edge 语音。</ItemDescription></ItemContent>
+    <Item size="sm" className="rounded-none px-0 py-3.5">
+     <ItemContent><ItemTitle>朗读语速</ItemTitle></ItemContent>
      <ItemActions>
       <Select value={String(form.speechRate??1)} onValueChange={value=>change('speechRate',Number(value))}>
-       <SelectTrigger aria-label="朗读语速" className="w-full sm:w-44"><SelectValue>{speechRates.find(([v])=>Number(v)===(Number(form.speechRate)||1))?.[1]||'1.0x（正常）'}</SelectValue></SelectTrigger>
+       <SelectTrigger aria-label="朗读语速" className="w-40 sm:w-44"><SelectValue>{speechRates.find(([v])=>Number(v)===(Number(form.speechRate)||1))?.[1]||'1.0x（正常）'}</SelectValue></SelectTrigger>
        <SelectContent>{speechRates.map(([value,label])=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
       </Select>
      </ItemActions>
     </Item>
-    <div className="space-y-2 py-4">
-     <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-2 py-3.5">
+     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-sm font-medium">本地语音自检</span>
-      <Button type="button" variant="outline" size="sm" disabled={probing} onClick={checkTts}>{probing?'检测中…':'检测本地语音'}</Button>
-      <Button type="button" variant="outline" size="sm" disabled={testing} onClick={testSpeak}>{testing?'朗读中…':'测试朗读'}</Button>
-      {probe?.langStatus===-1&&<Button type="button" variant="outline" size="sm" onClick={installVoice}>去安装语言包</Button>}
+      <div className="flex flex-wrap items-center gap-2">
+       <Button type="button" variant="outline" size="sm" disabled={probing} onClick={checkTts}>{probing?'检测中…':'检测'}</Button>
+       <Button type="button" variant="outline" size="sm" disabled={testing} onClick={testSpeak}>{testing?'朗读中…':'试听'}</Button>
+       {probe?.langStatus===-1&&<Button type="button" variant="outline" size="sm" onClick={installVoice}>安装语言包</Button>}
+      </div>
      </div>
-     <p className="text-xs leading-5 text-muted-foreground">
-      电视朗读无声时点此排查。
-     </p>
      {probe?.hint&&<p className={`text-xs leading-5 ${probe.ok?'text-emerald-600':'text-amber-600'}`}>{probe.ok?'✓ ':'⚠ '}{probe.hint}</p>}
      {probe?.testHint&&<p className={`text-xs leading-5 ${probe.testOk?'text-emerald-600':'text-amber-600'}`}>{probe.testHint}</p>}
      {probe?.engines?.length>0&&<details className="text-xs text-muted-foreground">
@@ -252,10 +254,10 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>{setSaveError('');setFailedSignature('');if(!query.data)query.refetch();else if(clearKeys.isError&&!dirty)clearKeys.mutate();else save.mutate(form);}}>重试</Button>
     </div>}
    </ItemGroup>
-   <div className="flex justify-end gap-2 border-t py-3">
+   <div className="flex justify-end gap-2 border-t border-border/60 py-3">
     <Button type="button" variant="outline" size="sm" disabled={busy||!query.data} onClick={()=>{if(confirm('清除已保存的朗读服务密钥？'))clearKeys.mutate();}}>{clearKeys.isPending?'清除中…':'清除密钥'}</Button>
    </div>
-  </CardContent>
- </Card>
+  </div>
+ </div>
  </section>;
 }
