@@ -89,38 +89,4 @@
 
   var year = document.getElementById('year');
   if (year) year.textContent = String(new Date().getFullYear());
-
-  if (!reduceMotion && 'IntersectionObserver' in window) {
-    var targets = document.querySelectorAll([
-      '.hero-copy',
-      '.hero-showcase',
-      '.about-inner',
-      '.section-head',
-      '.demo-card',
-      '.facts-head',
-      '.fact',
-      '.compare-wrap',
-      '.install-panel',
-      '.locale-panel',
-      '.faq-head',
-      '.faq-list',
-      '.footer-cta'
-    ].join(','));
-
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-inview');
-        observer.unobserve(entry.target);
-      });
-    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
-
-    targets.forEach(function (element, index) {
-      element.classList.add('reveal');
-      if (element.classList.contains('fact')) {
-        element.style.setProperty('--reveal-delay', ((index % 3) * 0.06) + 's');
-      }
-      observer.observe(element);
-    });
-  }
 }());

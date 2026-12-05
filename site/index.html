@@ -277,14 +277,11 @@
 
   <main id="main">
     <section class="hero" id="top" aria-labelledby="hero-title">
-      <div class="hero-stage">
-        <canvas id="luminous-canvas" aria-hidden="true"></canvas>
-        <div class="hero-vignette" aria-hidden="true"></div>
-
-        <div class="hero-top">
+      <div class="hero-shell">
+        <div class="hero-grid">
           <div class="hero-copy">
             <p class="hero-eyebrow"><span class="eyebrow-dot"></span>OPEN SOURCE · LOCAL-FIRST · 12 LANGUAGES</p>
-            <h1 id="hero-title">翻开一页光，<br>再亮<em>一块屏</em>。</h1>
+            <h1 id="hero-title">先答几道题，<br>再点亮<em>客厅</em>。</h1>
             <p class="hero-lede">
               题了个题（StudyOnTV）是开源免费的本地优先学习管控应用：孩子先在电视、平板或手机上完成几道练习或记忆闪卡，再按规则解锁屏幕时间。把客厅从反复拉扯，变成每天看得见的积累。
             </p>
@@ -298,14 +295,38 @@
                 浏览器试做一题
               </a>
             </div>
-            <div class="stage-controls">
-              <span>轻点或滑动光幕，激起书页星涟</span>
-              <button type="button" class="motion-chip" id="motion-toggle" aria-pressed="false">暂停光幕</button>
+          </div>
+
+          <div class="kinetic-card" aria-label="StudyOnTV 先学后看交互解锁演示">
+            <div class="kinetic-bar">
+              <span>STUDYONTV · TV GATE</span>
+              <span class="status-pill" id="stage-status-pill">答题解锁中 · 1 / 3</span>
+            </div>
+            <div class="kinetic-canvas-wrap">
+              <canvas id="unlock-canvas" aria-label="点击模拟孩子答对题目并点亮电视解锁光环"></canvas>
+            </div>
+            <div class="kinetic-foot">
+              <button type="button" class="charge-btn" id="stage-charge-btn">模拟答对 +1 题 → 解锁电视</button>
+              <button type="button" class="motion-chip" id="motion-toggle" aria-pressed="false">暂停动效</button>
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="hero-showcase" aria-label="题了个题四端界面预览">
+      <div class="platform-strip" aria-label="核心特性与兼容平台">
+        <ul>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>Android TV &amp; 盒子</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-tablet"></use></svg>平板 &amp; 手机</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>0 官方云端 · 本地 SQLite</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>12 种语言自适应</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Android 5.0+ 老设备兼容</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section-tight" aria-label="四端真实界面">
+      <div class="container">
+        <div class="gallery-grid">
           <figure class="shot-card">
             <img src="assets/shots/tv-quiz.webp" width="1920" height="1080" alt="电视端全屏答题锁屏界面，支持遥控器方向键直接选择" fetchpriority="high" decoding="async">
             <figcaption class="shot-caption">Android TV · 遥控器答题解锁</figcaption>
@@ -319,16 +340,6 @@
             <figcaption class="shot-caption">家长面板 · 局域网直连</figcaption>
           </figure>
         </div>
-      </div>
-
-      <div class="platform-strip" aria-label="核心特性与兼容平台">
-        <ul>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-monitor"></use></svg>Android TV &amp; 盒子</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-tablet"></use></svg>平板 &amp; 手机</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>0 官方云端 · 本地 SQLite</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-globe"></use></svg>12 种语言自适应</li>
-          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Android 5.0+ 老设备兼容</li>
-        </ul>
       </div>
     </section>
 
@@ -703,7 +714,7 @@
     </div>
   </footer>
 
-  <script src="luminous-stage.js" defer></script>
+  <script src="unlock-stage.js" defer></script>
   <script src="main.js" defer></script>
   <script src="tv-demo.js" defer></script>
 </body>
