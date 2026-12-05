@@ -319,7 +319,7 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
  const [offlineSince,setOfflineSince]=useState(0);
  // 设备重启/安装更新时接口会短暂失败，先给约 15 秒宽限并显示「重连中」，避免误报「不在同一局域网」
  useEffect(()=>{if(state.isSuccess){setOfflineSince(0);return;}if(state.isError)setOfflineSince(prev=>prev||Date.now());},[state.isSuccess,state.isError]);
- const reconnecting=offline&&(installingNow||(offlineSince>0&&Date.now()-offlineSince<15000));
+ const reconnecting=offline&&(installingNow||offlineSince===0||Date.now()-offlineSince<15000);
  const connected=!offline;
  const localOnly=!!device.data?.localOnly;
  const updateChecked=useRef(false);

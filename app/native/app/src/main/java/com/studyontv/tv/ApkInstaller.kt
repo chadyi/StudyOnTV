@@ -294,7 +294,10 @@ object ApkInstaller {
             if (installSession(ctx, file)) { lastInstallUsedSession = true; return true }
             return installView(ctx, file)
         }
-        if (confirmInstallActivityAvailable(ctx) && installSession(ctx, file)) return true
+        if (confirmInstallActivityAvailable(ctx) && installSession(ctx, file)) {
+            lastInstallUsedSession = true
+            return true
+        }
         return installView(ctx, file)
     }
 

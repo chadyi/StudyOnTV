@@ -38,4 +38,11 @@ class GuardSyncTest {
             GuardSync.normalizeComponent("com.studyontv.tv/.WatchAccessibilityService")
         )
     }
+
+    @Test
+    fun circuitBreakerStopsSecureWritesAfterSystemDenial() {
+        assertTrue(GuardSync.canAttemptSecureWrite(hasPermission = true, deniedBySystem = false))
+        assertFalse(GuardSync.canAttemptSecureWrite(hasPermission = false, deniedBySystem = false))
+        assertFalse(GuardSync.canAttemptSecureWrite(hasPermission = true, deniedBySystem = true))
+    }
 }

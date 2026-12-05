@@ -97,6 +97,16 @@ object GuardSync {
     @Volatile
     private var lastHealAt = -1L
 
+    /**
+     * 部分固件即便 ADB 已授予 WRITE_SECURE_SETTINGS 仍会拒绝写 Settings.Secure（如 MiTV-ANTL0 #219
+     * 或 Android 13+ 受限设置未放行）；一旦抛出 SecurityException 立刻熔断，避免 5 秒轮询刷屏。
+     */
+    @Volatile
+    private var writeDeniedBySystem = false
+
+    internal fun canAttemptSecureWrite(hasPermission: Boolean, deniedBySystem: Boolean = writeDeniedBySystem): Boolean =
+        hasPermission && !deniedBySystem
+
     /** 首次冷启动（lastRebindAt < 0）允许立即重绑，之后严格受冷却间隔保护（ST-105） */
     internal fun canRebind(lastRebindAt: Long, now: Long, cooldownMs: Long = REBIND_COOLDOWN_MS): Boolean =
         lastRebindAt < 0L || now - lastRebindAt > cooldownMs
@@ -149,53 +159,58 @@ object GuardSync {
     fun heal(context: Context) {
         runCatching {
             val app = context.applicationContext
-            if (hasWriteSecureSettings(app)) {
-                val resolver = app.contentResolver
-                val me = ComponentName(app, WatchAccessibilityService::class.java).flattenToString()
-                val current = Settings.Secure.getString(
-                    resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-                ).orEmpty()
-                val entries = current.split(':').filter { it.isNotEmpty() }
-                val present = entries.any { sameComponent(it, me) }
-                when {
-                    !present -> {
-                        Settings.Secure.putString(
-                            resolver,
-                            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                            (entries + me).joinToString(":")
-                        )
-                        log(app, "accessibility healed: re-added to enabled services")
-                    }
-                    !WatchAccessibilityService.connected &&
-                        canRebind(lastRebindAt, SystemClock.elapsedRealtime()) -> {
-                        // 与 Aerial 的 rebindIfStalled 相同：两次连续写入会被系统合并，
-                        // 先摘掉，1.5 秒后再补回（补回时重新读列表，不覆盖别人的段）。
-                        lastRebindAt = SystemClock.elapsedRealtime()
-                        Settings.Secure.putString(
-                            resolver,
-                            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                            entries.filterNot { sameComponent(it, me) }.joinToString(":")
-                        )
-                        Handler(Looper.getMainLooper()).postDelayed({
-                            runCatching {
-                                val now = Settings.Secure.getString(
-                                    resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-                                ).orEmpty().split(':').filter { it.isNotEmpty() }
-                                if (now.none { sameComponent(it, me) }) {
-                                    Settings.Secure.putString(
-                                        resolver,
-                                        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                                        (now + me).joinToString(":")
-                                    )
+            if (canAttemptSecureWrite(hasWriteSecureSettings(app))) {
+                try {
+                    val resolver = app.contentResolver
+                    val me = ComponentName(app, WatchAccessibilityService::class.java).flattenToString()
+                    val current = Settings.Secure.getString(
+                        resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                    ).orEmpty()
+                    val entries = current.split(':').filter { it.isNotEmpty() }
+                    val present = entries.any { sameComponent(it, me) }
+                    when {
+                        !present -> {
+                            Settings.Secure.putString(
+                                resolver,
+                                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                                (entries + me).joinToString(":")
+                            )
+                            log(app, "accessibility healed: re-added to enabled services")
+                        }
+                        !WatchAccessibilityService.connected &&
+                            canRebind(lastRebindAt, SystemClock.elapsedRealtime()) -> {
+                            // 与 Aerial 的 rebindIfStalled 相同：两次连续写入会被系统合并，
+                            // 先摘掉，1.5 秒后再补回（补回时重新读列表，不覆盖别人的段）。
+                            lastRebindAt = SystemClock.elapsedRealtime()
+                            Settings.Secure.putString(
+                                resolver,
+                                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                                entries.filterNot { sameComponent(it, me) }.joinToString(":")
+                            )
+                            Handler(Looper.getMainLooper()).postDelayed({
+                                runCatching {
+                                    val now = Settings.Secure.getString(
+                                        resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                                    ).orEmpty().split(':').filter { it.isNotEmpty() }
+                                    if (now.none { sameComponent(it, me) }) {
+                                        Settings.Secure.putString(
+                                            resolver,
+                                            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                                            (now + me).joinToString(":")
+                                        )
+                                    }
+                                    log(app, "accessibility rebound (enabled but not bound)")
                                 }
-                                log(app, "accessibility rebound (enabled but not bound)")
-                            }
-                        }, 1_500)
+                            }, 1_500)
+                        }
                     }
-                }
-                // 无障碍总开关兜底：有条件写，避免每次同步都产生新写入
-                if (Settings.Secure.getInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 1) {
-                    Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                    // 无障碍总开关兜底：有条件写，避免每次同步都产生新写入
+                    if (Settings.Secure.getInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 1) {
+                        Settings.Secure.putInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                    }
+                } catch (e: SecurityException) {
+                    writeDeniedBySystem = true
+                    log(app, "heal disabled: system denied secure settings write (${e.message})")
                 }
             }
             // 进程已被同步框架 bind 拉起，把门卫服务一并带上
@@ -222,7 +237,7 @@ object GuardSync {
      */
     internal fun onAccessibilitySettingsChanged(context: Context) {
         val app = context.applicationContext
-        if (!hasWriteSecureSettings(app)) return
+        if (!canAttemptSecureWrite(hasWriteSecureSettings(app))) return
         val resolver = app.contentResolver
         val me = ComponentName(app, WatchAccessibilityService::class.java).flattenToString()
         val current = Settings.Secure.getString(

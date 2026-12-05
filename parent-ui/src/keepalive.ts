@@ -68,8 +68,9 @@ export function keepAliveChecks(device:any):KeepAliveCheck[]{
   checks.push(item('accessibility','无障碍服务','warn','未开启。它是最可靠的后台拉起方式，建议到系统设置里开启'));
  }
 
- // #222：无障碍自愈依赖 ADB 一次性授权的 WRITE_SECURE_SETTINGS；未授权时家长要能看出来
- if(!monitor.accessibility){
+ // #222：电视无障碍自愈依赖 ADB 一次性授权的 WRITE_SECURE_SETTINGS；未授权时家长要能看出来
+ // 手机/平板可直接进系统设置开关无障碍，不展示面向电视包名的 ADB 命令
+ if(tv&&!monitor.accessibility){
   const selfHeal=!!keepalive.writeSecureSettings;
   checks.push(item('guard','无障碍自愈',selfHeal?'ok':'unknown',
    selfHeal

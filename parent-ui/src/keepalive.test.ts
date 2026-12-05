@@ -59,6 +59,8 @@ assert.equal(guardItem?.level,'unknown');
 assert.match(guardItem?.detail||'',/WRITE_SECURE_SETTINGS/);
 const tvNoA11yWss:any={...tvNoA11y,keepalive:{...tvNoA11y.keepalive,writeSecureSettings:true}};
 assert.equal(keepAliveChecks(tvNoA11yWss).find(item=>item.id==='guard')?.level,'ok');
+// 手机/平板版无障碍未开时已有系统设置引导，不展示带电视包名的 ADB 自愈命令
+assert.equal(keepAliveChecks(broken).some(item=>item.id==='guard'),false);
 
 const stale:any={...healthy,monitor:{...healthy.monitor,lastTickSeconds:42}};
 assert.match(keepAliveChecks(stale).find(item=>item.id==='service')?.detail||'',/42/);
