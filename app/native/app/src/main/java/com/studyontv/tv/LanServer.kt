@@ -80,6 +80,7 @@ class LanServer(
         boundPort = tryBind(port) ?: tryBind(8090) ?: return
         running = true
         PeerDiscovery.start(context, store, portProvider = { boundPort }, ipProvider = { localIp() })
+        MdnsDiscovery.start(context, store, portProvider = { boundPort }, ipProvider = { localIp() })
         Thread {
             while (running) {
                 try {
@@ -95,6 +96,7 @@ class LanServer(
     fun stop() {
         running = false
         PeerDiscovery.stop()
+        MdnsDiscovery.stop()
         try { socket?.close() } catch (_: Exception) { }
         pool.shutdownNow()
     }

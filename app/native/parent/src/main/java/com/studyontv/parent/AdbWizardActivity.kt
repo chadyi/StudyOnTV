@@ -114,14 +114,26 @@ class AdbWizardActivity : Activity() {
         views.setScanningState(scanning = true, statusText = "扫描中…", clearCandidates = true)
 
         worker.execute {
+            val foundMap = LinkedHashMap<String, LanNet.AdbCandidate>()
             val found = try {
-                LanNet.scanAdbDevices()
+                LanNet.scanAdbDevices { cand ->
+                    val snapshot = synchronized(foundMap) {
+                        foundMap[cand.host] = cand
+                        foundMap.values.sortedBy { it.ip }
+                    }
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        views.setScanningState(scanning = true, statusText = "扫描中 · 已发现 ${snapshot.size} 台")
+                        views.renderCandidates(snapshot)
+                    }
+                }
             } catch (_: Exception) {
                 emptyList()
             } finally {
                 scanning.set(false)
             }
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 val status = if (found.isEmpty()) "未扫到，请手动输入 IP" else "发现 ${found.size} 台"
                 views.setScanningState(scanning = false, statusText = status)
                 views.renderCandidates(found)

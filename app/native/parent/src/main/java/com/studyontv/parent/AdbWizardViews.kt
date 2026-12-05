@@ -403,16 +403,35 @@ internal class AdbWizardViews(
         stepsContainer.removeAllViews()
         for (id in stepOrder) {
             val s = stepMap[id] ?: continue
-            val (icon, color) = when (s.state) {
-                TvProvisioner.StepState.RUNNING -> "⏳" to p.accentText
-                TvProvisioner.StepState.OK -> "✅" to p.textPrimary
-                TvProvisioner.StepState.WARN -> "⚠️" to p.amber
-                TvProvisioner.StepState.FAIL -> "❌" to p.red
+            val badgeText: String
+            val badgeBg: Int
+            val badgeFg: Int
+            val titleColor: Int
+            when (s.state) {
+                TvProvisioner.StepState.RUNNING -> {
+                    badgeText = "进行中"; badgeBg = p.accentSoft; badgeFg = p.accentText; titleColor = p.accentText
+                }
+                TvProvisioner.StepState.OK -> {
+                    badgeText = "完成"; badgeBg = p.greenSoft; badgeFg = p.green; titleColor = p.textPrimary
+                }
+                TvProvisioner.StepState.WARN -> {
+                    badgeText = "注意"; badgeBg = p.amberSoft; badgeFg = p.amber; titleColor = p.amber
+                }
+                TvProvisioner.StepState.FAIL -> {
+                    badgeText = "失败"; badgeBg = p.redSoft; badgeFg = p.red; titleColor = p.red
+                }
             }
             val row = col { setPadding(0, dp(5), 0, dp(5)) }
-            row.addView(label("$icon  ${s.title}", 13.5f, color, bold = s.state == TvProvisioner.StepState.RUNNING))
+            val line = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            line.addView(ParentUi.badge(activity, badgeText, badgeBg, badgeFg))
+            line.addView(ParentUi.spacer(activity, 1, 8))
+            line.addView(label(s.title, 13.5f, titleColor, bold = s.state == TvProvisioner.StepState.RUNNING))
+            row.addView(line)
             if (s.detail.isNotBlank()) {
-                row.addView(label(s.detail, 12f, p.textMuted).apply { setPadding(dp(24), dp(2), 0, 0) })
+                row.addView(label(s.detail, 12f, p.textMuted).apply { setPadding(dp(4), dp(3), 0, 0) })
             }
             stepsContainer.addView(row)
         }

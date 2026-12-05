@@ -38,6 +38,7 @@ class ParentHomeActivity : Activity() {
 
     private var devices: List<DeviceStore.SavedDevice> = emptyList()
     private var onlineIds: Set<String> = emptySet()
+    private var lastRenderKey: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -194,40 +195,30 @@ class ParentHomeActivity : Activity() {
         }
         io.execute {
             try {
-                // 1. UDP 广播发现
-                val udpFound = LanNet.discoverStudyOnTvDevices(timeoutMs = 1200L)
-                val foundMap = LinkedHashMap<String, LanNet.DiscoveredDevice>()
-                for (d in udpFound) foundMap[d.id] = d
-
-                // 2. 对已保存但未响应 UDP 的设备做一次 HTTP/HTTPS /api/hello 探测（兼容跨 AP 与手动添加的远程/域名设备）
-                val savedSnapshot = DeviceStore.load(this)
-                for (saved in savedSnapshot) {
-                    if (saved.id in foundMap) continue
-                    val probed = LanNet.probeHello(saved.ip, saved.port, timeoutMs = 1500, scheme = saved.scheme)
-                    if (probed != null) foundMap[probed.id] = probed
+                val res = ParentLanScanner.scan(this) { merged, liveIds ->
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        devices = merged
+                        onlineIds = liveIds
+                        scanStatusView.text = "扫描中 · 在线 ${liveIds.size} 台"
+                        renderDevices()
+                    }
                 }
-
-                val merged = if (foundMap.isNotEmpty()) {
-                    DeviceStore.recordDiscovered(this, foundMap.values.toList())
-                } else {
-                    savedSnapshot
-                }
-                val liveIds = foundMap.keys.toSet()
-                ParentDiag.info("LanScan", "udp=${udpFound.size} live=${liveIds.size} saved=${savedSnapshot.size}")
-
+                ParentDiag.info("LanScan", "udp=${res.udpCount} mdns=${res.mdnsCount} live=${res.liveIds.size} total=${res.merged.size}")
                 runOnUiThread {
-                    devices = merged
-                    onlineIds = liveIds
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    devices = res.merged
+                    onlineIds = res.liveIds
                     scanBtn.text = "扫描设备"
                     scanBtn.isEnabled = true
                     scanStatusView.text = when {
-                        liveIds.isNotEmpty() -> "在线 ${liveIds.size} 台"
-                        merged.isNotEmpty() -> "共 ${merged.size} 台"
+                        res.liveIds.isNotEmpty() -> "在线 ${res.liveIds.size} 台"
+                        res.merged.isNotEmpty() -> "共 ${res.merged.size} 台"
                         else -> ""
                     }
                     updateNetworkSubtitle()
                     renderDevices()
-                    if (!silent && liveIds.isEmpty() && merged.isEmpty()) {
+                    if (!silent && res.liveIds.isEmpty() && res.merged.isEmpty()) {
                         Toast.makeText(this, "未发现设备，可手动添加或无线安装", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -245,23 +236,25 @@ class ParentHomeActivity : Activity() {
     }
 
     private fun renderDevices() {
+        val key = devices.joinToString("|") { d ->
+            "${d.id}:${d.name}:${d.host}:${d.version}:${d.questions}:${d.pinned}:${d.id in onlineIds}:${DeviceStore.hasSessionToken(this, d.id)}"
+        }
+        if (key == lastRenderKey && deviceListContainer.childCount > 0) return
+        lastRenderKey = key
         deviceListContainer.removeAllViews()
         if (devices.isEmpty()) {
             val emptyCard = ParentUi.card(this, p, paddingDp = 16)
             emptyCard.addView(TextView(this).apply {
-                text = "暂无设备"
+                text = "暂无已连接设备"
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(p.textPrimary)
             })
             emptyCard.addView(TextView(this).apply {
-                text = "在设备上打开「题了个题」后点「扫描设备」"
+                text = "电视打开「题了个题」后点上方「扫描设备」，未装机可点「无线安装」"
                 textSize = 13f
                 setTextColor(p.textMuted)
-                setPadding(0, ParentUi.dp(this@ParentHomeActivity, 6), 0, ParentUi.dp(this@ParentHomeActivity, 12))
-            })
-            emptyCard.addView(ParentUi.primaryButton(this, p, "无线安装 / 修权限") {
-                openAdbWizard(prefillIp = null, fixOnly = false)
+                setPadding(0, ParentUi.dp(this@ParentHomeActivity, 6), 0, 0)
             })
             deviceListContainer.addView(emptyCard)
             return
@@ -291,10 +284,8 @@ class ParentHomeActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val prefix = if (dev.pinned) "★ " else ""
-        val typeIcon = if (dev.isTv) "📺 " else "📱 "
         nameLine.addView(TextView(this).apply {
-            text = "$prefix$typeIcon${dev.name}"
+            text = dev.name
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
@@ -308,6 +299,10 @@ class ParentHomeActivity : Activity() {
                 if (isOnline) p.green else p.textMuted
             )
         )
+        if (dev.pinned) {
+            nameLine.addView(ParentUi.spacer(this, 1, 6))
+            nameLine.addView(ParentUi.badge(this, "置顶", p.amberSoft, p.amber))
+        }
         if (hasSession) {
             nameLine.addView(ParentUi.spacer(this, 1, 6))
             nameLine.addView(ParentUi.badge(this, "已登录", p.accentSoft, p.accentText))
@@ -315,6 +310,7 @@ class ParentHomeActivity : Activity() {
         titleWrap.addView(nameLine)
 
         val metaParts = ArrayList<String>()
+        metaParts.add(if (dev.isTv) "电视" else "平板/手机")
         metaParts.add(dev.host)
         if (dev.version.isNotBlank()) metaParts.add("v${dev.version}")
         if (dev.questions > 0) metaParts.add("${dev.questions} 题")
