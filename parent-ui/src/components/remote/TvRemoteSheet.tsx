@@ -65,7 +65,7 @@ export default function TvRemoteSheet({
     statusQuery.isFetching || connecting
       ? '连接中…'
       : connected
-        ? `已连接 :${st?.port || 5555}`
+        ? '已连接'
         : st?.state === 'waiting_approval'
           ? '请在电视点允许'
           : '未连接 ADB';
@@ -127,18 +127,18 @@ export default function TvRemoteSheet({
       <DialogContent className="grid max-h-[90vh] grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className="border-b border-border/70 px-4 py-3.5 text-left">
           <div className="flex items-center justify-between gap-2 pe-7">
-            <div className="min-w-0">
-              <DialogTitle className="flex items-center gap-2 text-[15px]">
-                <span>{deviceName ? `${deviceName} · 遥控器` : '电视遥控器'}</span>
+            <div className="flex min-w-0 items-center gap-2">
+              <DialogTitle className="truncate text-[15px]">
+                {deviceName ? `${deviceName} · 遥控器` : '电视遥控器'}
               </DialogTitle>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/80 px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
                 <span
                   className={`size-1.5 rounded-full ${
                     connected ? 'bg-emerald-500' : st?.state === 'waiting_approval' ? 'bg-amber-500' : 'bg-muted-foreground/50'
                   }`}
                 />
                 <span>{stateLabel}</span>
-              </div>
+              </span>
             </div>
             <Button
               type="button"
