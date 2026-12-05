@@ -202,7 +202,7 @@ object GuardSync {
     }
 
     /** 用 PackageManager 判断而不是 Context.checkSelfPermission：后者是 API 23+，本项目 minSdk 21 */
-    private fun hasWriteSecureSettings(context: Context): Boolean =
+    internal fun hasWriteSecureSettings(context: Context): Boolean =
         context.packageManager.checkPermission(
             Manifest.permission.WRITE_SECURE_SETTINGS, context.packageName
         ) == PackageManager.PERMISSION_GRANTED

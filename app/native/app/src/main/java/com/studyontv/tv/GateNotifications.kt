@@ -123,6 +123,8 @@ internal fun GateService.checkAccessibilityLostImpl() {
     p.edit().putBoolean("accessibility_was_enabled", nowEnabled).putBoolean("accessibility_lost", lost).apply()
     if (nowEnabled) (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(1005)
     if (!wasEnabled || nowEnabled) return
+    // 系统刚把无障碍摘掉：持有 WRITE_SECURE_SETTINGS 时立刻补回，不再等下一次开机/周期同步
+    GuardSync.heal(this)
     try {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "sotv_gate_alert"
