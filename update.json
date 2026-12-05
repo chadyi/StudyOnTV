@@ -1,27 +1,27 @@
 {
-  "version": "0.5.19",
-  "versionCode": 66,
+  "version": "0.5.20",
+  "versionCode": 67,
   "force": false,
-  "notes": "release: v0.5.19 — 答错自动换题、题库标签切换，修复小米更新失败、电视假关机解锁不恢复与海信/TCL 音量条问题\n\n- 题库管理增强：题库页新增横向题库标签一键切换、列表与手机卡片展示所属题库；修复新增/编辑题目时题库下拉仅显示「默认题库」的问题，新建默认跟随当前题库（#212 / #213）\n- 答错后自动换新题：新增可选开关（默认关闭），开启后解析倒计时结束自动随机切换本轮未出过的题目，支持主观题批改与页面刷新恢复（#210）\n- 电视端「到本次关机」适配遥控器假关机：小米/TCL/海信等智能电视按遥控器息屏待机后再开机也能可靠恢复管控规则，手机/平板仍保持普通锁屏不失效\n- 修复小米电视 Android 14 在线更新报「检测安装包失败」：Android 10+ 更新包改投公共「下载」目录并增加安装结果探测与自动重试（#206 / #211）\n- 修复海信 VIDAA 答题页按音量键弹出原生白条（#209 / #162）、TCL 音量弹窗误判为设置页导致停止计时（#208）以及创维部分机型退回后台偶发闪退",
-  "publishedAt": "2026-11-30T22:51:51.417Z",
+  "notes": "release: v0.5.20 — 无障碍秒级自愈、Android 9 在线更新与重连提示优化，新增「已掌握」筛选与文件拖放\n\n- 无障碍秒级自愈：检测到系统撤销无障碍权限后可在秒级内自动补回（需 ADB 一次性授权），兼容系统短形式组件名并在安全设置写入被固件拒绝时自动熔断防刷屏；通知监听复活重连时同步触发自愈；电视端「后台保活」明确展示自愈授权状态（#222 / #223）\n- 在线更新稳定性提升：Android 9 及以下设备改走系统安装会话，避免进程被系统清理后安装包授权失效；安装状态跨重启持久化并对账，升级重启期间面板显示「重连中 / 正在安装更新」不再误报断网（#220 / #221）\n- 题库「已掌握」筛选：答题状态筛选新增「已掌握」（含最近答对与手动标为已掌握），按设备当前孩子实时刷新并在切换孩子后自动保护防误删误暂停（#216）\n- 修复已勾选的题库被整库删除后仍限制出题范围的问题（#217）\n- 家长面板（题库导入、选项配图、备份恢复）与浏览器练习页新增桌面文件拖放支持（#218）",
+  "publishedAt": "2026-12-05T04:53:30.258Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.5.19.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.19/StudyOnTV-Android-TV-v0.5.19.apk",
-      "sha256": "360bbf7f3f7db8010388bc7088e1973dd82741cc01ac550b91bdbba968937142",
-      "size": 3656590
+      "name": "StudyOnTV-Android-TV-v0.5.20.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.20/StudyOnTV-Android-TV-v0.5.20.apk",
+      "sha256": "3dac72511b368577a1b4e31101b68c6b3f74d68cdc5c8631cf1be56225e6566b",
+      "size": 3663966
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.5.19.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.19/StudyOnTV-Mobile-v0.5.19.apk",
-      "sha256": "57b66b20f476999e8a8b8a60b8da27dec3b6e222f1d085c0ba880a4e36de2e1e",
-      "size": 3659450
+      "name": "StudyOnTV-Mobile-v0.5.20.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.20/StudyOnTV-Mobile-v0.5.20.apk",
+      "sha256": "1e4d87042a7f907bf491190965214ef18e8f46e49c71e69c7039b19c35f15436",
+      "size": 3665107
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.5.19.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.19/StudyOnTV-Parent-v0.5.19.apk",
-      "sha256": "141489a1b6e4a84d0caff7190bd6adde1721e9c273d31b2b5e2a78f599efc5fa",
-      "size": 748761,
+      "name": "StudyOnTV-Parent-v0.5.20.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.20/StudyOnTV-Parent-v0.5.20.apk",
+      "sha256": "51e7b829e127f4c28ff4fca3846b61a4a0555e5692b16720ea541148eb5db6f4",
+      "size": 748762,
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan"
     }
   }
