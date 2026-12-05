@@ -126,7 +126,7 @@ internal fun LearningEngine.startImpl(options: JSONObject): JSONObject {
         var selectedLevel = ""
         val subjects = if (requestedSubject.isNotEmpty()) listOf(requestedSubject) else scopeValues(c, "quizSubjects")
         val hasExplicitSubject = requestedSubject.isNotEmpty()
-        val banks = if (requestedBank.isNotEmpty()) listOf(requestedBank) else scopeValues(c, "quizBanks")
+        val banks = effectiveBanks(c, requestedBank)
         val allowedLevels = scopeValues(c, "quizLevels")
         val gradeSubjects = LocalStore.parseGradeSubjects(c.optJSONObject("gradeSubjects"))
         if (c.optBoolean("childSelectLevel")) {

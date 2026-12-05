@@ -140,9 +140,11 @@ internal fun effectiveSubjects(config: JSONObject, round: JSONObject): List<Stri
     return if (specific.isNotEmpty()) listOf(specific) else scopeValues(config, "quizSubjects")
 }
 
-internal fun effectiveBanks(config: JSONObject, round: JSONObject): List<String> {
-    val specific = round.optString("bankFilter").trim()
-    return if (specific.isNotEmpty()) listOf(specific) else scopeValues(config, "quizBanks")
+internal fun LearningEngine.effectiveBanks(config: JSONObject, requestedBank: String): List<String> {
+    if (requestedBank.isNotEmpty()) return listOf(requestedBank)
+    val selected = scopeValues(config, "quizBanks")
+    // 设置页只显示仍有题目的题库，暂停题也会让题库保留在列表中。
+    return if (store.hasQuestionsInBanks(selected)) selected else emptyList()
 }
 
 internal fun LearningEngine.nextQuestion(round: JSONObject, afterWrong: Boolean = false) {
@@ -151,7 +153,7 @@ internal fun LearningEngine.nextQuestion(round: JSONObject, afterWrong: Boolean 
     val hasExplicitSubject = round.optString("subjectFilter").trim().isNotEmpty()
     val levels = scopeValues(config, "quizLevels")
     val selectedLevel = round.optString("level")
-    val banks = effectiveBanks(config, round)
+    val banks = effectiveBanks(config, round.optString("bankFilter").trim())
     val gradeSubjects = LocalStore.parseGradeSubjects(config.optJSONObject("gradeSubjects"))
     val focus = round.optString("focus")
     val spaced = config.optBoolean("spacedRepetitionEnabled") || focus == "due"
