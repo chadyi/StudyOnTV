@@ -126,6 +126,7 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
       client.invalidateQueries({ queryKey: ['wrong-questions', sessionId] });
       client.invalidateQueries({ queryKey: ['state', sessionId] });
       const doneSet = new Set(ids);
+      client.invalidateQueries({ queryKey: ['bank', sessionId] });
       setSelected(prev => prev.filter(id => !doneSet.has(id)));
       const updated = Number(res?.updated ?? ids.length);
       toast.success(`已将 ${updated} 道错题标为已掌握`);

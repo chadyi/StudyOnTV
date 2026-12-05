@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.util.Calendar
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
@@ -331,10 +332,11 @@ object FeatureRegression {
      * 题库页分页：筛选 / 搜索 / 分页都在 SQL 里做，只返回一页；
      * bank / type 提成独立列后，题库筛选和删除题库不再全表解析 details。
      */
-    private fun questionPaging(context: Context) {
+    internal fun questionPaging(context: Context) {
         val name = "feature-page.db"
         context.deleteDatabase(name)
-        LocalStore(context, name).use { store ->
+        val store = LocalStore(context, name)
+        try {
             repeat(60) { i ->
                 val bank = if (i % 3 == 0) "语文" else "数学"
                 store.upsertQuestion(JSONObject()
@@ -367,14 +369,56 @@ object FeatureRegression {
 
             // 错题筛选与题库页计数
             store.answered("p0", false)
-            check(store.questionPage(wrongOnly = true).getInt("total") == 1) { "错题筛选只应有 1 道" }
+            check(store.questionPage(answerStatus = QuestionAnswerStatus.WRONG).getInt("total") == 1) { "错题筛选只应有 1 道" }
             val meta = store.questionMeta()
             check(meta.getInt("total") == 61 && meta.getInt("paused") == 1 && meta.getInt("wrong") == 1) { "题库页计数不对: $meta" }
             val banks = meta.getJSONArray("banks")
             check(banks.length() == 2 && banks.getString(0) == "数学" && banks.getString(1) == "语文") { "题库名列表不对: $meta" }
             check(meta.getJSONArray("levels").length() == 2) { "年级列表不对: $meta" }
+
+            val mastered = QuestionAnswerStatus.MASTERED
+            val otherChild = store.createChild("筛选回归").getString("id")
+            store.answered("p0", true, otherChild)
+            store.answered("p1", false)
+            store.answered("p1", true)
+            store.presented("p2")
+            val own = store.questionPage(answerStatus = mastered)
+            check(own.getInt("total") == 1 && own.getJSONArray("items").getJSONObject(0).getString("id") == "p1") {
+                "已掌握只应匹配当前孩子最近答对的题: $own"
+            }
+
+            check(store.markWrongMastered(listOf("p0")) == 1)
+            val afterMark = store.questionPage(answerStatus = mastered, bank = "语文", search = "100%", limit = 1)
+            check(afterMark.getInt("total") == 1 && afterMark.getJSONArray("items").getJSONObject(0).getString("id") == "p0") {
+                "已掌握应包括手动标记，并与搜索及分页合用: $afterMark"
+            }
+            store.answered("p0", false)
+            check(store.questionPage(answerStatus = mastered, search = "100%").getInt("total") == 0)
+            check(store.questionPage(answerStatus = mastered, search = "100%", child = otherChild).getInt("total") == 1)
+
+            val engine = LearningEngine(store)
+            engine.switchChild(otherChild)
+            val response = ByteArrayOutputStream()
+            val route = RouteContext(
+                method = "GET", path = "/api/questions",
+                query = mapOf("answerStatus" to "mastered", "search" to "100%", "child" to LocalStore.DEFAULT_CHILD),
+                headers = emptyMap(), body = "", out = response, local = true, deviceAccess = false,
+                parent = true, token = null, integration = null
+            )
+            check(LanServer(context, store, context.assets).router.dispatch(route))
+            val afterSwitch = JSONObject(response.toString("UTF-8").substringAfter("\r\n\r\n"))
+            check(afterSwitch.getString("activeChild") == otherChild && afterSwitch.getInt("total") == 1) {
+                "题库应按设备当前孩子筛选：$afterSwitch"
+            }
+            check(runCatching { engine.deleteQuestions(listOf("p0"), LocalStore.DEFAULT_CHILD) }
+                .exceptionOrNull() is IllegalArgumentException)
+            check(runCatching { engine.setQuestionsEnabled(listOf("p0"), false, LocalStore.DEFAULT_CHILD) }
+                .exceptionOrNull() is IllegalArgumentException)
+            check(engine.setQuestionsEnabled(listOf("p0"), false, otherChild) == 1)
+        } finally {
+            store.close()
+            context.deleteDatabase(name)
         }
-        context.deleteDatabase(name)
     }
 
     /** 隐藏桌面图标：只关启动入口 alias，MainActivity 和进程不受影响，随时可以恢复 */

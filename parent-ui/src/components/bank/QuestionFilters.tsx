@@ -88,17 +88,8 @@ export default function QuestionFilters({
         banks={meta.banks}
         subjects={meta.subjects}
         levels={meta.levels}
-        filters={{
-          bank: filter.bank,
-          type: filter.type,
-          star: filter.star,
-          subject: filter.subject,
-          level: filter.level,
-          wrong: filter.wrong,
-          sort: filter.sort,
-          showAll: filter.showAll,
-        }}
-        onChange={(key, value) => onChange(key as keyof Filter, value)}
+        filters={filter}
+        onChange={onChange}
         onReset={onReset}
       />
     </>
