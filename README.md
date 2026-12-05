@@ -24,20 +24,26 @@
 
 ## 安装
 
-Android 平板、手机和电视使用同一套规则，分别安装对应版本：
+不同设备安装对应版本即可（同一套题库与规则）：
 
-- [**手机/平板/TV GitHub 下载（首选）**](https://github.com/chadyi/StudyOnTV/releases/latest)
-- [**Gitee 镜像**](https://gitee.com/chadyi/StudyOnTV)（国内访问 GitHub 慢时用这个：代码、tag 和每次版本的安装包都一样）
-- [**共享题库仓库 Gitee 镜像**](https://gitee.com/chadyi/StudyOnTV-banks)（App 里拉官方题库会自动在 GitHub / Gitee 之间来回试，不用手动改）
+- [**GitHub Release 下载（首选，含全部安装包）**](https://github.com/chadyi/StudyOnTV/releases/latest)
+- [**Gitee 镜像**](https://gitee.com/chadyi/StudyOnTV)（国内访问 GitHub 慢时用这个：代码、tag 和安装包一致）
+- [**共享题库仓库 Gitee 镜像**](https://gitee.com/chadyi/StudyOnTV-banks)（App 内在线题库会自动切换镜像）
 
-如果无法访问 GitHub，可使用蒲公英备用下载：
+无法访问 GitHub 时可使用蒲公英备用下载：
 
-- **[手机 / 平板版 · 蒲公英备用下载](https://www.pgyer.com/StudyOnTVMobile)**
-- **[TV 版 · 蒲公英备用下载](https://www.pgyer.com/StudyOnTVTV)**
+- **[家长管理端 · 蒲公英备用下载](https://www.pgyer.com/tilegetijiazhangduan)**（装在家长安卓手机上，可自动发现家里设备，并**免 U 盘、免电脑直接给电视无线安装软件和开启权限**）
+- **[手机 / 平板版 · 蒲公英备用下载](https://www.pgyer.com/StudyOnTVMobile)**（装在孩子用的安卓手机或平板上）
+- **[TV 版 · 蒲公英备用下载](https://www.pgyer.com/StudyOnTVTV)**（装在智能电视、电视盒子或投影仪上）
 
-手机和平板直接下载安装；电视可通过 U 盘或 ADB 安装。首次打开设置管理密码，权限可以按需开启，也可以稍后再设置。
+**安装方式**：
+- **孩子用的手机 / 平板**：直接下载手机/平板版 APK 安装即可。
+- **电视 / 盒子**：如果你用的是**安卓手机**，推荐先在手机装「家长管理端」，电视打开开发者选项和网络调试后，在同一 Wi-Fi 下直接用家长管理端给电视安装软件并一键开权限（不需要 U 盘和电脑）；也可以通过 U 盘或电脑 ADB 安装。
+- **iPhone / 电脑家长**：不需要装家长端 App，直接扫码或浏览器访问设备提示的局域网地址即可管理。
 
-👉 **[安装指南 → docs/install.md](./docs/install.md)**
+首次打开设置管理密码，权限按需开启，也可以先用纯学习模式稍后再开权限。覆盖升级直接安装即可，切勿先卸载旧版。
+
+👉 **[完整安装与各品牌电视开调试指南 → docs/install.md](./docs/install.md)**
 
 ---
 
