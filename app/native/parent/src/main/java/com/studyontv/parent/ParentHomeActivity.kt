@@ -11,7 +11,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -176,7 +175,13 @@ class ParentHomeActivity : Activity() {
 
     private fun updateNetworkSubtitle() {
         val ips = LanNet.localPrivateIpv4Addresses()
-        subtitleView.text = if (ips.isNotEmpty()) "本机 ${ips.first()}" else "未连接 Wi-Fi"
+        if (ips.isEmpty()) {
+            subtitleView.text = "未连接 Wi-Fi"
+            subtitleView.visibility = View.VISIBLE
+        } else {
+            subtitleView.text = ""
+            subtitleView.visibility = View.GONE
+        }
     }
 
     private fun checkAppUpdate() {
@@ -270,7 +275,7 @@ class ParentHomeActivity : Activity() {
 
         val groupCard = ParentUi.groupedContainer(this, p)
         for ((idx, dev) in devices.withIndex()) {
-            if (idx > 0) groupCard.addView(ParentUi.hairline(this, p, insetStartDp = 38))
+            if (idx > 0) groupCard.addView(ParentUi.hairline(this, p, insetStartDp = 16))
             groupCard.addView(buildDeviceRow(dev))
         }
         deviceListContainer.addView(groupCard)
@@ -278,23 +283,17 @@ class ParentHomeActivity : Activity() {
 
     private fun buildDeviceRow(dev: DeviceStore.SavedDevice): View {
         val isOnline = dev.id in onlineIds
-        val hasSession = DeviceStore.hasSessionToken(this, dev.id)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             val ph = ParentUi.dp(this@ParentHomeActivity, 16)
             val pv = ParentUi.dp(this@ParentHomeActivity, 14)
-            setPadding(ph, pv, ParentUi.dp(this@ParentHomeActivity, 8), pv)
+            setPadding(ph, pv, ph, pv)
             background = ParentUi.roundedBg(this@ParentHomeActivity, android.graphics.Color.TRANSPARENT, radiusDp = 12, clickable = true)
             isClickable = true
             isFocusable = true
             setOnClickListener { openDeviceConsole(dev) }
         }
-
-        // 左侧 8dp 语义状态圆点：绿=在线，浅灰=离线，省去重复文字胶囊
-        val dotColor = if (isOnline) p.green else android.graphics.Color.argb(95, 140, 140, 148)
-        row.addView(ParentUi.statusDot(this, dotColor, sizeDp = 8))
-        row.addView(ParentUi.spacer(this, 1, 14))
 
         val titleWrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -310,85 +309,41 @@ class ParentHomeActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
         })
+        nameLine.addView(ParentUi.spacer(this, 1, 8))
+        nameLine.addView(
+            ParentUi.badge(
+                this,
+                if (isOnline) "在线" else "离线",
+                if (isOnline) p.greenSoft else p.surfaceAlt,
+                if (isOnline) p.green else p.textMuted
+            )
+        )
         if (dev.pinned) {
-            nameLine.addView(ParentUi.spacer(this, 1, 8))
-            nameLine.addView(ParentUi.badge(this, "置顶", p.amberSoft, p.amber))
-        }
-        if (hasSession) {
             nameLine.addView(ParentUi.spacer(this, 1, 6))
-            nameLine.addView(ParentUi.badge(this, "已登录", p.surfaceAlt, p.textSecondary))
+            nameLine.addView(ParentUi.badge(this, "置顶", p.amberSoft, p.amber))
         }
         titleWrap.addView(nameLine)
 
         val metaParts = ArrayList<String>()
         metaParts.add(if (dev.isTv) "电视" else "平板/手机")
-        metaParts.add(dev.host)
         if (dev.version.isNotBlank()) metaParts.add("v${dev.version}")
         if (dev.questions > 0) metaParts.add("${dev.questions} 题")
         titleWrap.addView(TextView(this).apply {
             text = metaParts.joinToString(" · ")
             textSize = 12.5f
             setTextColor(p.textMuted)
-            setPadding(0, ParentUi.dp(this@ParentHomeActivity, 3), 0, 0)
+            setPadding(0, ParentUi.dp(this@ParentHomeActivity, 4), 0, 0)
         })
         row.addView(titleWrap)
-
-        val moreBtn = TextView(this).apply {
-            text = "⋯"
-            textSize = 19f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(p.textMuted)
-            val ph = ParentUi.dp(this@ParentHomeActivity, 10)
-            val pv = ParentUi.dp(this@ParentHomeActivity, 6)
-            setPadding(ph, pv, ph, pv)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { v -> showDeviceMenu(v, dev) }
-        }
-        row.addView(moreBtn)
 
         row.addView(TextView(this).apply {
             text = "›"
             textSize = 20f
             setTextColor(p.textMuted)
-            setPadding(0, 0, ParentUi.dp(this@ParentHomeActivity, 8), 0)
+            setPadding(ParentUi.dp(this@ParentHomeActivity, 8), 0, 0, 0)
         })
 
         return row
-    }
-
-    private fun showDeviceMenu(anchor: View, dev: DeviceStore.SavedDevice) {
-        val menu = PopupMenu(this, anchor)
-        menu.menu.add(0, 6, 0, "修复权限")
-        menu.menu.add(0, 7, 1, "复制管理网址")
-        menu.menu.add(0, 1, 2, if (dev.pinned) "取消置顶" else "置顶")
-        menu.menu.add(0, 2, 3, "刷新状态")
-        menu.menu.add(0, 3, 4, "重装 / 升级")
-        if (DeviceStore.hasSessionToken(this, dev.id)) menu.menu.add(0, 5, 5, "退出登录")
-        menu.menu.add(0, 4, 6, "移除")
-        menu.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                6 -> openAdbWizard(prefillIp = dev.ip, fixOnly = true)
-                7 -> ParentUi.copyToClipboard(this, "StudyOnTV Admin URL", dev.adminUrl, "已复制 ${dev.adminUrl}")
-                1 -> {
-                    devices = DeviceStore.togglePin(this, dev.id)
-                    renderDevices()
-                }
-                2 -> probeSingleHost(dev.baseUrl, openOnSuccess = false)
-                3 -> openAdbWizard(prefillIp = dev.ip, fixOnly = false)
-                5 -> {
-                    DeviceStore.saveSessionToken(this, dev.id, "")
-                    renderDevices()
-                    Toast.makeText(this, "已退出登录", Toast.LENGTH_SHORT).show()
-                }
-                4 -> {
-                    devices = DeviceStore.remove(this, dev.id)
-                    renderDevices()
-                }
-            }
-            true
-        }
-        menu.show()
     }
 
     private fun showManualAddDialog() {

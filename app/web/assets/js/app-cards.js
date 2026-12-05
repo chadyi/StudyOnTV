@@ -89,7 +89,7 @@
       var revealBtn = document.createElement('button');
       revealBtn.className = 'btn btn-primary focusable';
       revealBtn.setAttribute('data-action', 'reveal-card');
-      revealBtn.textContent = '看答案与解析 (OK)';
+      revealBtn.textContent = app.isTv() ? '看答案与解析 (OK)' : '看答案与解析';
       frontRow.appendChild(revealBtn);
       if (idx > 0 && round.focus !== 'memorize') {
         var prevFront = document.createElement('button');

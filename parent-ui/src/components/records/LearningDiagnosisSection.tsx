@@ -1,8 +1,7 @@
-import { AlertTriangle, Brain, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldDescription } from '@/components/ui/field';
 import type { AiGeneratePreset } from '@/components/bank/AiGenerateDialog';
 import { answerOf, MathText } from '@/components/bank/shared';
@@ -24,39 +23,27 @@ export default function LearningDiagnosisSection({
   const { unseen: matUnseen, learning: matLearning, young: matYoung, mature: matMature, total: matTotal } = maturity;
 
   return (
-    <>
-      <Card className="gap-0 overflow-hidden py-0 shadow-sm">
-        <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Brain className="size-4 text-muted-foreground" />
-            题目掌握进度分布
-          </CardTitle>
-          <CardDescription className="col-span-full text-xs">
-            按复习掌握程度划分：未接触 → 初学（1 天内再复习）→ 巩固中（1–20 天后再复习）→ 已熟记（21 天以上）
-          </CardDescription>
-          <CardAction>
-            <Badge variant="outline" className="font-normal tabular-nums">
-              共 {matTotal} 题
-            </Badge>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="space-y-4 px-4 py-5 sm:px-5">
+    <div className="space-y-5">
+      <section className="space-y-2">
+        <div className="flex items-center justify-between px-1">
+          <h3 className="text-xs font-medium text-muted-foreground">掌握进度</h3>
+          <span className="text-xs text-muted-foreground tabular-nums">共 {matTotal} 题</span>
+        </div>
+        <div className="rounded-2xl bg-card p-5 dark:border dark:border-border">
           {matTotal === 0 ? (
-            <FieldDescription className="py-6 text-center">
-              题库暂无题目，添加题目并开始练习后将自动生成记忆成熟度图谱
-            </FieldDescription>
+            <FieldDescription className="py-4 text-center">暂无题目</FieldDescription>
           ) : (
-            <>
+            <div className="space-y-4">
               <div
-                className="flex h-3.5 w-full overflow-hidden rounded-full bg-muted/60"
+                className="flex h-2.5 w-full overflow-hidden rounded-full bg-secondary"
                 role="img"
-                aria-label="记忆成熟度四阶段占比条"
+                aria-label="记忆成熟度分布"
               >
                 {[
                   { key: 'mature', count: matMature, cls: 'bg-emerald-500', label: '已熟记' },
-                  { key: 'young', count: matYoung, cls: 'bg-sky-500', label: '巩固中' },
+                  { key: 'young', count: matYoung, cls: 'bg-primary', label: '巩固中' },
                   { key: 'learning', count: matLearning, cls: 'bg-amber-500', label: '初学' },
-                  { key: 'unseen', count: matUnseen, cls: 'bg-slate-300 dark:bg-slate-600', label: '未接触' },
+                  { key: 'unseen', count: matUnseen, cls: 'bg-muted-foreground/30', label: '未接触' },
                 ].map(seg =>
                   seg.count > 0 ? (
                     <span
@@ -68,47 +55,37 @@ export default function LearningDiagnosisSection({
                   ) : null,
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="grid grid-cols-4 gap-2 text-center">
                 {[
-                  { label: '已熟记', desc: '间隔 ≥ 21 天', count: matMature, dot: 'bg-emerald-500' },
-                  { label: '巩固中', desc: '间隔 1–20 天', count: matYoung, dot: 'bg-sky-500' },
-                  { label: '初学阶段', desc: '近期刚接触/重学', count: matLearning, dot: 'bg-amber-500' },
-                  { label: '未接触', desc: '尚未出过题', count: matUnseen, dot: 'bg-slate-400' },
+                  { label: '已熟记', count: matMature, dot: 'bg-emerald-500' },
+                  { label: '巩固中', count: matYoung, dot: 'bg-primary' },
+                  { label: '初学', count: matLearning, dot: 'bg-amber-500' },
+                  { label: '未接触', count: matUnseen, dot: 'bg-muted-foreground/40' },
                 ].map(item => (
-                  <div key={item.label} className="rounded-lg border border-border/70 px-3 py-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-medium">
-                      <span className={`size-2 rounded-full ${item.dot}`} />
-                      <span>{item.label}</span>
+                  <div key={item.label} className="min-w-0">
+                    <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                      <span className={`size-2 shrink-0 rounded-full ${item.dot}`} />
+                      <span className="truncate">{item.label}</span>
                     </div>
-                    <div className="mt-1.5 flex items-baseline justify-between gap-1 tabular-nums">
-                      <span className="text-lg font-semibold">{item.count}</span>
-                      <span className="text-[11px] text-muted-foreground">
-                        {Math.round((item.count * 100) / matTotal)}%
-                      </span>
+                    <div className="mt-1 text-base font-semibold tabular-nums">{item.count}</div>
+                    <div className="text-[11px] text-muted-foreground tabular-nums">
+                      {Math.round((item.count * 100) / matTotal)}%
                     </div>
-                    <div className="mt-0.5 text-[11px] text-muted-foreground">{item.desc}</div>
                   </div>
                 ))}
               </div>
-            </>
+            </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card className="gap-0 overflow-hidden py-0 shadow-sm">
-        <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Sparkles className="size-4 text-primary" />
-            分科目掌握度与薄弱项诊断
-          </CardTitle>
-          <CardDescription className="col-span-full text-xs">
-            自动定位低正确率与高频错题科目，点击「AI 举一反三出巩固题」可针对薄弱点一键生成同考点变式题。
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="divide-y divide-border/70 px-4 sm:px-5">
+      <section className="space-y-2">
+        <h3 className="px-1 text-xs font-medium text-muted-foreground">分科目掌握度</h3>
+        <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border">
+          <div className="divide-y divide-border/70">
           {bySubject.length === 0 ? (
-            <FieldDescription className="py-10 text-center">
-              暂无分科目作答数据，答题后将按学科展示掌握度与薄弱点诊断
+            <FieldDescription className="py-8 text-center">
+              答题后将按学科展示掌握度与薄弱点
             </FieldDescription>
           ) : (
             bySubject.map((item: any, idx: number) => {
@@ -121,28 +98,28 @@ export default function LearningDiagnosisSection({
               const isWeak = wrong > 0 || (answered >= 3 && acc < 80);
               const tone = accuracyTone(acc, answered > 0);
               return (
-                <div key={`${subj}-${idx}`} className="space-y-2.5 py-4">
+                <div key={`${subj}-${idx}`} className="space-y-2.5 py-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">{subj}</span>
-                      <Badge variant="outline" className="text-[11px] font-normal tabular-nums">
-                        已掌握 {mastered}/{total} 题
-                      </Badge>
+                      <span className="text-sm font-medium">{subj}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {mastered}/{total} 题
+                      </span>
                       {wrong > 0 && (
-                        <Badge variant="destructive" className="text-[11px] font-normal tabular-nums">
-                          错题 {wrong} 道
+                        <Badge variant="destructive" className="h-5 px-1.5 text-[11px] font-normal tabular-nums">
+                          错 {wrong}
                         </Badge>
                       )}
                       {answered > 0 && (
                         <span className={`text-xs font-medium tabular-nums ${tone.text}`}>
-                          正确率 {acc}%
+                          {acc}%
                         </span>
                       )}
                     </div>
                     <Button
                       type="button"
                       size="sm"
-                      variant={isWeak ? 'default' : 'outline'}
+                      variant={isWeak ? 'default' : 'secondary'}
                       className="h-7 gap-1 px-2.5 text-xs"
                       onClick={() =>
                         onSelectAiPreset({
@@ -153,60 +130,30 @@ export default function LearningDiagnosisSection({
                         })
                       }
                     >
-                      <Sparkles className="size-3.5" />
-                      AI 举一反三出巩固题
+                      <Sparkles className="size-3" />
+                      举一反三
                     </Button>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-muted-foreground">
-                        <span>答题正确率</span>
-                        <span className="tabular-nums">
-                          {answered > 0 ? `${acc}%（作答 ${answered} 次）` : '尚未作答'}
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/65">
-                        <span
-                          className={`block h-full rounded-full ${tone.dot}`}
-                          style={{ width: `${answered > 0 ? acc : 0}%` }}
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-muted-foreground">
-                        <span>题库掌握进度</span>
-                        <span className="tabular-nums">
-                          {total > 0 ? `${Math.round((mastered * 100) / total)}%` : '0%'}
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/65">
-                        <span
-                          className="block h-full rounded-full bg-primary"
-                          style={{ width: `${total > 0 ? Math.min(100, (mastered * 100) / total) : 0}%` }}
-                        />
-                      </div>
-                    </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                    <span
+                      className={`block h-full rounded-full ${answered > 0 ? tone.dot : 'bg-primary'}`}
+                      style={{ width: `${total > 0 ? Math.min(100, (mastered * 100) / total) : 0}%` }}
+                    />
                   </div>
                 </div>
               );
             })
           )}
-        </CardContent>
-      </Card>
+          </div>
+        </div>
+      </section>
 
-      <Card className="gap-0 overflow-hidden py-0 shadow-sm">
-        <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <AlertTriangle className="size-4 text-rose-500" />
-            顽固错题 TOP 榜
-          </CardTitle>
-          <CardDescription className="col-span-full text-xs">
-            优先展示反复答错的题目；建议让孩子在设备端打开「错题先背再测」，或针对单题生成同考点变式。
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="divide-y divide-border/70 px-4 sm:px-5">
+      <section className="space-y-2">
+        <h3 className="px-1 text-xs font-medium text-muted-foreground">顽固错题</h3>
+        <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border">
+          <div className="divide-y divide-border/70">
           {hardQuestions.length === 0 ? (
-            <FieldDescription className="py-10 text-center">
+            <FieldDescription className="py-7 text-center">
               目前没有反复出错的顽固错题
             </FieldDescription>
           ) : (
@@ -296,8 +243,9 @@ export default function LearningDiagnosisSection({
               );
             })
           )}
-        </CardContent>
-      </Card>
-    </>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

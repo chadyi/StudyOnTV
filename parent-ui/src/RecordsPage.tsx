@@ -1,6 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Brain, Clock3 } from 'lucide-react';
 import { api } from './api';
 import type { AiGeneratePreset } from './components/bank/AiGenerateDialog';
 import CoverageCard from './components/records/CoverageCard';
@@ -134,14 +133,18 @@ export default function RecordsPage({ sessionId }: { sessionId: number }) {
       />
 
       <Tabs defaultValue="learning" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:inline-flex">
-          <TabsTrigger value="learning">
-            <Brain />
-            学情诊断与记忆报告
+        <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl bg-secondary p-1 sm:inline-grid sm:w-auto">
+          <TabsTrigger
+            value="learning"
+            className="rounded-lg py-2 text-[13px] shadow-none data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+          >
+            学情诊断
           </TabsTrigger>
-          <TabsTrigger value="usage">
-            <Clock3 />
-            屏幕时长与答题明细
+          <TabsTrigger
+            value="usage"
+            className="rounded-lg py-2 text-[13px] shadow-none data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-xs"
+          >
+            使用明细
           </TabsTrigger>
         </TabsList>
 

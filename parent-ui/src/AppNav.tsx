@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -6,18 +6,14 @@ import {
   ChartColumn,
   ChevronsUpDown,
   ClipboardCheck,
-  Copy,
   House,
   LayoutGrid,
   Leaf,
-  LogOut,
   MonitorSmartphone,
-  RefreshCw,
   Settings,
   SlidersHorizontal,
   Tv,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -37,17 +33,11 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { getHost } from './api';
-import { copyText } from './lib/clipboard';
+import { DeviceMenu, getParentShell, useUnifiedParentTopBar } from './DeviceMenu';
 import { useIsMobile } from './hooks/use-mobile';
+
+export { DeviceMenu, getParentShell, useUnifiedParentTopBar };
 
 export type PageId =
   | 'remote'
@@ -75,35 +65,6 @@ export const pages: {
   { id: 'devices', title: '多设备', short: '设备', icon: MonitorSmartphone, description: '局域网多设备发现与批量同步' },
   { id: 'settings', title: '设置', short: '设置', icon: Settings, description: '设备、孩子、朗读与系统设置' },
 ];
-
-interface ParentShellBridge {
-  closeConsole?: () => void;
-  setNativeTopBarVisible?: (visible: boolean) => void;
-  canDebugCapture?: () => boolean;
-  openDebugCapture?: (page: string) => void;
-}
-
-export function getParentShell(): ParentShellBridge | null {
-  const b = (window as unknown as { StudyOnTVParent?: ParentShellBridge }).StudyOnTVParent;
-  return b && typeof b.setNativeTopBarVisible === 'function' ? b : null;
-}
-
-/** 在独立家长端 App WebView 中隐藏重复的原生顶栏，统一由本页单顶栏承载返回与操作。 */
-export function useUnifiedParentTopBar() {
-  const shell = getParentShell();
-  useEffect(() => {
-    if (!shell) return;
-    try {
-      shell.setNativeTopBarVisible?.(false);
-    } catch {}
-    return () => {
-      try {
-        shell.setNativeTopBarVisible?.(true);
-      } catch {}
-    };
-  }, [shell]);
-  return shell;
-}
 
 export function AppSidebar({
   page,
@@ -188,62 +149,6 @@ export function AppSidebar({
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
-  );
-}
-
-export function DeviceMenu({
-  device,
-  logout,
-  children,
-  side = 'bottom',
-}: {
-  device: any;
-  logout: () => void;
-  children: ReactNode;
-  side?: 'right' | 'bottom';
-}) {
-  const shell = getParentShell();
-  const handleCopyUrl = async () => {
-    const url = location.href.split('#')[0];
-    const ok = await copyText(url);
-    toast[ok ? 'success' : 'error'](ok ? `已复制 ${url}` : '复制失败');
-  };
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent className="min-w-56 rounded-lg" side={side} align="end" sideOffset={4}>
-        <DropdownMenuLabel className="font-normal">
-          <div className="grid text-sm leading-tight">
-            <span className="font-semibold">{device?.name || '被控设备'}</span>
-            <span className="text-xs text-muted-foreground">
-              {device ? `${device.flavor === 'tv' ? '电视版' : '手机 / 平板版'} v${device.version}` : getHost()}
-            </span>
-          </div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {shell && (
-          <>
-            <DropdownMenuItem onClick={() => location.reload()}>
-              <RefreshCw />
-              刷新页面
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleCopyUrl}>
-              <Copy />
-              复制管理网址
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        )}
-        <DropdownMenuItem onClick={() => { location.hash = '/devices'; }}>
-          <MonitorSmartphone />
-          切换或同步设备
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={logout} variant="destructive">
-          <LogOut />
-          断开并重新连接
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

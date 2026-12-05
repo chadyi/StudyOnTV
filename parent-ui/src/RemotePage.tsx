@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, LockKeyhole, LockKeyholeOpen } from 'lucide-react';
+import {
+  ChartColumn,
+  ChevronDown,
+  ChevronRight,
+  ClipboardCheck,
+  LockKeyhole,
+  LockKeyholeOpen,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from './api';
-import DeviceControlCard from './components/remote/DeviceControlCard';
-import OperationModeCard from './components/remote/OperationModeCard';
 import RemoteActionDialog, { type CustomRemoteAction } from './components/remote/RemoteActionDialog';
-import RemoteStatusCards from './components/remote/RemoteStatusCards';
+import RemoteSummaryCard from './components/remote/RemoteSummaryCard';
 import { SevenDayWatchChart } from './components/remote/RemoteWatchCharts';
 import { defaults } from './schema';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -18,11 +24,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { FieldDescription } from '@/components/ui/field';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Toolbar } from '@/components/ui/toolbar';
 
 const fmt = (seconds: number) => {
   const minutes = Math.ceil(seconds / 60);
@@ -33,13 +36,13 @@ const fmt = (seconds: number) => {
 };
 
 const reasonText: Record<string, string> = {
-  quota: '今天的使用时间已用完',
-  rounds: '今天的任务已全部完成',
+  quota: '今日时长已用完',
+  rounds: '今日任务已完成',
   schedule: '不在可用时段',
-  timeup: '需要先完成学习任务',
+  timeup: '需先完成学习任务',
   rest: '强制休息中',
   feedback: '请先查看答题解析',
-  '': '可以使用',
+  '': '可使用',
 };
 
 export default function RemotePage({ state, sessionId }: { state: any; sessionId: number }) {
@@ -81,9 +84,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
       client.invalidateQueries({ queryKey: ['state', sessionId] });
       if ('supervisionEnabled' in patch) {
         toast.success(
-          patch.supervisionEnabled
-            ? '已切换为「先答题，再看电视」'
-            : '已切换为「只学习，不锁屏」',
+          patch.supervisionEnabled ? '已切换为「先答题，再看电视」' : '已切换为「只学习，不锁屏」',
         );
       } else {
         toast.success('学习配置已更新');
@@ -108,27 +109,13 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
     },
     onError: (error: any) => toast.error(error.message),
   });
-  const go = (action: string, minutes: number, label: string) =>
-    run.mutate({ action, minutes, label });
+  const go = (action: string, minutes: number, label: string) => run.mutate({ action, minutes, label });
   const mode = override?.mode as 'unlock' | 'lock' | 'indefinite' | undefined;
   const untilShutdown = mode === 'unlock' && override?.untilShutdown === true;
-  const title = !supervisionEnabled
-    ? '只学习，不锁屏'
-    : mode === 'indefinite'
-      ? '管控已暂停（无限时）'
-      : mode === 'unlock'
-        ? '已临时解锁'
-        : mode === 'lock'
-          ? '已锁定'
-          : learning?.free
-            ? '自由时段'
-            : learning?.reason
-              ? `管控中 · ${reasonText[learning.reason] || '暂不可用'}`
-              : '管控中 · 可以使用';
 
   const [adjustSign, setAdjustSign] = useState(1);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [showChart, setShowChart] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [custom, setCustom] = useState<CustomRemoteAction | null>(null);
 
   function submitCustom() {
@@ -153,13 +140,9 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
     }
     if (
       custom.mode !== 'indefinite' &&
-      (!Number.isInteger(minutes) ||
-        minutes < 1 ||
-        minutes > (custom.mode === 'unlock' ? 1440 : 10080))
+      (!Number.isInteger(minutes) || minutes < 1 || minutes > (custom.mode === 'unlock' ? 1440 : 10080))
     ) {
-      return toast.error(
-        custom.mode === 'unlock' ? '请输入 1–1440 分钟' : '请输入 1–10080 分钟',
-      );
+      return toast.error(custom.mode === 'unlock' ? '请输入 1–1440 分钟' : '请输入 1–10080 分钟');
     }
     go(
       custom.mode,
@@ -175,195 +158,217 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
     learning.todayLimitMinutes === null
       ? null
       : Number(learning.todayLimitMinutes ?? state.config?.dailyMinutes ?? 40);
-  const blocked =
-    supervisionEnabled && (mode === 'lock' || (!mode && !learning.free && !!learning.reason));
+  const blocked = supervisionEnabled && (mode === 'lock' || (!mode && !learning.free && !!learning.reason));
   const unlimited = !supervisionEnabled || mode === 'indefinite';
   const remaining = mode ? left : (learning.remainingSeconds || 0) + (learning.freeQuotaSeconds || 0);
   const open = (action: 'unlock' | 'lock') => setCustom({ mode: action, minutes: '30' });
   const quickStudy = !!(state.config?.memorizeFirst || state.config?.spacedRepetitionEnabled);
+  const statusLabel =
+    mode === 'indefinite'
+      ? '管控已暂停'
+      : mode === 'unlock'
+        ? '已临时解锁'
+        : mode === 'lock'
+          ? '已暂停使用'
+          : learning.free
+            ? '自由时段'
+            : reasonText[learning.reason] || '可使用';
+
+  const planSummary = !supervisionEnabled
+    ? state.config?.memorizeFirst
+      ? '先背再测'
+      : `每组 ${state.config?.questionsPerRound || 0} 题`
+    : `每组 ${state.config?.questionsPerRound || 0} 题 · 奖 ${
+        state.config?.difficultyRewardEnabled ? '按星级' : `${state.config?.sessionMinutes || 0} 分`
+      }`;
 
   return (
     <div className="space-y-4 pb-6">
-      <Toolbar aria-label="首页工具栏" className="flex-wrap items-center justify-between gap-3 px-0 py-1">
-        <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide text-muted-foreground">设备管理</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">今日概览</h1>
-        </div>
-        {supervisionEnabled && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={run.isPending}
-              onClick={() => {
-                setAdjustSign(1);
-                setCustom({ mode: 'credit', minutes: '15' });
-              }}
-            >
-              调整剩余时间
-            </Button>
-            {!mode && (
-              <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="destructive" size="sm" disabled={run.isPending}>
-                    <LockKeyholeOpen />
-                    暂停管控
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-md">
-                  <DialogHeader>
-                    <DialogTitle>确认暂停管控？</DialogTitle>
-                    <DialogDescription>
-                      暂停后孩子可以无限使用，直到您点「恢复管控」。
-                    </DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter>
-                    <Button variant="outline" onClick={() => setConfirmOpen(false)}>
-                      取消
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      disabled={run.isPending}
-                      onClick={() => {
-                        go('indefinite', 0, '管控已暂停');
-                        setConfirmOpen(false);
-                      }}
-                    >
-                      确认暂停
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-            )}
-            {mode === 'indefinite' && (
-              <Button size="sm" disabled={run.isPending} onClick={() => go('cancel', 0, '管控已恢复')}>
-                <LockKeyhole />
-                恢复管控
-              </Button>
-            )}
-          </div>
-        )}
-      </Toolbar>
+      <div className="grid grid-cols-2 rounded-xl bg-secondary p-1" role="tablist" aria-label="运行模式">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!supervisionEnabled}
+          disabled={switchMode.isPending}
+          onClick={() => {
+            if (supervisionEnabled) switchMode.mutate({ supervisionEnabled: false });
+          }}
+          className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
+            !supervisionEnabled
+              ? 'bg-card font-semibold text-foreground shadow-xs'
+              : 'font-normal text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          只学习，不锁屏
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={supervisionEnabled}
+          disabled={switchMode.isPending}
+          onClick={() => {
+            if (!supervisionEnabled) switchMode.mutate({ supervisionEnabled: true });
+          }}
+          className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
+            supervisionEnabled
+              ? 'bg-card font-semibold text-foreground shadow-xs'
+              : 'font-normal text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          先答题，再看电视
+        </button>
+      </div>
 
-      <OperationModeCard
+      <RemoteSummaryCard
+        sessionId={sessionId}
         supervisionEnabled={supervisionEnabled}
         quickStudy={quickStudy}
-        study={study}
         questionCount={state?.questions}
-        pending={switchMode.isPending}
-        onPatchConfig={patch => switchMode.mutate(patch)}
-      />
-
-      <RemoteStatusCards
-        state={state}
-        learning={learning}
         study={study}
-        days={days}
-        pendingCount={pendingCount}
-        supervisionEnabled={supervisionEnabled}
+        learning={learning}
+        config={state.config}
         mode={mode}
-        untilShutdown={untilShutdown}
-        title={title}
+        statusLabel={statusLabel}
         used={used}
         limit={limit}
         blocked={blocked}
         unlimited={unlimited}
+        untilShutdown={untilShutdown}
         remaining={remaining}
         pending={run.isPending}
+        switching={switchMode.isPending}
         onCancelOverride={() => go('cancel', 0, '已恢复学习规则')}
+        onOpenUnlock={() => open('unlock')}
         onOpenLock={() => open('lock')}
+        onOpenCredit={() => {
+          setAdjustSign(1);
+          setCustom({ mode: 'credit', minutes: '15' });
+        }}
+        onEnableQuickStudy={() =>
+          switchMode.mutate({ memorizeFirst: true, spacedRepetitionEnabled: true })
+        }
       />
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="shadow-sm lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-sm">使用时间</CardTitle>
-            <CardAction>
-              <Button variant="ghost" size="sm" aria-expanded={showChart} onClick={() => setShowChart(v => !v)}>
-                <ChevronDown className={`transition-transform ${showChart ? 'rotate-180' : ''}`} />
-                {showChart ? '收起' : '查看 7 天记录'}
-              </Button>
-            </CardAction>
-          </CardHeader>
-          {showChart && (
-            <CardContent>
-              <div className="min-w-0">
-                {days.length ? (
-                  <SevenDayWatchChart days={days} />
-                ) : (
-                  <FieldDescription className="py-16 text-center">暂无使用记录</FieldDescription>
-                )}
+      <section className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
+        <button
+          type="button"
+          onClick={() => (location.hash = '/rules')}
+          className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
+        >
+          <SlidersHorizontal className="size-[18px] shrink-0 text-foreground/75" />
+          <span className="min-w-0 flex-1 text-[15px]">学习计划</span>
+          <span className="truncate text-sm text-muted-foreground">{planSummary}</span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
+        </button>
+
+        {pendingCount > 0 && (
+          <>
+            <div className="ms-12 h-px bg-border/80" />
+            <button
+              type="button"
+              onClick={() => (location.hash = '/grading')}
+              className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
+            >
+              <ClipboardCheck className="size-[18px] shrink-0 text-amber-600 dark:text-amber-400" />
+              <span className="min-w-0 flex-1 text-[15px]">待批改作业</span>
+              <Badge variant="destructive" className="h-5 px-1.5 text-[11px] tabular-nums">
+                {pendingCount}
+              </Badge>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
+            </button>
+          </>
+        )}
+
+        <div className="ms-12 h-px bg-border/80" />
+        <button
+          type="button"
+          aria-expanded={showHistory}
+          onClick={() => setShowHistory((v) => !v)}
+          className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
+        >
+          <ChartColumn className="size-[18px] shrink-0 text-foreground/75" />
+          <span className="min-w-0 flex-1 text-[15px]">近 7 天记录</span>
+          <span className="text-sm text-muted-foreground">{showHistory ? '收起' : '展开'}</span>
+          <ChevronDown
+            className={`size-4 shrink-0 text-muted-foreground/60 transition-transform ${showHistory ? 'rotate-180' : ''}`}
+          />
+        </button>
+
+        {showHistory && (
+          <div className="border-t border-border/70 px-4 py-4">
+            {days.length ? (
+              <div className="space-y-3">
+                <SevenDayWatchChart days={days} />
+                <div className="divide-y divide-border/60 text-xs">
+                  {days.slice(0, 5).map((day: any) => (
+                    <div key={day.label} className="flex items-center justify-between py-2 tabular-nums">
+                      <span className="font-medium text-foreground">{day.label}</span>
+                      <span className="text-muted-foreground">
+                        {day.answered} 题 · 正确率 {day.accuracy}% · {Number(day.watch).toFixed(0)} 分钟
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </CardContent>
-          )}
-        </Card>
+            ) : (
+              <p className="py-6 text-center text-xs text-muted-foreground">暂无使用记录</p>
+            )}
+          </div>
+        )}
 
-        <DeviceControlCard
-          sessionId={sessionId}
-          supervisionEnabled={supervisionEnabled}
-          config={state.config}
-          learning={learning}
-          study={study}
-          pending={run.isPending}
-          onOpenUnlock={() => open('unlock')}
-          onOpenLock={() => open('lock')}
-          onOpenCredit={() => {
-            setAdjustSign(1);
-            setCustom({ mode: 'credit', minutes: '15' });
-          }}
-        />
-      </div>
+        {supervisionEnabled && (!mode || mode === 'indefinite') && (
+          <>
+            <div className="ms-12 h-px bg-border/80" />
+            {mode === 'indefinite' ? (
+              <button
+                type="button"
+                disabled={run.isPending}
+                onClick={() => go('cancel', 0, '管控已恢复')}
+                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left text-primary transition-colors active:bg-accent"
+              >
+                <LockKeyhole className="size-[18px] shrink-0" />
+                <span className="min-w-0 flex-1 text-[15px] font-medium">恢复管控</span>
+                <ChevronRight className="size-4 shrink-0 opacity-60" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={run.isPending}
+                onClick={() => setConfirmOpen(true)}
+                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left text-destructive transition-colors active:bg-accent"
+              >
+                <LockKeyholeOpen className="size-[18px] shrink-0" />
+                <span className="min-w-0 flex-1 text-[15px]">暂停管控</span>
+                <ChevronRight className="size-4 shrink-0 opacity-60" />
+              </button>
+            )}
+          </>
+        )}
+      </section>
 
-      <Card className="gap-0 overflow-hidden shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-sm">学习记录</CardTitle>
-          <CardAction>
-            <Button variant="ghost" size="sm" onClick={() => (location.hash = '/records')}>
-              查看全部
-              <ChevronRight />
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>确认暂停管控？</DialogTitle>
+            <DialogDescription>暂停后孩子可以无限使用，随时可点「恢复管控」。</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)}>
+              取消
             </Button>
-          </CardAction>
-        </CardHeader>
-        <CardContent className="px-0">
-          {days.length ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="ps-6">日期</TableHead>
-                  <TableHead>答题数量</TableHead>
-                  <TableHead>正确率</TableHead>
-                  <TableHead>完成任务</TableHead>
-                  <TableHead className="pe-6 text-end">使用时间</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {days.slice(0, 5).map((day: any) => (
-                  <TableRow key={day.label}>
-                    <TableCell className="ps-6">{day.label}</TableCell>
-                    <TableCell className="text-muted-foreground">{day.answered} 题</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs tabular-nums text-muted-foreground">
-                          <b className="font-medium">{day.accuracy}</b>%
-                        </span>
-                        <div className="h-1.5 w-14 overflow-hidden rounded-full bg-muted">
-                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${day.accuracy}%` }} />
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{day.rounds} 组</TableCell>
-                    <TableCell className="pe-6 text-end text-muted-foreground">
-                      {Number(day.watch).toFixed(1)} 分钟
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <FieldDescription className="py-10 text-center">暂无学习记录</FieldDescription>
-          )}
-        </CardContent>
-      </Card>
+            <Button
+              variant="destructive"
+              disabled={run.isPending}
+              onClick={() => {
+                go('indefinite', 0, '管控已暂停');
+                setConfirmOpen(false);
+              }}
+            >
+              确认暂停
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <RemoteActionDialog
         custom={custom}

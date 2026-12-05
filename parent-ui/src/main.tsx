@@ -1,7 +1,7 @@
 import {Component,useEffect,useRef,useState,lazy,Suspense,type ErrorInfo,type ReactNode} from 'react';
 import {root} from './react-root';
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
-import {AlertCircle,ArrowLeft,ArrowRight,Bug,Eye,EyeOff,Laptop,Leaf,LoaderCircle,LockKeyhole,Monitor,Moon,RefreshCw,Search,Sun,Tv,X} from 'lucide-react';
+import {AlertCircle,ArrowLeft,ArrowRight,Bug,Eye,EyeOff,Laptop,Leaf,LoaderCircle,LockKeyhole,Monitor,Moon,MoreHorizontal,RefreshCw,Search,Sun,X} from 'lucide-react';
 import {Toaster,toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
@@ -309,7 +309,7 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
      {connected?'在线':reconnecting?'重连中':'连接中断'}
     </span>
     {parentShell?.canDebugCapture?.()&&<Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs text-primary" onClick={()=>parentShell.openDebugCapture?.(location.hash||`#/${page}`)}><Bug className="size-3.5"/>Debug</Button>}
-    <GlobalSearch go={go} localOnly={localOnly}/><ThemeSwitch {...theme}/><div className="md:hidden"><DeviceMenu device={device.data} logout={logout}><Button variant="ghost" size="icon" aria-label="设备与连接"><Tv/></Button></DeviceMenu></div>
+    <GlobalSearch go={go} localOnly={localOnly}/><ThemeSwitch {...theme}/><div className="md:hidden"><DeviceMenu device={device.data} logout={logout}><Button variant="ghost" size="icon" aria-label="设备更多操作"><MoreHorizontal className="size-[18px]"/></Button></DeviceMenu></div>
    </Header>
    <main className="page-content px-4 pt-3 md:px-6 md:pt-5 w-full max-w-5xl mx-auto">
     {offline&&(reconnecting

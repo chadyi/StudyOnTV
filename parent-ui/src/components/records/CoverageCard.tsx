@@ -3,7 +3,7 @@ import { Target } from 'lucide-react';
 import { api } from '@/api';
 import { MathText } from '@/components/bank/shared';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldDescription } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { clampPercent, toNumber } from './record-metrics';
@@ -43,15 +43,12 @@ export default function CoverageCard({ sessionId }: { sessionId: number }) {
   const shown = items.slice(0, 6);
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-md py-0 shadow-sm" aria-labelledby="records-coverage-title">
+    <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border" aria-labelledby="records-coverage-title">
       <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
         <CardTitle id="records-coverage-title" className="flex items-center gap-2 text-sm">
           <Target className="size-4 text-muted-foreground" />
-          答题覆盖
+          题库覆盖
         </CardTitle>
-        <CardDescription className="col-span-full text-xs">
-          答对一次算覆盖；没答对的题会优先出给孩子，直到整库都答对一遍。
-        </CardDescription>
         <CardAction>
           <Badge variant="secondary" className="font-normal tabular-nums">
             {loading ? '读取中' : `${covered} / ${total} 题`}

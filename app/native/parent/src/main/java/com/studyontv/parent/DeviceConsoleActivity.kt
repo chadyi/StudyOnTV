@@ -109,6 +109,47 @@ class DeviceConsoleActivity : Activity() {
                 ParentDebugCapture.captureAndAnnotate(this@DeviceConsoleActivity, route, targetHost.host)
             }
         }
+
+        @JavascriptInterface
+        fun openAdbFix() {
+            runOnUiThread {
+                startActivity(
+                    Intent(this@DeviceConsoleActivity, AdbWizardActivity::class.java)
+                        .putExtra(AdbWizardActivity.EXTRA_PREFILL_IP, targetHost.ip)
+                        .putExtra(AdbWizardActivity.EXTRA_FIX_ONLY, true)
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun openAdbInstall() {
+            runOnUiThread {
+                startActivity(
+                    Intent(this@DeviceConsoleActivity, AdbWizardActivity::class.java)
+                        .putExtra(AdbWizardActivity.EXTRA_PREFILL_IP, targetHost.ip)
+                        .putExtra(AdbWizardActivity.EXTRA_FIX_ONLY, false)
+                )
+            }
+        }
+
+        @JavascriptInterface
+        fun isPinned(): Boolean =
+            DeviceStore.load(this@DeviceConsoleActivity).firstOrNull { it.id == deviceId }?.pinned == true
+
+        @JavascriptInterface
+        fun togglePin(): Boolean {
+            val updated = DeviceStore.togglePin(this@DeviceConsoleActivity, deviceId)
+            return updated.firstOrNull { it.id == deviceId }?.pinned == true
+        }
+
+        @JavascriptInterface
+        fun removeDevice() {
+            runOnUiThread {
+                DeviceStore.remove(this@DeviceConsoleActivity, deviceId)
+                Toast.makeText(this@DeviceConsoleActivity, "已移除设备", Toast.LENGTH_SHORT).show()
+                finish()
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")

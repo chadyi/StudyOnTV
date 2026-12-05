@@ -1,5 +1,5 @@
 import { CalendarClock, ChartColumn } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldDescription } from '@/components/ui/field';
 import { toNumber } from './record-metrics';
 
@@ -21,15 +21,12 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <Card className="gap-0 overflow-hidden py-0 shadow-sm lg:col-span-2">
+      <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border lg:col-span-2">
         <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
           <CardTitle className="flex items-center gap-2 text-sm">
             <ChartColumn className="size-4 text-muted-foreground" />
-            近 14 天练习量与正确率
+            近 14 天练习趋势
           </CardTitle>
-          <CardDescription className="col-span-full text-xs">
-            柱高代表每日做题数，颜色代表正确率（绿 ≥85% · 黄 60–84% · 红 &lt;60%）
-          </CardDescription>
         </CardHeader>
         <CardContent className="px-4 pb-5 pt-5 sm:px-5">
           {daily14.length === 0 ? (
@@ -74,15 +71,12 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
         </CardContent>
       </Card>
 
-      <Card className="gap-0 overflow-hidden py-0 shadow-sm">
+      <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border">
         <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
           <CardTitle className="flex items-center gap-2 text-sm">
             <CalendarClock className="size-4 text-muted-foreground" />
-            未来 7 天复习预测
+            未来 7 天待复习
           </CardTitle>
-          <CardDescription className="col-span-full text-xs">
-            预计每日到期的艾宾浩斯复习卡片数
-          </CardDescription>
         </CardHeader>
         <CardContent className="px-4 pb-5 pt-5 sm:px-5">
           {forecast.length === 0 ? (
