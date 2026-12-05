@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ChartColumn,
-  ChevronDown,
   ChevronRight,
   ClipboardCheck,
   LockKeyhole,
@@ -13,7 +11,6 @@ import { toast } from 'sonner';
 import { api } from './api';
 import RemoteActionDialog, { type CustomRemoteAction } from './components/remote/RemoteActionDialog';
 import RemoteSummaryCard from './components/remote/RemoteSummaryCard';
-import { SevenDayWatchChart } from './components/remote/RemoteWatchCharts';
 import { defaults } from './schema';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -115,7 +112,6 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
 
   const [adjustSign, setAdjustSign] = useState(1);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [showHistory, setShowHistory] = useState(true);
   const [custom, setCustom] = useState<CustomRemoteAction | null>(null);
 
   function submitCustom() {
@@ -279,43 +275,6 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
           </>
         )}
 
-        <div className="ms-12 h-px bg-border/80" />
-        <button
-          type="button"
-          aria-expanded={showHistory}
-          onClick={() => setShowHistory((v) => !v)}
-          className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
-        >
-          <ChartColumn className="size-[18px] shrink-0 text-foreground/75" />
-          <span className="min-w-0 flex-1 text-[15px]">近 7 天记录</span>
-          <span className="text-sm text-muted-foreground">{showHistory ? '收起' : '展开'}</span>
-          <ChevronDown
-            className={`size-4 shrink-0 text-muted-foreground/60 transition-transform ${showHistory ? 'rotate-180' : ''}`}
-          />
-        </button>
-
-        {showHistory && (
-          <div className="border-t border-border/70 px-4 py-4">
-            {days.length ? (
-              <div className="space-y-3">
-                <SevenDayWatchChart days={days} />
-                <div className="divide-y divide-border/60 text-xs">
-                  {days.slice(0, 5).map((day: any) => (
-                    <div key={day.label} className="flex items-center justify-between py-2 tabular-nums">
-                      <span className="font-medium text-foreground">{day.label}</span>
-                      <span className="text-muted-foreground">
-                        {day.answered} 题 · 正确率 {day.accuracy}% · {Number(day.watch).toFixed(0)} 分钟
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <p className="py-6 text-center text-xs text-muted-foreground">暂无使用记录</p>
-            )}
-          </div>
-        )}
-
         {supervisionEnabled && (!mode || mode === 'indefinite') && (
           <>
             <div className="ms-12 h-px bg-border/80" />
@@ -344,6 +303,26 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
             )}
           </>
         )}
+      </section>
+
+      <section className="space-y-2">
+        <p className="px-1 text-xs font-medium text-muted-foreground">近 7 天记录</p>
+        <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border">
+          {days.length ? (
+            <div className="divide-y divide-border/60 text-sm">
+              {days.map((day: any) => (
+                <div key={day.label} className="flex items-center justify-between py-3 tabular-nums">
+                  <span className="font-medium text-foreground">{day.label}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {day.answered} 题 · 正确率 {day.accuracy}% · {Number(day.watch).toFixed(0)} 分钟
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="py-6 text-center text-xs text-muted-foreground">暂无使用记录</p>
+          )}
+        </div>
       </section>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>

@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { BookOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,7 +21,6 @@ type Props = {
   scopeBanks: string[];
   gradeSubjectMode: boolean;
   setGradeSubjectMode: (value: boolean) => void;
-  statusNode?: ReactNode;
   change: (key: any, value: any) => void;
   toggle: (key: any) => ReactNode;
 };
@@ -34,7 +32,6 @@ export default function ScopeRulesTab({
   scopeBanks,
   gradeSubjectMode,
   setGradeSubjectMode,
-  statusNode,
   change,
   toggle,
 }: Props) {
@@ -54,8 +51,6 @@ export default function ScopeRulesTab({
     : '请勾选下方年级，或点右侧按钮把上面的年级和科目复制进来';
 
   const orderMode = resolveQuestionOrderMode(c);
-  const currentOrderInfo =
-    QUESTION_ORDER_OPTIONS.find(item => item.value === orderMode) || QUESTION_ORDER_OPTIONS[0];
 
   const applyOrderMode = (mode: QuestionOrderMode) => {
     const patch = questionOrderPatch(mode);
@@ -95,16 +90,12 @@ export default function ScopeRulesTab({
   };
 
   return (
-    <Panel title="出题范围与顺序" icon={BookOpen} description="都不勾选时默认从全部题目里出题" status={statusNode}>
+    <Panel title="出题范围与顺序" description="不勾选则默认全部题目">
       <FieldSet className="gap-0">
         <FieldGroup className={FIELD_GROUP_CLASS}>
-          <Field orientation="responsive" className="py-3.5">
+          <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
               <FieldTitle>出题顺序</FieldTitle>
-              <FieldDescription className="text-xs leading-5">
-                {currentOrderInfo.preview}
-                {c.spacedRepetitionEnabled ? '（已开启「到点自动复习」：到复习时间的旧题会优先穿插进来）' : ''}
-              </FieldDescription>
             </FieldContent>
             <Choice
               label="出题顺序"
@@ -113,19 +104,15 @@ export default function ScopeRulesTab({
               options={QUESTION_ORDER_OPTIONS.map(item => [item.value, item.label])}
             />
           </Field>
-          <Field orientation="responsive" className="py-3.5">
+          <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
               <FieldTitle>允许孩子自己选年级</FieldTitle>
-              <FieldDescription className="text-xs leading-5">
-                答题开始前可从允许的年级里自选，答题中途不能切换
-              </FieldDescription>
             </FieldContent>
             {toggle('childSelectLevel')}
           </Field>
           <Field orientation="responsive" className="py-3.5">
             <FieldContent>
               <FieldTitle>选择题库</FieldTitle>
-              <FieldDescription className="text-xs leading-5">只从勾选的题库里抽题，不选表示全部</FieldDescription>
             </FieldContent>
             <div className="flex min-w-0 flex-wrap gap-2">
               {scopeBanks.length ? (
@@ -143,12 +130,9 @@ export default function ScopeRulesTab({
               )}
             </div>
           </Field>
-          <Field orientation="responsive" className="py-3.5">
+          <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
               <FieldTitle>不同年级练不同科目</FieldTitle>
-              <FieldDescription className="text-xs leading-5">
-                例如：三年级只练英语，四年级练语数英；关闭则所有年级共用同一组科目
-              </FieldDescription>
             </FieldContent>
             <Switch
               aria-label="不同年级练不同科目"

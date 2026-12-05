@@ -57,32 +57,26 @@ export default function RemoteSummaryCard({
       {supervisionEnabled ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className={`size-2 rounded-full ${blocked ? 'bg-rose-500' : 'bg-emerald-500'}`} />
-              <span>{statusLabel}</span>
-            </div>
+            <strong className="text-xl font-semibold tracking-tight tabular-nums text-foreground">
+              {unlimited
+                ? '管控已暂停 · 不限时'
+                : untilShutdown
+                  ? '临时解锁 · 到本次关机'
+                  : mode === 'unlock'
+                    ? `临时解锁 · 剩 ${Math.ceil(remaining / 60)} 分钟`
+                    : mode === 'lock'
+                      ? `已暂停使用 · 剩 ${Math.ceil(remaining / 60)} 分钟`
+                      : learning.free
+                        ? '自由时段'
+                        : blocked
+                          ? statusLabel
+                          : `剩余 ${Math.ceil(remaining / 60)} 分钟可用`}
+            </strong>
             {Number(study.streakDays) > 0 && (
-              <Badge variant="secondary" className="gap-1 font-normal">
+              <Badge variant="secondary" className="shrink-0 gap-1 font-normal">
                 <Flame className="size-3.5 text-amber-500" />
                 连学 {study.streakDays} 天
               </Badge>
-            )}
-          </div>
-
-          <div className="flex items-baseline gap-2">
-            <strong className="text-3xl font-semibold tracking-tight tabular-nums">
-              {unlimited
-                ? '不限时'
-                : untilShutdown
-                  ? '到本次关机'
-                  : learning.free && !mode
-                    ? '自由时段'
-                    : blocked && !mode
-                      ? '暂停中'
-                      : Math.ceil(remaining / 60)}
-            </strong>
-            {!unlimited && !untilShutdown && !(!mode && (learning.free || blocked)) && (
-              <span className="text-sm text-muted-foreground">分钟可用</span>
             )}
           </div>
 

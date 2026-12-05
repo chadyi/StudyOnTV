@@ -4,7 +4,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { FieldError } from '@/components/ui/field';
-import { SaveStatus, type SaveState } from '@/components/ui/save-status';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from './api';
@@ -72,6 +71,7 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
         form.reset(normalizeRules(r.config));
       }
       client.invalidateQueries({ queryKey: ['state', sessionId] });
+      toast.success('已保存');
     },
     onError: (e: any, body) => {
       failedSignature.current = JSON.stringify(body);
@@ -133,14 +133,6 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
   const errorMessages = collectErrorMessages(form.formState.errors).map(item => (
     <FieldError key={item.key}>{item.text}</FieldError>
   ));
-  const saveState: SaveState = save.isPending
-    ? 'saving'
-    : save.isError
-      ? 'error'
-      : form.formState.isDirty
-        ? 'pending'
-        : 'saved';
-  const statusNode = <SaveStatus state={saveState} />;
   const supervisionEnabled = c.supervisionEnabled !== false;
 
   return (
@@ -151,40 +143,37 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
       )}
       className="rules-form space-y-4"
     >
-      <div className="flex items-center gap-2">
-        <div
-          className="grid flex-1 grid-cols-2 rounded-xl bg-secondary p-1"
-          role="tablist"
-          aria-label="运行模式"
+      <div
+        className="grid grid-cols-2 rounded-xl bg-secondary p-1"
+        role="tablist"
+        aria-label="运行模式"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!supervisionEnabled}
+          onClick={() => change('supervisionEnabled', false)}
+          className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
+            !supervisionEnabled
+              ? 'bg-card font-semibold text-foreground shadow-xs'
+              : 'font-normal text-muted-foreground hover:text-foreground'
+          }`}
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!supervisionEnabled}
-            onClick={() => change('supervisionEnabled', false)}
-            className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
-              !supervisionEnabled
-                ? 'bg-card font-semibold text-foreground shadow-xs'
-                : 'font-normal text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            只学习，不锁屏
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={supervisionEnabled}
-            onClick={() => change('supervisionEnabled', true)}
-            className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
-              supervisionEnabled
-                ? 'bg-card font-semibold text-foreground shadow-xs'
-                : 'font-normal text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            先答题，再看电视
-          </button>
-        </div>
-        {statusNode}
+          只学习，不锁屏
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={supervisionEnabled}
+          onClick={() => change('supervisionEnabled', true)}
+          className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
+            supervisionEnabled
+              ? 'bg-card font-semibold text-foreground shadow-xs'
+              : 'font-normal text-muted-foreground hover:text-foreground'
+          }`}
+        >
+          先答题，再看电视
+        </button>
       </div>
 
       <Tabs value={tab} onValueChange={value => setTab(value as typeof tab)} className="gap-4">
@@ -213,7 +202,6 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
             form={form}
             c={c}
             supervisionEnabled={supervisionEnabled}
-            statusNode={tab === 'task' ? statusNode : undefined}
             change={change}
             toggle={toggle}
             number={number}
@@ -228,7 +216,6 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
             scopeBanks={scopeBanks}
             gradeSubjectMode={gradeSubjectMode}
             setGradeSubjectMode={setGradeSubjectMode}
-            statusNode={tab === 'scope' ? statusNode : undefined}
             change={change}
             toggle={toggle}
           />
@@ -240,7 +227,6 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
             c={c}
             supervisionEnabled={supervisionEnabled}
             deviceData={device.data}
-            statusNode={tab === 'time' ? statusNode : undefined}
             change={change}
             toggle={toggle}
             number={number}
@@ -254,7 +240,6 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
             c={c}
             state={state}
             sessionId={sessionId}
-            statusNode={tab === 'more' ? statusNode : undefined}
             toggle={toggle}
             number={number}
           />
