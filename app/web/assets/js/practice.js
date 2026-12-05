@@ -9,8 +9,40 @@
  function levels(){var values=[];bank.forEach(function(q){if(q.level&&values.indexOf(q.level)<0)values.push(q.level);});$('level').innerHTML='<option value="">全部年级</option>';values.sort().forEach(function(value){var option=document.createElement('option');option.value=value;option.textContent=value;$('level').appendChild(option);});}
  function validate(items){if(!Array.isArray(items)||!items.length||items.length>50000)throw new Error('题库需包含 1–50000 道题');items.forEach(function(q){if(!q||typeof q.q!=='string'||!q.q.trim())throw new Error('题目缺少题干');q.type=q.type||'single';if(['single','multiple','boolean','text'].indexOf(q.type)<0)throw new Error('浏览器练习支持单选、多选、判断、填空；主观题请使用 Android 端');if(q.type==='text'){if(!Array.isArray(q.answers)||!q.answers.length)throw new Error('填空题缺少 answers');}else{if(!Array.isArray(q.a)||q.a.length<2)throw new Error('题目缺少选项');var indices=q.type==='multiple'?q.correctIndices:[q.k];if(!Array.isArray(indices)||!indices.length||indices.some(function(i){return typeof i!=='number'||i%1||i<0||i>=q.a.length;}))throw new Error('正确答案序号无效');}});return items;}
  function importText(text){try{var value=JSON.parse(String(text).replace(/^\uFEFF/,''));bank=validate(Array.isArray(value)?value:value.items);save('bank',bank);round=null;levels();error('已导入 '+bank.length+' 题，请开始新的一组。');}catch(e){error(e.message);}}
- $('importText').onclick=function(){importText($('bankText').value);};
- $('bankFile').onchange=function(){var file=this.files&&this.files[0];if(!file)return;if(file.size>4000000){error('题库超过 4 MB，请拆分');return;}var reader=new FileReader();reader.onload=function(){importText(reader.result);};reader.onerror=function(){error('文件读取失败');};reader.readAsText(file);};
+ var bankImportVersion=0;
+ function importFile(file){
+  if(!file)return;
+  var version=++bankImportVersion;
+  if(file.size>4000000){error('题库超过 4 MB，请拆分');return;}
+  var reader=new FileReader();
+  reader.onload=function(){if(version===bankImportVersion)importText(reader.result);};
+  reader.onerror=function(){if(version===bankImportVersion)error('文件读取失败');};
+  reader.readAsText(file);
+ }
+ $('importText').onclick=function(){bankImportVersion++;importText($('bankText').value);};
+ $('bankFile').onchange=function(){importFile(this.files&&this.files[0]);};
+ var bankFileDrop=$('bankFileDrop');
+ if(bankFileDrop){
+  bankFileDrop.ondragover=function(event){
+   var transfer=event.dataTransfer;
+   if(!transfer||Array.prototype.indexOf.call(transfer.types||[],'Files')<0)return;
+   event.preventDefault();
+   transfer.dropEffect='copy';
+   this.setAttribute('data-file-drag','');
+  };
+  bankFileDrop.ondragleave=function(event){
+   if(event.relatedTarget&&this.contains(event.relatedTarget))return;
+   this.removeAttribute('data-file-drag');
+  };
+  bankFileDrop.ondrop=function(event){
+   this.removeAttribute('data-file-drag');
+   var files=event.dataTransfer&&event.dataTransfer.files;
+   if(!files||!files.length)return;
+   event.preventDefault();
+   if(files.length>1){bankImportVersion++;error('每次只能拖入一个 JSON 文件');return;}
+   importFile(files[0]);
+  };
+ }
  $('exportBank').onclick=function(){if(!window.Blob||!window.URL||!URL.createObjectURL){$('bankText').value=JSON.stringify({items:bank},null,2);error('请复制文本框中的题库 JSON 保存为备份。');return;}var blob=new Blob([JSON.stringify({items:bank},null,2)],{type:'application/json'});var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='studyontv-practice-bank.json';document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url);},3000);};
  function shuffle(list){for(var i=list.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),tmp=list[i];list[i]=list[j];list[j]=tmp;}return list;}
  $('start').onclick=function(){var count=Number($('target').value);if(count%1||count<1||count>100){error('每组需要 1–100 题');return;}var level=$('level').value,items=bank.filter(function(q){return q.enabled!==false&&(!level||q.level===level);});if(!items.length){error('所选年级没有启用题目');return;}round={items:shuffle(items.slice()),index:0,target:count,correct:0};error('');render();};

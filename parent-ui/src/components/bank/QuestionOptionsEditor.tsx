@@ -4,6 +4,7 @@ import { resolveMediaUrl } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Field as UiField, FieldDescription, FieldGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { browserFileDropAvailable, singleFileDrop } from '@/file-drop';
 import { Field } from './shared';
 
 type Props = {
@@ -29,6 +30,7 @@ export default function QuestionOptionsEditor({
 }: Props) {
   const optFileRef = useRef<HTMLInputElement>(null);
   const optTargetRef = useRef<number>(0);
+  const canDrop = type !== 'boolean' && browserFileDropAvailable();
 
   return (
     <Field label="选项">
@@ -36,6 +38,7 @@ export default function QuestionOptionsEditor({
         {type === 'multiple'
           ? '点击字母标记全部正确答案，支持为选项单独上传或粘贴配图。'
           : '点击字母标记正确答案，支持为选项单独上传或粘贴配图。'}
+        {canDrop && <span className="hidden can-hover:inline">也可把图片拖到对应选项。</span>}
       </FieldDescription>
       <input
         ref={optFileRef}
@@ -54,7 +57,11 @@ export default function QuestionOptionsEditor({
           const on = correct.includes(i);
           const optImg = type === 'boolean' ? '' : (optionImages[i] || '');
           return (
-            <div key={i} className="space-y-1.5">
+            <div
+              key={i}
+              className="space-y-1.5 rounded-md data-[file-drag]:bg-accent"
+              {...(canDrop ? singleFileDrop(file => onSetOptionImage(i, file), uploading) : {})}
+            >
               <UiField orientation="horizontal" className="gap-2">
                 <Button
                   type="button"
