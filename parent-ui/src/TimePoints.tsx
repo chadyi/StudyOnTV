@@ -91,7 +91,7 @@ export default function TimePoints({points,exempt,onPoints,onExempt}:{
  const add=()=>onPoints([...list,{id:newId('tp_'),name:'网课',days:[0,2,4],start:'19:00',end:'20:00',mode:'free' as const}]);
  const addExempt=()=>onExempt([...windows,{id:newId('ex_'),name:'大人使用',days:[5,6],start:'21:30',end:'23:00'}]);
 
- return <div className="space-y-4">
+ return <div className="space-y-4 py-3">
   <div className="flex flex-wrap items-center justify-between gap-2">
    <span className="text-sm font-medium">网课时段</span>
    <Button type="button" size="sm" variant="outline" onClick={add} disabled={list.length>=50}><Plus/>新增网课</Button>

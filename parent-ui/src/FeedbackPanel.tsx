@@ -64,8 +64,8 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
    <span className="text-xs font-medium text-muted-foreground">学习页外观与答题反馈</span>
    <SaveStatus state={saveState}/>
   </div>
-  <div className="overflow-hidden rounded-2xl bg-card">
-  <div className="px-4">
+  <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
+  <div className="px-4 py-1 sm:px-5">
    <ItemGroup className="divide-y divide-border/60">
     <Item size="sm" className="flex-col items-stretch rounded-none px-0 py-4">
      <FieldSet className="gap-3">

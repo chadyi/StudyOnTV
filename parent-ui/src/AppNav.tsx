@@ -9,7 +9,6 @@ import {
   ClipboardCheck,
   House,
   LayoutGrid,
-  Leaf,
   MonitorSmartphone,
   Settings,
   SlidersHorizontal,
@@ -95,9 +94,6 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" onClick={() => navigate('remote')} tooltip="题了个题">
-              <span className="brand-icon size-8">
-                <Leaf className="size-4" />
-              </span>
               <div className="grid flex-1 text-start text-sm leading-tight">
                 <span className="truncate font-semibold">题了个题</span>
                 <span className="truncate text-xs text-muted-foreground">家长管理</span>
@@ -194,13 +190,7 @@ export function Header({
               <SidebarTrigger variant="ghost" />
               <Separator orientation="vertical" className="h-5" />
             </>
-          ) : (
-            <span className="flex md:hidden">
-              <span className="brand-icon size-7">
-                <Leaf className="size-4" />
-              </span>
-            </span>
-          )}
+          ) : null}
         </div>
         <h2 className="truncate text-[15px] font-semibold">{title}</h2>
         <div className="ms-auto flex items-center gap-1">{children}</div>

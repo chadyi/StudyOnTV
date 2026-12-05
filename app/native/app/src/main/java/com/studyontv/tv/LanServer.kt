@@ -247,6 +247,7 @@ class LanServer(
         registerQuestionRoutes()
         registerSettingsRoutes()
         registerBackupRoutes()
+        registerTvRemoteRoutes()
     }
 
     internal fun json(ctx: RouteContext, code: Int, obj: JSONObject) =

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from './api';
+import { useViewPref } from './lib/view-prefs';
 import { ClearExtraPoolButton } from './components/ClearExtraPoolButton';
 import { FilterSelect } from './components/bank/shared';
 import WrongQuestionCard, { type WrongQuestionItem } from './components/wrong-book/WrongQuestionCard';
@@ -29,16 +30,24 @@ interface WrongQuestionsResponse {
 
 export default function WrongBookPage({ sessionId, state }: { sessionId: number; state?: any }) {
   const client = useQueryClient();
-  const [subject, setSubject] = useState('__all__');
-  const [level, setLevel] = useState('__all__');
-  const [keyword, setKeyword] = useState('');
-  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+  const [filter, setFilter] = useViewPref('wrongbook.filter', {
+    subject: '__all__',
+    level: '__all__',
+    keyword: '',
+  });
+  const { subject, level, keyword } = filter;
+  const setSubject = (next: string) => setFilter(prev => ({ ...prev, subject: next }));
+  const setLevel = (next: string) => setFilter(prev => ({ ...prev, level: next }));
+  const setKeyword = (next: string) => setFilter(prev => ({ ...prev, keyword: next }));
+  const [debouncedKeyword, setDebouncedKeyword] = useState(() => keyword.trim());
   const [selected, setSelected] = useState<string[]>([]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedKeyword(keyword.trim()), 250);
+    const trimmed = keyword.trim();
+    if (trimmed === debouncedKeyword) return;
+    const timer = window.setTimeout(() => setDebouncedKeyword(trimmed), 250);
     return () => window.clearTimeout(timer);
-  }, [keyword]);
+  }, [keyword, debouncedKeyword]);
 
   const bankMeta = useQuery({
     queryKey: ['bank-meta', sessionId],

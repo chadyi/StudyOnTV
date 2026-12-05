@@ -142,9 +142,8 @@ export default function QuestionList(props: Props) {
           </>
         ) : (
           <>
-            <ToolbarGroup>
-              <Count value={total} suffix="道题目" />
-              {pausedCount > 0 && (
+            {pausedCount > 0 && (
+              <ToolbarGroup>
                 <Button
                   size="sm"
                   variant={showAll ? 'secondary' : 'outline'}
@@ -152,8 +151,8 @@ export default function QuestionList(props: Props) {
                 >
                   {showAll ? `隐藏已暂停（${pausedCount}）` : `查看已暂停（${pausedCount}）`}
                 </Button>
-              )}
-            </ToolbarGroup>
+              </ToolbarGroup>
+            )}
             {/* 题库标签：点一下只看这个题库，和「筛选」里的题库条件共用同一个状态；题库会增减，所以横向滚动 */}
             {props.banks.length > 0 && (
               <ToolbarGroup className="min-w-0 flex-1 overflow-x-auto">

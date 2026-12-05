@@ -38,6 +38,8 @@
     $('qMode').textContent = '';
     $('qPool').textContent = '';
     $('qDots').textContent = '';
+    if (app.isHubAvailable()) app.setTopNav('返回学习中心', 'back-hub');
+    else app.setTopNav('', '');
     var qLength = app.speakable(card.q).length;
     $('qText').className = 'question' + (qLength > 120 ? ' longer' : qLength > 56 ? ' long' : '');
     app.renderMedia(card);
@@ -98,13 +100,6 @@
         prevFront.setAttribute('data-action', 'prev-card');
         prevFront.textContent = '上一张';
         frontRow.appendChild(prevFront);
-      }
-      if (app.isHubAvailable()) {
-        var exitHubBtn = document.createElement('button');
-        exitHubBtn.className = 'btn btn-ghost focusable';
-        exitHubBtn.setAttribute('data-action', 'back-hub');
-        exitHubBtn.textContent = '返回学习中心';
-        frontRow.appendChild(exitHubBtn);
       }
       options.appendChild(frontRow);
     } else {
@@ -171,13 +166,6 @@
           prevBtn.setAttribute('data-action', 'prev-card');
           prevBtn.textContent = '上一张';
           navRow.appendChild(prevBtn);
-        }
-        if (app.isHubAvailable()) {
-          var hubBtn = document.createElement('button');
-          hubBtn.className = 'btn btn-ghost focusable';
-          hubBtn.setAttribute('data-action', 'back-hub');
-          hubBtn.textContent = '返回学习中心';
-          navRow.appendChild(hubBtn);
         }
         options.appendChild(navRow);
       }

@@ -1,7 +1,7 @@
 import {Component,useEffect,useRef,useState,lazy,Suspense,type ErrorInfo,type ReactNode} from 'react';
 import {root} from './react-root';
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
-import {AlertCircle,ArrowLeft,ArrowRight,Eye,EyeOff,Laptop,Leaf,LoaderCircle,LockKeyhole,Monitor,Moon,MoreHorizontal,RefreshCw,Search,Sun,X} from 'lucide-react';
+import {AlertCircle,ArrowLeft,ArrowRight,Eye,EyeOff,Gamepad2,LoaderCircle,LockKeyhole,Monitor,MoreHorizontal,RefreshCw,Search,X} from 'lucide-react';
 import {Toaster,toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
@@ -12,7 +12,6 @@ import {Badge} from '@/components/ui/badge';
 import {Alert,AlertDescription} from '@/components/ui/alert';
 import {InputGroup,InputGroupAddon,InputGroupButton,InputGroupInput} from '@/components/ui/input-group';
 import {SidebarInset,SidebarProvider} from '@/components/ui/sidebar';
-import {DropdownMenu,DropdownMenuContent,DropdownMenuTrigger,DropdownMenuRadioGroup,DropdownMenuRadioItem} from '@/components/ui/dropdown-menu';
 import {api,getHost,setHost,setToken,enablePreview} from './api';
 import {forgetHostSession,getRememberPreference,getSavedTokenForHost,restoreInitialSession,saveHostSession,setRememberPreference} from './session-storage';
 import RemotePage from './RemotePage';
@@ -20,6 +19,7 @@ import InstallPrompt from './InstallPrompt';
 import {AppSidebar,BottomNav,DeviceMenu,Header,pages,useUnifiedParentTopBar,type PageId} from './AppNav';
 import {SettingsPage,sections,type SectionId} from './SettingsPage';
 import {useIsMobile} from './hooks/use-mobile';
+import TvRemoteSheet from './components/remote/TvRemoteSheet';
 const RulesPage=lazy(()=>import('./RulesPage'));
 const QuestionBank=lazy(()=>import('./QuestionBank'));
 const WrongBookPage=lazy(()=>import('./WrongBookPage'));
@@ -125,26 +125,25 @@ function restoreSession():boolean{
  }catch{return false;}
 }
 
-/* ---------- 主题：浅色 / 深色 / 跟随系统（参考 shadcn-admin ThemeProvider） ---------- */
+/* ---------- 主题：跟随系统（或历史本地偏好） ---------- */
 type Theme='light'|'dark'|'system';
 function readTheme():Theme{try{const v=localStorage.getItem('sotv-panel-theme');return v==='light'||v==='dark'?v:'system';}catch{return 'system';}}
-function useTheme(){const[theme,set]=useState<Theme>(readTheme);useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: dark)');const apply=()=>{const dark=theme==='dark'||(theme==='system'&&media.matches);document.documentElement.classList.toggle('dark',dark);document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#0f1218':'#f7f8fa');};apply();media.addEventListener('change',apply);return()=>media.removeEventListener('change',apply);},[theme]);return{theme,setTheme:(t:Theme)=>{try{localStorage.setItem('sotv-panel-theme',t);}catch{}set(t);}};}
-function ThemeSwitch({theme,setTheme}:{theme:Theme,setTheme:(t:Theme)=>void}){return <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="切换浅色或深色"><Sun className="size-[18px] dark:hidden"/><Moon className="hidden size-[18px] dark:block"/></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuRadioGroup value={theme} onValueChange={v=>setTheme(v as Theme)}><DropdownMenuRadioItem value="light"><Sun/>浅色</DropdownMenuRadioItem><DropdownMenuRadioItem value="dark"><Moon/>深色</DropdownMenuRadioItem><DropdownMenuRadioItem value="system"><Laptop/>跟随系统</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>}
+function useTheme(){const[theme]=useState<Theme>(readTheme);useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: dark)');const apply=()=>{const dark=theme==='dark'||(theme==='system'&&media.matches);document.documentElement.classList.toggle('dark',dark);document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#0f1218':'#f7f8fa');};apply();media.addEventListener('change',apply);return()=>media.removeEventListener('change',apply);},[theme]);return{theme};}
 
 /* ---------- 路由：#/rules、#/settings、#/settings/update …（手机返回键可用） ---------- */
 function parseHash():{page:PageId,section:SectionId|null}{const [p,s]=location.hash.replace(/^#\/?/,'').split('/');return{page:(pages.some(x=>x.id===p)?p:'remote') as PageId,section:(sections.some(x=>x.id===s)?s:null) as SectionId|null};}
 function useRoute(){const[route,set]=useState(parseHash);useEffect(()=>{const on=()=>{set(parseHash());window.scrollTo({top:0});};window.addEventListener('hashchange',on);return()=>window.removeEventListener('hashchange',on);},[]);return{...route,go:(page:PageId,section?:SectionId)=>{location.hash='/'+page+(section?'/'+section:'');}};}
 
-function App(){const[session,setSession]=useState(()=>restoreSession()?1:0),[next,setNext]=useState(2);const theme=useTheme();function logout(remote=true){if(remote)api('/api/logout','POST',{}).catch(()=>{});forgetHostSession(getHost());setToken('',false);setSession(0);client.clear();}function switchHost(targetHost:string,name?:string){try{setHost(targetHost);const saved=getSavedTokenForHost(getHost());client.clear();if(saved){setToken(saved,false);setSession(next);setNext(n=>n+1);toast.success(`已切换到 ${name||targetHost}`);}else{setToken('',false);setSession(0);toast.message(`已切换到 ${name||targetHost}，请输入管理密码登录`);}}catch(e:any){toast.error(e?.message||'切换设备失败');}}useEffect(()=>{const handler=()=>{logout(false);toast.error('登录已失效，请重新验证管理密码');};window.addEventListener('session-expired',handler);return()=>window.removeEventListener('session-expired',handler);},[]);return <><Toaster position="bottom-center" theme={theme.theme} offset={{bottom:72}} mobileOffset={{bottom:72}} toastOptions={{classNames:{toast:'!w-auto !max-w-[calc(100vw-2rem)] !rounded-full !border !border-border !bg-card !px-4 !py-2.5 !text-[13px] !font-medium !text-foreground !shadow-md',title:'!text-foreground',description:'!text-muted-foreground',icon:'!text-primary'}}}/><InstallPrompt enabled={session!==0}/>{session?<Dashboard sessionId={session} logout={logout} onSwitchHost={switchHost} theme={theme}/>:<Login onLogin={()=>{setSession(next);setNext(n=>n+1);}} theme={theme}/>}</>}
+function App(){const[session,setSession]=useState(()=>restoreSession()?1:0),[next,setNext]=useState(2);const theme=useTheme();function logout(remote=true){if(remote)api('/api/logout','POST',{}).catch(()=>{});forgetHostSession(getHost());setToken('',false);setSession(0);client.clear();}function switchHost(targetHost:string,name?:string){try{setHost(targetHost);const saved=getSavedTokenForHost(getHost());client.clear();if(saved){setToken(saved,false);setSession(next);setNext(n=>n+1);toast.success(`已切换到 ${name||targetHost}`);}else{setToken('',false);setSession(0);toast.message(`已切换到 ${name||targetHost}，请输入管理密码登录`);}}catch(e:any){toast.error(e?.message||'切换设备失败');}}useEffect(()=>{const handler=()=>{logout(false);toast.error('登录已失效，请重新验证管理密码');};window.addEventListener('session-expired',handler);return()=>window.removeEventListener('session-expired',handler);},[]);return <><Toaster position="bottom-center" theme={theme.theme} offset={{bottom:72}} mobileOffset={{bottom:72}} toastOptions={{classNames:{toast:'!w-auto !max-w-[calc(100vw-2rem)] !rounded-full !border !border-border !bg-card !px-4 !py-2.5 !text-[13px] !font-medium !text-foreground !shadow-md',title:'!text-foreground',description:'!text-muted-foreground',icon:'!text-primary'}}}/><InstallPrompt enabled={session!==0}/>{session?<Dashboard sessionId={session} logout={logout} onSwitchHost={switchHost}/>:<Login onLogin={()=>{setSession(next);setNext(n=>n+1);}}/>}</>}
 
-function Login({onLogin,theme}:{onLogin:()=>void,theme:ReturnType<typeof useTheme>}){
+function Login({onLogin}:{onLogin:()=>void}){
  const parentShell=useUnifiedParentTopBar();
  const[host,updateHost]=useState(getHost()),[secret,setSecret]=useState(''),[remember,setRemember]=useState(()=>getRememberPreference()),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const[visible,setVisible]=useState(false),[accepted,setAccepted]=useState(true),[crashReports,setCrashReports]=useState(true),[crashTouched,setCrashTouched]=useState(false),[docType,setDocType]=useState<'terms'|'privacy'|null>(null);
  async function submit(e:any){e.preventDefault();if(busy)return;setError('');if(!accepted)return setError('请先同意使用说明和隐私条款');if(!secret)return setError('请输入管理密码');if(secret.length<6)return setError('管理密码至少 6 位');setBusy(true);try{setHost(host);setRememberPreference(remember);const result=await api('/api/auth','POST',{passphrase:secret,remember});setToken(result.token,false);saveHostSession(getHost(),result.token,remember);if(crashTouched&&!result?.localOnly){const deviceInfo=await api('/api/device').catch(()=>null);if(!deviceInfo?.localOnly){await api('/api/device/crash','PUT',{consent:crashReports}).catch(()=>{});}}setSecret('');onLogin();}catch(e:any){setError(e.message==='Failed to fetch'?'无法连接设备，请检查设备地址和 WiFi':e.message);}finally{setBusy(false);}}
  return <main className="relative min-h-svh overflow-hidden bg-background">
   <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklab,var(--border)_45%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklab,var(--border)_45%,transparent)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:linear-gradient(to_bottom,black,transparent_78%)]"/>
-  <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6"><div className="flex items-center gap-2 text-sm font-semibold">{parentShell?.closeConsole?<Button type="button" variant="ghost" size="icon" className="size-8" aria-label="返回设备列表" onClick={()=>parentShell.closeConsole?.()}><ArrowLeft className="size-[18px]"/></Button>:<span className="brand-icon size-8"><Leaf className="size-4"/></span>}<span>题了个题</span></div><div className="flex items-center gap-1"><ThemeSwitch {...theme}/></div></header>
+  <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6"><div className="flex items-center gap-2 text-sm font-semibold">{parentShell?.closeConsole&&<Button type="button" variant="ghost" size="icon" className="size-8" aria-label="返回设备列表" onClick={()=>parentShell.closeConsole?.()}><ArrowLeft className="size-[18px]"/></Button>}<span>题了个题</span></div></header>
   <div className="relative z-10 mx-auto grid min-h-[calc(100svh-4rem)] w-full max-w-6xl items-center gap-8 px-4 pb-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12 lg:px-6">
    <section className="hidden max-w-xl lg:block">
     <Badge variant="outline" className="bg-background px-3 py-1 text-xs font-normal text-muted-foreground">家长控制台</Badge>
@@ -256,10 +255,11 @@ function GlobalSearch({go,localOnly}:{go:(p:PageId,s?:SectionId)=>void,localOnly
   </Dialog>
  </>;}
 
-function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logout:()=>void,onSwitchHost:(host:string,name?:string)=>void,theme:ReturnType<typeof useTheme>}){
- const parentShell=useUnifiedParentTopBar();
+function Dashboard({sessionId,logout,onSwitchHost}:{sessionId:number,logout:()=>void,onSwitchHost:(host:string,name?:string)=>void}){
+ useUnifiedParentTopBar();
  const isMobile=useIsMobile();
  const{page,section,go}=useRoute();
+ const[remoteOpen,setRemoteOpen]=useState(false);
  const state=useQuery({queryKey:['state',sessionId],queryFn:()=>api('/api/state'),refetchInterval:5000});
  const today=state.data?.today;
  const answerRevision=typeof today?.answered==='number'?`${today.dayStart??''}:${today.answered}`:undefined;
@@ -309,7 +309,12 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
      <span className={`size-2 rounded-full ${connected?'bg-emerald-500':'bg-amber-500'}`}/>
      {connected?'在线':reconnecting?'重连中':'连接中断'}
     </span>
-    <GlobalSearch go={go} localOnly={localOnly}/><ThemeSwitch {...theme}/><div className="md:hidden"><DeviceMenu device={device.data} logout={logout}><Button variant="ghost" size="icon" aria-label="设备更多操作"><MoreHorizontal className="size-[18px]"/></Button></DeviceMenu></div>
+    <GlobalSearch go={go} localOnly={localOnly}/>
+    <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 rounded-full px-2.5 text-xs font-medium" onClick={()=>setRemoteOpen(true)}>
+     <Gamepad2 className="size-4"/>
+     <span>遥控器</span>
+    </Button>
+    <div className="md:hidden"><DeviceMenu device={device.data} logout={logout}><Button variant="ghost" size="icon" aria-label="设备更多操作"><MoreHorizontal className="size-[18px]"/></Button></DeviceMenu></div>
    </Header>
    <main className="page-content px-4 pt-3 md:px-6 md:pt-5 w-full max-w-5xl mx-auto">
     {offline&&(reconnecting
@@ -330,6 +335,7 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
    </main>
   </SidebarInset>
   <BottomNav page={page} go={p=>go(p)} pending={pending}/>
+  <TvRemoteSheet open={remoteOpen} onOpenChange={setRemoteOpen} deviceName={device.data?.name}/>
  </SidebarProvider>;}
 
 root.render(<QueryClientProvider client={client}><App/></QueryClientProvider>);

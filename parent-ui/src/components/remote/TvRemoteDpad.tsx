@@ -1,0 +1,132 @@
+import { useRef } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hand } from 'lucide-react';
+import { useViewPref } from '@/lib/view-prefs';
+
+type Props = {
+  disabled?: boolean;
+  onKey: (keyCode: number) => void;
+};
+
+/** 成熟电视遥控器圆形方向键 + Apple TV 风格触控手势切换。 */
+export default function TvRemoteDpad({ disabled, onKey }: Props) {
+  const [touchMode, setTouchMode] = useViewPref<boolean>(
+    'tvRemote.touchMode',
+    false,
+    (v): v is boolean => typeof v === 'boolean',
+  );
+  const startRef = useRef<{ x: number; y: number } | null>(null);
+
+  const handleTouchStart = (x: number, y: number) => {
+    startRef.current = { x, y };
+  };
+
+  const handleTouchEnd = (x: number, y: number) => {
+    const origin = startRef.current;
+    startRef.current = null;
+    if (!origin || disabled) return;
+    const dx = x - origin.x;
+    const dy = y - origin.y;
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    if (absX < 24 && absY < 24) {
+      onKey(23); // OK
+      return;
+    }
+    if (absX > absY) onKey(dx > 0 ? 22 : 21);
+    else onKey(dy > 0 ? 20 : 19);
+  };
+
+  return (
+    <div className="flex flex-col items-center gap-2.5">
+      <div className="inline-flex rounded-full bg-secondary p-0.5 text-xs">
+        <button
+          type="button"
+          onClick={() => setTouchMode(false)}
+          className={`rounded-full px-3 py-1 font-medium transition-colors ${
+            !touchMode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground'
+          }`}
+        >
+          方向键
+        </button>
+        <button
+          type="button"
+          onClick={() => setTouchMode(true)}
+          className={`rounded-full px-3 py-1 font-medium transition-colors ${
+            touchMode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground'
+          }`}
+        >
+          触控板
+        </button>
+      </div>
+
+      {touchMode ? (
+        <div
+          role="application"
+          aria-label="遥控触控板"
+          onTouchStart={e => {
+            const t = e.touches[0];
+            if (t) handleTouchStart(t.clientX, t.clientY);
+          }}
+          onTouchEnd={e => {
+            const t = e.changedTouches[0];
+            if (t) handleTouchEnd(t.clientX, t.clientY);
+          }}
+          onMouseDown={e => handleTouchStart(e.clientX, e.clientY)}
+          onMouseUp={e => handleTouchEnd(e.clientX, e.clientY)}
+          className="flex h-48 w-full max-w-[260px] touch-none select-none flex-col items-center justify-center gap-2 rounded-3xl border border-border bg-secondary/70 text-muted-foreground active:bg-secondary"
+        >
+          <Hand className="size-6 opacity-60" />
+          <span className="text-xs">滑动切换焦点 · 轻点确认</span>
+        </div>
+      ) : (
+        <div className="relative flex size-48 items-center justify-center rounded-full border border-border bg-secondary/75 shadow-inner">
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="上"
+            onClick={() => onKey(19)}
+            className="absolute top-2 left-1/2 flex size-12 -translate-x-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
+          >
+            <ChevronUp className="size-6" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="下"
+            onClick={() => onKey(20)}
+            className="absolute bottom-2 left-1/2 flex size-12 -translate-x-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
+          >
+            <ChevronDown className="size-6" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="左"
+            onClick={() => onKey(21)}
+            className="absolute top-1/2 left-2 flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
+          >
+            <ChevronLeft className="size-6" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="右"
+            onClick={() => onKey(22)}
+            className="absolute top-1/2 right-2 flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
+          >
+            <ChevronRight className="size-6" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label="确认"
+            onClick={() => onKey(23)}
+            className="flex size-20 items-center justify-center rounded-full border border-border bg-card text-sm font-semibold text-foreground shadow-sm transition-transform active:scale-95 disabled:opacity-40"
+          >
+            OK
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

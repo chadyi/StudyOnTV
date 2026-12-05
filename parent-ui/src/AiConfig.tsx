@@ -90,10 +90,8 @@ export default function AiConfig({sessionId,onClose}:{sessionId:number;onClose:(
  });
 
  function submit(){
-  try{const url=new URL(form.endpoint);if(!/^https?:$/.test(url.protocol))throw 0;}catch{return toast.error('请填写完整的接口地址，例如 https://api.deepseek.com/v1');}
-   if(!form.model.trim())return toast.error('请填写模型名称');
-   if(!Number.isFinite(form.temperature)||form.temperature<0||form.temperature>2)return toast.error('温度需要在 0–2 之间');
-   if(!form.hasKey&&!form.apiKey.trim()&&form.provider!=='ollama'&&form.provider!=='custom')return toast.error('请填写 API Key');
+  if(form.endpoint.trim()){try{const url=new URL(form.endpoint.trim());if(!/^https?:$/.test(url.protocol))throw 0;}catch{return toast.error('请填写完整的接口地址，例如 https://api.deepseek.com/v1');}}
+  if(!Number.isFinite(form.temperature)||form.temperature<0||form.temperature>2)return toast.error('温度需要在 0–2 之间');
   save.mutate();
  }
 

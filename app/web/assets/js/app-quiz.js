@@ -36,8 +36,8 @@
         ($('qBody') || $('qText')).textContent = error;
         if ($('readAloudBtn')) $('readAloudBtn').style.display = 'none';
         $('qOptions').className = 'options solo';
-        $('qOptions').innerHTML = '<button class="btn btn-primary focusable" data-action="retry">重试</button>' +
-          (app.isHubAvailable() ? '<button class="btn btn-ghost focusable" data-action="back-hub">返回学习中心</button>' : '');
+        $('qOptions').innerHTML = '<button class="btn btn-primary focusable" data-action="retry">重试</button>';
+        if (app.isHubAvailable()) app.setTopNav('返回学习中心', 'back-hub');
         app.focusDefault();
         return;
       }
@@ -142,8 +142,8 @@
     ($('qBody') || $('qText')).textContent = message || '题库为空，请由家长添加题目';
     if ($('readAloudBtn')) $('readAloudBtn').style.display = 'none';
     $('qOptions').className = 'options solo';
-    $('qOptions').innerHTML = '<button class="btn btn-primary focusable" data-action="retry">重试</button>' +
-      (app.isHubAvailable() ? '<button class="btn btn-ghost focusable" data-action="back-hub">返回学习中心</button>' : '');
+    $('qOptions').innerHTML = '<button class="btn btn-primary focusable" data-action="retry">重试</button>';
+    if (app.isHubAvailable()) app.setTopNav('返回学习中心', 'back-hub');
     app.focusDefault();
   }
 
@@ -169,8 +169,8 @@
     $('qMode').textContent = round.extra ? '加练任务' : '';
     $('qPool').textContent = round.extraPool > 0 ? '加练池还剩 ' + round.extraPool + ' 题' : '';
     $('qDots').textContent = round.mode === 'streak' ? '连续答对 ' + round.streak + ' 题' : '';
-    var backHubBtn = $('quizBackHubBtn');
-    if (backHubBtn) backHubBtn.style.display = app.isHubAvailable() ? '' : 'none';
+    if (app.isHubAvailable()) app.setTopNav('返回学习中心', 'back-hub');
+    else app.setTopNav('', '');
     var qLength = app.speakable(item.q).length;
     $('qText').className = 'question' + (qLength > 120 ? ' longer' : qLength > 56 ? ' long' : '');
     if (item.listen) {
@@ -201,6 +201,8 @@
         // 遥控器无法直接在网页输入框里打字：按 OK 打开原生输入框（可调出系统输入法 / 语音）
         input.readOnly = true; input.className += ' focusable'; input.setAttribute('data-action', 'type-answer');
         input.placeholder = '按 OK 键输入答案';
+      } else if (state.draft.handwriteOpen) {
+        input.style.display = 'none';
       }
       options.appendChild(input);
       if (app.isTv()) {
@@ -244,7 +246,7 @@
         hwToggle.id = 'handwriteToggleBtn';
         hwToggle.className = 'btn btn-ghost focusable';
         hwToggle.setAttribute('data-action', 'handwrite');
-        hwToggle.textContent = state.draft.handwriteOpen ? '收起手写' : '手写作答';
+        hwToggle.textContent = state.draft.handwriteOpen ? '文字输入' : '手写作答';
         actions.appendChild(hwToggle);
         addSubmit(actions, '提交答案');
         options.appendChild(actions);

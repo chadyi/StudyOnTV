@@ -13,6 +13,7 @@ import {Separator} from '@/components/ui/separator';
 import {Textarea} from '@/components/ui/textarea';
 import {Switch} from '@/components/ui/switch';
 import {NumberValueButton} from '@/components/rules/RulePrimitives';
+import {useViewPref} from '@/lib/view-prefs';
 
 const typeOptions:[string,string][]=[['single','单选'],['multiple','多选'],['boolean','判断'],['text','填空'],['subjective','主观题']];
 const inIntRange=(v:unknown,min:number,max:number)=>{const n=Number(v);return v!==''&&v!==null&&v!==undefined&&Number.isInteger(n)&&n>=min&&n<=max;};
@@ -20,6 +21,7 @@ const inIntRange=(v:unknown,min:number,max:number)=>{const n=Number(v);return v!
 export default function BankAutomationPanel({sessionId}:{sessionId:number}){
  const client=useQueryClient();
  const query=useQuery({queryKey:['bankAutomation',sessionId],queryFn:()=>api('/api/bank-automation'),refetchInterval:5000});
+ const [accordionValue,setAccordionValue]=useViewPref<string>('bank.automationOpen','');
  const [dirty,setDirty]=useState(false),[form,setForm]=useState<any>({sources:[],autoAi:false,minimum:30,batch:10,masteryAttempts:5,masteryAccuracy:90,topic:'',types:['single','text']});
  const [saveError,setSaveError]=useState(''),[failedSignature,setFailedSignature]=useState('');
  const signature=JSON.stringify(form);
@@ -54,7 +56,8 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
  const sourcesValid=!hasDraftSource&&!sourceNameTooLong&&!sourceInvalidUrl&&!sourceDupName&&!sourceDupUrl;
  const missingTopic=!!form.autoAi&&!String(form.topic||'').trim();
  const topicTooLong=String(form.topic||'').trim().length>2000;
- const valid=sourcesValid&&inIntRange(form.minimum,1,500)&&inIntRange(form.batch,1,20)&&inIntRange(form.masteryAttempts,1,100)&&inIntRange(form.masteryAccuracy,50,100)&&(!form.autoAi||(types.length>0&&!missingTopic&&!topicTooLong));
+ // 即使出题范围尚未填写，也允许先保存「自动补题」开关，填好范围与模型 API 后自动生效
+ const valid=sourcesValid&&inIntRange(form.minimum,1,500)&&inIntRange(form.batch,1,20)&&inIntRange(form.masteryAttempts,1,100)&&inIntRange(form.masteryAccuracy,50,100)&&!topicTooLong&&(!form.autoAi||types.length>0);
  useEffect(()=>{if(!dirty||!valid||save.isPending||failedSignature===signature)return;const timer=window.setTimeout(()=>save.mutate(form),800);return()=>window.clearTimeout(timer);},[signature,dirty,valid,save.isPending,failedSignature]);
  const sync=useMutation({
   mutationFn:()=>api('/api/bank-automation/sync','POST',{}),
@@ -69,7 +72,7 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
  const status=query.data?.status;
  const saveState:SaveState=save.isPending?'saving':saveError?'error':dirty?(valid?'pending':'saved'):'saved';
  return <Card className="mt-3 gap-0 overflow-hidden py-0 shadow-none">
-  <Accordion type="single" collapsible>
+  <Accordion type="single" collapsible value={accordionValue} onValueChange={setAccordionValue}>
    <AccordionItem value="automation" className="border-0">
    <AccordionTrigger className="px-4 py-3.5 hover:no-underline">
     <span className="me-auto text-start text-sm font-semibold">远程题库与自动补题</span>
@@ -124,7 +127,7 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
       </Field>
       <div className="space-y-1.5 border-t border-border/60 pt-3">
        <Textarea aria-label="自动补题范围" placeholder="例如：四年级上册数学，分数基础，附解析" value={form.topic} onChange={e=>field('topic',e.target.value)}/>
-       {missingTopic&&<FieldDescription className="text-xs text-amber-600 dark:text-amber-400">请先填写出题范围，填完后会自动保存并开启自动补题。</FieldDescription>}
+       {missingTopic&&<FieldDescription className="text-xs text-amber-600 dark:text-amber-400">开关已记住；填好出题范围并配置模型 API 后将在题量不足时自动补题。</FieldDescription>}
        {topicTooLong&&<FieldError>出题范围不能超过 2000 个字</FieldError>}
       </div>
      </>}

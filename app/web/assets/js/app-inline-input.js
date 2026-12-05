@@ -101,11 +101,13 @@
   function toggleInlineHandwrite() {
     if (!state.draft) return;
     state.draft.handwriteOpen = !state.draft.handwriteOpen;
+    var input = $('writtenAnswer');
     var box = $('inlineHandwriteBox');
     var btn = $('handwriteToggleBtn');
     var preview = $('inlineDrawingPreview');
+    if (input) input.style.display = state.draft.handwriteOpen ? 'none' : '';
     if (box) box.style.display = state.draft.handwriteOpen ? '' : 'none';
-    if (btn) btn.textContent = state.draft.handwriteOpen ? '收起手写' : '手写作答';
+    if (btn) btn.textContent = state.draft.handwriteOpen ? '文字输入' : '手写作答';
     if (state.draft.handwriteOpen) {
       if (preview) preview.style.display = 'none';
       bindHandwriteCanvas();
@@ -165,6 +167,9 @@
   }
 
   function toggleInlineVoice() {
+    if (state.draft && state.draft.handwriteOpen) {
+      toggleInlineHandwrite();
+    }
     var input = $('writtenAnswer');
     var lang = state.round && state.round.question ? state.round.question.language || '' : '';
     var btn = $('voiceInputBtn');

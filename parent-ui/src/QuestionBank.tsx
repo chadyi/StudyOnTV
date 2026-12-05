@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useReducer, useState } from 'react';
+import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { api } from './api';
+import { loadViewPref, saveViewPref, useViewPref } from './lib/view-prefs';
 import BankAutomationPanel from './BankAutomationPanel';
 import {
   activeFilterCount,
@@ -44,9 +45,18 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   answerRevision?: string;
 }) {
   const client = useQueryClient();
-  const [filter, dispatch] = useReducer(filterReducer, defaultFilter);
-  const [page, setPage] = useState(0);
-  const [search, setSearch] = useState('');
+  const [filter, dispatch] = useReducer(
+    filterReducer,
+    defaultFilter,
+    () => loadViewPref('bank.filter', defaultFilter),
+  );
+  const [page, setPage] = useViewPref<number>(
+    'bank.page',
+    0,
+    (v): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0,
+  );
+  const [search, setSearch] = useState(() => filter.search.trim());
+  const lastSearchInput = useRef(filter.search);
   const [selectedIds, setSelected] = useState<string[]>([]);
   const [listChild, setListChild] = useState<string>();
   const [drawer, setDrawer] = useState<string | null>(null);
@@ -57,8 +67,14 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const [remove, setRemove] = useState<any>(null);
   const [exporting, setExporting] = useState(false);
 
-  // 输入框即时响应，请求防抖 300ms：每敲一个字就扫一遍设备端 SQL 会卡输入
   useEffect(() => {
+    saveViewPref('bank.filter', filter);
+  }, [filter]);
+
+  // 输入框即时响应，请求防抖 300ms：仅在搜索词真正改动时重置页码，刷新恢复时不归零
+  useEffect(() => {
+    if (lastSearchInput.current === filter.search) return;
+    lastSearchInput.current = filter.search;
     const timer = setTimeout(() => {
       setSearch(filter.search.trim());
       setPage(0);

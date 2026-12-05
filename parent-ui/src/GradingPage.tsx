@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, ClipboardCheck, History, LoaderCircle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -61,7 +60,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
   }
 
   const passScoreNum = Number(config.passScore);
-  const payload = { ...config, passScore: passScoreNum };
+  const payload = { mode: config.mode || 'manual', passScore: passScoreNum };
   const signature = JSON.stringify(payload);
   const latestSignature = useRef(signature);
   latestSignature.current = signature;
@@ -93,27 +92,12 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
       settings.data?.provider === 'custom')
   );
 
+  // 即使 AI 服务尚未配置，也允许先保存「批改方式」与「及格分」，方便下一步再去填写模型 API
   const valid =
     String(config.passScore).trim() !== '' &&
     Number.isInteger(passScoreNum) &&
     passScoreNum >= 1 &&
-    passScoreNum <= 100 &&
-    (config.mode !== 'ai' ||
-      (() => {
-        try {
-          const url = new URL(config.endpoint);
-          if (!/^https?:$/.test(url.protocol)) return false;
-        } catch {
-          return false;
-        }
-        return (
-          !!config.model.trim() &&
-          (!!config.hasKey ||
-            !!config.apiKey.trim() ||
-            config.provider === 'ollama' ||
-            config.provider === 'custom')
-        );
-      })());
+    passScoreNum <= 100;
 
   useEffect(() => {
     if (!dirty || !valid || save.isPending || failedSignature === signature) return;
@@ -125,7 +109,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
     <div className="space-y-5">
       <section className="space-y-2">
         <p className="px-1 text-xs font-medium text-muted-foreground">批改设置</p>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border sm:px-5">
+        <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border sm:px-5">
           <div className="divide-y divide-border/60">
             <div className="flex items-center justify-between gap-3 py-3.5">
               <span className="text-sm font-medium">批改方式</span>
@@ -154,23 +138,21 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
               />
             </div>
             {config.mode === 'ai' && (
-              <div className="flex items-center justify-between gap-3 py-3.5">
-                <span className="text-sm font-medium">AI 服务</span>
-                <div className="flex items-center gap-2">
-                  <Badge variant={aiConfigured ? 'secondary' : 'outline'}>
+              <button
+                type="button"
+                onClick={() => {
+                  location.hash = '/settings/ai';
+                }}
+                className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-opacity active:opacity-70"
+              >
+                <span className="text-sm font-medium text-foreground">AI 服务</span>
+                <span className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+                  <span className="truncate">
                     {aiConfigured ? settings.data?.model || '已配置' : '未配置'}
-                  </Badge>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      location.hash = '/settings/ai';
-                    }}
-                  >
-                    去设置
-                  </Button>
-                </div>
-              </div>
+                  </span>
+                  <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
+                </span>
+              </button>
             )}
           </div>
         </div>

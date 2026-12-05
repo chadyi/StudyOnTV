@@ -58,6 +58,7 @@ export default function KeepAlivePanel({sessionId}:{sessionId:number}){
  };
 
  return <Panel title="后台保活自检" icon={ShieldCheck} description="检查后台运行与重启恢复；每 5 秒刷新" hint={device.isFetching?'正在检测…':undefined}>
+  <div className="py-3">
   {device.error&&<p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">无法读取设备状态：{(device.error as any).message||'请确认设备仍在同一局域网'}</p>}
   {!data&&device.isLoading&&<p className="text-sm text-muted-foreground py-3">正在读取设备状态…</p>}
   {data&&!data.keepalive&&<p className="rounded-xl border bg-secondary/40 p-3 text-sm text-muted-foreground">当前设备上的应用版本还不支持这项自检。请先更新被控设备上的应用。</p>}
@@ -114,5 +115,6 @@ export default function KeepAlivePanel({sessionId}:{sessionId:number}){
    </div>
    {data.keepalive&&<p className="mt-3 text-xs leading-5 text-muted-foreground">设备信息：{[data.keepalive.manufacturer,data.keepalive.model].filter(Boolean).join(' ')||'未知型号'} · Android {data.keepalive.android||'未知'} · 应用 v{data.version}</p>}
   </>}
+  </div>
  </Panel>;
 }

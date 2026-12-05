@@ -114,7 +114,7 @@ export default function LearningDiagnosisSection({
 
       <section className="space-y-2">
         <h3 className="px-1 text-xs font-medium text-muted-foreground">分科目掌握度</h3>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border">
+        <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border">
           <div className="divide-y divide-border/70">
           {bySubject.length === 0 ? (
             <FieldDescription className="py-8 text-center">
@@ -179,7 +179,7 @@ export default function LearningDiagnosisSection({
 
       <section className="space-y-2">
         <h3 className="px-1 text-xs font-medium text-muted-foreground">顽固错题</h3>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border">
+        <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border">
           <div className="divide-y divide-border/70">
           {hardQuestions.length === 0 ? (
             <FieldDescription className="py-7 text-center">

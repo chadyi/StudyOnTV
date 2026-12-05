@@ -336,7 +336,7 @@ export function Panel({
         </div>
       </div>
       <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
-        <div className="px-4 sm:px-5">{children}</div>
+        <div className="px-4 py-1 sm:px-5">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-border/60 px-4 py-3">{footer}</div>}
       </div>
     </section>

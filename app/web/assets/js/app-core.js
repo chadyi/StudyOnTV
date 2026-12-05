@@ -254,6 +254,9 @@
   function show(screen) {
     clearResumeTimer();
     setTopNav('', '');
+    if (screen === 'quiz' && isHubAvailable()) {
+      setTopNav('返回学习中心', 'back-hub');
+    }
     if (screen !== 'quiz') {
       nativeCall('stopReading');
       nativeCall('stopInlineVoice');

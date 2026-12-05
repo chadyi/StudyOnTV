@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
-import {BookOpen,ClipboardCopy,Copy,ExternalLink,FileJson,Sparkles,Target} from 'lucide-react';
+import {BookOpen,ChevronRight,ClipboardCopy,Copy,ExternalLink,FileJson,Sparkles,Target} from 'lucide-react';
 import {toast} from 'sonner';
 import {Alert,AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
@@ -165,10 +165,17 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
    </Tabs>
    <div className="min-h-0 overflow-y-auto px-5 py-4">
     {aiTab==='api'?<>
-     <div className={`mb-4 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs ${configured?'bg-secondary/60 text-muted-foreground':'bg-amber-500/10 text-amber-700 dark:text-amber-400'}`}>
+     <button
+      type="button"
+      onClick={()=>{onOpenChange(false);location.hash='/settings/ai';}}
+      className={`mb-4 flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs transition-opacity active:opacity-75 ${configured?'bg-secondary/60 text-muted-foreground':'bg-amber-500/10 text-amber-700 dark:text-amber-400'}`}
+     >
       <span className="min-w-0 truncate">{configured?`${aiProvider} · ${grading.data?.model}`:'尚未配置模型 API'}</span>
-      <Button size="sm" variant={configured?'ghost':'outline'} className="h-7 shrink-0 px-2.5 text-xs" onClick={()=>{onOpenChange(false);location.hash='/settings/ai';}}>去设置</Button>
-     </div>
+      <span className="inline-flex shrink-0 items-center gap-0.5 font-medium">
+       <span>{configured?'更换':'去设置'}</span>
+       <ChevronRight className="size-3.5 opacity-75"/>
+      </span>
+     </button>
      {aiItems.length===0?<FieldGroup className="gap-4">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
        <button

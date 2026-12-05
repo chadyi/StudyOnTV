@@ -20,11 +20,20 @@ import { SectionHeading } from '@/components/ui/section-heading';
 import { Switch } from '@/components/ui/switch';
 import { Toolbar, ToolbarGroup } from '@/components/ui/toolbar';
 import { api, downloadLogs } from './api';
+import { useViewPref } from './lib/view-prefs';
 
 export default function LogsPage({ sessionId }: { sessionId: number }) {
   const client = useQueryClient();
-  const [auto, setAuto] = useState(true);
-  const [query, setQuery] = useState('');
+  const [auto, setAuto] = useViewPref<boolean>(
+    'logs.auto',
+    true,
+    (v): v is boolean => typeof v === 'boolean',
+  );
+  const [query, setQuery] = useViewPref<string>(
+    'logs.query',
+    '',
+    (v): v is string => typeof v === 'string',
+  );
   const [busy, setBusy] = useState(false);
   const logs = useQuery({
     queryKey: ['logs', sessionId],

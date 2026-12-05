@@ -4,6 +4,7 @@ import { FieldDescription } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useViewPref } from '@/lib/view-prefs';
 import {
   accuracyTone,
   clampPercent,
@@ -53,6 +54,11 @@ export default function UsageDetailsSection({
   eventsPending,
   eventsError,
 }: Props) {
+  const [detailTab, setDetailTab] = useViewPref<'answers' | 'activity'>(
+    'records.usageTab',
+    'answers',
+    (v): v is 'answers' | 'activity' => v === 'answers' || v === 'activity',
+  );
   const duration = formatDuration(totalWatch);
   const averageWatch = days.length ? totalWatch / days.length : 0;
   const chartDays = days
@@ -156,7 +162,7 @@ export default function UsageDetailsSection({
       </Card>
 
       <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border">
-        <Tabs defaultValue="answers" className="gap-0">
+        <Tabs value={detailTab} onValueChange={v => setDetailTab(v as 'answers' | 'activity')} className="gap-0">
           <CardHeader className="gap-2 border-b border-border/70 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
             <CardTitle className="flex items-center gap-2 text-sm">
               <History className="size-4 text-muted-foreground" />

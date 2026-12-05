@@ -144,8 +144,8 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
    <span className="text-xs font-medium text-muted-foreground">语音朗读与识别</span>
    <SaveStatus state={saveState}/>
   </div>
-  <div className="overflow-hidden rounded-2xl bg-card">
-  <div className="px-4">
+  <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
+  <div className="px-4 py-1 sm:px-5">
    <ItemGroup className="divide-y divide-border/60">
     <Item size="sm" className="rounded-none px-0 py-3.5" id="setting-auto-read">
      <ItemContent><ItemTitle>自动朗读题目</ItemTitle></ItemContent>
