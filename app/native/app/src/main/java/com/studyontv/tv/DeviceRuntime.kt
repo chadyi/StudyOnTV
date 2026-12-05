@@ -46,6 +46,10 @@ object DeviceRuntime {
         GuardSync.heal(app)
         learning = LearningEngine(store)
         LearningNavigation.start(learning)
+        // 上次在线安装交接后本进程可能被系统直接杀掉：启动时先恢复安装状态，再开放 HTTP 接口，
+        // 避免家长面板在重启窗口里看到 installState 回到 idle。
+        UpdateDownload.attach(app)
+        UpdateDownload.restoreInstallState(app)
         server = LanServer(app, store, app.assets).also {
             it.start()
             Prefs.setLocalPort(app, it.boundPort)

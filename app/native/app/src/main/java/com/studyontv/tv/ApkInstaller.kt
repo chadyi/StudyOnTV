@@ -1,5 +1,6 @@
 package com.studyontv.tv
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -375,8 +376,12 @@ object ApkInstaller {
             }
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            // 从 UpdateActivity 发起时不要 NEW_TASK：安装器留在本应用的任务栈里，本进程不会因为
+            // 完全退到后台被小米等电视系统立刻清掉，provider 的临时 URI 授权才能活到安装器读完包。
+            // 从服务/广播（applicationContext）发起时仍需要 NEW_TASK。
+            if (ctx !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(intent)
             lastError = ""
             Diag.info("Install", "ACTION_VIEW installer started, uri=${if (public != null) "public-downloads" else "private-provider"}")
