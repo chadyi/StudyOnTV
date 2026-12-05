@@ -29,9 +29,9 @@ class ParentHomeActivity : Activity() {
     private val scanning = AtomicBoolean(false)
 
     private lateinit var p: ParentUi.Palette
+    private lateinit var pullRefresh: ParentPullRefreshLayout
     private lateinit var subtitleView: TextView
     private lateinit var scanStatusView: TextView
-    private lateinit var scanBtn: TextView
     private lateinit var updateBannerSlot: LinearLayout
     private lateinit var deviceListContainer: LinearLayout
 
@@ -47,7 +47,7 @@ class ParentHomeActivity : Activity() {
         devices = DeviceStore.load(this)
         setContentView(buildContentView())
         renderDevices()
-        triggerLanScan(silent = false)
+        triggerLanScan()
         checkAppUpdate()
     }
 
@@ -72,11 +72,11 @@ class ParentHomeActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val pad = ParentUi.dp(this@ParentHomeActivity, 16)
-            setPadding(pad, ParentUi.dp(this@ParentHomeActivity, 18), pad, ParentUi.dp(this@ParentHomeActivity, 28))
+            setPadding(pad, ParentUi.dp(this@ParentHomeActivity, 16), pad, ParentUi.dp(this@ParentHomeActivity, 28))
         }
         scroll.addView(root)
 
-        // 顶部标题栏
+        // 顶部标题栏：左侧「题了个题 + 版本号」，右侧「添加设备」直达无线安装
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -85,12 +85,22 @@ class ParentHomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        titleCol.addView(TextView(this).apply {
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(this).apply {
             text = "题了个题"
             textSize = 22f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
         })
+        titleRow.addView(ParentUi.spacer(this, 1, 8))
+        titleRow.addView(ParentUi.badge(this, "v${BuildConfig.VERSION_NAME}", p.surfaceAlt, p.textMuted).apply {
+            isClickable = true
+            setOnClickListener { ParentDiag.showMenuDialog(this@ParentHomeActivity) }
+        })
+        titleCol.addView(titleRow)
         subtitleView = TextView(this).apply {
             textSize = 12.5f
             setTextColor(p.textMuted)
@@ -98,9 +108,8 @@ class ParentHomeActivity : Activity() {
         }
         titleCol.addView(subtitleView)
         header.addView(titleCol)
-        header.addView(ParentUi.badge(this, "v${BuildConfig.VERSION_NAME}", p.surfaceAlt, p.textMuted).apply {
-            isClickable = true
-            setOnClickListener { ParentDiag.showMenuDialog(this@ParentHomeActivity) }
+        header.addView(ParentUi.tintedButton(this, p.accentSoft, p.accentText, "添加设备") {
+            openAdbWizard(prefillIp = null, fixOnly = false)
         })
         root.addView(header)
         updateNetworkSubtitle()
@@ -112,38 +121,11 @@ class ParentHomeActivity : Activity() {
         }
         root.addView(updateBannerSlot)
 
-        root.addView(ParentUi.spacer(this, 16))
-
-        // 顶部快捷操作栏：扫描 / 添加 / 无线安装，设备分组列表紧跟在下方首屏可见
-        val actionsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        scanBtn = ParentUi.secondaryButton(this, p, "扫描设备") {
-            triggerLanScan(silent = false)
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        actionsRow.addView(scanBtn)
-        actionsRow.addView(ParentUi.spacer(this, heightDp = 1, widthDp = 8))
-        actionsRow.addView(ParentUi.secondaryButton(this, p, "添加设备") {
-            showManualAddDialog()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        actionsRow.addView(ParentUi.spacer(this, heightDp = 1, widthDp = 8))
-        actionsRow.addView(ParentUi.primaryButton(this, p, "无线安装") {
-            openAdbWizard(prefillIp = null, fixOnly = false)
-        }.apply {
-            textSize = 13f
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        root.addView(actionsRow)
-
-        // 设备列表标题 & 扫描状态
+        // 设备列表标题 & 在线计数
         val listHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ParentUi.dp(this@ParentHomeActivity, 2), ParentUi.dp(this@ParentHomeActivity, 16), 0, ParentUi.dp(this@ParentHomeActivity, 8))
+            setPadding(ParentUi.dp(this@ParentHomeActivity, 2), ParentUi.dp(this@ParentHomeActivity, 18), 0, ParentUi.dp(this@ParentHomeActivity, 8))
         }
         listHeader.addView(TextView(this).apply {
             text = "设备"
@@ -164,7 +146,10 @@ class ParentHomeActivity : Activity() {
         }
         root.addView(deviceListContainer)
 
-        return scroll
+        pullRefresh = ParentPullRefreshLayout(this, p, scroll) {
+            triggerLanScan(fromPull = true)
+        }
+        return pullRefresh
     }
 
     private fun updateNetworkSubtitle() {
@@ -193,12 +178,17 @@ class ParentHomeActivity : Activity() {
         }
     }
 
-    private fun triggerLanScan(silent: Boolean) {
-        if (!scanning.compareAndSet(false, true)) return
+    private fun triggerLanScan(fromPull: Boolean = false) {
+        if (!scanning.compareAndSet(false, true)) {
+            if (fromPull) runOnUiThread { pullRefresh.setRefreshing(false) }
+            return
+        }
         runOnUiThread {
-            scanBtn.text = "扫描中…"
-            scanBtn.isEnabled = false
-            scanStatusView.text = "扫描中…"
+            scanStatusView.text = "寻找设备中…"
+            if (devices.isEmpty()) {
+                lastRenderKey = ""
+                renderDevices()
+            }
         }
         io.execute {
             try {
@@ -207,7 +197,7 @@ class ParentHomeActivity : Activity() {
                         if (isFinishing || isDestroyed) return@runOnUiThread
                         devices = merged
                         onlineIds = liveIds
-                        scanStatusView.text = "扫描中 · 在线 ${liveIds.size} 台"
+                        scanStatusView.text = if (liveIds.isNotEmpty()) "在线 ${liveIds.size} 台" else "寻找设备中…"
                         renderDevices()
                     }
                 }
@@ -216,25 +206,23 @@ class ParentHomeActivity : Activity() {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     devices = res.merged
                     onlineIds = res.liveIds
-                    scanBtn.text = "扫描设备"
-                    scanBtn.isEnabled = true
                     scanStatusView.text = when {
                         res.liveIds.isNotEmpty() -> "在线 ${res.liveIds.size} 台"
                         res.merged.isNotEmpty() -> "共 ${res.merged.size} 台"
                         else -> ""
                     }
                     updateNetworkSubtitle()
+                    lastRenderKey = ""
                     renderDevices()
-                    if (!silent && res.liveIds.isEmpty() && res.merged.isEmpty()) {
-                        Toast.makeText(this, "未发现设备，可手动添加或无线安装", Toast.LENGTH_SHORT).show()
-                    }
+                    pullRefresh.setRefreshing(false)
                 }
             } catch (e: Exception) {
                 ParentDiag.warn("LanScan", "scan failed: ${e.javaClass.simpleName} ${e.message}")
                 runOnUiThread {
-                    scanBtn.text = "扫描设备"
-                    scanBtn.isEnabled = true
-                    scanStatusView.text = "扫描中断"
+                    scanStatusView.text = ""
+                    lastRenderKey = ""
+                    renderDevices()
+                    pullRefresh.setRefreshing(false)
                 }
             } finally {
                 scanning.set(false)
@@ -243,26 +231,30 @@ class ParentHomeActivity : Activity() {
     }
 
     private fun renderDevices() {
-        val key = devices.joinToString("|") { d ->
+        val isScanning = scanning.get()
+        val key = "$isScanning|" + devices.joinToString("|") { d ->
             "${d.id}:${d.name}:${d.host}:${d.version}:${d.questions}:${d.pinned}:${d.id in onlineIds}:${DeviceStore.hasSessionToken(this, d.id)}"
         }
         if (key == lastRenderKey && deviceListContainer.childCount > 0) return
         lastRenderKey = key
         deviceListContainer.removeAllViews()
         if (devices.isEmpty()) {
-            val emptyCard = ParentUi.card(this, p, paddingDp = 16)
+            val emptyCard = ParentUi.card(this, p, paddingDp = 24).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+            }
             emptyCard.addView(TextView(this).apply {
-                text = "暂无已连接设备"
+                text = if (isScanning) "寻找设备中…" else "暂未找到设备"
                 textSize = 15f
+                gravity = Gravity.CENTER
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(p.textPrimary)
+                setTextColor(if (isScanning) p.textSecondary else p.textPrimary)
             })
-            emptyCard.addView(TextView(this).apply {
-                text = "电视打开「题了个题」后点上方「扫描设备」，未装机可点「无线安装」"
-                textSize = 13f
-                setTextColor(p.textMuted)
-                setPadding(0, ParentUi.dp(this@ParentHomeActivity, 6), 0, 0)
-            })
+            if (!isScanning) {
+                emptyCard.addView(ParentUi.spacer(this, 12))
+                emptyCard.addView(ParentUi.tintedButton(this, p.surfaceAlt, p.textSecondary, "手动输入 IP") {
+                    showManualAddDialog()
+                })
+            }
             deviceListContainer.addView(emptyCard)
             return
         }

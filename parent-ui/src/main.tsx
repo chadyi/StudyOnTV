@@ -135,7 +135,7 @@ function ThemeSwitch({theme,setTheme}:{theme:Theme,setTheme:(t:Theme)=>void}){re
 function parseHash():{page:PageId,section:SectionId|null}{const [p,s]=location.hash.replace(/^#\/?/,'').split('/');return{page:(pages.some(x=>x.id===p)?p:'remote') as PageId,section:(sections.some(x=>x.id===s)?s:null) as SectionId|null};}
 function useRoute(){const[route,set]=useState(parseHash);useEffect(()=>{const on=()=>{set(parseHash());window.scrollTo({top:0});};window.addEventListener('hashchange',on);return()=>window.removeEventListener('hashchange',on);},[]);return{...route,go:(page:PageId,section?:SectionId)=>{location.hash='/'+page+(section?'/'+section:'');}};}
 
-function App(){const[session,setSession]=useState(()=>restoreSession()?1:0),[next,setNext]=useState(2);const theme=useTheme();function logout(remote=true){if(remote)api('/api/logout','POST',{}).catch(()=>{});forgetHostSession(getHost());setToken('',false);setSession(0);client.clear();}function switchHost(targetHost:string,name?:string){try{setHost(targetHost);const saved=getSavedTokenForHost(getHost());client.clear();if(saved){setToken(saved,false);setSession(next);setNext(n=>n+1);toast.success(`已切换到 ${name||targetHost}`);}else{setToken('',false);setSession(0);toast.message(`已切换到 ${name||targetHost}，请输入管理密码登录`);}}catch(e:any){toast.error(e?.message||'切换设备失败');}}useEffect(()=>{const handler=()=>{logout(false);toast.error('登录已失效，请重新验证管理密码');};window.addEventListener('session-expired',handler);return()=>window.removeEventListener('session-expired',handler);},[]);return <><Toaster position="bottom-center" theme={theme.theme} offset={{bottom:72}} mobileOffset={{bottom:72}} toastOptions={{classNames:{toast:'!w-auto !max-w-[calc(100vw-2rem)] !rounded-full !border-0 !bg-foreground !px-4 !py-2.5 !text-[13px] !font-medium !text-background !shadow-lg',title:'!text-background',description:'!text-background/80',icon:'!text-background'}}}/><InstallPrompt enabled={session!==0}/>{session?<Dashboard sessionId={session} logout={logout} onSwitchHost={switchHost} theme={theme}/>:<Login onLogin={()=>{setSession(next);setNext(n=>n+1);}} theme={theme}/>}</>}
+function App(){const[session,setSession]=useState(()=>restoreSession()?1:0),[next,setNext]=useState(2);const theme=useTheme();function logout(remote=true){if(remote)api('/api/logout','POST',{}).catch(()=>{});forgetHostSession(getHost());setToken('',false);setSession(0);client.clear();}function switchHost(targetHost:string,name?:string){try{setHost(targetHost);const saved=getSavedTokenForHost(getHost());client.clear();if(saved){setToken(saved,false);setSession(next);setNext(n=>n+1);toast.success(`已切换到 ${name||targetHost}`);}else{setToken('',false);setSession(0);toast.message(`已切换到 ${name||targetHost}，请输入管理密码登录`);}}catch(e:any){toast.error(e?.message||'切换设备失败');}}useEffect(()=>{const handler=()=>{logout(false);toast.error('登录已失效，请重新验证管理密码');};window.addEventListener('session-expired',handler);return()=>window.removeEventListener('session-expired',handler);},[]);return <><Toaster position="bottom-center" theme={theme.theme} offset={{bottom:72}} mobileOffset={{bottom:72}} toastOptions={{classNames:{toast:'!w-auto !max-w-[calc(100vw-2rem)] !rounded-full !border !border-border !bg-card !px-4 !py-2.5 !text-[13px] !font-medium !text-foreground !shadow-md',title:'!text-foreground',description:'!text-muted-foreground',icon:'!text-primary'}}}/><InstallPrompt enabled={session!==0}/>{session?<Dashboard sessionId={session} logout={logout} onSwitchHost={switchHost} theme={theme}/>:<Login onLogin={()=>{setSession(next);setNext(n=>n+1);}} theme={theme}/>}</>}
 
 function Login({onLogin,theme}:{onLogin:()=>void,theme:ReturnType<typeof useTheme>}){
  const parentShell=useUnifiedParentTopBar();
@@ -240,18 +240,18 @@ function GlobalSearch({go,localOnly}:{go:(p:PageId,s?:SectionId)=>void,localOnly
   <Button variant="ghost" size="icon" aria-label="搜索设置" onClick={()=>setOpen(true)}><Search className="size-[18px]"/></Button>
   <Dialog open={open} onOpenChange={setOpen}>
    <DialogContent className="top-20 max-h-[70vh] translate-y-0 gap-3 sm:max-w-lg">
-    <DialogHeader><DialogTitle>搜索</DialogTitle><DialogDescription>设置、页面和常用功能都能搜，输入关键词直接跳过去。</DialogDescription></DialogHeader>
-    <InputGroup className="h-9">
+    <DialogHeader><DialogTitle>搜索设置与功能</DialogTitle></DialogHeader>
+    <InputGroup className="h-10">
      <InputGroupAddon><Search/></InputGroupAddon>
      <InputGroupInput aria-label="搜索设置与页面" placeholder="例如 先背再测、备份、朗读、导入题目" value={query} autoFocus onChange={e=>setQuery(e.target.value)}
       onKeyDown={e=>{if(e.key==='Enter'&&hits[0]){e.preventDefault();jump(hits[0]);}else if(e.key==='Escape')setOpen(false);}}/>
      {query&&<InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label="清空搜索" onClick={()=>setQuery('')}><X/></InputGroupButton></InputGroupAddon>}
     </InputGroup>
-    <div role="listbox" aria-label="搜索结果" className="max-h-72 overflow-y-auto rounded-md border">
+    {query.trim()&&<div role="listbox" aria-label="搜索结果" className="max-h-72 overflow-y-auto rounded-xl border border-border/70">
      {hits.length?hits.map(entry=><button key={entry.id} type="button" role="option" aria-selected={false} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent" onClick={()=>jump(entry)}>
       <span className="min-w-0 truncate">{entry.title}</span><span className="ms-auto shrink-0 text-xs text-muted-foreground">{entry.where}</span>
-     </button>):<p className="px-3 py-6 text-center text-xs text-muted-foreground">{query.trim()?'没有匹配的设置，换个说法试试。':'输入关键词开始搜索'}</p>}
-    </div>
+     </button>):<p className="px-3 py-6 text-center text-xs text-muted-foreground">没有匹配的结果</p>}
+    </div>}
    </DialogContent>
   </Dialog>
  </>;}
