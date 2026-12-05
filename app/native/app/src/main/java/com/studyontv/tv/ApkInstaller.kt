@@ -36,6 +36,15 @@ object ApkInstaller {
         private set
 
     /**
+     * 最近一次 [install] 是否真的通过 `PackageInstaller` 会话交付成功。
+     *
+     * 会话路径有系统结果回调（[UpdateInstallReceiver]），不需要再靠轮询 versionCode 的
+     * `armInstallProbe` 兜底；否则安装稍慢时会在 25 秒后误判失败并重复提交会话。
+     */
+    @Volatile var lastInstallUsedSession = false
+        private set
+
+    /**
      * 取一个 PackageInfo 里所有能读到的证书指纹。
      *
      * 部分电视 ROM（实测小米 MiTV / Android 9）对 `getPackageArchiveInfo` 只填 `signingInfo`、
@@ -258,6 +267,7 @@ object ApkInstaller {
     fun install(ctx: Context, file: File): Boolean {
         checkLocalOnlyBlocked()?.let { lastError = it; return false }
         lastError = ""
+        lastInstallUsedSession = false
         Prefs.setUpdateInstallError(ctx, "")
         if (!file.exists() || !file.isFile || file.length() <= 0L) {
             lastError = "安装包不存在或已损坏，请重新下载"
@@ -275,9 +285,29 @@ object ApkInstaller {
         // 会被 system_server 同步撤销，安装器读不到文件就崩溃 —— 用户看到「检测安装包失败」。
         // 这一步失败不算错，后面仍可退回私有 provider，只是失去这层保护。
         lastPublicUri = ApkExporter.publishToDownloads(ctx, file, archiveVersionName(ctx, file))
+        // Android 9 及以下没有公共「下载」目录（写那里要 WRITE_EXTERNAL_STORAGE），只能退回私有
+        // provider；而 provider 的临时 URI 授权挂在授权方 UID 上，小米电视会在 startActivity 后
+        // 立刻清掉本应用，system_server 随即撤销授权，安装器读包时抛 SecurityException（#220）。
+        // PackageInstaller 会话会把 APK 复制进系统自己的暂存目录：确认页和安装过程读的都是系统
+        // 暂存文件，不再依赖本进程的 URI 授权，进程被杀也不会让安装失败；也不需要存储权限。
+        if (usesSessionInstall()) {
+            if (installSession(ctx, file)) { lastInstallUsedSession = true; return true }
+            return installView(ctx, file)
+        }
         if (confirmInstallActivityAvailable(ctx) && installSession(ctx, file)) return true
         return installView(ctx, file)
     }
+
+    /**
+     * Android 9 及以下是否优先走 PackageInstaller 会话。
+     *
+     * 这些系统没有 `MediaStore.Downloads`（要 WRITE_EXTERNAL_STORAGE），私有 provider 的 URI
+     * 授权又会被系统清理进程时撤销。会话安装把包写进系统暂存目录，确认页/安装都不再依赖本进程
+     * 存活，也不需要额外权限。部分 ROM 仍会返回 `STATUS_PENDING_USER_ACTION` 要求用户确认，
+     * 由 [UpdateInstallReceiver] 拉起系统确认页即可。
+     */
+    internal fun usesSessionInstall(sdk: Int = Build.VERSION.SDK_INT): Boolean =
+        !ApkExporter.supportsPublicDownloads(sdk)
 
     @Suppress("DEPRECATION")
     private fun archiveVersionName(ctx: Context, file: File): String =
