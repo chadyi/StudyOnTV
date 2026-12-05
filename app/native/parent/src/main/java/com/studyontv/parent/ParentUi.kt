@@ -44,51 +44,51 @@ object ParentUi {
         val redSoft: Int
     )
 
-    /** 配色与 parent-ui/src/theme.css 保持一致：纯中性灰阶承载骨架，主操作采用单色高对比，彩色仅留给语义状态。 */
+    /** 配色与 parent-ui/src/theme.css 保持一致：清爽微冷白底 + 现代主蓝强调，深色采用深邃冷灰底。 */
     fun palette(context: Context): Palette {
         val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val dark = nightMode == Configuration.UI_MODE_NIGHT_YES
         return if (dark) {
             Palette(
                 isDark = true,
-                bg = Color.parseColor("#0A0A0A"),
-                surface = Color.parseColor("#171717"),
-                surfaceAlt = Color.parseColor("#262626"),
-                border = Color.argb(22, 255, 255, 255),
-                textPrimary = Color.parseColor("#FAFAFA"),
-                textSecondary = Color.parseColor("#ACACAC"),
-                textMuted = Color.parseColor("#8F8F8F"),
-                accent = Color.parseColor("#E5E5E5"),
-                primaryFg = Color.parseColor("#171717"),
-                accentSoft = Color.parseColor("#262626"),
-                accentText = Color.parseColor("#FAFAFA"),
-                green = Color.parseColor("#86EFAC"),
-                greenSoft = Color.parseColor("#132A1C"),
-                amber = Color.parseColor("#EAB308"),
-                amberSoft = Color.parseColor("#2B2108"),
-                red = Color.parseColor("#FF6568"),
-                redSoft = Color.parseColor("#331315")
+                bg = Color.parseColor("#0F1218"),
+                surface = Color.parseColor("#171B24"),
+                surfaceAlt = Color.parseColor("#222836"),
+                border = Color.argb(24, 255, 255, 255),
+                textPrimary = Color.parseColor("#F3F4F6"),
+                textSecondary = Color.parseColor("#CBD5E1"),
+                textMuted = Color.parseColor("#94A3B8"),
+                accent = Color.parseColor("#60A5FA"),
+                primaryFg = Color.parseColor("#0F172A"),
+                accentSoft = Color.parseColor("#172554"),
+                accentText = Color.parseColor("#BFDBFE"),
+                green = Color.parseColor("#34D399"),
+                greenSoft = Color.parseColor("#064E3B"),
+                amber = Color.parseColor("#FBBF24"),
+                amberSoft = Color.parseColor("#451A03"),
+                red = Color.parseColor("#F87171"),
+                redSoft = Color.parseColor("#450A0A")
             )
         } else {
             Palette(
                 isDark = false,
-                bg = Color.parseColor("#F5F5F5"),
+                bg = Color.parseColor("#F7F8FA"),
                 surface = Color.parseColor("#FFFFFF"),
-                surfaceAlt = Color.parseColor("#ECECEC"),
-                border = Color.parseColor("#E5E5E5"),
-                textPrimary = Color.parseColor("#0A0A0A"),
-                textSecondary = Color.parseColor("#525252"),
-                textMuted = Color.parseColor("#696969"),
-                accent = Color.parseColor("#171717"),
-                primaryFg = Color.parseColor("#FAFAFA"),
-                accentSoft = Color.parseColor("#EAEAEA"),
-                accentText = Color.parseColor("#171717"),
-                green = Color.parseColor("#147638"),
-                greenSoft = Color.parseColor("#E9F7EE"),
-                amber = Color.parseColor("#A16207"),
-                amberSoft = Color.parseColor("#FEF9E7"),
-                red = Color.parseColor("#E40014"),
-                redSoft = Color.parseColor("#FEECEC")
+                surfaceAlt = Color.parseColor("#EEF1F6"),
+                border = Color.parseColor("#E5E7EB"),
+                textPrimary = Color.parseColor("#161922"),
+                textSecondary = Color.parseColor("#475467"),
+                textMuted = Color.parseColor("#667085"),
+                accent = Color.parseColor("#2563EB"),
+                primaryFg = Color.WHITE,
+                accentSoft = Color.parseColor("#EFF6FF"),
+                accentText = Color.parseColor("#1D4ED8"),
+                green = Color.parseColor("#10B981"),
+                greenSoft = Color.parseColor("#ECFDF5"),
+                amber = Color.parseColor("#D97706"),
+                amberSoft = Color.parseColor("#FFFBEB"),
+                red = Color.parseColor("#DC2626"),
+                redSoft = Color.parseColor("#FEF2F2")
             )
         }
     }

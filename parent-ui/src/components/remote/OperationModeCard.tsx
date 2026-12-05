@@ -51,7 +51,7 @@ export default function OperationModeCard({
             }}
             className={`flex flex-col items-start gap-1 rounded-lg border p-3.5 text-left transition-colors ${
               !supervisionEnabled
-                ? 'border-foreground/75 bg-accent/60'
+                ? 'border-primary bg-primary/5 ring-1 ring-primary/25'
                 : 'border-border bg-transparent hover:bg-accent/40'
             }`}
           >
@@ -79,7 +79,7 @@ export default function OperationModeCard({
             }}
             className={`flex flex-col items-start gap-1 rounded-lg border p-3.5 text-left transition-colors ${
               supervisionEnabled
-                ? 'border-foreground/75 bg-accent/60'
+                ? 'border-primary bg-primary/5 ring-1 ring-primary/25'
                 : 'border-border bg-transparent hover:bg-accent/40'
             }`}
           >

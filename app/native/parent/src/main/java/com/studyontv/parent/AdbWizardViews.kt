@@ -121,7 +121,14 @@ internal class AdbWizardViews(
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         })
-        addView(ParentUi.spacer(activity, heightDp = 1, widthDp = 36))
+        if (ParentDebugCapture.isEnabled()) {
+            addView(ParentUi.badge(activity, "Debug", p.accentSoft, p.accentText).apply {
+                isClickable = true
+                setOnClickListener { ParentDebugCapture.captureAndAnnotate(activity, "parent-adb-wizard") }
+            })
+        } else {
+            addView(ParentUi.spacer(activity, heightDp = 1, widthDp = 36))
+        }
     }
 
     private fun buildBrandGuideCard(): LinearLayout {

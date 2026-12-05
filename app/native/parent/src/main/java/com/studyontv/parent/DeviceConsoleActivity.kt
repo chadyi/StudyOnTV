@@ -98,6 +98,17 @@ class DeviceConsoleActivity : Activity() {
                 if (!isFinishing && !isDestroyed) views.setTopBarVisible(visible)
             }
         }
+
+        @JavascriptInterface
+        fun canDebugCapture(): Boolean = ParentDebugCapture.isEnabled()
+
+        @JavascriptInterface
+        fun openDebugCapture(page: String?) {
+            runOnUiThread {
+                val route = page.orEmpty().trim().ifEmpty { "console" }
+                ParentDebugCapture.captureAndAnnotate(this@DeviceConsoleActivity, route, targetHost.host)
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")

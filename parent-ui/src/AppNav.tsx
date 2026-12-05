@@ -79,6 +79,8 @@ export const pages: {
 interface ParentShellBridge {
   closeConsole?: () => void;
   setNativeTopBarVisible?: (visible: boolean) => void;
+  canDebugCapture?: () => boolean;
+  openDebugCapture?: (page: string) => void;
 }
 
 export function getParentShell(): ParentShellBridge | null {

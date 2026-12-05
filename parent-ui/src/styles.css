@@ -126,13 +126,13 @@
 }
 
 [data-slot="sidebar-menu-button"][data-active="true"] {
-  background: var(--sidebar-accent);
-  color: var(--sidebar-foreground);
+  background: color-mix(in oklab, var(--primary) 11%, transparent);
+  color: var(--primary);
   font-weight: 500;
 }
 
 [data-slot="sidebar-menu-button"][data-active="true"] > svg {
-  color: var(--sidebar-foreground);
+  color: var(--primary);
 }
 
 [data-slot="sidebar-footer"] {
@@ -222,7 +222,7 @@
 
 .bottom-nav button[aria-current="page"] {
   background: transparent;
-  color: var(--foreground);
+  color: var(--primary);
   font-weight: 600;
 }
 

@@ -1,7 +1,7 @@
 import {Component,useEffect,useRef,useState,lazy,Suspense,type ErrorInfo,type ReactNode} from 'react';
 import {root} from './react-root';
 import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
-import {AlertCircle,ArrowLeft,ArrowRight,Eye,EyeOff,Laptop,Leaf,LoaderCircle,LockKeyhole,Monitor,Moon,RefreshCw,Search,Sun,Tv,X} from 'lucide-react';
+import {AlertCircle,ArrowLeft,ArrowRight,Bug,Eye,EyeOff,Laptop,Leaf,LoaderCircle,LockKeyhole,Monitor,Moon,RefreshCw,Search,Sun,Tv,X} from 'lucide-react';
 import {Toaster,toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
@@ -128,7 +128,7 @@ function restoreSession():boolean{
 /* ---------- 主题：浅色 / 深色 / 跟随系统（参考 shadcn-admin ThemeProvider） ---------- */
 type Theme='light'|'dark'|'system';
 function readTheme():Theme{try{const v=localStorage.getItem('sotv-panel-theme');return v==='light'||v==='dark'?v:'system';}catch{return 'system';}}
-function useTheme(){const[theme,set]=useState<Theme>(readTheme);useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: dark)');const apply=()=>{const dark=theme==='dark'||(theme==='system'&&media.matches);document.documentElement.classList.toggle('dark',dark);document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#0a0a0a':'#f5f5f5');};apply();media.addEventListener('change',apply);return()=>media.removeEventListener('change',apply);},[theme]);return{theme,setTheme:(t:Theme)=>{try{localStorage.setItem('sotv-panel-theme',t);}catch{}set(t);}};}
+function useTheme(){const[theme,set]=useState<Theme>(readTheme);useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: dark)');const apply=()=>{const dark=theme==='dark'||(theme==='system'&&media.matches);document.documentElement.classList.toggle('dark',dark);document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#0f1218':'#f7f8fa');};apply();media.addEventListener('change',apply);return()=>media.removeEventListener('change',apply);},[theme]);return{theme,setTheme:(t:Theme)=>{try{localStorage.setItem('sotv-panel-theme',t);}catch{}set(t);}};}
 function ThemeSwitch({theme,setTheme}:{theme:Theme,setTheme:(t:Theme)=>void}){return <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="切换浅色或深色"><Sun className="size-[18px] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90"/><Moon className="absolute size-[18px] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0"/></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuRadioGroup value={theme} onValueChange={v=>setTheme(v as Theme)}><DropdownMenuRadioItem value="light"><Sun/>浅色</DropdownMenuRadioItem><DropdownMenuRadioItem value="dark"><Moon/>深色</DropdownMenuRadioItem><DropdownMenuRadioItem value="system"><Laptop/>跟随系统</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>}
 
 /* ---------- 路由：#/rules、#/settings、#/settings/update …（手机返回键可用） ---------- */
@@ -144,7 +144,7 @@ function Login({onLogin,theme}:{onLogin:()=>void,theme:ReturnType<typeof useThem
  async function submit(e:any){e.preventDefault();if(busy)return;setError('');if(!accepted)return setError('请先同意使用说明和隐私条款');if(!secret)return setError('请输入管理密码');if(secret.length<6)return setError('管理密码至少 6 位');setBusy(true);try{setHost(host);setRememberPreference(remember);const result=await api('/api/auth','POST',{passphrase:secret,remember});setToken(result.token,false);saveHostSession(getHost(),result.token,remember);if(crashTouched&&!result?.localOnly){const deviceInfo=await api('/api/device').catch(()=>null);if(!deviceInfo?.localOnly){await api('/api/device/crash','PUT',{consent:crashReports}).catch(()=>{});}}setSecret('');onLogin();}catch(e:any){setError(e.message==='Failed to fetch'?'无法连接设备，请检查设备地址和 WiFi':e.message);}finally{setBusy(false);}}
  return <main className="relative min-h-svh overflow-hidden bg-background">
   <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklab,var(--border)_45%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklab,var(--border)_45%,transparent)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:linear-gradient(to_bottom,black,transparent_78%)]"/>
-  <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6"><div className="flex items-center gap-2 text-sm font-semibold">{parentShell?.closeConsole?<Button type="button" variant="ghost" size="icon" className="size-8" aria-label="返回设备列表" onClick={()=>parentShell.closeConsole?.()}><ArrowLeft className="size-[18px]"/></Button>:<span className="brand-icon size-8"><Leaf className="size-4"/></span>}<span>题了个题</span></div><ThemeSwitch {...theme}/></header>
+  <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6"><div className="flex items-center gap-2 text-sm font-semibold">{parentShell?.closeConsole?<Button type="button" variant="ghost" size="icon" className="size-8" aria-label="返回设备列表" onClick={()=>parentShell.closeConsole?.()}><ArrowLeft className="size-[18px]"/></Button>:<span className="brand-icon size-8"><Leaf className="size-4"/></span>}<span>题了个题</span></div><div className="flex items-center gap-1">{parentShell?.canDebugCapture?.()&&<Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs text-primary" onClick={()=>parentShell.openDebugCapture?.('#/login')}><Bug className="size-3.5"/>Debug</Button>}<ThemeSwitch {...theme}/></div></header>
   <div className="relative z-10 mx-auto grid min-h-[calc(100svh-4rem)] w-full max-w-6xl items-center gap-8 px-4 pb-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12 lg:px-6">
    <section className="hidden max-w-xl lg:block">
     <Badge variant="outline" className="bg-background px-3 py-1 text-xs font-normal text-muted-foreground">家长控制台</Badge>
@@ -257,7 +257,7 @@ function GlobalSearch({go,localOnly}:{go:(p:PageId,s?:SectionId)=>void,localOnly
  </>;}
 
 function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logout:()=>void,onSwitchHost:(host:string,name?:string)=>void,theme:ReturnType<typeof useTheme>}){
- useUnifiedParentTopBar();
+ const parentShell=useUnifiedParentTopBar();
  const isMobile=useIsMobile();
  const{page,section,go}=useRoute();
  const state=useQuery({queryKey:['state',sessionId],queryFn:()=>api('/api/state'),refetchInterval:5000});
@@ -308,10 +308,10 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
      <span className={`size-2 rounded-full ${connected?'bg-emerald-500':'bg-amber-500'}`}/>
      {connected?'在线':reconnecting?'重连中':'连接中断'}
     </span>
+    {parentShell?.canDebugCapture?.()&&<Button type="button" variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs text-primary" onClick={()=>parentShell.openDebugCapture?.(location.hash||`#/${page}`)}><Bug className="size-3.5"/>Debug</Button>}
     <GlobalSearch go={go} localOnly={localOnly}/><ThemeSwitch {...theme}/><div className="md:hidden"><DeviceMenu device={device.data} logout={logout}><Button variant="ghost" size="icon" aria-label="设备与连接"><Tv/></Button></DeviceMenu></div>
    </Header>
-   <main className="page-content px-4 pt-4 md:px-6 md:pt-6 w-full max-w-5xl mx-auto">
-    <div className={page==='remote'||(page==='settings'&&section!==null)?'hidden':'mb-5 flex items-end justify-between gap-4 border-b border-border pb-3.5'}><h1 className="text-xl font-semibold tracking-tight">{current.title}</h1><p className="hidden shrink-0 text-xs text-muted-foreground sm:block">{current.description}</p></div>
+   <main className="page-content px-4 pt-3 md:px-6 md:pt-5 w-full max-w-5xl mx-auto">
     {offline&&(reconnecting
       ?<Alert className="mb-4"><LoaderCircle className="animate-spin"/><AlertDescription>{installingNow?'设备正在安装更新，可能会短暂离线，完成后会自动恢复。':'正在重新连接设备…'}</AlertDescription></Alert>
       :<Alert variant="destructive" className="mb-4"><AlertCircle/><AlertDescription>暂时连不上设备。请确认设备已开机、仍在同一局域网；如果设备正在安装更新，请稍候它会自动恢复。</AlertDescription></Alert>)}
