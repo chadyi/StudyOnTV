@@ -128,11 +128,11 @@ function restoreSession():boolean{
 /* ---------- 主题：浅色 / 深色 / 跟随系统（参考 shadcn-admin ThemeProvider） ---------- */
 type Theme='light'|'dark'|'system';
 function readTheme():Theme{try{const v=localStorage.getItem('sotv-panel-theme');return v==='light'||v==='dark'?v:'system';}catch{return 'system';}}
-function useTheme(){const[theme,set]=useState<Theme>(readTheme);useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: dark)');const apply=()=>{const dark=theme==='dark'||(theme==='system'&&media.matches);document.documentElement.classList.toggle('dark',dark);document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#15181a':'#f5f6f5');};apply();media.addEventListener('change',apply);return()=>media.removeEventListener('change',apply);},[theme]);return{theme,setTheme:(t:Theme)=>{try{localStorage.setItem('sotv-panel-theme',t);}catch{}set(t);}};}
+function useTheme(){const[theme,set]=useState<Theme>(readTheme);useEffect(()=>{const media=window.matchMedia('(prefers-color-scheme: dark)');const apply=()=>{const dark=theme==='dark'||(theme==='system'&&media.matches);document.documentElement.classList.toggle('dark',dark);document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#0a0a0a':'#f5f5f5');};apply();media.addEventListener('change',apply);return()=>media.removeEventListener('change',apply);},[theme]);return{theme,setTheme:(t:Theme)=>{try{localStorage.setItem('sotv-panel-theme',t);}catch{}set(t);}};}
 function ThemeSwitch({theme,setTheme}:{theme:Theme,setTheme:(t:Theme)=>void}){return <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="切换浅色或深色"><Sun className="size-[18px] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90"/><Moon className="absolute size-[18px] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0"/></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuRadioGroup value={theme} onValueChange={v=>setTheme(v as Theme)}><DropdownMenuRadioItem value="light"><Sun/>浅色</DropdownMenuRadioItem><DropdownMenuRadioItem value="dark"><Moon/>深色</DropdownMenuRadioItem><DropdownMenuRadioItem value="system"><Laptop/>跟随系统</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>}
 
-/* ---------- 路由：#/rules、#/settings/update …（手机返回键可用） ---------- */
-function parseHash():{page:PageId,section:SectionId}{const [p,s]=location.hash.replace(/^#\/?/,'').split('/');return{page:(pages.some(x=>x.id===p)?p:'remote') as PageId,section:(sections.some(x=>x.id===s)?s:'device') as SectionId};}
+/* ---------- 路由：#/rules、#/settings、#/settings/update …（手机返回键可用） ---------- */
+function parseHash():{page:PageId,section:SectionId|null}{const [p,s]=location.hash.replace(/^#\/?/,'').split('/');return{page:(pages.some(x=>x.id===p)?p:'remote') as PageId,section:(sections.some(x=>x.id===s)?s:null) as SectionId|null};}
 function useRoute(){const[route,set]=useState(parseHash);useEffect(()=>{const on=()=>{set(parseHash());window.scrollTo({top:0});};window.addEventListener('hashchange',on);return()=>window.removeEventListener('hashchange',on);},[]);return{...route,go:(page:PageId,section?:SectionId)=>{location.hash='/'+page+(section?'/'+section:'');}};}
 
 function App(){const[session,setSession]=useState(()=>restoreSession()?1:0),[next,setNext]=useState(2);const theme=useTheme();function logout(remote=true){if(remote)api('/api/logout','POST',{}).catch(()=>{});forgetHostSession(getHost());setToken('',false);setSession(0);client.clear();}function switchHost(targetHost:string,name?:string){try{setHost(targetHost);const saved=getSavedTokenForHost(getHost());client.clear();if(saved){setToken(saved,false);setSession(next);setNext(n=>n+1);toast.success(`已切换到 ${name||targetHost}`);}else{setToken('',false);setSession(0);toast.message(`已切换到 ${name||targetHost}，请输入管理密码登录`);}}catch(e:any){toast.error(e?.message||'切换设备失败');}}useEffect(()=>{const handler=()=>{logout(false);toast.error('登录已失效，请重新验证管理密码');};window.addEventListener('session-expired',handler);return()=>window.removeEventListener('session-expired',handler);},[]);return <><Toaster richColors position="top-center" theme={theme.theme}/><InstallPrompt enabled={session!==0}/>{session?<Dashboard sessionId={session} logout={logout} onSwitchHost={switchHost} theme={theme}/>:<Login onLogin={()=>{setSession(next);setNext(n=>n+1);}} theme={theme}/>}</>}
@@ -304,25 +304,18 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
   {!isMobile&&<AppSidebar page={page} go={go} pending={pending} device={device.data} logout={logout}/>}
   <SidebarInset className="min-w-0">
    <Header title={page==='remote'?(device.data?.name||'我的设备'):current.title}>
-    <Badge
-     variant="secondary"
-     className={
-      connected
-       ? 'me-1 hidden sm:flex bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300'
-       : 'me-1 hidden sm:flex bg-amber-50 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300'
-     }
-    >
-     <span className={`me-1.5 size-1.5 rounded-full ${connected?'bg-emerald-500':'bg-amber-500'}`}/>
-     {connected?'已连接':reconnecting?'重连中':'连接中断'}
-    </Badge>
+    <span className="me-1 hidden items-center gap-1.5 rounded-full px-2 py-0.5 text-xs text-muted-foreground sm:inline-flex">
+     <span className={`size-2 rounded-full ${connected?'bg-emerald-500':'bg-amber-500'}`}/>
+     {connected?'在线':reconnecting?'重连中':'连接中断'}
+    </span>
     <GlobalSearch go={go} localOnly={localOnly}/><ThemeSwitch {...theme}/><div className="md:hidden"><DeviceMenu device={device.data} logout={logout}><Button variant="ghost" size="icon" aria-label="设备与连接"><Tv/></Button></DeviceMenu></div>
    </Header>
-   <main className="page-content px-4 pt-4 md:px-6 md:pt-5 w-full max-w-6xl mx-auto">
-    <div className={page==='remote'?'hidden':'mb-4 flex items-end justify-between gap-4 border-b pb-4'}><h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1><p className="hidden shrink-0 text-xs text-muted-foreground sm:block">{current.description}</p></div>
+   <main className="page-content px-4 pt-4 md:px-6 md:pt-6 w-full max-w-5xl mx-auto">
+    <div className={page==='remote'||(page==='settings'&&section!==null)?'hidden':'mb-5 flex items-end justify-between gap-4 border-b border-border pb-3.5'}><h1 className="text-xl font-semibold tracking-tight">{current.title}</h1><p className="hidden shrink-0 text-xs text-muted-foreground sm:block">{current.description}</p></div>
     {offline&&(reconnecting
       ?<Alert className="mb-4"><LoaderCircle className="animate-spin"/><AlertDescription>{installingNow?'设备正在安装更新，可能会短暂离线，完成后会自动恢复。':'正在重新连接设备…'}</AlertDescription></Alert>
       :<Alert variant="destructive" className="mb-4"><AlertCircle/><AlertDescription>暂时连不上设备。请确认设备已开机、仍在同一局域网；如果设备正在安装更新，请稍候它会自动恢复。</AlertDescription></Alert>)}
-    <ErrorBoundary resetKey={`${page}-${section}`}>
+    <ErrorBoundary resetKey={`${page}-${section??''}`}>
      {page==='remote'&&<RemotePage state={state.data} sessionId={sessionId}/>}
      <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin"/>正在加载…</div>}>
       {page==='rules'&&<RulesPage state={state.data} sessionId={sessionId}/>}
@@ -332,7 +325,7 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
       {page==='records'&&<RecordsPage sessionId={sessionId}/>}
       {page==='devices'&&<DevicesPage sessionId={sessionId} device={device.data} questionCount={state.data?.questions} onSwitchHost={onSwitchHost}/>}
      </Suspense>
-     {page==='settings'&&<SettingsPage section={section} go={go} sessionId={sessionId} state={state.data} logout={logout} localOnly={localOnly}/>}
+     {page==='settings'&&<SettingsPage section={section} go={go} sessionId={sessionId} state={state.data} device={device.data} logout={logout} localOnly={localOnly}/>}
     </ErrorBoundary>
    </main>
   </SidebarInset>

@@ -75,10 +75,10 @@ export default function RemoteStatusCards({
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <Card className="h-full gap-4 rounded-md border-sky-200/70 bg-sky-50/55 shadow-sm sm:col-span-2 xl:col-span-1 dark:border-sky-400/15 dark:bg-sky-400/[0.055]">
+        <Card className="h-full gap-4 rounded-xl border-border bg-card shadow-none sm:col-span-2 xl:col-span-1">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
-              <Clock3 className="size-4 text-sky-600 dark:text-sky-400" />
+              <Clock3 className="size-4 text-muted-foreground" />
               {supervisionEnabled ? '设备使用状态' : '今日学习进度'}
             </CardTitle>
             <CardDescription>
@@ -86,8 +86,8 @@ export default function RemoteStatusCards({
               {title}
             </CardDescription>
             <CardAction>
-              <Badge variant="outline" className="bg-background/70">
-                {!supervisionEnabled ? '自主刷题' : mode ? '家庭遥控中' : '学习规则生效'}
+              <Badge variant="secondary" className="font-normal">
+                {!supervisionEnabled ? '自主刷题' : mode ? '家庭遥控中' : '规则生效'}
               </Badge>
             </CardAction>
           </CardHeader>
@@ -139,12 +139,11 @@ export default function RemoteStatusCards({
               </>
             )}
           </CardContent>
-          <CardFooter className="border-t border-sky-200/60 pt-4 dark:border-sky-400/10">
+          <CardFooter className="border-t border-border pt-4">
             {supervisionEnabled ? (
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-background/75"
                 disabled={pending}
                 onClick={() => (mode ? onCancelOverride() : onOpenLock())}
               >
@@ -155,7 +154,6 @@ export default function RemoteStatusCards({
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-background/75"
                 onClick={() => (location.hash = '/records')}
               >
                 <ChartColumn />
@@ -165,7 +163,7 @@ export default function RemoteStatusCards({
           </CardFooter>
         </Card>
 
-        <Card className="h-full gap-4 rounded-md shadow-sm">
+        <Card className="h-full gap-4 rounded-xl shadow-none">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
               <span className="flex size-5 items-center justify-center text-muted-foreground">
@@ -188,7 +186,7 @@ export default function RemoteStatusCards({
           </CardContent>
         </Card>
 
-        <Card className="h-full gap-4 rounded-md shadow-sm">
+        <Card className="h-full gap-4 rounded-xl shadow-none">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
               <span className="flex size-5 items-center justify-center text-muted-foreground">
@@ -231,7 +229,7 @@ export default function RemoteStatusCards({
         </Card>
       </div>
 
-      <Card className="gap-0 shadow-sm">
+      <Card className="gap-0 rounded-xl shadow-none">
         <CardHeader>
           <CardTitle className="text-sm">今日计划</CardTitle>
           <CardAction>
@@ -301,14 +299,14 @@ export default function RemoteStatusCards({
       </Card>
 
       {pendingCount > 0 && (
-        <Alert className="border-amber-200 bg-amber-50/55 dark:border-amber-400/20 dark:bg-amber-400/[0.055]">
-          <ClipboardCheck className="text-amber-700 dark:text-amber-300" />
+        <Alert className="rounded-xl border-border bg-muted/40">
+          <ClipboardCheck className="text-amber-600 dark:text-amber-400" />
           <AlertDescription className="flex flex-wrap items-center gap-3">
-            <span className="font-medium">{pendingCount} 份作业待批改</span>
+            <span className="font-medium text-foreground">{pendingCount} 份作业待批改</span>
             <Button
               size="sm"
               variant="outline"
-              className="ms-auto bg-background/70"
+              className="ms-auto"
               onClick={() => (location.hash = '/grading')}
             >
               去批改
@@ -317,14 +315,14 @@ export default function RemoteStatusCards({
         </Alert>
       )}
       {!state?.questions && (
-        <Alert className="border-amber-200 bg-amber-50/55 dark:border-amber-400/20 dark:bg-amber-400/[0.055]">
-          <BookOpen className="text-amber-700 dark:text-amber-300" />
+        <Alert className="rounded-xl border-border bg-muted/40">
+          <BookOpen className="text-amber-600 dark:text-amber-400" />
           <AlertDescription className="flex flex-wrap items-center gap-3">
-            <span className="font-medium">题库还没有题目</span>
+            <span className="font-medium text-foreground">题库还没有题目</span>
             <Button
               size="sm"
               variant="outline"
-              className="ms-auto bg-background/70"
+              className="ms-auto"
               onClick={() => (location.hash = '/bank')}
             >
               添加题目

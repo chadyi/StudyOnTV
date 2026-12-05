@@ -86,19 +86,19 @@ class ParentHomeActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleCol.addView(TextView(this).apply {
-            text = "题了个题 · 家长端"
+            text = "题了个题"
             textSize = 22f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
         })
         subtitleView = TextView(this).apply {
-            textSize = 12f
+            textSize = 12.5f
             setTextColor(p.textMuted)
-            setPadding(0, ParentUi.dp(this@ParentHomeActivity, 3), 0, 0)
+            setPadding(0, ParentUi.dp(this@ParentHomeActivity, 2), 0, 0)
         }
         titleCol.addView(subtitleView)
         header.addView(titleCol)
-        header.addView(ParentUi.badge(this, "v${BuildConfig.VERSION_NAME}", p.accentSoft, p.accentText).apply {
+        header.addView(ParentUi.badge(this, "v${BuildConfig.VERSION_NAME}", p.surfaceAlt, p.textMuted).apply {
             isClickable = true
             setOnClickListener { ParentDiag.showMenuDialog(this@ParentHomeActivity) }
         })
@@ -112,9 +112,9 @@ class ParentHomeActivity : Activity() {
         }
         root.addView(updateBannerSlot)
 
-        root.addView(ParentUi.spacer(this, 14))
+        root.addView(ParentUi.spacer(this, 16))
 
-        // 顶部快捷操作栏：扫描 / 添加 IP / 无线安装，设备列表紧跟在下方首屏可见
+        // 顶部快捷操作栏：扫描 / 添加 / 无线安装，设备分组列表紧跟在下方首屏可见
         val actionsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
@@ -131,9 +131,10 @@ class ParentHomeActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         actionsRow.addView(ParentUi.spacer(this, heightDp = 1, widthDp = 8))
-        actionsRow.addView(ParentUi.tintedButton(this, p.accentSoft, p.accentText, "无线安装") {
+        actionsRow.addView(ParentUi.primaryButton(this, p, "无线安装") {
             openAdbWizard(prefillIp = null, fixOnly = false)
         }.apply {
+            textSize = 13f
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         root.addView(actionsRow)
@@ -260,22 +261,34 @@ class ParentHomeActivity : Activity() {
             return
         }
 
+        val groupCard = ParentUi.groupedContainer(this, p)
         for ((idx, dev) in devices.withIndex()) {
-            if (idx > 0) deviceListContainer.addView(ParentUi.spacer(this, 10))
-            deviceListContainer.addView(buildDeviceCard(dev))
+            if (idx > 0) groupCard.addView(ParentUi.hairline(this, p, insetStartDp = 38))
+            groupCard.addView(buildDeviceRow(dev))
         }
+        deviceListContainer.addView(groupCard)
     }
 
-    private fun buildDeviceCard(dev: DeviceStore.SavedDevice): View {
+    private fun buildDeviceRow(dev: DeviceStore.SavedDevice): View {
         val isOnline = dev.id in onlineIds
         val hasSession = DeviceStore.hasSessionToken(this, dev.id)
-        val card = ParentUi.card(this, p, paddingDp = 15)
-
-        // 第一行：名称 + 状态徽章 + 菜单
-        val topRow = LinearLayout(this).apply {
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            val ph = ParentUi.dp(this@ParentHomeActivity, 16)
+            val pv = ParentUi.dp(this@ParentHomeActivity, 14)
+            setPadding(ph, pv, ParentUi.dp(this@ParentHomeActivity, 8), pv)
+            background = ParentUi.roundedBg(this@ParentHomeActivity, android.graphics.Color.TRANSPARENT, radiusDp = 12, clickable = true)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openDeviceConsole(dev) }
         }
+
+        // 左侧 8dp 语义状态圆点：绿=在线，浅灰=离线，省去重复文字胶囊
+        val dotColor = if (isOnline) p.green else android.graphics.Color.argb(95, 140, 140, 148)
+        row.addView(ParentUi.statusDot(this, dotColor, sizeDp = 8))
+        row.addView(ParentUi.spacer(this, 1, 14))
+
         val titleWrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -286,26 +299,17 @@ class ParentHomeActivity : Activity() {
         }
         nameLine.addView(TextView(this).apply {
             text = dev.name
-            textSize = 16f
+            textSize = 15.5f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
         })
-        nameLine.addView(ParentUi.spacer(this, 1, 8))
-        nameLine.addView(
-            ParentUi.badge(
-                this,
-                if (isOnline) "在线" else "离线",
-                if (isOnline) p.greenSoft else p.surfaceAlt,
-                if (isOnline) p.green else p.textMuted
-            )
-        )
         if (dev.pinned) {
-            nameLine.addView(ParentUi.spacer(this, 1, 6))
+            nameLine.addView(ParentUi.spacer(this, 1, 8))
             nameLine.addView(ParentUi.badge(this, "置顶", p.amberSoft, p.amber))
         }
         if (hasSession) {
             nameLine.addView(ParentUi.spacer(this, 1, 6))
-            nameLine.addView(ParentUi.badge(this, "已登录", p.accentSoft, p.accentText))
+            nameLine.addView(ParentUi.badge(this, "已登录", p.surfaceAlt, p.textSecondary))
         }
         titleWrap.addView(nameLine)
 
@@ -318,57 +322,47 @@ class ParentHomeActivity : Activity() {
             text = metaParts.joinToString(" · ")
             textSize = 12.5f
             setTextColor(p.textMuted)
-            setPadding(0, ParentUi.dp(this@ParentHomeActivity, 4), 0, 0)
+            setPadding(0, ParentUi.dp(this@ParentHomeActivity, 3), 0, 0)
         })
-        topRow.addView(titleWrap)
+        row.addView(titleWrap)
 
         val moreBtn = TextView(this).apply {
             text = "⋯"
-            textSize = 20f
+            textSize = 19f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textMuted)
             val ph = ParentUi.dp(this@ParentHomeActivity, 10)
-            val pv = ParentUi.dp(this@ParentHomeActivity, 4)
+            val pv = ParentUi.dp(this@ParentHomeActivity, 6)
             setPadding(ph, pv, ph, pv)
             isClickable = true
             isFocusable = true
             setOnClickListener { v -> showDeviceMenu(v, dev) }
         }
-        topRow.addView(moreBtn)
-        card.addView(topRow)
+        row.addView(moreBtn)
 
-        card.addView(ParentUi.spacer(this, 12))
+        row.addView(TextView(this).apply {
+            text = "›"
+            textSize = 20f
+            setTextColor(p.textMuted)
+            setPadding(0, 0, ParentUi.dp(this@ParentHomeActivity, 8), 0)
+        })
 
-        val btnRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        btnRow.addView(ParentUi.primaryButton(this, p, "进入后台") {
-            openDeviceConsole(dev)
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f)
-        })
-        btnRow.addView(ParentUi.spacer(this, 1, 8))
-        btnRow.addView(ParentUi.secondaryButton(this, p, "修权限") {
-            openAdbWizard(prefillIp = dev.ip, fixOnly = true)
-        })
-        btnRow.addView(ParentUi.spacer(this, 1, 8))
-        btnRow.addView(ParentUi.secondaryButton(this, p, "复制网址") {
-            ParentUi.copyToClipboard(this, "StudyOnTV Admin URL", dev.adminUrl, "已复制 ${dev.adminUrl}")
-        })
-        card.addView(btnRow)
-
-        return card
+        return row
     }
 
     private fun showDeviceMenu(anchor: View, dev: DeviceStore.SavedDevice) {
         val menu = PopupMenu(this, anchor)
-        menu.menu.add(0, 1, 0, if (dev.pinned) "取消置顶" else "置顶")
-        menu.menu.add(0, 2, 1, "刷新状态")
-        menu.menu.add(0, 3, 2, "重装 / 升级")
-        if (DeviceStore.hasSessionToken(this, dev.id)) menu.menu.add(0, 5, 3, "退出登录")
-        menu.menu.add(0, 4, 4, "移除")
+        menu.menu.add(0, 6, 0, "修复权限")
+        menu.menu.add(0, 7, 1, "复制管理网址")
+        menu.menu.add(0, 1, 2, if (dev.pinned) "取消置顶" else "置顶")
+        menu.menu.add(0, 2, 3, "刷新状态")
+        menu.menu.add(0, 3, 4, "重装 / 升级")
+        if (DeviceStore.hasSessionToken(this, dev.id)) menu.menu.add(0, 5, 5, "退出登录")
+        menu.menu.add(0, 4, 6, "移除")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                6 -> openAdbWizard(prefillIp = dev.ip, fixOnly = true)
+                7 -> ParentUi.copyToClipboard(this, "StudyOnTV Admin URL", dev.adminUrl, "已复制 ${dev.adminUrl}")
                 1 -> {
                     devices = DeviceStore.togglePin(this, dev.id)
                     renderDevices()

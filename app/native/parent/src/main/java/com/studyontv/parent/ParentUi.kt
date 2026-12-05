@@ -44,51 +44,51 @@ object ParentUi {
         val redSoft: Int
     )
 
-    /** 配色与 parent-ui/src/theme.css 对齐：单色中性灰承载结构，唯一蓝色用于主确认操作。 */
+    /** 配色与 parent-ui/src/theme.css 保持一致：纯中性灰阶承载骨架，主操作采用单色高对比，彩色仅留给语义状态。 */
     fun palette(context: Context): Palette {
         val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val dark = nightMode == Configuration.UI_MODE_NIGHT_YES
         return if (dark) {
             Palette(
                 isDark = true,
-                bg = Color.parseColor("#111318"),
-                surface = Color.parseColor("#191D24"),
-                surfaceAlt = Color.parseColor("#222834"),
-                border = Color.parseColor("#2A303B"),
-                textPrimary = Color.parseColor("#F3F4F6"),
-                textSecondary = Color.parseColor("#CBD5E1"),
-                textMuted = Color.parseColor("#94A3B8"),
-                accent = Color.parseColor("#60A5FA"),
-                primaryFg = Color.parseColor("#0F172A"),
-                accentSoft = Color.parseColor("#172554"),
-                accentText = Color.parseColor("#BFDBFE"),
-                green = Color.parseColor("#34D399"),
-                greenSoft = Color.parseColor("#064E3B"),
-                amber = Color.parseColor("#FBBF24"),
-                amberSoft = Color.parseColor("#451A03"),
-                red = Color.parseColor("#F87171"),
-                redSoft = Color.parseColor("#450A0A")
+                bg = Color.parseColor("#0A0A0A"),
+                surface = Color.parseColor("#171717"),
+                surfaceAlt = Color.parseColor("#262626"),
+                border = Color.argb(22, 255, 255, 255),
+                textPrimary = Color.parseColor("#FAFAFA"),
+                textSecondary = Color.parseColor("#ACACAC"),
+                textMuted = Color.parseColor("#8F8F8F"),
+                accent = Color.parseColor("#E5E5E5"),
+                primaryFg = Color.parseColor("#171717"),
+                accentSoft = Color.parseColor("#262626"),
+                accentText = Color.parseColor("#FAFAFA"),
+                green = Color.parseColor("#86EFAC"),
+                greenSoft = Color.parseColor("#132A1C"),
+                amber = Color.parseColor("#EAB308"),
+                amberSoft = Color.parseColor("#2B2108"),
+                red = Color.parseColor("#FF6568"),
+                redSoft = Color.parseColor("#331315")
             )
         } else {
             Palette(
                 isDark = false,
-                bg = Color.parseColor("#FAFAFB"),
+                bg = Color.parseColor("#F5F5F5"),
                 surface = Color.parseColor("#FFFFFF"),
-                surfaceAlt = Color.parseColor("#F4F5F7"),
-                border = Color.parseColor("#E4E7EC"),
-                textPrimary = Color.parseColor("#181B22"),
-                textSecondary = Color.parseColor("#475467"),
-                textMuted = Color.parseColor("#667085"),
-                accent = Color.parseColor("#2563EB"),
-                primaryFg = Color.WHITE,
-                accentSoft = Color.parseColor("#EFF6FF"),
-                accentText = Color.parseColor("#1D4ED8"),
-                green = Color.parseColor("#059669"),
-                greenSoft = Color.parseColor("#ECFDF5"),
-                amber = Color.parseColor("#D97706"),
-                amberSoft = Color.parseColor("#FFFBEB"),
-                red = Color.parseColor("#DC2626"),
-                redSoft = Color.parseColor("#FEF2F2")
+                surfaceAlt = Color.parseColor("#ECECEC"),
+                border = Color.parseColor("#E5E5E5"),
+                textPrimary = Color.parseColor("#0A0A0A"),
+                textSecondary = Color.parseColor("#525252"),
+                textMuted = Color.parseColor("#696969"),
+                accent = Color.parseColor("#171717"),
+                primaryFg = Color.parseColor("#FAFAFA"),
+                accentSoft = Color.parseColor("#EAEAEA"),
+                accentText = Color.parseColor("#171717"),
+                green = Color.parseColor("#147638"),
+                greenSoft = Color.parseColor("#E9F7EE"),
+                amber = Color.parseColor("#A16207"),
+                amberSoft = Color.parseColor("#FEF9E7"),
+                red = Color.parseColor("#E40014"),
+                redSoft = Color.parseColor("#FEECEC")
             )
         }
     }
@@ -96,6 +96,9 @@ object ParentUi {
     @Suppress("DEPRECATION")
     fun applySystemBars(activity: Activity, p: Palette) {
         activity.window.statusBarColor = p.bg
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            activity.window.navigationBarColor = p.bg
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val decor = activity.window.decorView
             var flags = decor.systemUiVisibility
@@ -103,6 +106,13 @@ object ParentUi {
                 flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
             } else {
                 flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                flags = if (p.isDark) {
+                    flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                } else {
+                    flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                }
             }
             decor.systemUiVisibility = flags
         }
@@ -139,7 +149,46 @@ object ParentUi {
             orientation = LinearLayout.VERTICAL
             val pad = dp(context, paddingDp)
             setPadding(pad, pad, pad, pad)
-            background = roundedBg(context, p.surface, radiusDp = 10, strokeColor = p.border)
+            background = roundedBg(context, p.surface, radiusDp = 16, strokeColor = if (p.isDark) p.border else null)
+        }
+
+    fun groupedContainer(context: Context, p: Palette): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg(context, p.surface, radiusDp = 16, strokeColor = if (p.isDark) p.border else null)
+        }
+
+    fun statusDot(context: Context, color: Int, sizeDp: Int = 8): View =
+        View(context).apply {
+            val sz = dp(context, sizeDp)
+            layoutParams = LinearLayout.LayoutParams(sz, sz)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(color)
+            }
+        }
+
+    fun hairline(context: Context, p: Palette, insetStartDp: Int = 0): View =
+        View(context).apply {
+            setBackgroundColor(p.border)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
+                if (insetStartDp > 0) marginStart = dp(context, insetStartDp)
+            }
+        }
+
+    fun circleBackButton(context: Context, p: Palette, onClick: () -> Unit): TextView =
+        TextView(context).apply {
+            text = "‹"
+            textSize = 22f
+            setTextColor(p.textPrimary)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            val sz = dp(context, 36)
+            layoutParams = LinearLayout.LayoutParams(sz, sz)
+            background = roundedBg(context, p.surfaceAlt, radiusDp = 99, clickable = true)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
         }
 
     fun primaryButton(context: Context, p: Palette, text: String, onClick: () -> Unit): TextView =
@@ -152,7 +201,7 @@ object ParentUi {
             val ph = dp(context, 16)
             val pv = dp(context, 10)
             setPadding(ph, pv, ph, pv)
-            background = roundedBg(context, p.accent, radiusDp = 8, clickable = true)
+            background = roundedBg(context, p.accent, radiusDp = 10, clickable = true)
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
@@ -166,9 +215,15 @@ object ParentUi {
             setTextColor(p.textPrimary)
             gravity = Gravity.CENTER
             val ph = dp(context, 12)
-            val pv = dp(context, 9)
+            val pv = dp(context, 10)
             setPadding(ph, pv, ph, pv)
-            background = roundedBg(context, p.surface, radiusDp = 8, strokeColor = p.border, clickable = true)
+            background = roundedBg(
+                context,
+                p.surface,
+                radiusDp = 10,
+                strokeColor = if (p.isDark) p.border else null,
+                clickable = true
+            )
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
@@ -187,9 +242,9 @@ object ParentUi {
         setTextColor(textColor)
         gravity = Gravity.CENTER
         val ph = dp(context, 12)
-        val pv = dp(context, 9)
+        val pv = dp(context, 10)
         setPadding(ph, pv, ph, pv)
-        background = roundedBg(context, fillColor, radiusDp = 8, clickable = true)
+        background = roundedBg(context, fillColor, radiusDp = 10, clickable = true)
         isClickable = true
         isFocusable = true
         setOnClickListener { onClick() }

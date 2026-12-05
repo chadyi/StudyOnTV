@@ -23,15 +23,15 @@ export default function OperationModeCard({
   const needsSetup = !supervisionEnabled && (!questionCount || !quickStudy);
 
   return (
-    <Card className="gap-3 py-4 shadow-xs">
+    <Card className="gap-3 rounded-xl py-4 shadow-none">
       <CardHeader className="pb-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <GraduationCap className="size-4 text-primary" />
+            <GraduationCap className="size-4 text-muted-foreground" />
             运行模式
           </CardTitle>
           {Number(study.streakDays) > 0 && (
-            <Badge variant="secondary" className="gap-1">
+            <Badge variant="secondary" className="gap-1 font-normal">
               <Flame className="size-3.5 text-amber-500" />
               连续学习 {study.streakDays} 天
             </Badge>
@@ -49,15 +49,15 @@ export default function OperationModeCard({
             onClick={() => {
               if (supervisionEnabled) onPatchConfig({ supervisionEnabled: false });
             }}
-            className={`flex flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${
+            className={`flex flex-col items-start gap-1 rounded-lg border p-3.5 text-left transition-colors ${
               !supervisionEnabled
-                ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                : 'border-border/70 bg-transparent hover:bg-muted/40'
+                ? 'border-foreground/75 bg-accent/60'
+                : 'border-border bg-transparent hover:bg-accent/40'
             }`}
           >
             <div className="flex w-full items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-sm font-semibold">
-                <BookOpen className="size-4 text-primary" />
+              <span className="flex items-center gap-1.5 text-sm font-medium">
+                <BookOpen className="size-4 text-muted-foreground" />
                 只学习，不锁屏
               </span>
               {!supervisionEnabled && (
@@ -77,15 +77,15 @@ export default function OperationModeCard({
             onClick={() => {
               if (!supervisionEnabled) onPatchConfig({ supervisionEnabled: true });
             }}
-            className={`flex flex-col items-start gap-1 rounded-xl border p-3.5 text-left transition-colors ${
+            className={`flex flex-col items-start gap-1 rounded-lg border p-3.5 text-left transition-colors ${
               supervisionEnabled
-                ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                : 'border-border/70 bg-transparent hover:bg-muted/40'
+                ? 'border-foreground/75 bg-accent/60'
+                : 'border-border bg-transparent hover:bg-accent/40'
             }`}
           >
             <div className="flex w-full items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 text-sm font-semibold">
-                <Clock className="size-4 text-primary" />
+              <span className="flex items-center gap-1.5 text-sm font-medium">
+                <Clock className="size-4 text-muted-foreground" />
                 先答题，再看电视
               </span>
               {supervisionEnabled && (

@@ -28,7 +28,7 @@ export default function DeviceControlCard({
   onOpenCredit,
 }: Props) {
   return (
-    <Card className="shadow-sm">
+    <Card className="rounded-xl shadow-none">
       <CardHeader>
         <CardTitle className="text-sm">设备控制</CardTitle>
         <CardDescription>{supervisionEnabled ? '临时调整会自动恢复' : '快捷进入学习管理'}</CardDescription>

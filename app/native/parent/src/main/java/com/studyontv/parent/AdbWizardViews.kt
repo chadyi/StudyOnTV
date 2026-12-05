@@ -96,16 +96,12 @@ internal class AdbWizardViews(
     private fun buildRoot(prefillIp: String): View {
         val outer = col { setBackgroundColor(p.bg) }
         outer.addView(buildTopBar())
-        outer.addView(View(activity).apply {
-            setBackgroundColor(p.border)
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 1)
-        })
 
         mainScroll = ScrollView(activity).apply {
             isFillViewport = true
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
         }
-        val content = col { setPadding(dp(16), dp(14), dp(16), dp(32)) }
+        val content = col { setPadding(dp(16), dp(8), dp(16), dp(32)) }
         content.addView(buildBrandGuideCard())
         content.addView(ParentUi.sectionTitle(activity, p, "目标设备"))
         content.addView(buildTargetCard(prefillIp))
@@ -118,18 +114,14 @@ internal class AdbWizardViews(
     }
 
     private fun buildTopBar(): LinearLayout = row(center = true) {
-        setBackgroundColor(p.surface)
-        val pad = dp(10)
-        setPadding(pad, pad, pad, pad)
-        addView(label("←", 20f, p.textPrimary, bold = true).apply {
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { callbacks.onBack() }
+        setBackgroundColor(p.bg)
+        setPadding(dp(16), dp(12), dp(16), dp(8))
+        addView(ParentUi.circleBackButton(activity, p) { callbacks.onBack() })
+        addView(label("无线安装", 16.5f, p.textPrimary, bold = true).apply {
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
         })
-        addView(label("无线安装 / 修权限", 16.5f, p.textPrimary, bold = true).apply {
-            setPadding(dp(4), 0, 0, 0)
-        })
+        addView(ParentUi.spacer(activity, heightDp = 1, widthDp = 36))
     }
 
     private fun buildBrandGuideCard(): LinearLayout {

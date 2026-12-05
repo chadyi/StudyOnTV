@@ -85,24 +85,14 @@ internal class DeviceConsoleViews(
         val topBar = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(p.surface)
-            val pad = dp(8)
-            setPadding(pad, pad, pad, pad)
+            setBackgroundColor(p.bg)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
         }
-        topBar.addView(TextView(activity).apply {
-            text = "←"
-            textSize = 20f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(p.textPrimary)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { callbacks.onBack() }
-        })
+        topBar.addView(ParentUi.circleBackButton(activity, p) { callbacks.onBack() })
         val titleCol = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(dp(4), 0, dp(6), 0)
+            setPadding(dp(10), 0, dp(6), 0)
         }
         titleCol.addView(TextView(activity).apply {
             text = deviceName
