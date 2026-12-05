@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -165,7 +166,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
             id: copy ? '' : q.id,
             type: q.type || 'single',
             q: q.q,
-            opts: q.type === 'boolean' ? ['正确', '错误'] : [...(q.a || [])],
+            opts: q.type === 'boolean' ? [t('bank.t156'), t('bank.t157')] : [...(q.a || [])],
             optionImages: q.type === 'boolean' ? [] : (q.a || []).map((_: any, i: number) => (Array.isArray(q.optionImages) ? q.optionImages[i] || '' : '')),
             correct: q.type === 'multiple' ? [...(q.correctIndices || [])] : [q.k || 0],
             accepted: (q.answers || []).join('\n'),
@@ -198,7 +199,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
     onSuccess: (r: any) => {
       setSelected([]);
       invalidate();
-      toast.success(`已删除 ${r.deleted} 题`);
+      toast.success(t('bank.t372', { p1: r.deleted }));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -208,7 +209,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
     onSuccess: (r: any, { enabled }) => {
       setSelected([]);
       invalidate();
-      toast.success(enabled ? `已恢复 ${r.updated} 题` : `已暂停 ${r.updated} 题`);
+      toast.success(enabled ? t('bank.t373', { p1: r.updated }) : t('bank.t374', { p1: r.updated }));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -218,7 +219,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
       setRemove(null);
       setDrawer(null);
       invalidate();
-      toast.success('已删除');
+      toast.success(t('children.t015'));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -230,7 +231,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
       dispatch({ type: 'set', key: 'bank', value: 'all' });
       setPage(0);
       invalidate();
-      toast.success(`已删除题库，共 ${r.deleted} 题`);
+      toast.success(t('bank.t375', { p1: r.deleted }));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -240,7 +241,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
       setSelected([]);
       setDrawer(null);
       invalidate();
-      toast.success(`已清空题库，共删除 ${r.deleted} 题`);
+      toast.success(t('bank.t376', { p1: r.deleted }));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -271,7 +272,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
       });
       download({ version: 2, items: exported }, 'studyontv-bank.json');
     } catch (e: any) {
-      toast.error(e.message || '导出失败');
+      toast.error(e.message || t('bank.t377'));
     } finally {
       setExporting(false);
     }
@@ -407,16 +408,12 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>删除这道题？</DialogTitle>
+            <DialogTitle>{t('bank.t378')}</DialogTitle>
             <DialogDescription>{remove?.q}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRemove(null)}>
-              取消
-            </Button>
-            <Button variant="destructive" disabled={deleting.isPending} onClick={() => deleting.mutate(remove.id)}>
-              删除
-            </Button>
+            <Button variant="outline" onClick={() => setRemove(null)}>{t('common.t001')}</Button>
+            <Button variant="destructive" disabled={deleting.isPending} onClick={() => deleting.mutate(remove.id)}>{t('bank.t179')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

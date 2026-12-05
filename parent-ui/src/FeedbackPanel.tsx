@@ -10,28 +10,31 @@ import {Field,FieldDescription,FieldError,FieldGroup,FieldLabel,FieldLegend,Fiel
 import {Item,ItemContent,ItemGroup,ItemTitle} from '@/components/ui/item';
 import {Textarea} from '@/components/ui/textarea';
 import {NumberValueButton} from '@/components/rules/RulePrimitives';
+import {LanguageSelect} from '@/components/LanguageSelect';
+import {useI18n,normalizeLanguageSetting,t,type LanguageSetting} from './i18n';
 import {api} from './api';
 
 const lines=(v:string)=>v.split('\n').map(s=>s.trim()).filter(Boolean);
 const phraseError=(items:string[])=>{
  const long=items.findIndex(s=>s.length>40);
- if(long>=0)return `第 ${long+1} 句超过 40 个字`;
- return items.length>30?'最多填写 30 句':'';
+ if(long>=0)return t('feedback.t001', { p1: long+1 });
+ return items.length>30?t('feedback.t002'):'';
 };
 const themes=[
- {id:'dark',name:'深色',note:'推荐 · 适合晚上和客厅',bg:'#141414',card:'#222222',text:'#E8E8E8',focus:'#2A2A2A',ring:'rgba(229,229,229,.72)'},
- {id:'light',name:'浅色',note:'适合白天明亮的房间',bg:'#F4F4F4',card:'#FFFFFF',text:'#1E1E1E',focus:'#FFFFFF',ring:'rgba(30,30,30,.5)'},
- {id:'system',name:'跟随系统',note:'跟随电视的深色模式设置',bg:'linear-gradient(135deg,#141414 50%,#F4F4F4 50%)',card:'#999999',text:'#999999',focus:'#B3B3B3',ring:'rgba(120,120,120,.7)'}];
+ {id:'dark',get name() { return t('feedback.t003'); },get note() { return t('feedback.t004'); },bg:'#141414',card:'#222222',text:'#E8E8E8',focus:'#2A2A2A',ring:'rgba(229,229,229,.72)'},
+ {id:'light',get name() { return t('feedback.t005'); },get note() { return t('feedback.t006'); },bg:'#F4F4F4',card:'#FFFFFF',text:'#1E1E1E',focus:'#FFFFFF',ring:'rgba(30,30,30,.5)'},
+ {id:'system',get name() { return t('settings.language.system'); },get note() { return t('feedback.t007'); },bg:'linear-gradient(135deg,#141414 50%,#F4F4F4 50%)',card:'#999999',text:'#999999',focus:'#B3B3B3',ring:'rgba(120,120,120,.7)'}];
 
 /** 答题反馈（参考多邻国）：答完在题目下方显示结果和鼓励语，孩子按“继续”进入下一题 */
 export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:number}){
+ const {setLanguage,t}=useI18n();
  const client=useQueryClient();
  const config=state?.config;
  const [praise,setPraise]=useState(''),[encourage,setEncourage]=useState(''),[auto,setAuto]=useState('0'),[dirty,setDirty]=useState(false);
  const [saved,setSaved]=useState(false),[saveError,setSaveError]=useState(''),[failedSignature,setFailedSignature]=useState('');
  const praiseItems=lines(praise),encourageItems=lines(encourage);
  const seconds=Number(auto);
- const autoError=auto.trim()===''||!Number.isInteger(seconds)||seconds<0||seconds>30?'请输入 0–30 的整数':'';
+ const autoError=auto.trim()===''||!Number.isInteger(seconds)||seconds<0||seconds>30?t('feedback.t008'):'';
  const praiseError=phraseError(praiseItems),encourageError=phraseError(encourageItems);
  const valid=!autoError&&!praiseError&&!encourageError;
  const payload={praisePhrases:praiseItems,encouragePhrases:encourageItems,autoNextSeconds:seconds};
@@ -39,7 +42,12 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
  const latestSignature=useRef(signature);
  latestSignature.current=signature;
  useEffect(()=>{if(config&&!dirty){setPraise((config.praisePhrases||[]).join('\n'));setEncourage((config.encouragePhrases||[]).join('\n'));setAuto(String(config.autoNextSeconds??0));}},[config]);
- const theme=useMutation({mutationFn:(id:string)=>api('/api/config','PUT',{theme:id}),onSuccess:()=>{client.invalidateQueries({queryKey:['state',sessionId]});toast.success('外观已应用，电视画面几秒内会更新');},onError:(e:any)=>toast.error(e.message)});
+ const theme=useMutation({mutationFn:(id:string)=>api('/api/config','PUT',{theme:id}),onSuccess:()=>{client.invalidateQueries({queryKey:['state',sessionId]});toast.success(t('feedback.themeApplied'));},onError:(e:any)=>toast.error(e.message)});
+ const langMutation=useMutation({
+  mutationFn:(next:LanguageSetting)=>api('/api/config','PUT',{language:next}),
+  onSuccess:(_,next)=>{setLanguage(next);client.invalidateQueries({queryKey:['state',sessionId]});client.invalidateQueries({queryKey:['device',sessionId]});toast.success(t('settings.language.applied'));},
+  onError:(e:any)=>toast.error(e.message),
+ });
  const save=useMutation({
   mutationFn:(body:typeof payload)=>api('/api/config','PUT',body),
   onMutate:()=>setSaveError(''),
@@ -47,7 +55,7 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
    if(latestSignature.current===JSON.stringify(body)){setDirty(false);setSaved(true);setFailedSignature('');}
    client.invalidateQueries({queryKey:['state',sessionId]});
   },
-  onError:(e:any,body)=>{setSaveError(e.message||'自动保存失败，请重试');setFailedSignature(JSON.stringify(body));}
+  onError:(e:any,body)=>{setSaveError(e.message||t('common.t008'));setFailedSignature(JSON.stringify(body));}
  });
  useEffect(()=>{
   if(!dirty||!valid||save.isPending||failedSignature===signature)return;
@@ -58,18 +66,26 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
  function restoreDefaults(){setDirty(true);setSaved(false);setSaveError('');setPraise('');setEncourage('');}
  const saveState:SaveState=save.isPending?'saving':saveError?'error':dirty?(valid?'pending':'error'):saved?'saved':'idle';
  const current=['dark','light','system'].includes(config?.theme)?config.theme:'dark';
+ const currentLanguage=normalizeLanguageSetting(config?.language);
 
  return <section className="space-y-2">
   <div className="flex items-center justify-between px-1">
-   <span className="text-xs font-medium text-muted-foreground">学习页外观与答题反馈</span>
+   <span className="text-xs font-medium text-muted-foreground">{t('feedback.sectionTitle')}</span>
    <SaveStatus state={saveState}/>
   </div>
   <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
   <div className="px-4 py-1 sm:px-5">
    <ItemGroup className="divide-y divide-border/60">
+    <Item size="sm" className="rounded-none px-0 py-3.5">
+     <ItemContent>
+      <ItemTitle>{t('settings.language.label')}</ItemTitle>
+      <p className="text-xs text-muted-foreground">{t('settings.language.desc')}</p>
+     </ItemContent>
+     <LanguageSelect value={currentLanguage} disabled={langMutation.isPending} onChange={next=>langMutation.mutate(next)}/>
+    </Item>
     <Item size="sm" className="flex-col items-stretch rounded-none px-0 py-4">
      <FieldSet className="gap-3">
-     <FieldLegend variant="label" className="mb-0">学习页主题</FieldLegend>
+     <FieldLegend variant="label" className="mb-0">{t('feedback.t009')}</FieldLegend>
      <div className="grid grid-cols-3 gap-2">
       {themes.map(t=>{
        const on=current===t.id;
@@ -86,19 +102,19 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
     </Item>
     <Item size="sm" className="rounded-none px-0 py-3.5" data-invalid={!!autoError}>
      <ItemContent>
-      <ItemTitle>自动下一题</ItemTitle>
+      <ItemTitle>{t('feedback.t010')}</ItemTitle>
       <FieldError>{autoError}</FieldError>
      </ItemContent>
-     <NumberValueButton label="自动下一题秒数" value={Number(auto)||0} min={0} max={30} unit="秒" zeroLabel="手动" presets={[0,2,3,5,10,15]} onChange={v=>change(setAuto,String(v))}/>
+     <NumberValueButton label={t('feedback.t011')} value={Number(auto)||0} min={0} max={30} unit={t('rules.t065')} zeroLabel={t('feedback.t012')} presets={[0,2,3,5,10,15]} onChange={v=>change(setAuto,String(v))}/>
     </Item>
     <div className="grid gap-4 py-4 sm:grid-cols-2">
       <Field data-invalid={!!praiseError}>
-       <FieldLabel htmlFor="feedback-praise">答对鼓励语</FieldLabel>
+       <FieldLabel htmlFor="feedback-praise">{t('feedback.t013')}</FieldLabel>
        <Textarea id="feedback-praise" aria-invalid={!!praiseError} className="min-h-24 resize-y" rows={4} value={praise} onChange={e=>change(setPraise,e.target.value)}/>
        <FieldError>{praiseError}</FieldError>
       </Field>
       <Field data-invalid={!!encourageError}>
-       <FieldLabel htmlFor="feedback-encourage">答错鼓励语</FieldLabel>
+       <FieldLabel htmlFor="feedback-encourage">{t('feedback.t014')}</FieldLabel>
        <Textarea id="feedback-encourage" aria-invalid={!!encourageError} className="min-h-24 resize-y" rows={4} value={encourage} onChange={e=>change(setEncourage,e.target.value)}/>
        <FieldError>{encourageError}</FieldError>
       </Field>
@@ -106,7 +122,7 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
     {saveError&&<div className="py-3"><FieldError>{saveError}</FieldError></div>}
    </ItemGroup>
    <div className="flex justify-end gap-2 border-t border-border/60 py-3">
-    <Button type="button" variant="ghost" size="sm" disabled={save.isPending} onClick={restoreDefaults}>恢复默认</Button>
+    <Button type="button" variant="ghost" size="sm" disabled={save.isPending} onClick={restoreDefaults}>{t('feedback.t015')}</Button>
    </div>
   </div>
  </div>

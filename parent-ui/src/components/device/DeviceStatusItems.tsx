@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
@@ -10,18 +11,18 @@ import { SettingItem } from './DeviceSettingsFrame';
 
 function autostartWarning(status: any): string | undefined {
   if (status.ok || status.pending) return undefined;
-  if (!status.known) return '建议开启无障碍服务以保障自启';
-  return '请在系统自启动管理里允许本应用';
+  if (!status.known) return t('device.t119');
+  return t('device.t120');
 }
 
 function monitorWarning(monitor: any): string | undefined {
-  if (!monitor?.service) return '管控服务未运行';
-  if (monitor.accessibilityLost) return '无障碍服务已关闭';
-  if (monitor.accessibilityEnabled && !monitor.accessibility) return '无障碍尚未连接，请重新开启';
+  if (!monitor?.service) return t('device.t121');
+  if (monitor.accessibilityLost) return t('device.t122');
+  if (monitor.accessibilityEnabled && !monitor.accessibility) return t('device.t123');
   const missing: string[] = [];
-  if (!monitor.overlay) missing.push('悬浮窗');
-  if (!monitor.usage && !monitor.accessibility) missing.push('使用情况或无障碍');
-  return missing.length ? `缺少${missing.join('、')}` : undefined;
+  if (!monitor.overlay) missing.push(t('device.t124'));
+  if (!monitor.usage && !monitor.accessibility) missing.push(t('device.t125'));
+  return missing.length ? t('device.t126', { p1: missing.join('、') }) : undefined;
 }
 
 type Props = {
@@ -38,7 +39,7 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
     mutationFn: () => api('/api/device/uninstall-guard', 'PUT', {}),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['device', sessionId] });
-      toast.success('防卸载保护已恢复');
+      toast.success(t('device.t127'));
     },
     onError: (error: any) => toast.error(error.message),
   });
@@ -46,7 +47,7 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
     mutationFn: () => api('/api/device/uninstall-guard', 'DELETE'),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['device', sessionId] });
-      toast.success('防卸载已关闭');
+      toast.success(t('device.t128'));
     },
     onError: (error: any) => toast.error(error.message),
   });
@@ -54,7 +55,7 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
     mutationFn: (hidden: boolean) => api('/api/device/launcher', 'PUT', { hidden }),
     onSuccess: (result: any) => {
       client.invalidateQueries({ queryKey: ['device', sessionId] });
-      toast.success(result.launcherHidden ? '桌面图标已隐藏，应用仍在后台运行' : '桌面图标已恢复');
+      toast.success(result.launcherHidden ? t('device.t129') : t('device.t130'));
     },
     onError: (error: any) => toast.error(error.message),
   });
@@ -65,9 +66,9 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
       toast.success(
         result.enabled
           ? result.isDefault
-            ? '已设为电视桌面'
-            : '已启用，请在电视上选择「题了个题」为桌面'
-          : '已关闭，电视回到原来的桌面',
+            ? t('device.t131')
+            : t('device.t132')
+          : t('device.t133'),
       );
     },
     onError: (error: any) => toast.error(error.message),
@@ -76,7 +77,7 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
     mutationFn: () => api('/api/device/desktop/choose', 'POST', {}),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['device', sessionId] });
-      toast.success('电视上已弹出桌面选择，用遥控器选「题了个题」');
+      toast.success(t('device.t134'));
     },
     onError: (error: any) => toast.error(error.message),
   });
@@ -84,7 +85,7 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
   return (
     <>
       {deviceData?.autostart && (
-        <SettingItem title="开机自启" description={autostartWarning(deviceData.autostart)}>
+        <SettingItem title={t('device.t135')} description={autostartWarning(deviceData.autostart)}>
           <span
             className={
               deviceData.autostart.ok
@@ -95,12 +96,12 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
             }
           >
             {!deviceData.autostart.known
-              ? '无法判断'
+              ? t('device.t136')
               : deviceData.autostart.ok
-                ? '正常'
+                ? t('device.t137')
                 : deviceData.autostart.pending
-                  ? '待重启确认'
-                  : '可能被拦截'}
+                  ? t('device.t138')
+                  : t('device.t139')}
           </span>
         </SettingItem>
       )}
@@ -110,7 +111,7 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
           onClick={onOpenKeepAlive}
           className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-colors active:opacity-70"
         >
-          <span className="text-[14.5px] font-normal text-foreground">后台保活</span>
+          <span className="text-[14.5px] font-normal text-foreground">{t('device.t140')}</span>
           <span className="flex items-center gap-1.5">
             {keepalive && (
               <span
@@ -130,19 +131,19 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
         </button>
       ) : (
         keepalive && (
-          <SettingItem title="后台保活">
+          <SettingItem title={t('device.t140')}>
             <span className="text-sm text-muted-foreground">{keepalive.text}</span>
           </SettingItem>
         )
       )}
       {deviceData?.monitor && (
-        <SettingItem title="权限状态" description={monitorWarning(deviceData.monitor)} wideControl>
+        <SettingItem title={t('device.t141')} description={monitorWarning(deviceData.monitor)} wideControl>
           <div className="flex flex-wrap gap-1.5 sm:justify-end">
             {[
-              ['服务', deviceData.monitor.service],
-              ['悬浮窗', deviceData.monitor.overlay],
-              ['使用情况', deviceData.monitor.usage],
-              ['无障碍', deviceData.monitor.accessibility],
+              [t('device.t142'), deviceData.monitor.service],
+              [t('device.t124'), deviceData.monitor.overlay],
+              [t('device.t143'), deviceData.monitor.usage],
+              [t('device.t144'), deviceData.monitor.accessibility],
             ].map(([label, available]: any) => (
               <Badge
                 key={label}
@@ -161,31 +162,27 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
         </SettingItem>
       )}
       {!!deviceData?.monitor?.lastError && (
-        <SettingItem title="最近一次弹窗失败" description={deviceData.monitor.lastError}>
-          <span className="text-xs text-muted-foreground">待排查</span>
+        <SettingItem title={t('device.t145')} description={deviceData.monitor.lastError}>
+          <span className="text-xs text-muted-foreground">{t('device.t146')}</span>
         </SettingItem>
       )}
-      <SettingItem title="防卸载">
+      <SettingItem title={t('device.t147')}>
         {deviceData?.uninstallProtected ? (
           <Button
             size="sm"
             variant="outline"
             className="border-destructive/40 text-destructive hover:bg-destructive/10"
             onClick={() => {
-              if (confirm('关闭后孩子可以直接卸载应用，确认吗？')) disableGuard.mutate();
+              if (confirm(t('device.t148'))) disableGuard.mutate();
             }}
-          >
-            关闭防卸载
-          </Button>
+          >{t('device.t149')}</Button>
         ) : deviceData?.deviceOwner ? (
-          <Button size="sm" variant="outline" disabled={enableGuard.isPending} onClick={() => enableGuard.mutate()}>
-            恢复防卸载
-          </Button>
+          <Button size="sm" variant="outline" disabled={enableGuard.isPending} onClick={() => enableGuard.mutate()}>{t('device.t150')}</Button>
         ) : (
-          <span className="text-sm text-muted-foreground">未开启</span>
+          <span className="text-sm text-muted-foreground">{t('device.t151')}</span>
         )}
       </SettingItem>
-      <SettingItem title="隐藏桌面图标">
+      <SettingItem title={t('device.t152')}>
         <Switch
           checked={!!deviceData?.launcherHidden}
           disabled={launcher.isPending || !deviceData}
@@ -193,30 +190,28 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
             if (
               hidden &&
               !confirm(
-                '隐藏后桌面不再显示图标。恢复方法：点通知栏的「使用时间管理」通知，或在家长面板这里关闭。确认隐藏吗？',
+                t('device.t153'),
               )
             )
               return;
             launcher.mutate(hidden);
           }}
-          aria-label="隐藏桌面图标"
+          aria-label={t('device.t152')}
         />
       </SettingItem>
       {/* 默认发的包不带电视桌面，设备会报 supported: false，这时整项隐藏 */}
       {deviceData?.desktop?.supported !== false && (
         <SettingItem
-          title="设为电视桌面"
+          title={t('device.t154')}
           description={
             deviceData?.desktop?.enabled && !deviceData?.desktop?.isDefault
-              ? `系统默认桌面仍为「${deviceData.desktop.homeLabel || '原桌面'}」`
+              ? t('device.desktopStillDefault', { p1: deviceData.desktop.homeLabel || t('device.t155') })
               : undefined
           }
         >
           <div className="flex items-center gap-2">
             {deviceData?.desktop?.enabled && !deviceData?.desktop?.isDefault && (
-              <Button size="sm" variant="outline" disabled={chooseDesktop.isPending} onClick={() => chooseDesktop.mutate()}>
-                去选择
-              </Button>
+              <Button size="sm" variant="outline" disabled={chooseDesktop.isPending} onClick={() => chooseDesktop.mutate()}>{t('device.t156')}</Button>
             )}
             <Switch
               checked={!!deviceData?.desktop?.enabled}
@@ -224,27 +219,25 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
               onCheckedChange={enabled => {
                 if (
                   enabled &&
-                  !confirm('开启后，孩子按 Home 也回不到系统桌面，只能从「题了个题」的应用列表进入。确认开启吗？')
+                  !confirm(t('device.t157'))
                 )
                   return;
-                if (!enabled && !confirm('关闭后电视会回到原来的桌面，孩子可以按 Home 回到系统桌面。确认关闭吗？'))
+                if (!enabled && !confirm(t('device.t158')))
                   return;
                 desktop.mutate(enabled);
               }}
-              aria-label="设为电视桌面"
+              aria-label={t('device.t154')}
             />
           </div>
         </SettingItem>
       )}
-      <SettingItem title="浏览器练习">
+      <SettingItem title={t('device.t159')}>
         <Button variant="link" className="h-auto p-0 text-sm" asChild>
           <a
             target="_blank"
             rel="noreferrer"
             href={`http://${deviceData?.ip || location.hostname}:${deviceData?.port || 8099}/practice`}
-          >
-            打开练习页
-          </a>
+          >{t('device.t160')}</a>
         </Button>
       </SettingItem>
     </>

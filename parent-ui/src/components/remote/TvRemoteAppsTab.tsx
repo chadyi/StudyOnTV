@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AppWindow, LoaderCircle, Search, Settings, Square, Sun, Tv, Wifi } from 'lucide-react';
@@ -49,7 +50,7 @@ export default function TvRemoteAppsTab({ connected, active, foregroundApp, onAc
       {foregroundApp && (
         <div className="flex items-center justify-between gap-2 rounded-xl bg-secondary/60 px-3 py-2.5 text-xs">
           <div className="min-w-0">
-            <div className="text-[11px] text-muted-foreground">当前前台应用</div>
+            <div className="text-[11px] text-muted-foreground">{t('remote.t045')}</div>
             <div className="truncate font-medium text-foreground">{fgName}</div>
           </div>
           <Button
@@ -58,39 +59,29 @@ export default function TvRemoteAppsTab({ connected, active, foregroundApp, onAc
             variant="destructive"
             className="h-7 shrink-0 gap-1 px-2.5 text-xs"
             disabled={!connected}
-            onClick={() => onAction('force-stop', foregroundApp, `已强停 ${fgName}`)}
+            onClick={() => onAction('force-stop', foregroundApp, t('remote.t046', { p1: fgName }))}
           >
-            <Square className="size-3" />
-            强停
-          </Button>
+            <Square className="size-3" />{t('remote.t047')}</Button>
         </div>
       )}
 
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" size="sm" variant="outline" className="h-9 justify-start gap-2 text-xs" disabled={!connected} onClick={() => onAction('open-self')}>
-          <Tv className="size-3.5 text-primary" />
-          打开题了个题
-        </Button>
+          <Tv className="size-3.5 text-primary" />{t('remote.t048')}</Button>
         <Button type="button" size="sm" variant="outline" className="h-9 justify-start gap-2 text-xs" disabled={!connected} onClick={() => onAction('open-settings')}>
-          <Settings className="size-3.5" />
-          系统设置
-        </Button>
+          <Settings className="size-3.5" />{t('remote.t049')}</Button>
         <Button type="button" size="sm" variant="outline" className="h-9 justify-start gap-2 text-xs" disabled={!connected} onClick={() => onAction('open-wifi')}>
-          <Wifi className="size-3.5" />
-          Wi-Fi 设置
-        </Button>
-        <Button type="button" size="sm" variant="outline" className="h-9 justify-start gap-2 text-xs" disabled={!connected} onClick={() => onAction('wakeup', '', '已唤醒屏幕')}>
-          <Sun className="size-3.5" />
-          唤醒屏幕
-        </Button>
+          <Wifi className="size-3.5" />{t('remote.t050')}</Button>
+        <Button type="button" size="sm" variant="outline" className="h-9 justify-start gap-2 text-xs" disabled={!connected} onClick={() => onAction('wakeup', '', t('remote.t051'))}>
+          <Sun className="size-3.5" />{t('remote.t052')}</Button>
       </div>
 
       <div className="space-y-2">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            aria-label="搜索已安装应用"
-            placeholder="搜索应用一键启动或强停"
+            aria-label={t('remote.t053')}
+            placeholder={t('remote.t054')}
             className="h-9 pl-8 text-sm"
             value={appSearch}
             onChange={e => setAppSearch(e.target.value)}
@@ -99,11 +90,9 @@ export default function TvRemoteAppsTab({ connected, active, foregroundApp, onAc
         <div className="max-h-56 divide-y divide-border/60 overflow-y-auto rounded-xl border border-border/70">
           {appsQuery.isLoading ? (
             <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-              <LoaderCircle className="size-4 animate-spin" />
-              读取应用中…
-            </div>
+              <LoaderCircle className="size-4 animate-spin" />{t('remote.t055')}</div>
           ) : apps.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">没有匹配的应用</p>
+            <p className="py-6 text-center text-xs text-muted-foreground">{t('remote.t056')}</p>
           ) : (
             apps.map(item => (
               <div key={item.package} className="flex items-center justify-between gap-2 px-3 py-2">
@@ -121,20 +110,16 @@ export default function TvRemoteAppsTab({ connected, active, foregroundApp, onAc
                     variant="secondary"
                     className="h-7 px-2.5 text-xs"
                     disabled={!connected}
-                    onClick={() => onAction('launch', item.package, `已启动 ${item.name}`)}
-                  >
-                    打开
-                  </Button>
+                    onClick={() => onAction('launch', item.package, t('remote.t057', { p1: item.name }))}
+                  >{t('remote.t058')}</Button>
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-xs text-destructive hover:text-destructive"
                     disabled={!connected}
-                    onClick={() => onAction('force-stop', item.package, `已强停 ${item.name}`)}
-                  >
-                    强停
-                  </Button>
+                    onClick={() => onAction('force-stop', item.package, t('remote.t046', { p1: item.name }))}
+                  >{t('remote.t047')}</Button>
                 </div>
               </div>
             ))

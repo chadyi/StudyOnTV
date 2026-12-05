@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, LoaderCircle, MonitorSmartphone } from 'lucide-react';
@@ -86,20 +87,20 @@ export default function DeviceOverviewSection({ sessionId, deviceData, onOpenKee
 
   return (
     <SettingsCard
-      title="设备"
+      title={t('common.t006')}
       icon={MonitorSmartphone}
       description={
         deviceData
-          ? `${deviceData.flavor === 'tv' ? '电视版' : '手机 / 平板版'}${deviceData.desktop?.supported ? ' · 内测版' : ''} v${deviceData.version} · ${deviceData.ip || '未连接 WiFi'}:${deviceData.port}`
+          ? `${deviceData.flavor === 'tv' ? t('common.t020') : t('common.t021')}${deviceData.desktop?.supported ? t('device.t102') : ''} v${deviceData.version} · ${deviceData.ip || t('device.t103')}:${deviceData.port}`
           : undefined
       }
     >
       <DeviceStatusItems sessionId={sessionId} deviceData={deviceData} onOpenKeepAlive={onOpenKeepAlive} />
 
       {!localOnly && (
-        <SettingItem title="参与软件体验提升计划">
+        <SettingItem title={t('device.t104')}>
           <Switch
-            aria-label="参与软件体验提升计划"
+            aria-label={t('device.t104')}
             checked={!!deviceData?.crashUpload?.consent}
             disabled={crash.isPending || !deviceData}
             onCheckedChange={value => crash.mutate({ consent: value })}
@@ -107,10 +108,10 @@ export default function DeviceOverviewSection({ sessionId, deviceData, onOpenKee
         </SettingItem>
       )}
 
-      <SettingItem title="设备名称" wideControl>
+      <SettingItem title={t('device.t105')} wideControl>
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <Input
-            aria-label="设备名称"
+            aria-label={t('device.t105')}
             aria-invalid={!name.trim()}
             className="h-9 w-full sm:w-56"
             maxLength={32}
@@ -128,18 +129,14 @@ export default function DeviceOverviewSection({ sessionId, deviceData, onOpenKee
           >
             {rename.isPending ? (
               <>
-                <LoaderCircle className="animate-spin" />
-                保存中
-              </>
+                <LoaderCircle className="animate-spin" />{t('device.t106')}</>
             ) : !name.trim() ? (
-              '不能为空'
+              t('device.t107')
             ) : name.trim() === (deviceData?.name || '').trim() ? (
               <>
-                <Check />
-                已保存
-              </>
+                <Check />{t('common.t011')}</>
             ) : (
-              '自动保存'
+              t('device.t108')
             )}
           </span>
         </div>

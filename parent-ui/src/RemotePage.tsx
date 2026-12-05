@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -27,19 +28,21 @@ import { FieldDescription } from '@/components/ui/field';
 const fmt = (seconds: number) => {
   const minutes = Math.ceil(seconds / 60);
   if (minutes >= 60) {
-    return `${Math.floor(minutes / 60)} 小时${minutes % 60 ? ` ${minutes % 60} 分` : ''}`;
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return m ? `${t('remote.hoursOnly', { p1: h })}${t('remote.t114', { p1: m })}` : t('remote.hoursOnly', { p1: h });
   }
-  return `${minutes} 分钟`;
+  return t('keepalive.t010', { p1: minutes });
 };
 
 const reasonText: Record<string, string> = {
-  quota: '今日时长已用完',
-  rounds: '今日任务已完成',
-  schedule: '不在可用时段',
-  timeup: '需先完成学习任务',
-  rest: '强制休息中',
-  feedback: '请先查看答题解析',
-  '': '可使用',
+  get quota() { return t('remote.t115'); },
+  get rounds() { return t('remote.t116'); },
+  get schedule() { return t('remote.t117'); },
+  get timeup() { return t('remote.t118'); },
+  get rest() { return t('remote.t119'); },
+  get feedback() { return t('remote.t120'); },
+  get ''() { return t('remote.t121'); },
 };
 
 export default function RemotePage({ state, sessionId }: { state: any; sessionId: number }) {
@@ -81,10 +84,10 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
       client.invalidateQueries({ queryKey: ['state', sessionId] });
       if ('supervisionEnabled' in patch) {
         toast.success(
-          patch.supervisionEnabled ? '已切换为「先答题，再看电视」' : '已切换为「只学习，不锁屏」',
+          patch.supervisionEnabled ? t('remote.t122') : t('remote.t123'),
         );
       } else {
-        toast.success('学习配置已更新');
+        toast.success(t('remote.t124'));
       }
     },
     onError: (error: any) => toast.error(error.message),
@@ -118,18 +121,18 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
     const minutes = Number(custom?.minutes);
     if (!custom) return;
     if (custom.mode === 'unlock' && custom.untilShutdown) {
-      run.mutate({ action: 'unlock', minutes: 0, untilShutdown: true, label: '已临时解锁到本次关机' });
+      run.mutate({ action: 'unlock', minutes: 0, untilShutdown: true, label: t('remote.t125') });
       setCustom(null);
       return;
     }
     if (custom.mode === 'credit') {
       if (!Number.isInteger(minutes) || minutes < 1 || minutes > 480) {
-        return toast.error('请输入 1–480 分钟');
+        return toast.error(t('remote.t126'));
       }
       go(
         'credit',
         minutes * adjustSign,
-        adjustSign > 0 ? `已加时 ${minutes} 分钟` : `已收走 ${minutes} 分钟`,
+        adjustSign > 0 ? t('remote.t127', { p1: minutes }) : t('remote.t128', { p1: minutes }),
       );
       setCustom(null);
       return;
@@ -138,17 +141,17 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
       custom.mode !== 'indefinite' &&
       (!Number.isInteger(minutes) || minutes < 1 || minutes > (custom.mode === 'unlock' ? 1440 : 10080))
     ) {
-      return toast.error(custom.mode === 'unlock' ? '请输入 1–1440 分钟' : '请输入 1–10080 分钟');
+      return toast.error(custom.mode === 'unlock' ? t('remote.t129') : t('remote.t130'));
     }
     go(
       custom.mode,
       minutes,
-      custom.mode === 'unlock' ? `已解锁 ${fmt(minutes * 60)}` : `已锁定 ${fmt(minutes * 60)}`,
+      custom.mode === 'unlock' ? t('remote.t131', { p1: fmt(minutes * 60) }) : t('remote.t132', { p1: fmt(minutes * 60) }),
     );
     setCustom(null);
   }
 
-  if (!learning) return <FieldDescription className="py-16 text-center">正在连接设备…</FieldDescription>;
+  if (!learning) return <FieldDescription className="py-16 text-center">{t('remote.t133')}</FieldDescription>;
   const used = Number(learning.usedMinutes || 0);
   const limit =
     learning.todayLimitMinutes === null
@@ -161,26 +164,29 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
   const quickStudy = !!(state.config?.memorizeFirst || state.config?.spacedRepetitionEnabled);
   const statusLabel =
     mode === 'indefinite'
-      ? '管控已暂停'
+      ? t('remote.t134')
       : mode === 'unlock'
-        ? '已临时解锁'
+        ? t('remote.t135')
         : mode === 'lock'
-          ? '已暂停使用'
+          ? t('remote.t136')
           : learning.free
-            ? '自由时段'
-            : reasonText[learning.reason] || '可使用';
+            ? t('remote.t028')
+            : reasonText[learning.reason] || t('remote.t121');
 
   const planSummary = !supervisionEnabled
     ? state.config?.memorizeFirst
-      ? '先背再测'
-      : `每组 ${state.config?.questionsPerRound || 0} 题`
-    : `每组 ${state.config?.questionsPerRound || 0} 题 · 奖 ${
-        state.config?.difficultyRewardEnabled ? '按星级' : `${state.config?.sessionMinutes || 0} 分`
-      }`;
+      ? t('rules.t025')
+      : t('remote.t137', { p1: state.config?.questionsPerRound || 0 })
+    : t('remote.planSummary', {
+        p1: state.config?.questionsPerRound || 0,
+        p2: state.config?.difficultyRewardEnabled
+          ? t('remote.t138')
+          : t('remote.t139', { p1: state.config?.sessionMinutes || 0 }),
+      });
 
   return (
     <div className="space-y-4 pb-6">
-      <div className="grid grid-cols-2 rounded-xl bg-secondary p-1" role="tablist" aria-label="运行模式">
+      <div className="grid grid-cols-2 rounded-xl bg-secondary p-1" role="tablist" aria-label={t('remote.t140')}>
         <button
           type="button"
           role="tab"
@@ -194,9 +200,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
               ? 'bg-card font-semibold text-foreground shadow-xs'
               : 'font-normal text-muted-foreground hover:text-foreground'
           }`}
-        >
-          只学习，不锁屏
-        </button>
+        >{t('remote.t141')}</button>
         <button
           type="button"
           role="tab"
@@ -210,9 +214,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
               ? 'bg-card font-semibold text-foreground shadow-xs'
               : 'font-normal text-muted-foreground hover:text-foreground'
           }`}
-        >
-          先答题，再看电视
-        </button>
+        >{t('remote.t142')}</button>
       </div>
 
       <RemoteSummaryCard
@@ -233,7 +235,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
         remaining={remaining}
         pending={run.isPending}
         switching={switchMode.isPending}
-        onCancelOverride={() => go('cancel', 0, '已恢复学习规则')}
+        onCancelOverride={() => go('cancel', 0, t('remote.t143'))}
         onOpenUnlock={() => open('unlock')}
         onOpenLock={() => open('lock')}
         onOpenCredit={() => {
@@ -252,7 +254,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
           className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
         >
           <SlidersHorizontal className="size-[18px] shrink-0 text-foreground/75" />
-          <span className="min-w-0 flex-1 text-[15px]">学习计划</span>
+          <span className="min-w-0 flex-1 text-[15px]">{t('common.t005')}</span>
           <span className="truncate text-sm text-muted-foreground">{planSummary}</span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
         </button>
@@ -266,7 +268,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
               className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
             >
               <ClipboardCheck className="size-[18px] shrink-0 text-amber-600 dark:text-amber-400" />
-              <span className="min-w-0 flex-1 text-[15px]">待批改作业</span>
+              <span className="min-w-0 flex-1 text-[15px]">{t('remote.t144')}</span>
               <Badge variant="destructive" className="h-5 px-1.5 text-[11px] tabular-nums">
                 {pendingCount}
               </Badge>
@@ -282,11 +284,11 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
               <button
                 type="button"
                 disabled={run.isPending}
-                onClick={() => go('cancel', 0, '管控已恢复')}
+                onClick={() => go('cancel', 0, t('remote.t145'))}
                 className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left text-primary transition-colors active:bg-accent"
               >
                 <LockKeyhole className="size-[18px] shrink-0" />
-                <span className="min-w-0 flex-1 text-[15px] font-medium">恢复管控</span>
+                <span className="min-w-0 flex-1 text-[15px] font-medium">{t('remote.t146')}</span>
                 <ChevronRight className="size-4 shrink-0 opacity-60" />
               </button>
             ) : (
@@ -297,7 +299,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
                 className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left text-destructive transition-colors active:bg-accent"
               >
                 <LockKeyholeOpen className="size-[18px] shrink-0" />
-                <span className="min-w-0 flex-1 text-[15px]">暂停管控</span>
+                <span className="min-w-0 flex-1 text-[15px]">{t('remote.t147')}</span>
                 <ChevronRight className="size-4 shrink-0 opacity-60" />
               </button>
             )}
@@ -306,7 +308,7 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
       </section>
 
       <section className="space-y-2">
-        <p className="px-1 text-xs font-medium text-muted-foreground">近 7 天记录</p>
+        <p className="px-1 text-xs font-medium text-muted-foreground">{t('remote.t148')}</p>
         <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border">
           {days.length ? (
             <div className="divide-y divide-border/60 text-sm">
@@ -314,13 +316,12 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
                 <div key={day.label} className="flex items-center justify-between py-3 tabular-nums">
                   <span className="font-medium text-foreground">{day.label}</span>
                   <span className="text-xs text-muted-foreground">
-                    {day.answered} 题 · 正确率 {day.accuracy}% · {Number(day.watch).toFixed(0)} 分钟
-                  </span>
+                    {day.answered} {t('remote.t149')} {day.accuracy}% · {Number(day.watch).toFixed(0)} {t('common.t024')}</span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="py-6 text-center text-xs text-muted-foreground">暂无使用记录</p>
+            <p className="py-6 text-center text-xs text-muted-foreground">{t('remote.t150')}</p>
           )}
         </div>
       </section>
@@ -328,23 +329,19 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>确认暂停管控？</DialogTitle>
-            <DialogDescription>暂停后孩子可以无限使用，随时可点「恢复管控」。</DialogDescription>
+            <DialogTitle>{t('remote.t151')}</DialogTitle>
+            <DialogDescription>{t('remote.t152')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmOpen(false)}>
-              取消
-            </Button>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)}>{t('common.t001')}</Button>
             <Button
               variant="destructive"
               disabled={run.isPending}
               onClick={() => {
-                go('indefinite', 0, '管控已暂停');
+                go('indefinite', 0, t('remote.t134'));
                 setConfirmOpen(false);
               }}
-            >
-              确认暂停
-            </Button>
+            >{t('remote.t153')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

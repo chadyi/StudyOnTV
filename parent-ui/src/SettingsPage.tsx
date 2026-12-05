@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import {
   Bot,
   ChevronRight,
@@ -39,22 +40,22 @@ export const sections: {
   icon: any;
   group: 'daily' | 'system' | 'advanced';
 }[] = [
-  { id: 'device', title: '设备', icon: Tv, group: 'daily' },
-  { id: 'children', title: '孩子', icon: Users, group: 'daily' },
-  { id: 'speech', title: '朗读', icon: Volume2, group: 'daily' },
-  { id: 'display', title: '界面与反馈', icon: Palette, group: 'daily' },
-  { id: 'keepalive', title: '后台保活', icon: ShieldCheck, group: 'system' },
-  { id: 'security', title: '管理密码', icon: KeyRound, group: 'system' },
-  { id: 'update', title: '版本更新', icon: CloudDownload, group: 'system' },
-  { id: 'ai', title: '模型 API', icon: Bot, group: 'advanced' },
-  { id: 'integration', title: '推送与集成', icon: RadioTower, group: 'advanced' },
-  { id: 'logs', title: '诊断日志', icon: FileText, group: 'advanced' },
+  { id: 'device', get title() { return t('common.t006'); }, icon: Tv, group: 'daily' },
+  { id: 'children', get title() { return t('children.t023'); }, icon: Users, group: 'daily' },
+  { id: 'speech', get title() { return t('settings.t001'); }, icon: Volume2, group: 'daily' },
+  { id: 'display', get title() { return t('settings.t002'); }, icon: Palette, group: 'daily' },
+  { id: 'keepalive', get title() { return t('device.t140'); }, icon: ShieldCheck, group: 'system' },
+  { id: 'security', get title() { return t('app.t032'); }, icon: KeyRound, group: 'system' },
+  { id: 'update', get title() { return t('device.t178'); }, icon: CloudDownload, group: 'system' },
+  { id: 'ai', get title() { return t('ai.t016'); }, icon: Bot, group: 'advanced' },
+  { id: 'integration', get title() { return t('settings.t003'); }, icon: RadioTower, group: 'advanced' },
+  { id: 'logs', get title() { return t('common.t025'); }, icon: FileText, group: 'advanced' },
 ];
 
 const GROUP_ORDER: Array<{ key: 'daily' | 'system' | 'advanced'; label: string }> = [
-  { key: 'daily', label: '常用' },
-  { key: 'system', label: '运行与安全' },
-  { key: 'advanced', label: '扩展与诊断' },
+  { key: 'daily', get label() { return t('settings.t004'); } },
+  { key: 'system', get label() { return t('settings.t005'); } },
+  { key: 'advanced', get label() { return t('settings.t006'); } },
 ];
 
 function renderSectionBody(
@@ -161,7 +162,7 @@ export function SettingsPage({
         className="hidden xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:items-start xl:gap-8"
       >
         <TabsList
-          aria-label="设置分区"
+          aria-label={t('settings.t007')}
           className="sticky top-14 block h-auto w-full space-y-4 bg-transparent p-0"
         >
           {GROUP_ORDER.map(({ key, label }) => {

@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, ClipboardCheck, History, LoaderCircle, RefreshCw } from 'lucide-react';
@@ -75,12 +76,12 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
         setConfig((old: any) => ({ ...old, ...response, apiKey: '' }));
         setDirty(false);
         setFailedSignature('');
-        toast.success('已保存');
+        toast.success(t('common.t011'));
       }
     },
     onError: (error: any, body) => {
       setFailedSignature(JSON.stringify(body));
-      toast.error(error.message || '自动保存失败，请重试');
+      toast.error(error.message || t('common.t008'));
     },
   });
 
@@ -108,31 +109,31 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
   return (
     <div className="space-y-5">
       <section className="space-y-2">
-        <p className="px-1 text-xs font-medium text-muted-foreground">批改设置</p>
+        <p className="px-1 text-xs font-medium text-muted-foreground">{t('grading.t020')}</p>
         <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border sm:px-5">
           <div className="divide-y divide-border/60">
             <div className="flex items-center justify-between gap-3 py-3.5">
-              <span className="text-sm font-medium">批改方式</span>
+              <span className="text-sm font-medium">{t('grading.t021')}</span>
               <Select value={config.mode || 'manual'} onValueChange={value => change('mode', value)}>
-                <SelectTrigger variant="inline" aria-label="批改方式">
+                <SelectTrigger variant="inline" aria-label={t('grading.t021')}>
                   <SelectValue>
-                    {config.mode === 'ai' ? 'AI 自动批改' : '家长手动批改'}
+                    {config.mode === 'ai' ? t('grading.t022') : t('grading.t023')}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="manual">家长手动批改</SelectItem>
-                  <SelectItem value="ai">AI 自动批改</SelectItem>
+                  <SelectItem value="manual">{t('grading.t023')}</SelectItem>
+                  <SelectItem value="ai">{t('grading.t022')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="flex items-center justify-between gap-3 py-3.5">
-              <span className="text-sm font-medium">及格分</span>
+              <span className="text-sm font-medium">{t('grading.t024')}</span>
               <NumberValueButton
-                label="及格分"
+                label={t('grading.t024')}
                 value={Number.isFinite(passScoreNum) && passScoreNum >= 1 ? passScoreNum : 60}
                 min={1}
                 max={100}
-                unit="分"
+                unit={t('grading.t002')}
                 presets={[60, 70, 75, 80, 85, 90]}
                 onChange={v => change('passScore', v)}
               />
@@ -145,10 +146,10 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
                 }}
                 className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-opacity active:opacity-70"
               >
-                <span className="text-sm font-medium text-foreground">AI 服务</span>
+                <span className="text-sm font-medium text-foreground">{t('grading.t025')}</span>
                 <span className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
                   <span className="truncate">
-                    {aiConfigured ? settings.data?.model || '已配置' : '未配置'}
+                    {aiConfigured ? settings.data?.model || t('grading.t026') : t('ai.t041')}
                   </span>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
                 </span>
@@ -160,9 +161,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
 
       <section className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <p className="text-xs font-medium text-muted-foreground">
-            待批作答 · <span className="tabular-nums">{pendingItems.length}</span> 份
-          </p>
+          <p className="text-xs font-medium text-muted-foreground">{t('grading.t027')} <span className="tabular-nums">{pendingItems.length}</span> {t('grading.t028')}</p>
           <div className="flex items-center gap-1">
             {pendingItems.length > 1 && (
               <div className="me-1 inline-flex items-center gap-1">
@@ -170,7 +169,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
                   variant="ghost"
                   size="icon"
                   className="size-7"
-                  aria-label="上一题"
+                  aria-label={t('bank.t173')}
                   disabled={safePendingIndex <= 0}
                   onClick={() => setPendingIndex(Math.max(0, safePendingIndex - 1))}
                 >
@@ -183,7 +182,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
                   variant="ghost"
                   size="icon"
                   className="size-7"
-                  aria-label="下一题"
+                  aria-label={t('bank.t174')}
                   disabled={safePendingIndex >= pendingItems.length - 1}
                   onClick={() => setPendingIndex(Math.min(pendingItems.length - 1, safePendingIndex + 1))}
                 >
@@ -192,25 +191,21 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
               </div>
             )}
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => pending.refetch()}>
-              <RefreshCw className="size-3.5" />
-              刷新
-            </Button>
+              <RefreshCw className="size-3.5" />{t('grading.t029')}</Button>
           </div>
         </div>
         <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border sm:px-5">
           {pending.isLoading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-              <LoaderCircle className="animate-spin" />
-              正在读取作答
-            </div>
+              <LoaderCircle className="animate-spin" />{t('grading.t030')}</div>
           ) : !activePending ? (
             <Empty className="rounded-none border-0 py-12">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <ClipboardCheck />
                 </EmptyMedia>
-                <EmptyTitle>暂无待批作答</EmptyTitle>
-                <EmptyDescription>仅主观题与手写题需批改，客观题自动判分。</EmptyDescription>
+                <EmptyTitle>{t('grading.t031')}</EmptyTitle>
+                <EmptyDescription>{t('grading.t032')}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -226,28 +221,22 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
 
       <section className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <p className="text-xs font-medium text-muted-foreground">
-            已批改 · <span className="tabular-nums">{gradedItems.length}</span> 份
-          </p>
+          <p className="text-xs font-medium text-muted-foreground">{t('grading.t033')} <span className="tabular-nums">{gradedItems.length}</span> {t('grading.t028')}</p>
           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => graded.refetch()}>
-            <RefreshCw className="size-3.5" />
-            刷新
-          </Button>
+            <RefreshCw className="size-3.5" />{t('grading.t029')}</Button>
         </div>
         <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border sm:px-5">
           {graded.isLoading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-              <LoaderCircle className="animate-spin" />
-              正在读取批改记录
-            </div>
+              <LoaderCircle className="animate-spin" />{t('grading.t034')}</div>
           ) : !gradedItems.length ? (
             <Empty className="rounded-none border-0 py-12">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <History />
                 </EmptyMedia>
-                <EmptyTitle>还没有已批改的作答</EmptyTitle>
-                <EmptyDescription>批改完成后会保留在这里，可以随时回看。</EmptyDescription>
+                <EmptyTitle>{t('grading.t035')}</EmptyTitle>
+                <EmptyDescription>{t('grading.t036')}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (

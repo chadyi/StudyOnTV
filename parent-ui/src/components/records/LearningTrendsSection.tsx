@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { CalendarClock, ChartColumn } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldDescription } from '@/components/ui/field';
@@ -24,13 +25,11 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
       <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border lg:col-span-2">
         <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <ChartColumn className="size-4 text-muted-foreground" />
-            近 14 天练习趋势
-          </CardTitle>
+            <ChartColumn className="size-4 text-muted-foreground" />{t('records.t050')}</CardTitle>
         </CardHeader>
         <CardContent className="px-4 pb-5 pt-5 sm:px-5">
           {daily14.length === 0 ? (
-            <FieldDescription className="py-14 text-center">暂无近 14 天做题记录</FieldDescription>
+            <FieldDescription className="py-14 text-center">{t('records.t051')}</FieldDescription>
           ) : (
             <div className="flex h-52 items-end justify-between gap-1.5 pb-6 pt-4">
               {daily14.slice(-14).map((d, i) => {
@@ -46,10 +45,10 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
                   <div
                     key={`${d.label}-${i}`}
                     className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end"
-                    title={`${d.label}：作答 ${d.answered} 题，正确率 ${d.accuracy}%`}
+                    title={t('records.t052', { p1: d.label, p2: d.answered, p3: d.accuracy })}
                   >
                     <div className="pointer-events-none absolute -top-6 z-20 hidden whitespace-nowrap rounded border bg-popover px-1.5 py-0.5 text-[10px] text-popover-foreground shadow-sm group-hover:block">
-                      {d.answered}题 · {d.accuracy}%
+                      {d.answered}{t('records.t053')} {d.accuracy}%
                     </div>
                     <div className="flex w-full max-w-6 flex-1 items-end overflow-hidden rounded-t bg-muted/50">
                       <span
@@ -74,23 +73,21 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
       <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border">
         <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
           <CardTitle className="flex items-center gap-2 text-sm">
-            <CalendarClock className="size-4 text-muted-foreground" />
-            未来 7 天待复习
-          </CardTitle>
+            <CalendarClock className="size-4 text-muted-foreground" />{t('records.t054')}</CardTitle>
         </CardHeader>
         <CardContent className="px-4 pb-5 pt-5 sm:px-5">
           {forecast.length === 0 ? (
-            <FieldDescription className="py-14 text-center">暂无待复习排期</FieldDescription>
+            <FieldDescription className="py-14 text-center">{t('records.t055')}</FieldDescription>
           ) : (
             <div className="flex h-52 items-end justify-around gap-2 pb-6 pt-4">
               {forecast.slice(0, 7).map((f: any, i: number) => {
                 const count = Math.max(0, toNumber(f?.dueCount ?? f?.due ?? f?.count));
-                const label = String(f?.label || f?.date || `+${i}天`).replace(/^\d{4}-/, '');
+                const label = String(f?.label || f?.date || t('records.t056', { p1: i })).replace(/^\d{4}-/, '');
                 return (
                   <div
                     key={`${label}-${i}`}
                     className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end"
-                    title={`${label}：预计 ${count} 题到期复习`}
+                    title={t('records.t057', { p1: label, p2: count })}
                   >
                     <span className="mb-1 text-[10px] tabular-nums text-muted-foreground">
                       {count > 0 ? count : ''}
@@ -105,7 +102,7 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
                       />
                     </div>
                     <span className="absolute -bottom-6 whitespace-nowrap text-[10px] text-muted-foreground">
-                      {i === 0 ? '今天' : label}
+                      {i === 0 ? t('records.t058') : label}
                     </span>
                   </div>
                 );

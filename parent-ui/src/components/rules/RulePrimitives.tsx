@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,56 +10,56 @@ export const FIELD_GROUP_CLASS =
   'gap-0 [&>[data-slot=field]+[data-slot=field]]:border-t [&>[data-slot=field]+[data-slot=field]]:border-border/60';
 
 export const fieldLabels: Record<string, string> = {
-  supervisionEnabled: '启用屏幕时间管控',
-  memorizeFirst: '先背再测',
-  spacedScope: '哪些题需要自动复习',
-  videoMinutes: '每次视频学习分钟',
-  dailyFreeMinutes: '每天免费看多久',
-  bootFreeMinutes: '每次开机免费看多久',
-  bootFreeIntervalMinutes: '开机免费冷却时间',
-  dailyMinutes: '每天最多看多久',
-  questionsPerRound: '题量',
-  roundsPerDay: '每天最多过关次数',
-  wrongReviewSeconds: '答错后停顿看解析秒数',
-  wrongAnswerNext: '答错后自动换新题',
-  fontScale: '学习页字号',
-  restWatchMinutes: '累计观看分钟',
-  restMinutes: '强制休息分钟',
-  sessionMinutes: '过关奖励时长',
-  wrongThreshold: '每累计答错题数',
-  extraQuestions: '自动多加练题数',
-  dailyLimitEnabled: '启用每天观看上限',
-  shuffleOptions: '打乱选项顺序',
-  showCountdown: '显示剩余时间角标',
-  countdownPosition: '倒计时角标位置',
-  roundsLimitEnabled: '启用每天过关次数上限',
-  restEnabled: '连续看太久强制休息',
-  trafficAssistEnabled: '结合网速判断是否在看视频',
-  backgroundAnchorEnabled: '后台防休眠保活',
-  blockSettingsDuringControl: '防孩子进系统设置卸载或改时间',
-  allDay: '全天管控',
-  childSelectLevel: '允许孩子自己选年级',
-  difficultyRewardEnabled: '按题目难度给不同奖励',
-  extraEnabled: '答错自动加练',
-  spacedRepetitionEnabled: '到点自动复习旧题',
-  newFirst: '先做没见过的新题',
-  wrongFirst: '先重做答错的题',
-  coverageFirst: '先把没做对的题刷一遍',
-  allowQuizUnlock: '锁屏页支持输密码临时解锁',
+  get supervisionEnabled() { return t('rules.t024'); },
+  get memorizeFirst() { return t('rules.t025'); },
+  get spacedScope() { return t('rules.t004'); },
+  get videoMinutes() { return t('rules.t026'); },
+  get dailyFreeMinutes() { return t('rules.t027'); },
+  get bootFreeMinutes() { return t('rules.t028'); },
+  get bootFreeIntervalMinutes() { return t('rules.t029'); },
+  get dailyMinutes() { return t('rules.t030'); },
+  get questionsPerRound() { return t('rules.t031'); },
+  get roundsPerDay() { return t('rules.t032'); },
+  get wrongReviewSeconds() { return t('rules.t033'); },
+  get wrongAnswerNext() { return t('rules.t034'); },
+  get fontScale() { return t('rules.t035'); },
+  get restWatchMinutes() { return t('rules.t036'); },
+  get restMinutes() { return t('rules.t037'); },
+  get sessionMinutes() { return t('rules.t038'); },
+  get wrongThreshold() { return t('rules.t039'); },
+  get extraQuestions() { return t('rules.t040'); },
+  get dailyLimitEnabled() { return t('rules.t041'); },
+  get shuffleOptions() { return t('rules.t042'); },
+  get showCountdown() { return t('rules.t043'); },
+  get countdownPosition() { return t('rules.t044'); },
+  get roundsLimitEnabled() { return t('rules.t045'); },
+  get restEnabled() { return t('rules.t046'); },
+  get trafficAssistEnabled() { return t('rules.t047'); },
+  get backgroundAnchorEnabled() { return t('rules.t048'); },
+  get blockSettingsDuringControl() { return t('rules.t049'); },
+  get allDay() { return t('rules.t050'); },
+  get childSelectLevel() { return t('rules.t051'); },
+  get difficultyRewardEnabled() { return t('rules.t052'); },
+  get extraEnabled() { return t('rules.t008'); },
+  get spacedRepetitionEnabled() { return t('rules.t002'); },
+  get newFirst() { return t('rules.t018'); },
+  get wrongFirst() { return t('rules.t016'); },
+  get coverageFirst() { return t('rules.t053'); },
+  get allowQuizUnlock() { return t('rules.t054'); },
 };
 
 const errorNames: Record<string, string> = {
-  timePoints: '网课时段',
-  exemptWindows: '大人豁免',
-  watchWhitelist: '不计时应用',
+  get timePoints() { return t('rules.t055'); },
+  get exemptWindows() { return t('rules.t056'); },
+  get watchWhitelist() { return t('rules.t057'); },
 };
 
 const localizeMessage = (message: string) =>
   message
-    .replace(/^Number must be greater than or equal to (.+)$/, '不能小于 $1')
-    .replace(/^Number must be less than or equal to (.+)$/, '不能大于 $1')
-    .replace(/^Number must be greater than (.+)$/, '必须大于 $1')
-    .replace(/^Expected number, received nan$/, '请输入有效数字');
+    .replace(/^Number must be greater than or equal to (.+)$/, t('rules.t058'))
+    .replace(/^Number must be less than or equal to (.+)$/, t('rules.t059'))
+    .replace(/^Number must be greater than (.+)$/, t('rules.t060'))
+    .replace(/^Expected number, received nan$/, t('rules.t061'));
 
 /** 把 zod 的嵌套错误拍平成「位置：中文提示」，供页面底部列表和自动保存失败提示共用。 */
 export function collectErrorMessages(errors: any) {
@@ -68,8 +69,8 @@ export function collectErrorMessages(errors: any) {
     if (typeof error.message === 'string' && error.message) {
       const label = path
         .map((part, index) => {
-          if (path[0] === 'difficultyRewards' && index === 1) return `${Number(part)} 星奖励`;
-          return typeof part === 'number' ? `第 ${part + 1} 条` : errorNames[part] || '';
+          if (path[0] === 'difficultyRewards' && index === 1) return t('rules.t062', { p1: Number(part) });
+          return typeof part === 'number' ? t('rules.t063', { p1: part + 1 }) : errorNames[part] || '';
         })
         .filter(Boolean)
         .join(' ');
@@ -84,31 +85,31 @@ export function collectErrorMessages(errors: any) {
     if (typeof error === 'object') {
       const entries = Object.entries(error);
       if (!entries.length) {
-        out.push({ key: path.join('.'), text: '请检查 ' + (path.join('.') || '设置') });
+        out.push({ key: path.join('.'), text: t('rules.t064') + (path.join('.') || t('common.t007')) });
         return;
       }
       entries.forEach(([key, value]) => walk([...path, key], value));
       return;
     }
-    out.push({ key: path.join('.'), text: '请检查 ' + path.join('.') });
+    out.push({ key: path.join('.'), text: t('rules.t064') + path.join('.') });
   };
   Object.entries(errors || {}).forEach(([key, error]) => walk([key], error));
   return out;
 }
 
 const NUMBER_META: Record<string, { unit?: string; presets?: number[]; zeroLabel?: string }> = {
-  questionsPerRound: { unit: '题', presets: [3, 5, 8, 10, 15, 20] },
-  sessionMinutes: { unit: '分钟', presets: [5, 10, 15, 20, 30, 45] },
-  videoMinutes: { unit: '分钟', presets: [3, 5, 10, 15, 20, 30] },
-  dailyFreeMinutes: { unit: '分钟', presets: [0, 10, 15, 20, 30, 60] },
-  bootFreeMinutes: { unit: '分钟', presets: [0, 5, 10, 15, 20, 30] },
-  bootFreeIntervalMinutes: { unit: '分钟', presets: [0, 30, 60, 120, 240, 480] },
-  wrongReviewSeconds: { unit: '秒', presets: [0, 3, 5, 10, 15, 30] },
+  questionsPerRound: { get unit() { return t('common.t009'); }, presets: [3, 5, 8, 10, 15, 20] },
+  sessionMinutes: { get unit() { return t('common.t024'); }, presets: [5, 10, 15, 20, 30, 45] },
+  videoMinutes: { get unit() { return t('common.t024'); }, presets: [3, 5, 10, 15, 20, 30] },
+  dailyFreeMinutes: { get unit() { return t('common.t024'); }, presets: [0, 10, 15, 20, 30, 60] },
+  bootFreeMinutes: { get unit() { return t('common.t024'); }, presets: [0, 5, 10, 15, 20, 30] },
+  bootFreeIntervalMinutes: { get unit() { return t('common.t024'); }, presets: [0, 30, 60, 120, 240, 480] },
+  wrongReviewSeconds: { get unit() { return t('rules.t065'); }, presets: [0, 3, 5, 10, 15, 30] },
   fontScale: { unit: '%', presets: [80, 90, 100, 115, 130, 150] },
-  restWatchMinutes: { unit: '分钟', presets: [15, 20, 30, 45, 60, 90] },
-  restMinutes: { unit: '分钟', presets: [5, 10, 15, 20, 30, 45] },
-  wrongThreshold: { unit: '题', presets: [1, 2, 3, 5, 8, 10] },
-  extraQuestions: { unit: '题', presets: [1, 2, 3, 5, 8, 10] },
+  restWatchMinutes: { get unit() { return t('common.t024'); }, presets: [15, 20, 30, 45, 60, 90] },
+  restMinutes: { get unit() { return t('common.t024'); }, presets: [5, 10, 15, 20, 30, 45] },
+  wrongThreshold: { get unit() { return t('common.t009'); }, presets: [1, 2, 3, 5, 8, 10] },
+  extraQuestions: { get unit() { return t('common.t009'); }, presets: [1, 2, 3, 5, 8, 10] },
 };
 
 function formatNumberValue(value: number, unit: string, zeroLabel?: string): string {
@@ -200,9 +201,9 @@ export function NumberValueButton({
             presets && presets.length > 0 ? 'border-t border-border/60 pt-2.5' : ''
           }`}
         >
-          <span className="shrink-0 text-xs text-muted-foreground">自定义</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{t('ai.t037')}</span>
           <Input
-            aria-label={`自定义${label}`}
+            aria-label={t('rules.t023', { p1: label })}
             type="number"
             inputMode={step < 1 ? 'decimal' : 'numeric'}
             min={min}
@@ -219,9 +220,7 @@ export function NumberValueButton({
             className="h-8 min-w-0 flex-1 text-center tabular-nums"
           />
           {unit && <span className="shrink-0 text-xs text-muted-foreground">{unit}</span>}
-          <Button type="button" size="sm" className="h-8 shrink-0 px-2.5 text-xs" onClick={applyCustom}>
-            确定
-          </Button>
+          <Button type="button" size="sm" className="h-8 shrink-0 px-2.5 text-xs" onClick={applyCustom}>{t('remote.t023')}</Button>
         </div>
       </PopoverContent>
     </Popover>
@@ -273,7 +272,7 @@ export function Choice({
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger variant="inline" aria-label={label}>
-        <SelectValue>{options.find(([v]) => v === value)?.[1] || '请选择'}</SelectValue>
+        <SelectValue>{options.find(([v]) => v === value)?.[1] || t('common.t018')}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         {options.map(([v, t]) => (

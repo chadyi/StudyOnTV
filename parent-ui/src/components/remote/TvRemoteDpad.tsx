@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useRef } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hand } from 'lucide-react';
 import { useViewPref } from '@/lib/view-prefs';
@@ -45,24 +46,20 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
           className={`rounded-full px-3 py-1 font-medium transition-colors ${
             !touchMode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground'
           }`}
-        >
-          方向键
-        </button>
+        >{t('remote.t059')}</button>
         <button
           type="button"
           onClick={() => setTouchMode(true)}
           className={`rounded-full px-3 py-1 font-medium transition-colors ${
             touchMode ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground'
           }`}
-        >
-          触控板
-        </button>
+        >{t('remote.t060')}</button>
       </div>
 
       {touchMode ? (
         <div
           role="application"
-          aria-label="遥控触控板"
+          aria-label={t('remote.t061')}
           onTouchStart={e => {
             const t = e.touches[0];
             if (t) handleTouchStart(t.clientX, t.clientY);
@@ -76,14 +73,14 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
           className="flex h-48 w-full max-w-[260px] touch-none select-none flex-col items-center justify-center gap-2 rounded-3xl border border-border bg-secondary/70 text-muted-foreground active:bg-secondary"
         >
           <Hand className="size-6 opacity-60" />
-          <span className="text-xs">滑动切换焦点 · 轻点确认</span>
+          <span className="text-xs">{t('remote.t062')}</span>
         </div>
       ) : (
         <div className="relative flex size-48 items-center justify-center rounded-full border border-border bg-secondary/75 shadow-inner">
           <button
             type="button"
             disabled={disabled}
-            aria-label="上"
+            aria-label={t('remote.t063')}
             onClick={() => onKey(19)}
             className="absolute top-2 left-1/2 flex size-12 -translate-x-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
           >
@@ -92,7 +89,7 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
           <button
             type="button"
             disabled={disabled}
-            aria-label="下"
+            aria-label={t('remote.t064')}
             onClick={() => onKey(20)}
             className="absolute bottom-2 left-1/2 flex size-12 -translate-x-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
           >
@@ -101,7 +98,7 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
           <button
             type="button"
             disabled={disabled}
-            aria-label="左"
+            aria-label={t('remote.t065')}
             onClick={() => onKey(21)}
             className="absolute top-1/2 left-2 flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
           >
@@ -110,7 +107,7 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
           <button
             type="button"
             disabled={disabled}
-            aria-label="右"
+            aria-label={t('remote.t066')}
             onClick={() => onKey(22)}
             className="absolute top-1/2 right-2 flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
           >
@@ -119,7 +116,7 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
           <button
             type="button"
             disabled={disabled}
-            aria-label="确认"
+            aria-label={t('remote.t067')}
             onClick={() => onKey(23)}
             className="flex size-20 items-center justify-center rounded-full border border-border bg-card text-sm font-semibold text-foreground shadow-sm transition-transform active:scale-95 disabled:opacity-40"
           >

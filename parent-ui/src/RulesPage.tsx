@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -77,7 +78,7 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
         form.reset(normalizeRules(r.config));
       }
       client.invalidateQueries({ queryKey: ['state', sessionId] });
-      toast.success('已保存');
+      toast.success(t('common.t011'));
     },
     onError: (e: any, body) => {
       failedSignature.current = JSON.stringify(body);
@@ -100,7 +101,7 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
           collectErrorMessages(form.formState.errors)[0]?.text;
         if (text && validationToast.current !== text) {
           validationToast.current = text;
-          toast.error('无法自动保存：' + text);
+          toast.error(t('rules.t131') + text);
         }
       }
     }, 800);
@@ -146,14 +147,14 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
     <form
       onSubmit={form.handleSubmit(
         v => save.mutate(v),
-        () => toast.error('请检查设置中的输入'),
+        () => toast.error(t('rules.t132')),
       )}
       className="rules-form space-y-4"
     >
       <div
         className="grid grid-cols-2 rounded-xl bg-secondary p-1"
         role="tablist"
-        aria-label="运行模式"
+        aria-label={t('remote.t140')}
       >
         <button
           type="button"
@@ -165,9 +166,7 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
               ? 'bg-card font-semibold text-foreground shadow-xs'
               : 'font-normal text-muted-foreground hover:text-foreground'
           }`}
-        >
-          只学习，不锁屏
-        </button>
+        >{t('remote.t141')}</button>
         <button
           type="button"
           role="tab"
@@ -178,19 +177,17 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
               ? 'bg-card font-semibold text-foreground shadow-xs'
               : 'font-normal text-muted-foreground hover:text-foreground'
           }`}
-        >
-          先答题，再看电视
-        </button>
+        >{t('remote.t142')}</button>
       </div>
 
       <Tabs value={tab} onValueChange={value => setTab(value as typeof tab)} className="gap-4">
         <TabsList className="grid w-full grid-cols-4 rounded-xl bg-secondary p-1">
           {(
             [
-              ['task', '答题奖励'],
-              ['scope', '出题范围'],
-              ['more', '复习加练'],
-              ['time', supervisionEnabled ? '时间防护' : '时间管控'],
+              ['task', t('rules.t133')],
+              ['scope', t('rules.t134')],
+              ['more', t('rules.t135')],
+              ['time', supervisionEnabled ? t('rules.t136') : t('rules.t137')],
             ] as const
           ).map(([id, label]) => (
             <TabsTrigger

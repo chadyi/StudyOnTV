@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { ChevronDown } from 'lucide-react';
@@ -42,7 +43,7 @@ export default function TaskRulesTab({
     <FieldGroup className={FIELD_GROUP_CLASS}>
       <Field orientation="horizontal" className="items-center justify-between py-3.5">
         <FieldContent>
-          <FieldTitle>按题目难度给不同奖励</FieldTitle>
+          <FieldTitle>{t('rules.t052')}</FieldTitle>
         </FieldContent>
         {toggle('difficultyRewardEnabled')}
       </Field>
@@ -51,15 +52,15 @@ export default function TaskRulesTab({
         [1, 2, 3, 4, 5].map(star => (
           <Field key={star} orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
-              <FieldTitle>{'★'.repeat(star)} 每题奖励</FieldTitle>
+              <FieldTitle>{'★'.repeat(star)} {t('rules.t079')}</FieldTitle>
             </FieldContent>
             <NumberValueButton
-              label={star + '星奖励'}
+              label={star + t('rules.t080')}
               value={Number((c.difficultyRewards as any)?.[star]) || 1}
               min={0.1}
               max={120}
               step={0.1}
-              unit="分钟"
+              unit={t('common.t024')}
               presets={[0.5, 1, 2, 3, 5, 10]}
               onChange={v => change(`difficultyRewards.${star}`, v)}
             />
@@ -68,17 +69,17 @@ export default function TaskRulesTab({
       ) : (
         <Field orientation="horizontal" className="items-center justify-between py-3.5">
           <FieldContent>
-            <FieldTitle>过关奖励</FieldTitle>
+            <FieldTitle>{t('rules.t081')}</FieldTitle>
           </FieldContent>
           {number('sessionMinutes', 1, 120)}
         </Field>
       )}
 
       <QuotaLimitRow
-        title="每日观看上限"
+        title={t('rules.t082')}
         enabled={!!c.dailyLimitEnabled}
         value={Number.isFinite(Number(c.dailyMinutes)) ? Number(c.dailyMinutes) : 40}
-        unit="分钟"
+        unit={t('common.t024')}
         min={1}
         max={480}
         presets={[20, 30, 40, 60, 90]}
@@ -89,10 +90,10 @@ export default function TaskRulesTab({
       />
 
       <QuotaLimitRow
-        title="每日过关上限"
+        title={t('rules.t083')}
         enabled={!!c.roundsLimitEnabled}
         value={Number.isFinite(Number(c.roundsPerDay)) ? Number(c.roundsPerDay) : 3}
-        unit="次"
+        unit={t('common.t010')}
         min={1}
         max={100}
         presets={[1, 2, 3, 5, 8]}
@@ -105,12 +106,12 @@ export default function TaskRulesTab({
   );
 
   return (
-    <Panel title="答题与奖励">
+    <Panel title={t('rules.t084')}>
       <FieldSet className="gap-0">
         <FieldGroup className={FIELD_GROUP_CLASS}>
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
-              <FieldTitle>过关方式</FieldTitle>
+              <FieldTitle>{t('rules.t085')}</FieldTitle>
             </FieldContent>
             <Controller
               name="playMode"
@@ -119,12 +120,12 @@ export default function TaskRulesTab({
                 <Choice
                   value={field.value}
                   onChange={field.onChange}
-                  label="过关方式"
+                  label={t('rules.t085')}
                   options={[
-                    ['round', '答完一组达标'],
-                    ['streak', '连续答对 N 题'],
-                    ['count', '累计答对 N 题'],
-                    ['practice', '自由刷题'],
+                    ['round', t('rules.t086')],
+                    ['streak', t('rules.t087')],
+                    ['count', t('rules.t088')],
+                    ['practice', t('rules.t089')],
                   ]}
                 />
               )}
@@ -135,10 +136,10 @@ export default function TaskRulesTab({
             <FieldContent>
               <FieldTitle>
                 {c.playMode === 'streak'
-                  ? '连续答对目标'
+                  ? t('rules.t090')
                   : c.playMode === 'count'
-                    ? '累计答对目标'
-                    : '每组题量'}
+                    ? t('rules.t091')
+                    : t('rules.t092')}
               </FieldTitle>
             </FieldContent>
             {number('questionsPerRound', 1, 100)}
@@ -146,7 +147,7 @@ export default function TaskRulesTab({
 
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
-              <FieldTitle>先背再测</FieldTitle>
+              <FieldTitle>{t('rules.t025')}</FieldTitle>
             </FieldContent>
             {toggle('memorizeFirst')}
           </Field>
@@ -161,9 +162,7 @@ export default function TaskRulesTab({
             type="button"
             className="group flex items-center gap-1.5 py-3.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
-            <ChevronDown className="size-3.5" />
-            时长与奖励规则（切换管控模式后生效）
-          </CollapsibleTrigger>
+            <ChevronDown className="size-3.5" />{t('rules.t093')}</CollapsibleTrigger>
           <CollapsibleContent>{rewardAndQuotaFields}</CollapsibleContent>
         </Collapsible>
       )}
@@ -173,28 +172,26 @@ export default function TaskRulesTab({
           type="button"
           className="group flex items-center gap-1.5 py-3.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ChevronDown className="size-3.5" />
-          更多答题与显示设置
-        </CollapsibleTrigger>
+          <ChevronDown className="size-3.5" />{t('rules.t094')}</CollapsibleTrigger>
         <CollapsibleContent>
           <FieldSet className="gap-0">
             <FieldGroup className={FIELD_GROUP_CLASS}>
               <Field orientation="horizontal" className="items-center justify-between py-3.5">
                 <FieldContent>
-                  <FieldTitle>学习内容</FieldTitle>
+                  <FieldTitle>{t('rules.t095')}</FieldTitle>
                 </FieldContent>
                 <Controller
                   name="learningContent"
                   control={form.control}
                   render={({ field }) => (
                     <Choice
-                      label="学习内容"
+                      label={t('rules.t095')}
                       value={field.value}
                       onChange={field.onChange}
                       options={[
-                        ['quiz', '答题'],
-                        ['video', '公益视频'],
-                        ['alternate', '视频与答题交替'],
+                        ['quiz', t('rules.t096')],
+                        ['video', t('rules.t097')],
+                        ['alternate', t('rules.t098')],
                       ]}
                     />
                   )}
@@ -205,17 +202,17 @@ export default function TaskRulesTab({
                 <>
                   <Field orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
-                      <FieldTitle>每次视频学习</FieldTitle>
+                      <FieldTitle>{t('rules.t099')}</FieldTitle>
                     </FieldContent>
                     {number('videoMinutes', 1, 30)}
                   </Field>
                   <Field className="py-3.5">
                     <FieldContent>
-                      <FieldTitle>公益视频直链</FieldTitle>
-                      <FieldDescription className="text-xs leading-5">每行一个 HTTP/HTTPS 地址</FieldDescription>
+                      <FieldTitle>{t('rules.t100')}</FieldTitle>
+                      <FieldDescription className="text-xs leading-5">{t('rules.t101')}</FieldDescription>
                     </FieldContent>
                     <Textarea
-                      aria-label="公益视频直链"
+                      aria-label={t('rules.t100')}
                       rows={4}
                       value={videoText}
                       onFocus={() => setVideoFocused(true)}
@@ -237,14 +234,14 @@ export default function TaskRulesTab({
                 <>
                   <Field orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
-                      <FieldTitle>每日免费时长</FieldTitle>
+                      <FieldTitle>{t('rules.t102')}</FieldTitle>
                     </FieldContent>
                     {number('dailyFreeMinutes', 0, 120)}
                   </Field>
 
                   <Field orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
-                      <FieldTitle>开机免费时长</FieldTitle>
+                      <FieldTitle>{t('rules.t103')}</FieldTitle>
                     </FieldContent>
                     {number('bootFreeMinutes', 0, 120)}
                   </Field>
@@ -254,7 +251,7 @@ export default function TaskRulesTab({
               {c.bootFreeMinutes > 0 && (
                 <Field orientation="horizontal" className="items-center justify-between py-3.5">
                   <FieldContent>
-                    <FieldTitle>开机免费冷却</FieldTitle>
+                    <FieldTitle>{t('rules.t104')}</FieldTitle>
                   </FieldContent>
                   {number('bootFreeIntervalMinutes', 0, 1440)}
                 </Field>
@@ -263,14 +260,14 @@ export default function TaskRulesTab({
               {c.playMode === 'round' && (
                 <Field orientation="horizontal" className="items-center justify-between py-3.5">
                   <FieldContent>
-                    <FieldTitle>过关正确率</FieldTitle>
+                    <FieldTitle>{t('rules.t105')}</FieldTitle>
                   </FieldContent>
                   <Controller
                     name="passRatio"
                     control={form.control}
                     render={({ field }) => (
                       <NumberValueButton
-                        label="过关所需正确率"
+                        label={t('rules.t106')}
                         value={Number.isFinite(field.value) ? Math.round(Number(field.value) * 100) : 60}
                         min={1}
                         max={100}
@@ -285,21 +282,21 @@ export default function TaskRulesTab({
 
               <Field orientation="horizontal" className="items-center justify-between py-3.5">
                 <FieldContent>
-                  <FieldTitle>答错看解析停顿</FieldTitle>
+                  <FieldTitle>{t('rules.t107')}</FieldTitle>
                 </FieldContent>
                 {number('wrongReviewSeconds', 0, 300)}
               </Field>
 
               <Field orientation="horizontal" className="items-center justify-between py-3.5">
                 <FieldContent>
-                  <FieldTitle>答错自动换新题</FieldTitle>
+                  <FieldTitle>{t('rules.t108')}</FieldTitle>
                 </FieldContent>
                 {toggle('wrongAnswerNext')}
               </Field>
 
               <Field orientation="horizontal" className="items-center justify-between py-3.5">
                 <FieldContent>
-                  <FieldTitle>打乱选项顺序</FieldTitle>
+                  <FieldTitle>{t('rules.t042')}</FieldTitle>
                 </FieldContent>
                 {toggle('shuffleOptions')}
               </Field>
@@ -308,28 +305,28 @@ export default function TaskRulesTab({
                 <>
                   <Field orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
-                      <FieldTitle>显示剩余时间角标</FieldTitle>
+                      <FieldTitle>{t('rules.t043')}</FieldTitle>
                     </FieldContent>
                     {toggle('showCountdown')}
                   </Field>
                   {c.showCountdown && (
                     <Field orientation="horizontal" className="items-center justify-between py-3.5">
                       <FieldContent>
-                        <FieldTitle>角标位置</FieldTitle>
+                        <FieldTitle>{t('rules.t109')}</FieldTitle>
                       </FieldContent>
                       <Controller
                         name="countdownPosition"
                         control={form.control}
                         render={({ field }) => (
                           <Choice
-                            label="倒计时角标位置"
+                            label={t('rules.t044')}
                             value={field.value}
                             onChange={field.onChange}
                             options={[
-                              ['top-right', '右上角'],
-                              ['top-left', '左上角'],
-                              ['bottom-right', '右下角'],
-                              ['bottom-left', '左下角'],
+                              ['top-right', t('rules.t110')],
+                              ['top-left', t('rules.t111')],
+                              ['bottom-right', t('rules.t112')],
+                              ['bottom-left', t('rules.t113')],
                             ]}
                           />
                         )}
@@ -341,7 +338,7 @@ export default function TaskRulesTab({
 
               <Field orientation="horizontal" className="items-center justify-between py-3.5">
                 <FieldContent>
-                  <FieldTitle>学习页字号</FieldTitle>
+                  <FieldTitle>{t('rules.t035')}</FieldTitle>
                 </FieldContent>
                 {number('fontScale', 75, 200)}
               </Field>

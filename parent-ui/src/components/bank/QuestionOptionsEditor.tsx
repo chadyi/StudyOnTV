@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useRef } from 'react';
 import { Check, ImagePlus, Plus, X } from 'lucide-react';
 import { resolveMediaUrl } from '@/api';
@@ -33,12 +34,12 @@ export default function QuestionOptionsEditor({
   const canDrop = type !== 'boolean' && browserFileDropAvailable();
 
   return (
-    <Field label="选项">
+    <Field label={t('bank.t320')}>
       <FieldDescription>
         {type === 'multiple'
-          ? '点击字母标记全部正确答案，支持为选项单独上传或粘贴配图。'
-          : '点击字母标记正确答案，支持为选项单独上传或粘贴配图。'}
-        {canDrop && <span className="hidden can-hover:inline">也可把图片拖到对应选项。</span>}
+          ? t('bank.t321')
+          : t('bank.t322')}
+        {canDrop && <span className="hidden can-hover:inline">{t('bank.t323')}</span>}
       </FieldDescription>
       <input
         ref={optFileRef}
@@ -53,7 +54,7 @@ export default function QuestionOptionsEditor({
         }}
       />
       <FieldGroup className="gap-2">
-        {(type === 'boolean' ? ['正确', '错误'] : opts).map((o: string, i: number) => {
+        {(type === 'boolean' ? [t('bank.t156'), t('bank.t157')] : opts).map((o: string, i: number) => {
           const on = correct.includes(i);
           const optImg = type === 'boolean' ? '' : (optionImages[i] || '');
           return (
@@ -68,7 +69,7 @@ export default function QuestionOptionsEditor({
                   size="icon"
                   variant={on ? 'default' : 'outline'}
                   className="shrink-0 rounded-full text-xs font-semibold"
-                  aria-label={`标记选项 ${String.fromCharCode(65 + i)} 为正确答案`}
+                  aria-label={t('bank.t324', { p1: String.fromCharCode(65 + i) })}
                   aria-pressed={on}
                   onClick={() =>
                     onChangeField(
@@ -88,9 +89,9 @@ export default function QuestionOptionsEditor({
                 ) : (
                   <>
                     <Input
-                      aria-label={`选项 ${String.fromCharCode(65 + i)}`}
+                      aria-label={t('bank.t325', { p1: String.fromCharCode(65 + i) })}
                       value={o}
-                      placeholder={`选项 ${String.fromCharCode(65 + i)}（可直接粘贴截图）`}
+                      placeholder={t('bank.t326', { p1: String.fromCharCode(65 + i) })}
                       onChange={e =>
                         onChangeField(
                           'opts',
@@ -114,8 +115,8 @@ export default function QuestionOptionsEditor({
                       type="button"
                       size="icon"
                       variant="ghost"
-                      title={`上传选项 ${String.fromCharCode(65 + i)} 配图`}
-                      aria-label={`上传选项 ${String.fromCharCode(65 + i)} 配图`}
+                      title={t('bank.t327', { p1: String.fromCharCode(65 + i) })}
+                      aria-label={t('bank.t327', { p1: String.fromCharCode(65 + i) })}
                       disabled={uploading}
                       onClick={() => {
                         optTargetRef.current = i;
@@ -129,7 +130,7 @@ export default function QuestionOptionsEditor({
                         type="button"
                         size="icon"
                         variant="ghost"
-                        aria-label="删除此选项"
+                        aria-label={t('bank.t328')}
                         onClick={() => {
                           onChangeField('opts', opts.filter((_, j) => j !== i));
                           onChangeField('optionImages', optionImages.filter((_, j) => j !== i));
@@ -149,7 +150,7 @@ export default function QuestionOptionsEditor({
                 <div className="ms-11 flex items-center gap-2">
                   <img
                     src={resolveMediaUrl(optImg)}
-                    alt={`选项 ${String.fromCharCode(65 + i)} 配图`}
+                    alt={t('bank.t158', { p1: String.fromCharCode(65 + i) })}
                     className="h-16 rounded border bg-muted/20 object-contain p-0.5"
                   />
                   <Button
@@ -159,9 +160,7 @@ export default function QuestionOptionsEditor({
                     className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
                     onClick={() => onClearOptionImage(i)}
                   >
-                    <X className="size-3.5" />
-                    移除配图
-                  </Button>
+                    <X className="size-3.5" />{t('bank.t329')}</Button>
                 </div>
               )}
             </div>
@@ -178,9 +177,7 @@ export default function QuestionOptionsEditor({
             onChangeField('optionImages', [...optionImages, '']);
           }}
         >
-          <Plus />
-          添加选项
-        </Button>
+          <Plus />{t('bank.t330')}</Button>
       )}
     </Field>
   );

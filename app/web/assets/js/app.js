@@ -4,6 +4,7 @@
   var $ = app.$;
   var state = app.state;
   var rt = app.rt;
+  var T = function (k, p) { return window.SOTV_T ? window.SOTV_T(k, p) : k; };
 
   function route() {
     app.clearNextTimer(); app.clearResumeTimer(); state.busy = false; app.hideFeedback();
@@ -37,7 +38,7 @@
           var freshStart = !state.round || state.round.nonce !== restored.nonce;
           state.round = restored;
           app.show('quiz'); app.renderQuestion();
-          if (freshStart) app.toast('已恢复到刚才的题目');
+          if (freshStart) app.toast(T('quiz.restoredToast'));
           return;
         }
       }
@@ -150,6 +151,7 @@
   }
 
   function boot() {
+    if (window.SOTV_I18N) window.SOTV_I18N.init('system');
     app.show('quiz');
     app.bindEvents();
     var info = app.nativeCall('deviceInfo');
@@ -192,8 +194,8 @@
     if (!info || !info.latest) return;
     window.currentUpdate = info;
     try { if (!info.force && window.localStorage.setItem && window.localStorage.getItem('sotv_update_dismissed') === info.latest) return; } catch (e) {}
-    $('updateText').textContent = info.apkReady ? ('新版本 v' + info.latest + ' 已下载好') : ('发现新版本 v' + info.latest);
-    if ($('updateGo')) $('updateGo').textContent = info.apkReady ? '立即安装' : '更新';
+    $('updateText').textContent = info.apkReady ? T('update.ready', { version: info.latest }) : T('update.found', { version: info.latest });
+    if ($('updateGo')) $('updateGo').textContent = info.apkReady ? T('update.btnInstallNow') : T('update.btnUpdate');
     $('updateTip').className = 'update-tip show';
   };
   // 朗读失败（没有系统语音、云端 Key 不对、语言不支持…）直接显示在电视上，不能再「点了没声音」
@@ -204,9 +206,9 @@
       rt.lastListenAttempt = null;
       app.refundListen(attempt.key, attempt.item);
     }
-    app.toast(String(info.message || '朗读失败，请重试'));
+    app.toast(String(info.message || T('quiz.speechFailed')));
   };
-  window.SOTV_NAVIGATION_BLOCKED = function (message) { app.toast(message || '现在暂不可用'); return true; };
+  window.SOTV_NAVIGATION_BLOCKED = function (message) { app.toast(message || T('common.unavailable')); return true; };
   window.TV = {
     move: app.move,
     select: function () { app.activate(); },

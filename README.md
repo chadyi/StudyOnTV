@@ -19,7 +19,7 @@
 
 ---
 
-[English](./README.en.md) · [Tiếng Việt](./README.vi.md)
+**简体中文** · [繁體中文](./README.zh-TW.md) · [English](./README.en.md) · [Tiếng Việt](./README.vi.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md) · [Español](./README.es.md) · [Français](./README.fr.md) · [Deutsch](./README.de.md) · [Русский](./README.ru.md) · [ไทย](./README.th.md) · [Bahasa Indonesia](./README.id.md)
 
 
 ## 安装
@@ -64,6 +64,7 @@
 - **管控保护**：规则可开启「锁定时禁止改系统设置」，家长验证后可临时进入，自由时段不拦截。支持设备管理员的系统可另行授权防卸载；这些权限均可选。
 - **隐藏桌面图标**：家长面板「设置 → 设备」可关掉桌面和电视应用列表里的入口，孩子不容易误点、随手卸载；应用与管控服务照常运行，点通知栏常驻通知或在面板里关闭即可恢复。详见[新增需求使用说明](./docs/feature-requests.md)。
 - **开机恢复**：接收 Android 开机、部分系统快速开机和覆盖升级广播，尝试恢复管理服务；厂商自启动及遥控器待机清后台场景见安装指南。
+- **多语言界面**：原生内置 **12 种语言**（简/繁中文、英、越、日、韩、西、法、德、俄、泰、印尼语），默认跟随系统语言，也可在设置中随时切换。
 - **密码管理**：首次设置管理密码，扫码面板和 API 都要验证。学习页标题连点 5 次，或焦点在最上方时遥控器「上」短按 5 次，可重新打开家长验证入口；面板里也可以修改密码。
 
 [玩法说明](./docs/gameplay.md) · [新增需求使用说明](./docs/feature-requests.md) · [后台恢复与 tv-vigil 分析](./docs/background-recovery.md) · [iPad / 旧 Android / MAXHUB 支持范围](./docs/platform-support.md) · [题库与批改 API](./docs/ai-api.md) · [家庭自动化联动](./docs/integration.md) · [与 Home Assistant 联动](./docs/home-assistant.md) · [远程管理电视](./docs/remote-access.md) · [示例题库](./data/banks/open-play.json) · [题库格式参考](./docs/question-format.md)
@@ -189,6 +190,8 @@ A：题库和记录保存在被控设备。开启 AI 批改后，题目和答案
 
 **Q：更换电视会丢数据吗？**
 A：题库可以在手机管理页导出 JSON，换电视后重新导入。
+
+👉 **[查看更多完整常见问题 → 官方权威 FAQ](https://chadyi.github.io/StudyOnTV/faq/)**
 
 ---
 

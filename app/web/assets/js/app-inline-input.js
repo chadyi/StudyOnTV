@@ -3,6 +3,7 @@
   var app = window.SOTVApp;
   var $ = app.$;
   var state = app.state;
+  var T = function (k, p) { return window.SOTV_T ? window.SOTV_T(k, p) : k; };
 
   var strokes = [];
   var activeStroke = null;
@@ -107,7 +108,7 @@
     var preview = $('inlineDrawingPreview');
     if (input) input.style.display = state.draft.handwriteOpen ? 'none' : '';
     if (box) box.style.display = state.draft.handwriteOpen ? '' : 'none';
-    if (btn) btn.textContent = state.draft.handwriteOpen ? '文字输入' : '手写作答';
+    if (btn) btn.textContent = state.draft.handwriteOpen ? T('quiz.textInput') : T('quiz.handwriteInput');
     if (state.draft.handwriteOpen) {
       if (preview) preview.style.display = 'none';
       bindHandwriteCanvas();
@@ -145,13 +146,13 @@
     var btn = $('voiceInputBtn');
     if (!btn) return;
     if (status === 'recording') {
-      btn.textContent = '停止录音';
+      btn.textContent = T('quiz.voiceStop');
       btn.classList.add('is-recording');
     } else if (status === 'checking') {
-      btn.textContent = '识别中…';
+      btn.textContent = T('quiz.voiceChecking');
       btn.classList.remove('is-recording');
     } else {
-      btn.textContent = '语音输入';
+      btn.textContent = T('quiz.voiceInput');
       btn.classList.remove('is-recording');
     }
   }
@@ -183,7 +184,7 @@
     }
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
-      app.toast('当前环境暂不支持语音识别，可用键盘语音输入');
+      app.toast(T('quiz.voiceUnsupported'));
       return;
     }
     if (webRec) {
@@ -193,7 +194,7 @@
     }
     try {
       webRec = new SR();
-      webRec.lang = lang || 'zh-CN';
+      webRec.lang = lang || (window.SOTV_I18N ? window.SOTV_I18N.code() : 'zh-CN');
       webRec.interimResults = true;
       webRec.onstart = function () { applyVoiceButton('recording'); };
       webRec.onresult = function (ev) {
@@ -205,7 +206,7 @@
       webRec.onerror = function () {
         webRec = null;
         applyVoiceButton('idle');
-        app.toast('语音识别未成功，请重试');
+        app.toast(T('quiz.voiceFailed'));
       };
       webRec.onend = function () {
         webRec = null;
@@ -215,7 +216,7 @@
     } catch (e) {
       webRec = null;
       applyVoiceButton('idle');
-      app.toast('无法启动语音识别');
+      app.toast(T('quiz.voiceStartFailed'));
     }
   }
 

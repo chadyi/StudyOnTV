@@ -1,5 +1,6 @@
 import type { DragEvent } from 'react';
 import { toast } from 'sonner';
+import { t } from '@/i18n';
 
 export function browserFileDropAvailable() {
   return typeof window !== 'undefined' && 'ondrop' in window && !('StudyOnTVParent' in window);
@@ -25,7 +26,7 @@ export function singleFileDrop(onFile: (file: File) => void, disabled: boolean) 
       event.preventDefault();
       if (disabled) return;
       if (files.length > 1) {
-        toast.error('每次只能拖入一个文件');
+        toast.error(t('common.singleFileOnly'));
         return;
       }
       onFile(files[0]);

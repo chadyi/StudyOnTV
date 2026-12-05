@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -56,14 +57,14 @@ export const pages: {
   icon: any;
   description: string;
 }[] = [
-  { id: 'remote', title: '首页', short: '首页', icon: House, description: '状态、学习模式与今日概览' },
-  { id: 'grading', title: '作答批改', short: '批改', icon: ClipboardCheck, description: '处理待批作业' },
-  { id: 'bank', title: '题库', short: '题库', icon: BookOpen, description: '题目、分类与导入导出' },
-  { id: 'wrong', title: '错题库', short: '错题', icon: BookX, description: '错题沉淀、筛选与一键加练' },
-  { id: 'rules', title: '学习计划', short: '计划', icon: SlidersHorizontal, description: '背诵模式、范围、时段与奖励' },
-  { id: 'records', title: '学情与记录', short: '学情', icon: ChartColumn, description: '薄弱项诊断、记忆曲线与使用时长' },
-  { id: 'devices', title: '多设备', short: '设备', icon: MonitorSmartphone, description: '局域网多设备发现与批量同步' },
-  { id: 'settings', title: '设置', short: '设置', icon: Settings, description: '设备、孩子、朗读与系统设置' },
+  { id: 'remote', get title() { return t('nav.t001'); }, get short() { return t('nav.t001'); }, icon: House, get description() { return t('nav.t002'); } },
+  { id: 'grading', get title() { return t('nav.t003'); }, get short() { return t('nav.t004'); }, icon: ClipboardCheck, get description() { return t('nav.t005'); } },
+  { id: 'bank', get title() { return t('common.t003'); }, get short() { return t('common.t003'); }, icon: BookOpen, get description() { return t('nav.t006'); } },
+  { id: 'wrong', get title() { return t('nav.t007'); }, get short() { return t('common.t004'); }, icon: BookX, get description() { return t('nav.t008'); } },
+  { id: 'rules', get title() { return t('common.t005'); }, get short() { return t('nav.t009'); }, icon: SlidersHorizontal, get description() { return t('nav.t010'); } },
+  { id: 'records', get title() { return t('nav.t011'); }, get short() { return t('nav.t012'); }, icon: ChartColumn, get description() { return t('nav.t013'); } },
+  { id: 'devices', get title() { return t('nav.t014'); }, get short() { return t('common.t006'); }, icon: MonitorSmartphone, get description() { return t('nav.t015'); } },
+  { id: 'settings', get title() { return t('common.t007'); }, get short() { return t('common.t007'); }, icon: Settings, get description() { return t('nav.t016'); } },
 ];
 
 export function AppSidebar({
@@ -80,8 +81,8 @@ export function AppSidebar({
   logout: () => void;
 }) {
   const groups: [string, PageId[]][] = [
-    ['学习', ['remote', 'rules', 'bank', 'wrong', 'grading', 'records']],
-    ['系统', ['devices', 'settings']],
+    [t('nav.t017'), ['remote', 'rules', 'bank', 'wrong', 'grading', 'records']],
+    [t('nav.t018'), ['devices', 'settings']],
   ];
   const { isMobile, setOpenMobile } = useSidebar();
   const navigate = (p: PageId) => {
@@ -93,10 +94,10 @@ export function AppSidebar({
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" onClick={() => navigate('remote')} tooltip="题了个题">
+            <SidebarMenuButton size="lg" onClick={() => navigate('remote')} tooltip={t('brand.name')}>
               <div className="grid flex-1 text-start text-sm leading-tight">
-                <span className="truncate font-semibold">题了个题</span>
-                <span className="truncate text-xs text-muted-foreground">家长管理</span>
+                <span className="truncate font-semibold">{t('brand.name')}</span>
+                <span className="truncate text-xs text-muted-foreground">{t('nav.t019')}</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -132,7 +133,7 @@ export function AppSidebar({
                   <Tv className="size-[18px]" />
                 </span>
                 <div className="grid flex-1 text-start text-sm leading-tight">
-                  <span className="truncate font-semibold">{device?.name || '被控设备'}</span>
+                  <span className="truncate font-semibold">{device?.name || t('nav.t020')}</span>
                   <span className="truncate text-xs text-muted-foreground">
                     <span className="me-1.5 inline-block size-1.5 rounded-full bg-emerald-500" />
                     {getHost()}
@@ -168,7 +169,7 @@ export function Header({
             variant="ghost"
             size="icon"
             className="size-8 shrink-0 rounded-full bg-secondary/80 xl:hidden"
-            aria-label="返回上一级"
+            aria-label={t('nav.t021')}
             onClick={onBack}
           >
             <ChevronLeft className="size-[18px]" />
@@ -180,7 +181,7 @@ export function Header({
               variant="ghost"
               size="icon"
               className="size-8 shrink-0"
-              aria-label="返回设备列表"
+              aria-label={t('login.backDevices')}
               onClick={() => shell.closeConsole?.()}
             >
               <ArrowLeft className="size-[18px]" />
@@ -215,7 +216,7 @@ export function BottomNav({
   const moreActive = MOBILE_MORE_PAGES.includes(page);
   return (
     <>
-      <nav className="bottom-nav" aria-label="主导航">
+      <nav className="bottom-nav" aria-label={t('nav.t022')}>
         {MOBILE_PRIMARY_PAGES.map((id) => {
           const p = pages.find((x) => x.id === id)!;
           return (
@@ -238,7 +239,7 @@ export function BottomNav({
           onClick={() => setMoreOpen(true)}
         >
           <LayoutGrid />
-          <span>更多</span>
+          <span>{t('nav.t023')}</span>
           {pending > 0 && (
             <Badge className="badge" variant="destructive">
               {pending > 99 ? '99+' : pending}
@@ -249,7 +250,7 @@ export function BottomNav({
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent side="bottom" className="rounded-t-2xl px-4 pb-6 pt-4">
           <SheetHeader className="pb-3 text-left">
-            <SheetTitle className="text-base">更多功能</SheetTitle>
+            <SheetTitle className="text-base">{t('nav.t024')}</SheetTitle>
           </SheetHeader>
           <div className="grid grid-cols-2 gap-2.5">
             {MOBILE_MORE_PAGES.map((id) => {

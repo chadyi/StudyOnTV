@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Download, LoaderCircle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -31,7 +32,7 @@ export default function TvRemoteScreenTab({ connected, active }: Props) {
         if (res.width && res.height) setDims({ w: res.width, h: res.height });
       }
     } catch (e: any) {
-      if (!silent) toast.error(e?.message || '获取画面失败');
+      if (!silent) toast.error(e?.message || t('remote.t068'));
     } finally {
       busyRef.current = false;
       setLoading(false);
@@ -90,7 +91,7 @@ export default function TvRemoteScreenTab({ connected, active }: Props) {
       }
       window.setTimeout(() => void capture(true), 550);
     } catch (e: any) {
-      toast.error(e?.message || '画面操控失败');
+      toast.error(e?.message || t('remote.t069'));
     }
   };
 
@@ -109,9 +110,7 @@ export default function TvRemoteScreenTab({ connected, active }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Button type="button" size="sm" variant="outline" className="h-8 text-xs" disabled={!connected || loading} onClick={() => void capture(false)}>
-            {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-            刷新画面
-          </Button>
+            {loading ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}{t('remote.t070')}</Button>
           <Button
             type="button"
             size="sm"
@@ -120,14 +119,12 @@ export default function TvRemoteScreenTab({ connected, active }: Props) {
             disabled={!connected}
             onClick={() => setAutoRefresh(v => !v)}
           >
-            {autoRefresh ? '自动刷新中' : '自动刷新'}
+            {autoRefresh ? t('remote.t071') : t('remote.t072')}
           </Button>
         </div>
         {image && (
           <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={saveScreenshot}>
-            <Download className="size-3.5" />
-            保存
-          </Button>
+            <Download className="size-3.5" />{t('children.t026')}</Button>
         )}
       </div>
 
@@ -137,7 +134,7 @@ export default function TvRemoteScreenTab({ connected, active }: Props) {
             <img
               ref={imgRef}
               src={image}
-              alt="电视实时画面"
+              alt={t('remote.t073')}
               draggable={false}
               onMouseDown={e => beginPointer(e.clientX, e.clientY)}
               onMouseUp={e => void endPointer(e.clientX, e.clientY)}
@@ -163,18 +160,17 @@ export default function TvRemoteScreenTab({ connected, active }: Props) {
             {loading ? (
               <>
                 <LoaderCircle className="size-5 animate-spin" />
-                <span>正在截取电视画面…</span>
+                <span>{t('remote.t074')}</span>
               </>
             ) : (
-              <span>{connected ? '点击「刷新画面」查看电视屏幕，可直接在画面上点按与滑动' : '连接 ADB 后即可查看电视画面并直接点按'}</span>
+              <span>{connected ? t('remote.t075') : t('remote.t076')}</span>
             )}
           </div>
         )}
       </div>
 
       {dims && (
-        <p className="text-center text-[11px] text-muted-foreground tabular-nums">
-          轻点画面直接点击电视对应位置 · 滑动即远程滑动（{dims.w} × {dims.h}）
+        <p className="text-center text-[11px] text-muted-foreground tabular-nums">{t('remote.t077')}{dims.w} × {dims.h}）
         </p>
       )}
     </div>

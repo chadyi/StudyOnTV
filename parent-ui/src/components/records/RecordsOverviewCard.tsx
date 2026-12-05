@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { Flame, RefreshCw, Sparkles, TrendingDown, TrendingUp } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -32,16 +33,14 @@ export default function RecordsOverviewCard({
   return (
     <section
       className="rounded-2xl bg-card px-5 py-4 dark:border dark:border-border"
-      aria-label="学习总览"
+      aria-label={t('records.t069')}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">学习总览</span>
+        <span className="text-xs font-medium text-muted-foreground">{t('records.t069')}</span>
         <div className="flex items-center gap-1.5">
           {streakDays > 0 && (
             <Badge variant="secondary" className="gap-1 font-normal">
-              <Flame className="size-3.5 text-amber-500" />
-              连学 {streakDays} 天
-            </Badge>
+              <Flame className="size-3.5 text-amber-500" />{t('records.t070')} {streakDays} {t('records.t071')}</Badge>
           )}
           <Button
             type="button"
@@ -50,7 +49,7 @@ export default function RecordsOverviewCard({
             className="size-7 text-muted-foreground"
             onClick={onRefresh}
             disabled={refreshing}
-            aria-label="刷新学情"
+            aria-label={t('records.t072')}
           >
             <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           </Button>
@@ -59,7 +58,7 @@ export default function RecordsOverviewCard({
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">累计答题</dt>
+          <dt className="text-xs text-muted-foreground">{t('records.t073')}</dt>
           <dd className="mt-1.5 flex items-baseline gap-1 tabular-nums">
             {pending ? (
               <Skeleton className="h-7 w-14" />
@@ -68,14 +67,14 @@ export default function RecordsOverviewCard({
                 <span className="text-2xl font-semibold leading-none tracking-tight">
                   {Math.round(totalAnsweredAll)}
                 </span>
-                <span className="text-xs text-muted-foreground">题</span>
+                <span className="text-xs text-muted-foreground">{t('common.t009')}</span>
               </>
             )}
           </dd>
         </div>
 
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">总正确率</dt>
+          <dt className="text-xs text-muted-foreground">{t('records.t074')}</dt>
           <dd className="mt-1.5 flex flex-wrap items-baseline gap-1.5 tabular-nums">
             {pending ? (
               <Skeleton className="h-7 w-16" />
@@ -90,7 +89,7 @@ export default function RecordsOverviewCard({
                 </span>
                 {accuracyDelta !== null && accuracyDelta !== 0 && (
                   <span
-                    title="近 7 天对比前 7 天"
+                    title={t('records.t075')}
                     className={`inline-flex items-center gap-0.5 text-[11px] font-medium ${
                       accuracyDelta > 0
                         ? 'text-emerald-600 dark:text-emerald-400'
@@ -107,21 +106,21 @@ export default function RecordsOverviewCard({
         </div>
 
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">今日待复习</dt>
+          <dt className="text-xs text-muted-foreground">{t('records.t076')}</dt>
           <dd className="mt-1.5 flex items-baseline gap-1 tabular-nums">
             {pending ? (
               <Skeleton className="h-7 w-12" />
             ) : (
               <>
                 <span className="text-2xl font-semibold leading-none tracking-tight">{dueCount}</span>
-                <span className="text-xs text-muted-foreground">题</span>
+                <span className="text-xs text-muted-foreground">{t('common.t009')}</span>
               </>
             )}
           </dd>
         </div>
 
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">待攻克错题</dt>
+          <dt className="text-xs text-muted-foreground">{t('records.t077')}</dt>
           <dd className="mt-1.5 flex items-center justify-between gap-2 tabular-nums">
             {pending ? (
               <Skeleton className="h-7 w-12" />
@@ -134,7 +133,7 @@ export default function RecordsOverviewCard({
                 >
                   {wrongCount}
                 </span>
-                <span className="text-xs text-muted-foreground">道</span>
+                <span className="text-xs text-muted-foreground">{t('records.t078')}</span>
               </div>
             )}
             {wrongCount > 0 && (
@@ -145,9 +144,7 @@ export default function RecordsOverviewCard({
                 className="h-7 gap-1 px-2 text-xs"
                 onClick={onPracticeWrong}
               >
-                <Sparkles className="size-3" />
-                举一反三
-              </Button>
+                <Sparkles className="size-3" />{t('records.t049')}</Button>
             )}
           </dd>
         </div>

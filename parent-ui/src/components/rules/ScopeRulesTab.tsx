@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -50,7 +51,7 @@ export default function ScopeRulesTab({
     if (current.includes(value)) {
       next = current.filter(v => v !== value);
       if (next.length === 0) {
-        toast.message('至少保留一项');
+        toast.message(t('rules.t066'));
         return;
       }
     } else {
@@ -64,10 +65,13 @@ export default function ScopeRulesTab({
   const gradeSubjectEntries = Object.entries(gradeSubjects);
   const allScopeLevels = Array.from(new Set([...scopeLevels, ...Object.keys(gradeSubjects)]));
   const gradeSubjectSummary = gradeSubjectEntries.length
-    ? `已设置 ${gradeSubjectEntries.length} 个年级：${gradeSubjectEntries
-        .map(([g, subs]) => `${g}（${subs.length ? subs.join('、') : '全部科目'}）`)
-        .join('、')}`
-    : '请勾选下方年级，或点右侧按钮把上面的年级和科目复制进来';
+    ? t('rules.gradeSubjectCount', {
+        p1: gradeSubjectEntries.length,
+        p2: gradeSubjectEntries
+          .map(([g, subs]) => `${g} (${subs.length ? subs.join(', ') : t('common.t014')})`)
+          .join(', '),
+      })
+    : t('rules.t067');
 
   const orderMode = resolveQuestionOrderMode(c);
 
@@ -92,7 +96,7 @@ export default function ScopeRulesTab({
     if (current.includes(subject)) {
       nextSubs = current.filter(s => s !== subject);
       if (nextSubs.length === 0) {
-        toast.message('至少保留一个科目');
+        toast.message(t('rules.t068'));
         return;
       }
     } else {
@@ -105,7 +109,7 @@ export default function ScopeRulesTab({
   const importFromFlatScope = () => {
     const targetLevels = (c.quizLevels?.length ? c.quizLevels : scopeLevels).filter(Boolean);
     if (!targetLevels.length) {
-      toast.error('题库里还没有年级可导入');
+      toast.error(t('rules.t069'));
       return;
     }
     const targetSubjects = (c.quizSubjects || []).filter(Boolean);
@@ -114,33 +118,33 @@ export default function ScopeRulesTab({
       next[lvl] = [...targetSubjects];
     });
     change('gradeSubjects', next);
-    toast.success(`已从当前设置导入 ${targetLevels.length} 个年级`);
+    toast.success(t('rules.t070', { p1: targetLevels.length }));
   };
 
   return (
-    <Panel title="出题范围与顺序">
+    <Panel title={t('rules.t071')}>
       <FieldSet className="gap-0">
         <FieldGroup className={FIELD_GROUP_CLASS}>
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
-              <FieldTitle>出题顺序</FieldTitle>
+              <FieldTitle>{t('rules.t072')}</FieldTitle>
             </FieldContent>
             <Choice
-              label="出题顺序"
+              label={t('rules.t072')}
               value={orderMode}
               onChange={v => applyOrderMode(v as QuestionOrderMode)}
-              options={QUESTION_ORDER_OPTIONS.map(item => [item.value, item.label])}
+              options={QUESTION_ORDER_OPTIONS.map(item => [item.value, t(item.label)])}
             />
           </Field>
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
-              <FieldTitle>允许孩子自己选年级</FieldTitle>
+              <FieldTitle>{t('rules.t051')}</FieldTitle>
             </FieldContent>
             {toggle('childSelectLevel')}
           </Field>
           <Field orientation="responsive" className="py-3.5">
             <FieldContent>
-              <FieldTitle>选择题库</FieldTitle>
+              <FieldTitle>{t('bank.t211')}</FieldTitle>
             </FieldContent>
             <div className="flex min-w-0 flex-wrap gap-2">
               {scopeBanks.length ? (
@@ -157,16 +161,16 @@ export default function ScopeRulesTab({
                   </FieldLabel>
                 ))
               ) : (
-                <FieldDescription className="text-xs">题库里还没有题目</FieldDescription>
+                <FieldDescription className="text-xs">{t('rules.t073')}</FieldDescription>
               )}
             </div>
           </Field>
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
-              <FieldTitle>不同年级练不同科目</FieldTitle>
+              <FieldTitle>{t('rules.t074')}</FieldTitle>
             </FieldContent>
             <Switch
-              aria-label="不同年级练不同科目"
+              aria-label={t('rules.t074')}
               className="w-8! shrink-0"
               checked={gradeSubjectMode}
               onCheckedChange={checked => {
@@ -189,9 +193,7 @@ export default function ScopeRulesTab({
                       variant="outline"
                       className="h-7 px-2 text-xs"
                       onClick={importFromFlatScope}
-                    >
-                      复制上面的年级和科目
-                    </Button>
+                    >{t('rules.t075')}</Button>
                   )}
                 </div>
                 {allScopeLevels.length ? (
@@ -214,7 +216,7 @@ export default function ScopeRulesTab({
                             </FieldLabel>
                             {enabled && (
                               <Badge variant="secondary" className="text-[11px] font-normal">
-                                {chosenSubs.length ? `已选 ${chosenSubs.length} 科` : '全部科目'}
+                                {chosenSubs.length ? t('rules.t076', { p1: chosenSubs.length }) : t('common.t014')}
                               </Badge>
                             )}
                           </div>
@@ -236,9 +238,7 @@ export default function ScopeRulesTab({
                                   ))}
                                 </div>
                               ) : (
-                                <p className="text-xs text-muted-foreground">
-                                  题库里还没有科目
-                                </p>
+                                <p className="text-xs text-muted-foreground">{t('rules.t077')}</p>
                               )}
                             </div>
                           )}
@@ -247,7 +247,7 @@ export default function ScopeRulesTab({
                     })}
                   </div>
                 ) : (
-                  <FieldDescription className="text-xs">题库里还没有年级</FieldDescription>
+                  <FieldDescription className="text-xs">{t('rules.t078')}</FieldDescription>
                 )}
               </div>
             </Field>
@@ -255,7 +255,7 @@ export default function ScopeRulesTab({
             <>
               <Field orientation="responsive" className="py-3.5">
                 <FieldContent>
-                  <FieldTitle>科目</FieldTitle>
+                  <FieldTitle>{t('bank.t046')}</FieldTitle>
                 </FieldContent>
                 <div className="flex min-w-0 flex-wrap gap-2">
                   {scopeSubjects.length ? (
@@ -272,13 +272,13 @@ export default function ScopeRulesTab({
                       </FieldLabel>
                     ))
                   ) : (
-                    <FieldDescription className="text-xs">题库里还没有科目</FieldDescription>
+                    <FieldDescription className="text-xs">{t('rules.t077')}</FieldDescription>
                   )}
                 </div>
               </Field>
               <Field orientation="responsive" className="py-3.5">
                 <FieldContent>
-                  <FieldTitle>年级</FieldTitle>
+                  <FieldTitle>{t('bank.t048')}</FieldTitle>
                 </FieldContent>
                 <div className="flex min-w-0 flex-wrap gap-2">
                   {scopeLevels.length ? (
@@ -295,7 +295,7 @@ export default function ScopeRulesTab({
                       </FieldLabel>
                     ))
                   ) : (
-                    <FieldDescription className="text-xs">题库里还没有年级</FieldDescription>
+                    <FieldDescription className="text-xs">{t('rules.t078')}</FieldDescription>
                   )}
                 </div>
               </Field>

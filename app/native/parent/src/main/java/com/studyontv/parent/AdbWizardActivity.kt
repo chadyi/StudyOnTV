@@ -41,6 +41,10 @@ class AdbWizardActivity : Activity() {
     private val stepOrder = ArrayList<String>()
     private val stepMap = LinkedHashMap<String, TvProvisioner.StepUpdate>()
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(ParentLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ParentDiag.init(this)

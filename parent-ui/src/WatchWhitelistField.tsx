@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AppWindow, Plus, Search, X } from 'lucide-react';
@@ -21,7 +22,7 @@ const PACKAGE = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$/;
  * 名单最终由设备端 WatchWhitelist 校验；这里只负责选择和展示。
  */
 export default function WatchWhitelistField({
-  title = '不计时的应用',
+  title = t('rules.t125'),
   warning,
   value,
   onChange,
@@ -47,15 +48,15 @@ export default function WatchWhitelistField({
     const pkg = raw.trim();
     if (!pkg) return false;
     if (!PACKAGE.test(pkg) || pkg.length > 200) {
-      setError('包名格式不正确，例如 com.example.app');
+      setError(t('whitelist.t001'));
       return false;
     }
     if (value.includes(pkg)) {
-      setError('这个应用已经在名单里了');
+      setError(t('whitelist.t002'));
       return false;
     }
     if (value.length >= 100) {
-      setError('最多添加 100 个应用');
+      setError(t('whitelist.t003'));
       return false;
     }
     setError('');
@@ -88,9 +89,7 @@ export default function WatchWhitelistField({
       <div className="flex items-center justify-between gap-2">
         <FieldTitle>{title}</FieldTitle>
         <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
-          <Plus />
-          添加
-        </Button>
+          <Plus />{t('common.t012')}</Button>
       </div>
       {warning}
       {value.length > 0 && (
@@ -107,7 +106,7 @@ export default function WatchWhitelistField({
               <button
                 type="button"
                 className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label={`移除 ${pkg}`}
+                aria-label={t('bank.t126', { p1: pkg })}
                 onClick={() => onChange(value.filter(item => item !== pkg))}
               >
                 <X className="size-3.5" />
@@ -120,14 +119,14 @@ export default function WatchWhitelistField({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[75vh] flex-col sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>选择不计时的应用</DialogTitle>
+            <DialogTitle>{t('whitelist.t004')}</DialogTitle>
           </DialogHeader>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              aria-label="搜索应用"
+              aria-label={t('whitelist.t005')}
               className="h-9 pl-8"
-              placeholder="搜索应用名称或输入包名"
+              placeholder={t('whitelist.t006')}
               value={search}
               onChange={event => setSearch(event.target.value)}
             />
@@ -146,19 +145,17 @@ export default function WatchWhitelistField({
               >
                 <Plus className="size-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">添加包名「{trimmedSearch}」</span>
+                  <span className="block truncate text-sm font-medium">{t('whitelist.t007')}{trimmedSearch}」</span>
                 </span>
               </button>
             )}
-            {appsQuery.isLoading && <p className="p-3 text-xs text-muted-foreground">正在读取应用列表…</p>}
+            {appsQuery.isLoading && <p className="p-3 text-xs text-muted-foreground">{t('whitelist.t008')}</p>}
             {!appsQuery.isLoading && appsQuery.isError && (
-              <p className="p-3 text-xs text-muted-foreground">
-                读取应用列表失败，可在上方搜索框直接输入包名添加。
-              </p>
+              <p className="p-3 text-xs text-muted-foreground">{t('whitelist.t009')}</p>
             )}
             {!appsQuery.isLoading && !appsQuery.isError && choices.length === 0 && !canAddRawPkg && (
               <p className="p-3 text-xs text-muted-foreground">
-                {apps.length === 0 ? '未读取到已安装应用，可在上方输入包名添加。' : '没有匹配的应用。'}
+                {apps.length === 0 ? t('whitelist.t010') : t('whitelist.t011')}
               </p>
             )}
             {choices.map(app => (

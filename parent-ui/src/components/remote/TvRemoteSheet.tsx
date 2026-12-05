@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -63,12 +64,12 @@ export default function TvRemoteSheet({
   const connected = !!st?.connected;
   const stateLabel =
     statusQuery.isFetching || connecting
-      ? '连接中…'
+      ? t('devices.t006')
       : connected
-        ? '已连接'
+        ? t('remote.t078')
         : st?.state === 'waiting_approval'
-          ? '请在电视点允许'
-          : '未连接 ADB';
+          ? t('remote.t079')
+          : t('remote.t080');
 
   useEffect(() => {
     if (st?.port) setPortInput(String(st.port));
@@ -79,10 +80,10 @@ export default function TvRemoteSheet({
     try {
       const res = await api('/api/tv-remote/connect', 'POST', customPort ? { port: customPort } : {}, 12000);
       await statusQuery.refetch();
-      if (res?.connected) toast.success('ADB 遥控已连接');
+      if (res?.connected) toast.success(t('remote.t081'));
       else if (res?.message) toast.error(res.message);
     } catch (e: any) {
-      toast.error(e?.message || '连接本机 ADB 失败');
+      toast.error(e?.message || t('remote.t082'));
     } finally {
       setConnecting(false);
     }
@@ -92,7 +93,7 @@ export default function TvRemoteSheet({
     try {
       await api('/api/tv-remote/key', 'POST', { keyCode });
     } catch (e: any) {
-      toast.error(e?.message || '发送按键失败');
+      toast.error(e?.message || t('remote.t083'));
       void statusQuery.refetch();
     }
   };
@@ -103,7 +104,7 @@ export default function TvRemoteSheet({
       if (successMsg) toast.success(successMsg);
       if (action === 'force-stop' || action === 'launch') void statusQuery.refetch();
     } catch (e: any) {
-      toast.error(e?.message || '执行失败');
+      toast.error(e?.message || t('remote.t084'));
     }
   };
 
@@ -114,9 +115,9 @@ export default function TvRemoteSheet({
     try {
       await api('/api/tv-remote/text', 'POST', { text: clean, submit });
       setTextInput('');
-      toast.success(submit ? '已发送并确认' : '已发送到电视');
+      toast.success(submit ? t('remote.t085') : t('remote.t086'));
     } catch (e: any) {
-      toast.error(e?.message || '发送文字失败');
+      toast.error(e?.message || t('remote.t087'));
     } finally {
       setSendingText(false);
     }
@@ -129,7 +130,7 @@ export default function TvRemoteSheet({
           <div className="flex items-center justify-between gap-2 pe-7">
             <div className="flex min-w-0 items-center gap-2">
               <DialogTitle className="truncate text-[15px]">
-                {deviceName ? `${deviceName} · 遥控器` : '电视遥控器'}
+                {deviceName ? t('remote.t088', { p1: deviceName }) : t('remote.t089')}
               </DialogTitle>
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/80 px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
                 <span
@@ -144,7 +145,7 @@ export default function TvRemoteSheet({
               type="button"
               size="icon"
               variant="outline"
-              aria-label="电源键"
+              aria-label={t('remote.t090')}
               className="size-8 shrink-0 rounded-full border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
               onClick={() => void sendKey(26)}
             >
@@ -157,9 +158,9 @@ export default function TvRemoteSheet({
           <div className="grid grid-cols-3 rounded-xl bg-secondary p-1 text-xs font-medium">
             {(
               [
-                ['pad', '遥控'],
-                ['screen', '实时画面'],
-                ['apps', '应用工具'],
+                ['pad', t('remote.t091')],
+                ['screen', t('remote.t092')],
+                ['apps', t('remote.t093')],
               ] as [TabId, string][]
             ).map(([id, label]) => (
               <button
@@ -180,12 +181,12 @@ export default function TvRemoteSheet({
           {!connected && !statusQuery.isLoading && (
             <div className="mb-4 space-y-2 rounded-xl bg-amber-500/10 p-3 text-xs">
               <p className="font-medium text-amber-700 dark:text-amber-400">
-                {st?.message || '未连接本机无线 ADB，请先在电视开发者选项开启网络调试'}
+                {st?.message || t('remote.t094')}
               </p>
               <div className="flex items-center gap-2">
-                <span className="shrink-0 text-muted-foreground">端口</span>
+                <span className="shrink-0 text-muted-foreground">{t('remote.t095')}</span>
                 <Input
-                  aria-label="本机 ADB 端口"
+                  aria-label={t('remote.t096')}
                   type="number"
                   inputMode="numeric"
                   className="h-8 w-24 bg-card text-center tabular-nums"
@@ -202,9 +203,7 @@ export default function TvRemoteSheet({
                     void reconnect(p >= 1024 && p <= 65535 ? p : 5555);
                   }}
                 >
-                  {connecting ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-                  连接
-                </Button>
+                  {connecting ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}{t('remote.t097')}</Button>
               </div>
             </div>
           )}
@@ -215,54 +214,36 @@ export default function TvRemoteSheet({
 
               <div className="grid grid-cols-3 gap-2">
                 <Button type="button" variant="secondary" className="h-10 gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(4)}>
-                  <ArrowLeft className="size-4" />
-                  返回
-                </Button>
+                  <ArrowLeft className="size-4" />{t('remote.t098')}</Button>
                 <Button type="button" variant="secondary" className="h-10 gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(3)}>
-                  <Home className="size-4" />
-                  主页
-                </Button>
+                  <Home className="size-4" />{t('remote.t099')}</Button>
                 <Button type="button" variant="secondary" className="h-10 gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(82)}>
-                  <Menu className="size-4" />
-                  菜单
-                </Button>
+                  <Menu className="size-4" />{t('remote.t100')}</Button>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <Button type="button" variant="outline" className="h-10 gap-1 rounded-xl" onClick={() => void sendKey(25)}>
-                  <Volume1 className="size-4" />
-                  音量-
-                </Button>
+                  <Volume1 className="size-4" />{t('remote.t101')}</Button>
                 <Button type="button" variant="outline" className="h-10 gap-1 rounded-xl" onClick={() => void sendKey(164)}>
-                  <VolumeX className="size-4" />
-                  静音
-                </Button>
+                  <VolumeX className="size-4" />{t('remote.t102')}</Button>
                 <Button type="button" variant="outline" className="h-10 gap-1 rounded-xl" onClick={() => void sendKey(24)}>
-                  <Volume2 className="size-4" />
-                  音量+
-                </Button>
+                  <Volume2 className="size-4" />{t('remote.t103')}</Button>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <Button type="button" variant="ghost" className="h-9 gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(89)}>
-                  <Rewind className="size-3.5" />
-                  快退
-                </Button>
+                  <Rewind className="size-3.5" />{t('remote.t104')}</Button>
                 <Button type="button" variant="ghost" className="h-9 gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(85)}>
-                  <Play className="size-3.5" />
-                  播放/暂停
-                </Button>
+                  <Play className="size-3.5" />{t('remote.t105')}</Button>
                 <Button type="button" variant="ghost" className="h-9 gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(90)}>
-                  <FastForward className="size-3.5" />
-                  快进
-                </Button>
+                  <FastForward className="size-3.5" />{t('remote.t106')}</Button>
               </div>
 
               <div className="space-y-2 rounded-xl border border-border/70 bg-secondary/35 p-3">
                 <div className="flex items-center gap-1.5">
                   <Input
-                    aria-label="发送文字到电视"
-                    placeholder="手机打字发送到电视（支持中文）"
+                    aria-label={t('remote.t107')}
+                    placeholder={t('remote.t108')}
                     className="h-9 flex-1 bg-card text-sm"
                     disabled={!connected || sendingText}
                     value={textInput}
@@ -287,31 +268,23 @@ export default function TvRemoteSheet({
                     type="button"
                     size="icon"
                     variant="outline"
-                    aria-label="清空电视输入框"
+                    aria-label={t('remote.t109')}
                     className="size-9 shrink-0"
                     disabled={!connected}
-                    onClick={() => void runAction('clear-text', '', '已清空输入框')}
+                    onClick={() => void runAction('clear-text', '', t('remote.t110'))}
                   >
                     <Trash2 className="size-3.5" />
                   </Button>
                 </div>
                 <div className="grid grid-cols-4 gap-1.5">
                   <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-1.5 text-[11px]" disabled={!connected} onClick={() => void sendKey(187)}>
-                    <LayoutGrid className="size-3.5" />
-                    多任务
-                  </Button>
+                    <LayoutGrid className="size-3.5" />{t('remote.t111')}</Button>
                   <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-1.5 text-[11px]" disabled={!connected} onClick={() => void runAction('open-settings')}>
-                    <Settings className="size-3.5" />
-                    设置
-                  </Button>
+                    <Settings className="size-3.5" />{t('common.t007')}</Button>
                   <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-1.5 text-[11px]" disabled={!connected} onClick={() => void runAction('open-self')}>
-                    <Tv className="size-3.5" />
-                    题了个题
-                  </Button>
-                  <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-1.5 text-[11px]" disabled={!connected} onClick={() => void runAction('sleep', '', '已熄屏')}>
-                    <Moon className="size-3.5" />
-                    熄屏
-                  </Button>
+                    <Tv className="size-3.5" />{t('brand.name')}</Button>
+                  <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-1.5 text-[11px]" disabled={!connected} onClick={() => void runAction('sleep', '', t('remote.t112'))}>
+                    <Moon className="size-3.5" />{t('remote.t113')}</Button>
                 </div>
               </div>
             </div>

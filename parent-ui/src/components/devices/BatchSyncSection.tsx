@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useState } from 'react';
 import { CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, Send, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -8,10 +9,10 @@ import { Separator } from '@/components/ui/separator';
 import type { SyncMode, SyncScope, SyncTargetResult } from '@/peers';
 
 const SYNC_SCOPES: { id: SyncScope; label: string }[] = [
-  { id: 'config', label: '学习规则' },
-  { id: 'questions', label: '题库题目' },
-  { id: 'speech', label: '朗读设置' },
-  { id: 'grading', label: 'AI 配置' },
+  { id: 'config', get label() { return t('devices.t008'); } },
+  { id: 'questions', get label() { return t('devices.t009'); } },
+  { id: 'speech', get label() { return t('devices.t010'); } },
+  { id: 'grading', get label() { return t('devices.t011'); } },
 ];
 
 type Props = {
@@ -45,10 +46,10 @@ export default function BatchSyncSection({
 
   return (
     <section className="space-y-2">
-      <p className="px-1 text-xs font-medium text-muted-foreground">批量同步</p>
+      <p className="px-1 text-xs font-medium text-muted-foreground">{t('devices.t012')}</p>
       <div className="space-y-4 rounded-2xl bg-card p-4 dark:border dark:border-border">
         <div className="space-y-2">
-          <div className="text-xs font-medium text-muted-foreground">同步内容</div>
+          <div className="text-xs font-medium text-muted-foreground">{t('devices.t013')}</div>
           <div className="grid grid-cols-2 gap-2">
             {SYNC_SCOPES.map(item => {
               const checked = scopes.includes(item.id);
@@ -74,7 +75,7 @@ export default function BatchSyncSection({
 
         {scopes.includes('questions') && (
           <div className="space-y-2">
-            <div className="text-xs font-medium text-muted-foreground">题库方式</div>
+            <div className="text-xs font-medium text-muted-foreground">{t('devices.t014')}</div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -85,7 +86,7 @@ export default function BatchSyncSection({
                     : 'border-border/70 hover:bg-accent/50'
                 }`}
               >
-                <span className="text-sm font-medium">合并（推荐）</span>
+                <span className="text-sm font-medium">{t('devices.t015')}</span>
               </button>
               <button
                 type="button"
@@ -96,16 +97,14 @@ export default function BatchSyncSection({
                     : 'border-border/70 hover:bg-accent/50'
                 }`}
               >
-                <span className="text-sm font-medium">覆盖</span>
+                <span className="text-sm font-medium">{t('devices.t016')}</span>
               </button>
             </div>
           </div>
         )}
 
         <Field>
-          <FieldLabel htmlFor="sync-default-password" className="text-xs font-medium text-muted-foreground">
-            目标设备管理密码
-          </FieldLabel>
+          <FieldLabel htmlFor="sync-default-password" className="text-xs font-medium text-muted-foreground">{t('devices.t017')}</FieldLabel>
           <InputGroup className="max-w-md">
             <InputGroupAddon>
               <KeyRound className="size-4" />
@@ -114,14 +113,14 @@ export default function BatchSyncSection({
               id="sync-default-password"
               type={showDefaultPassword ? 'text' : 'password'}
               autoComplete="off"
-              placeholder="仅本次验证，不保存"
+              placeholder={t('devices.t018')}
               value={defaultPassword}
               onChange={e => onDefaultPasswordChange(e.target.value)}
             />
             <InputGroupAddon align="inline-end">
               <InputGroupButton
                 size="icon-sm"
-                aria-label={showDefaultPassword ? '隐藏密码' : '显示密码'}
+                aria-label={showDefaultPassword ? t('devices.t019') : t('devices.t020')}
                 onClick={() => setShowDefaultPassword(v => !v)}
               >
                 {showDefaultPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -135,23 +134,18 @@ export default function BatchSyncSection({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-muted-foreground">
             {selectedCount > 0 ? (
-              <>
-                已选 <span className="font-semibold text-foreground">{selectedCount}</span> 台设备
-              </>
+              <>{t('bank.t103')} <span className="font-semibold text-foreground">{selectedCount}</span> {t('devices.t021')}</>
             ) : (
-              '请先勾选目标设备'
+              t('devices.t022')
             )}
           </div>
           <Button onClick={onSync} disabled={pending || selectedCount === 0 || scopes.length === 0}>
             {pending ? (
               <>
-                <LoaderCircle className="size-4 animate-spin" />
-                正在同步…
-              </>
+                <LoaderCircle className="size-4 animate-spin" />{t('devices.t023')}</>
             ) : (
               <>
-                <Send className="size-4" />
-                同步到所选设备（{selectedCount}）
+                <Send className="size-4" />{t('devices.t024')}{selectedCount}）
               </>
             )}
           </Button>
@@ -159,7 +153,7 @@ export default function BatchSyncSection({
 
         {results && results.length > 0 && (
           <div className="space-y-2 rounded-xl border bg-muted/20 p-3">
-            <div className="text-xs font-semibold">同步结果</div>
+            <div className="text-xs font-semibold">{t('devices.t025')}</div>
             <div className="space-y-2">
               {results.map(res => (
                 <div
@@ -178,7 +172,7 @@ export default function BatchSyncSection({
                         <span className="font-mono text-muted-foreground">{res.host}</span>
                       </div>
                       <p className={res.ok ? 'text-muted-foreground' : 'text-destructive'}>
-                        {res.message || (res.ok ? '同步成功' : '同步失败')}
+                        {res.message || (res.ok ? t('devices.t026') : t('devices.t027'))}
                       </p>
                     </div>
                   </div>
@@ -189,9 +183,7 @@ export default function BatchSyncSection({
                       className="h-7 text-xs"
                       onClick={() => onFillHostPassword(res.host)}
                     >
-                      <KeyRound className="size-3" />
-                      单独密码
-                    </Button>
+                      <KeyRound className="size-3" />{t('devices.t028')}</Button>
                   )}
                 </div>
               ))}

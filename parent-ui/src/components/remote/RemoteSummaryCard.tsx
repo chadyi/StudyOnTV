@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { BookOpen, Clock3, Flame, Pause, Play, Repeat2, RotateCcw } from 'lucide-react';
 import { ClearExtraPoolButton } from '@/components/ClearExtraPoolButton';
 import { Badge } from '@/components/ui/badge';
@@ -59,46 +60,44 @@ export default function RemoteSummaryCard({
           <div className="flex items-center justify-between gap-2">
             <strong className="text-xl font-semibold tracking-tight tabular-nums text-foreground">
               {unlimited
-                ? '管控已暂停 · 不限时'
+                ? t('remote.t024')
                 : untilShutdown
-                  ? '临时解锁 · 到本次关机'
+                  ? t('remote.t025')
                   : mode === 'unlock'
-                    ? `临时解锁 · 剩 ${Math.ceil(remaining / 60)} 分钟`
+                    ? t('remote.t026', { p1: Math.ceil(remaining / 60) })
                     : mode === 'lock'
-                      ? `已暂停使用 · 剩 ${Math.ceil(remaining / 60)} 分钟`
+                      ? t('remote.t027', { p1: Math.ceil(remaining / 60) })
                       : learning.free
-                        ? '自由时段'
+                        ? t('remote.t028')
                         : blocked
                           ? statusLabel
-                          : `剩余 ${Math.ceil(remaining / 60)} 分钟可用`}
+                          : t('remote.t029', { p1: Math.ceil(remaining / 60) })}
             </strong>
             {Number(study.streakDays) > 0 && (
               <Badge variant="secondary" className="shrink-0 gap-1 font-normal">
-                <Flame className="size-3.5 text-amber-500" />
-                连学 {study.streakDays} 天
-              </Badge>
+                <Flame className="size-3.5 text-amber-500" />{t('records.t070')} {study.streakDays} {t('records.t071')}</Badge>
             )}
           </div>
 
           <div className="grid grid-cols-3 divide-x divide-border/80 border-t border-border/70 pt-3.5 text-center">
             <div className="px-2">
-              <div className="text-xs text-muted-foreground">今日已用</div>
+              <div className="text-xs text-muted-foreground">{t('remote.t030')}</div>
               <div className="mt-1 text-sm font-semibold tabular-nums">
                 {Number(used.toFixed(0))}
-                <span className="font-normal text-muted-foreground">{limit !== null ? `/${limit}分` : '分'}</span>
+                <span className="font-normal text-muted-foreground">{limit !== null ? t('remote.t031', { p1: limit }) : t('grading.t002')}</span>
               </div>
             </div>
             <div className="px-2">
-              <div className="text-xs text-muted-foreground">今日任务</div>
+              <div className="text-xs text-muted-foreground">{t('remote.t032')}</div>
               <div className="mt-1 text-sm font-semibold tabular-nums">
                 {learning.roundsDoneToday || 0}
-                <span className="font-normal text-muted-foreground">/{config?.roundsPerDay || 0}组</span>
+                <span className="font-normal text-muted-foreground">/{config?.roundsPerDay || 0}{t('records.t094')}</span>
               </div>
             </div>
             <div className="px-2">
-              <div className="text-xs text-muted-foreground">待加练</div>
+              <div className="text-xs text-muted-foreground">{t('remote.t033')}</div>
               <div className="mt-1 flex items-center justify-center gap-1 text-sm font-semibold tabular-nums">
-                <span>{learning.extraPool || 0} 题</span>
+                <span>{learning.extraPool || 0} {t('common.t009')}</span>
                 {Number(learning.extraPool) > 0 && (
                   <ClearExtraPoolButton
                     sessionId={sessionId}
@@ -113,47 +112,37 @@ export default function RemoteSummaryCard({
 
           <div className="grid grid-cols-3 gap-2 pt-1">
             {mode ? (
-              <Button size="sm" className="col-span-2" disabled={pending} onClick={onCancelOverride}>
-                <RotateCcw className="size-3.5" />
-                恢复规则
-              </Button>
+              <Button size="sm" className="col-span-2 min-w-0 px-2 text-xs" disabled={pending} onClick={onCancelOverride}>
+                <RotateCcw className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t034')}</span></Button>
             ) : (
               <>
-                <Button size="sm" variant="secondary" disabled={pending} onClick={onOpenUnlock}>
-                  <Play className="size-3.5" />
-                  临时解锁
-                </Button>
-                <Button size="sm" variant="secondary" disabled={pending} onClick={onOpenLock}>
-                  <Pause className="size-3.5" />
-                  暂停使用
-                </Button>
+                <Button size="sm" variant="secondary" className="min-w-0 px-2 text-xs" disabled={pending} onClick={onOpenUnlock}>
+                  <Play className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t003')}</span></Button>
+                <Button size="sm" variant="secondary" className="min-w-0 px-2 text-xs" disabled={pending} onClick={onOpenLock}>
+                  <Pause className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t002')}</span></Button>
               </>
             )}
-            <Button size="sm" variant="secondary" disabled={pending} onClick={onOpenCredit}>
-              <Clock3 className="size-3.5" />
-              调时间
-            </Button>
+            <Button size="sm" variant="secondary" className="min-w-0 px-2 text-xs" disabled={pending} onClick={onOpenCredit}>
+              <Clock3 className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t035')}</span></Button>
           </div>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">今日学习</span>
+            <span className="text-xs text-muted-foreground">{t('remote.t036')}</span>
             {Number(study.streakDays) > 0 && (
               <Badge variant="secondary" className="gap-1 font-normal">
-                <Flame className="size-3.5 text-amber-500" />
-                连学 {study.streakDays} 天
-              </Badge>
+                <Flame className="size-3.5 text-amber-500" />{t('records.t070')} {study.streakDays} {t('records.t071')}</Badge>
             )}
           </div>
           <div className="grid grid-cols-3 divide-x divide-border/80 text-center">
             <div className="px-2">
               <div className="text-2xl font-semibold tabular-nums">{study.todayAnswered || 0}</div>
-              <div className="mt-1 text-xs text-muted-foreground">今日已练</div>
+              <div className="mt-1 text-xs text-muted-foreground">{t('remote.t037')}</div>
             </div>
             <div className="px-2">
               <div className="text-2xl font-semibold tabular-nums">{study.dueCount || 0}</div>
-              <div className="mt-1 text-xs text-muted-foreground">待复习</div>
+              <div className="mt-1 text-xs text-muted-foreground">{t('remote.t038')}</div>
             </div>
             <button
               type="button"
@@ -167,22 +156,18 @@ export default function RemoteSummaryCard({
               >
                 {study.wrongCount || 0}
               </div>
-              <div className="mt-1 text-xs text-muted-foreground">待清错题</div>
+              <div className="mt-1 text-xs text-muted-foreground">{t('remote.t039')}</div>
             </button>
           </div>
           {(!questionCount || !quickStudy) && (
             <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
               {!questionCount && (
                 <Button size="sm" variant="secondary" onClick={() => (location.hash = '/bank')}>
-                  <BookOpen className="size-3.5" />
-                  去添加题目
-                </Button>
+                  <BookOpen className="size-3.5" />{t('remote.t040')}</Button>
               )}
               {!quickStudy && (
                 <Button size="sm" variant="secondary" disabled={switching} onClick={onEnableQuickStudy}>
-                  <Repeat2 className="size-3.5" />
-                  开启先背再测
-                </Button>
+                  <Repeat2 className="size-3.5" />{t('remote.t041')}</Button>
               )}
             </div>
           )}

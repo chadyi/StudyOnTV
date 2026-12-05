@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { lazy, Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
@@ -143,15 +144,11 @@ export default function RecordsPage({ sessionId }: { sessionId: number }) {
           <TabsTrigger
             value="learning"
             className="rounded-lg py-2 text-[13px] shadow-none data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-xs"
-          >
-            学情诊断
-          </TabsTrigger>
+          >{t('records.t099')}</TabsTrigger>
           <TabsTrigger
             value="usage"
             className="rounded-lg py-2 text-[13px] shadow-none data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-xs"
-          >
-            使用明细
-          </TabsTrigger>
+          >{t('records.t100')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="learning" className="m-0 space-y-4">

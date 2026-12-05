@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { ChevronRight, Copy, Image as ImageIcon, Pencil, Play, Trash2 } from 'lucide-react';
 import { resolveMediaUrl } from '@/api';
 import { Badge } from '@/components/ui/badge';
@@ -41,19 +42,19 @@ export default function QuestionListRows(props: Props) {
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-10 px-3">
                 <Checkbox
-                  aria-label="全选当前页"
+                  aria-label={t('bank.t310')}
                   checked={allSelected}
                   onCheckedChange={checked => props.onSelectAll(checked === true)}
                 />
               </TableHead>
-              <TableHead className="px-3">题目</TableHead>
-              <TableHead className="w-20 px-3">题型</TableHead>
-              <TableHead className="w-20 px-3">科目</TableHead>
-              <TableHead className="w-20 px-3">年级</TableHead>
-              <TableHead className="w-28 px-3">题库</TableHead>
-              <TableHead className="w-24 px-3">难度</TableHead>
-              <TableHead className="w-[18%] px-3">答案</TableHead>
-              <TableHead className="w-40 px-3 text-right">操作</TableHead>
+              <TableHead className="px-3">{t('bank.t311')}</TableHead>
+              <TableHead className="w-20 px-3">{t('bank.t055')}</TableHead>
+              <TableHead className="w-20 px-3">{t('bank.t046')}</TableHead>
+              <TableHead className="w-20 px-3">{t('bank.t048')}</TableHead>
+              <TableHead className="w-28 px-3">{t('common.t003')}</TableHead>
+              <TableHead className="w-24 px-3">{t('bank.t059')}</TableHead>
+              <TableHead className="w-[18%] px-3">{t('bank.t160')}</TableHead>
+              <TableHead className="w-40 px-3 text-right">{t('bank.t312')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -67,7 +68,7 @@ export default function QuestionListRows(props: Props) {
                 >
                   <TableCell className="px-3" onClick={e => e.stopPropagation()}>
                     <Checkbox
-                      aria-label="选择题目"
+                      aria-label={t('bank.t313')}
                       checked={selected.includes(q.id)}
                       onCheckedChange={() => props.onToggle(q.id)}
                     />
@@ -77,25 +78,23 @@ export default function QuestionListRows(props: Props) {
                       <span className={'size-1.5 shrink-0 rounded-full ' + (dot[q.type] || dot.single)} />
                       <MathText text={q.q} className="truncate" />
                       {q.enabled === false && (
-                        <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">
-                          暂停
-                        </Badge>
+                        <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px]">{t('bank.t176')}</Badge>
                       )}
                       {thumb && (
-                        <span className="inline-flex shrink-0 items-center gap-1" title="含配图">
+                        <span className="inline-flex shrink-0 items-center gap-1" title={t('bank.t314')}>
                           <img
                             src={resolveMediaUrl(thumb)}
                             alt=""
                             loading="lazy"
                             className="size-5 rounded border bg-muted/20 object-cover"
                           />
-                          <ImageIcon className="size-3.5 text-muted-foreground sr-only" aria-label="含配图" />
+                          <ImageIcon className="size-3.5 text-muted-foreground sr-only" aria-label={t('bank.t314')} />
                         </span>
                       )}
                     </div>
                   </TableCell>
                   <TableCell className="px-3">
-                    <Badge variant="secondary">{labels[q.type] || '单选'}</Badge>
+                    <Badge variant="secondary">{labels[q.type] || t('automation.t001')}</Badge>
                   </TableCell>
                   <TableCell className="px-3 text-muted-foreground">{q.subject || '—'}</TableCell>
                   <TableCell className="px-3 text-muted-foreground">{q.level || '—'}</TableCell>
@@ -120,15 +119,13 @@ export default function QuestionListRows(props: Props) {
                           disabled={props.togglePending}
                           onClick={() => props.onToggleEnabled(q.id, true)}
                         >
-                          <Play className="size-3.5" />
-                          恢复
-                        </Button>
+                          <Play className="size-3.5" />{t('bank.t175')}</Button>
                       )}
                       <Button
                         size="icon"
                         variant="ghost"
                         className="size-8"
-                        aria-label="编辑题目"
+                        aria-label={t('bank.t199')}
                         onClick={() => props.onEdit(q)}
                       >
                         <Pencil />
@@ -137,7 +134,7 @@ export default function QuestionListRows(props: Props) {
                         size="icon"
                         variant="ghost"
                         className="size-8"
-                        aria-label="复制为新题"
+                        aria-label={t('bank.t315')}
                         onClick={() => props.onEdit(q, true)}
                       >
                         <Copy />
@@ -146,7 +143,7 @@ export default function QuestionListRows(props: Props) {
                         size="icon"
                         variant="ghost"
                         className="size-8"
-                        aria-label="删除题目"
+                        aria-label={t('bank.t316')}
                         onClick={() => props.onRemove(q)}
                       >
                         <Trash2 className="text-destructive/60" />
@@ -172,19 +169,17 @@ export default function QuestionListRows(props: Props) {
               <div className="flex items-center gap-2">
                 <span onClick={e => e.stopPropagation()} className="flex items-center">
                   <Checkbox
-                    aria-label="选择题目"
+                    aria-label={t('bank.t313')}
                     checked={selected.includes(q.id)}
                     onCheckedChange={() => props.onToggle(q.id)}
                   />
                 </span>
                 <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal">
-                  {labels[q.type] || '单选'}
+                  {labels[q.type] || t('automation.t001')}
                 </Badge>
                 <Stars n={q.difficulty || 2} />
                 {q.enabled === false && (
-                  <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
-                    已暂停
-                  </Badge>
+                  <Badge variant="outline" className="h-5 px-1.5 text-[10px]">{t('bank.t154')}</Badge>
                 )}
                 <ChevronRight className="ms-auto size-4 shrink-0 text-muted-foreground/50" />
               </div>
@@ -193,16 +188,16 @@ export default function QuestionListRows(props: Props) {
                 {thumb && (
                   <img
                     src={resolveMediaUrl(thumb)}
-                    alt="题目配图"
+                    alt={t('bank.t317')}
                     loading="lazy"
                     className="size-11 shrink-0 rounded-lg bg-secondary object-contain"
                   />
                 )}
               </div>
-              <MathText text={'答案：' + answerOf(q)} className="truncate text-xs text-muted-foreground" />
+              <MathText text={t('bank.t069') + answerOf(q)} className="truncate text-xs text-muted-foreground" />
               <div className="flex items-center gap-2 pt-0.5" onClick={e => e.stopPropagation()}>
                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground/80">
-                  {q.subject || '未分类'}
+                  {q.subject || t('bank.t318')}
                   {q.level ? ' · ' + q.level : ''}
                   {' · ' + (q.bank || '默认题库')}
                 </span>
@@ -215,17 +210,15 @@ export default function QuestionListRows(props: Props) {
                       disabled={props.togglePending}
                       onClick={() => props.onToggleEnabled(q.id, true)}
                     >
-                      <Play className="size-3.5" />
-                      恢复
-                    </Button>
+                      <Play className="size-3.5" />{t('bank.t175')}</Button>
                   )}
-                  <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label="编辑题目" onClick={() => props.onEdit(q)}>
+                  <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label={t('bank.t199')} onClick={() => props.onEdit(q)}>
                     <Pencil className="size-3.5" />
                   </Button>
-                  <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label="复制题目" onClick={() => props.onEdit(q, true)}>
+                  <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label={t('bank.t319')} onClick={() => props.onEdit(q, true)}>
                     <Copy className="size-3.5" />
                   </Button>
-                  <Button size="icon" variant="ghost" className="size-7 text-destructive/80" aria-label="删除题目" onClick={() => props.onRemove(q)}>
+                  <Button size="icon" variant="ghost" className="size-7 text-destructive/80" aria-label={t('bank.t316')} onClick={() => props.onRemove(q)}>
                     <Trash2 className="size-3.5" />
                   </Button>
                 </div>

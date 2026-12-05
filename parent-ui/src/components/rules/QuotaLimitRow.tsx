@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -54,7 +55,7 @@ export default function QuotaLimitRow({
             <span className="text-sm font-medium text-foreground">{title}</span>
             <span className="inline-flex shrink-0 items-center gap-1 text-sm">
               <span className={enabled ? 'tabular-nums text-muted-foreground' : 'text-muted-foreground'}>
-                {enabled ? `${value} ${unit}` : '不限'}
+                {enabled ? `${value} ${unit}` : t('rules.t022')}
               </span>
               <ChevronRight className="size-4 text-muted-foreground/70" />
             </span>
@@ -73,9 +74,7 @@ export default function QuotaLimitRow({
                   ? 'border-primary bg-primary/10 font-medium text-primary'
                   : 'border-border/70 text-foreground hover:bg-muted/50'
               }`}
-            >
-              不限
-            </button>
+            >{t('rules.t022')}</button>
             {presets.map(preset => {
               const active = enabled && value === preset;
               return (
@@ -98,9 +97,9 @@ export default function QuotaLimitRow({
             })}
           </div>
           <div className="flex items-center gap-2 border-t border-border/60 pt-2.5">
-            <span className="shrink-0 text-xs text-muted-foreground">自定义</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{t('ai.t037')}</span>
             <Input
-              aria-label={`自定义${title}`}
+              aria-label={t('rules.t023', { p1: title })}
               type="number"
               inputMode="numeric"
               min={min}
@@ -116,9 +115,7 @@ export default function QuotaLimitRow({
               className="h-8 min-w-0 flex-1 text-center tabular-nums"
             />
             <span className="shrink-0 text-xs text-muted-foreground">{unit}</span>
-            <Button type="button" size="sm" className="h-8 shrink-0 px-2.5 text-xs" onClick={applyCustom}>
-              确定
-            </Button>
+            <Button type="button" size="sm" className="h-8 shrink-0 px-2.5 text-xs" onClick={applyCustom}>{t('remote.t023')}</Button>
           </div>
         </PopoverContent>
       </Popover>

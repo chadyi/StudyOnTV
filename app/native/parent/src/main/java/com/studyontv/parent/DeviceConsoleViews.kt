@@ -108,9 +108,9 @@ internal class DeviceConsoleViews(
             isSingleLine = true
         })
         topBar.addView(titleCol)
-        topBar.addView(ParentUi.secondaryButton(activity, p, "刷新") { callbacks.onReload() })
+        topBar.addView(ParentUi.secondaryButton(activity, p, activity.getString(R.string.common_refresh)) { callbacks.onReload() })
         topBar.addView(ParentUi.spacer(activity, 1, 6))
-        topBar.addView(ParentUi.secondaryButton(activity, p, "复制网址") { callbacks.onCopyUrl() })
+        topBar.addView(ParentUi.secondaryButton(activity, p, activity.getString(R.string.console_copy_url)) { callbacks.onCopyUrl() })
         return topBar
     }
 
@@ -128,27 +128,27 @@ internal class DeviceConsoleViews(
             )
         }
         overlay.addView(TextView(activity).apply {
-            text = "连不上「$deviceName」"
+            text = activity.getString(R.string.console_offline_title, deviceName)
             textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
             gravity = Gravity.CENTER
         })
         offlineDescView = TextView(activity).apply {
-            text = "请确认设备已打开「题了个题」且网络畅通"
+            text = activity.getString(R.string.console_offline_desc)
             textSize = 13.5f
             setTextColor(p.textSecondary)
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, dp(18))
         }
         overlay.addView(offlineDescView)
-        overlay.addView(ParentUi.primaryButton(activity, p, "重试") { callbacks.onReconnect() })
+        overlay.addView(ParentUi.primaryButton(activity, p, activity.getString(R.string.common_retry)) { callbacks.onReconnect() })
         overlay.addView(ParentUi.spacer(activity, 10))
-        overlay.addView(ParentUi.tintedButton(activity, p.accentSoft, p.accentText, "修复权限") {
+        overlay.addView(ParentUi.tintedButton(activity, p.accentSoft, p.accentText, activity.getString(R.string.console_fix_perms)) {
             callbacks.onOpenAdbFix()
         })
         overlay.addView(ParentUi.spacer(activity, 10))
-        overlay.addView(ParentUi.secondaryButton(activity, p, "返回") { callbacks.onBack() })
+        overlay.addView(ParentUi.secondaryButton(activity, p, activity.getString(R.string.common_back)) { callbacks.onBack() })
         return overlay
     }
 
@@ -176,7 +176,7 @@ internal class DeviceConsoleViews(
     fun showOffline(reason: String) {
         setTopBarVisible(true)
         val suffix = if (reason.isNotBlank()) "\n$reason" else ""
-        offlineDescView.text = "请确认设备已打开「题了个题」且网络畅通$suffix"
+        offlineDescView.text = activity.getString(R.string.console_offline_desc) + suffix
         offlineOverlay.visibility = View.VISIBLE
     }
 }

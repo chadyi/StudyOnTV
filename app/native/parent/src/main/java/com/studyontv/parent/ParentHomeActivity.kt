@@ -39,6 +39,10 @@ class ParentHomeActivity : Activity() {
     private var onlineIds: Set<String> = emptySet()
     private var lastRenderKey: String = ""
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(ParentLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ParentDiag.init(this)
@@ -90,7 +94,7 @@ class ParentHomeActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         titleRow.addView(TextView(this).apply {
-            text = "题了个题"
+            text = getString(R.string.brand_short)
             textSize = 22f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
@@ -108,7 +112,11 @@ class ParentHomeActivity : Activity() {
         }
         titleCol.addView(subtitleView)
         header.addView(titleCol)
-        header.addView(ParentUi.tintedButton(this, p.accentSoft, p.accentText, "添加设备") {
+        header.addView(ParentUi.secondaryButton(this, p, getString(R.string.lang_btn)) {
+            showLanguageDialog()
+        })
+        header.addView(ParentUi.spacer(this, 1, 8))
+        header.addView(ParentUi.tintedButton(this, p.accentSoft, p.accentText, getString(R.string.home_add_device)) {
             openAdbWizard(prefillIp = null, fixOnly = false)
         })
         root.addView(header)
@@ -128,7 +136,7 @@ class ParentHomeActivity : Activity() {
             setPadding(ParentUi.dp(this@ParentHomeActivity, 2), ParentUi.dp(this@ParentHomeActivity, 18), 0, ParentUi.dp(this@ParentHomeActivity, 8))
         }
         listHeader.addView(TextView(this).apply {
-            text = "设备"
+            text = getString(R.string.home_section_devices)
             textSize = 14f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
@@ -152,10 +160,28 @@ class ParentHomeActivity : Activity() {
         return pullRefresh
     }
 
+    private fun showLanguageDialog() {
+        val codes = listOf(ParentLocale.SYSTEM) + ParentLocale.OPTIONS.map { it.code }
+        val labels = (listOf(getString(R.string.lang_follow_system)) + ParentLocale.OPTIONS.map { it.nativeLabel }).toTypedArray()
+        val currentIdx = codes.indexOf(ParentLocale.getSetting(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.lang_dialog_title))
+            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
+                val chosen = codes.getOrElse(which) { ParentLocale.SYSTEM }
+                dialog.dismiss()
+                if (chosen != ParentLocale.getSetting(this)) {
+                    ParentLocale.setSetting(this, chosen)
+                    recreate()
+                }
+            }
+            .setNegativeButton(getString(R.string.common_cancel), null)
+            .show()
+    }
+
     private fun updateNetworkSubtitle() {
         val ips = LanNet.localPrivateIpv4Addresses()
         if (ips.isEmpty()) {
-            subtitleView.text = "未连接 Wi-Fi"
+            subtitleView.text = getString(R.string.home_no_wifi)
             subtitleView.visibility = View.VISIBLE
         } else {
             subtitleView.text = ""
@@ -184,7 +210,7 @@ class ParentHomeActivity : Activity() {
             return
         }
         runOnUiThread {
-            scanStatusView.text = "寻找设备中…"
+            scanStatusView.text = getString(R.string.home_scanning)
             if (devices.isEmpty()) {
                 lastRenderKey = ""
                 renderDevices()
@@ -197,7 +223,7 @@ class ParentHomeActivity : Activity() {
                         if (isFinishing || isDestroyed) return@runOnUiThread
                         devices = merged
                         onlineIds = liveIds
-                        scanStatusView.text = if (liveIds.isNotEmpty()) "在线 ${liveIds.size} 台" else "寻找设备中…"
+                        scanStatusView.text = if (liveIds.isNotEmpty()) getString(R.string.home_online_count, liveIds.size) else getString(R.string.home_scanning)
                         renderDevices()
                     }
                 }
@@ -207,8 +233,8 @@ class ParentHomeActivity : Activity() {
                     devices = res.merged
                     onlineIds = res.liveIds
                     scanStatusView.text = when {
-                        res.liveIds.isNotEmpty() -> "在线 ${res.liveIds.size} 台"
-                        res.merged.isNotEmpty() -> "共 ${res.merged.size} 台"
+                        res.liveIds.isNotEmpty() -> getString(R.string.home_online_count, res.liveIds.size)
+                        res.merged.isNotEmpty() -> getString(R.string.home_total_count, res.merged.size)
                         else -> ""
                     }
                     updateNetworkSubtitle()
@@ -243,7 +269,7 @@ class ParentHomeActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL
             }
             emptyCard.addView(TextView(this).apply {
-                text = if (isScanning) "寻找设备中…" else "暂未找到设备"
+                text = getString(if (isScanning) R.string.home_scanning else R.string.home_empty_title)
                 textSize = 15f
                 gravity = Gravity.CENTER
                 setTypeface(typeface, Typeface.BOLD)
@@ -251,7 +277,7 @@ class ParentHomeActivity : Activity() {
             })
             if (!isScanning) {
                 emptyCard.addView(ParentUi.spacer(this, 12))
-                emptyCard.addView(ParentUi.tintedButton(this, p.surfaceAlt, p.textSecondary, "手动输入 IP") {
+                emptyCard.addView(ParentUi.tintedButton(this, p.surfaceAlt, p.textSecondary, getString(R.string.home_manual_ip_btn)) {
                     showManualAddDialog()
                 })
             }
@@ -299,21 +325,21 @@ class ParentHomeActivity : Activity() {
         nameLine.addView(
             ParentUi.badge(
                 this,
-                if (isOnline) "在线" else "离线",
+                getString(if (isOnline) R.string.home_badge_online else R.string.home_badge_offline),
                 if (isOnline) p.greenSoft else p.surfaceAlt,
                 if (isOnline) p.green else p.textMuted
             )
         )
         if (dev.pinned) {
             nameLine.addView(ParentUi.spacer(this, 1, 6))
-            nameLine.addView(ParentUi.badge(this, "置顶", p.amberSoft, p.amber))
+            nameLine.addView(ParentUi.badge(this, getString(R.string.home_badge_pinned), p.amberSoft, p.amber))
         }
         titleWrap.addView(nameLine)
 
         val metaParts = ArrayList<String>()
-        metaParts.add(if (dev.isTv) "电视" else "平板/手机")
+        metaParts.add(getString(if (dev.isTv) R.string.home_type_tv else R.string.home_type_mobile))
         if (dev.version.isNotBlank()) metaParts.add("v${dev.version}")
-        if (dev.questions > 0) metaParts.add("${dev.questions} 题")
+        if (dev.questions > 0) metaParts.add(getString(R.string.home_questions_count, dev.questions))
         titleWrap.addView(TextView(this).apply {
             text = metaParts.joinToString(" · ")
             textSize = 12.5f
@@ -339,21 +365,21 @@ class ParentHomeActivity : Activity() {
             setPadding(pad, ParentUi.dp(this@ParentHomeActivity, 10), pad, 0)
         }
         val input = EditText(this).apply {
-            hint = if (BuildConfig.LOCAL_ONLY) "192.168.1.88" else "IP 或域名，如 192.168.1.88"
+            hint = getString(if (BuildConfig.LOCAL_ONLY) R.string.home_manual_hint_local else R.string.home_manual_hint_any)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
         }
         container.addView(input)
 
         AlertDialog.Builder(this)
-            .setTitle("添加设备")
+            .setTitle(getString(R.string.home_manual_dialog_title))
             .setView(container)
-            .setNegativeButton("取消", null)
-            .setPositiveButton("连接") { _, _ ->
+            .setNegativeButton(getString(R.string.common_cancel), null)
+            .setPositiveButton(getString(R.string.home_manual_connect)) { _, _ ->
                 val raw = input.text?.toString().orEmpty().trim()
                 val parsed = LanNet.parseManualHost(raw, LanNet.DEFAULT_HTTP_PORT)
                 if (parsed == null) {
-                    val tip = if (BuildConfig.LOCAL_ONLY) "仅支持局域网 IP" else "请输入有效 IP 或域名"
+                    val tip = getString(if (BuildConfig.LOCAL_ONLY) R.string.home_manual_err_local else R.string.home_manual_err_any)
                     Toast.makeText(this, tip, Toast.LENGTH_SHORT).show()
                 } else {
                     probeSingleHost(parsed.baseUrl, openOnSuccess = true)
@@ -364,7 +390,7 @@ class ParentHomeActivity : Activity() {
 
     private fun probeSingleHost(rawHost: String, openOnSuccess: Boolean) {
         val parsed = LanNet.parseManualHost(rawHost, LanNet.DEFAULT_HTTP_PORT) ?: return
-        Toast.makeText(this, "正在连接 ${parsed.host}…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.home_connecting, parsed.host), Toast.LENGTH_SHORT).show()
         io.execute {
             val found = LanNet.probeHelloTarget(parsed, timeoutMs = 4000)
             runOnUiThread {
@@ -372,14 +398,14 @@ class ParentHomeActivity : Activity() {
                     devices = DeviceStore.recordDiscovered(this, listOf(found))
                     onlineIds = onlineIds + found.id
                     renderDevices()
-                    Toast.makeText(this, "已连上「${found.name}」", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.home_connected, found.name), Toast.LENGTH_SHORT).show()
                     if (openOnSuccess) {
                         devices.firstOrNull { it.id == found.id }?.let { openDeviceConsole(it) }
                     }
                 } else {
                     Toast.makeText(
                         this,
-                        "连不上 ${parsed.host}，请确认设备已打开「题了个题」",
+                        getString(R.string.home_connect_failed, parsed.host),
                         Toast.LENGTH_LONG
                     ).show()
                 }
