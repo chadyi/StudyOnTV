@@ -307,10 +307,18 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
  const isMobile=useIsMobile();
  const{page,section,go}=useRoute();
  const state=useQuery({queryKey:['state',sessionId],queryFn:()=>api('/api/state'),refetchInterval:5000});
+ // 安装更新时设备端进程会重启约十秒，/api/state 会短暂失败；读取安装状态，把「安装中短暂离线」和真的连不上设备区分开。
+ const updateSnapshot=useQuery({queryKey:['update',sessionId],queryFn:()=>api('/api/update'),enabled:false});
  const device=useQuery({queryKey:['device',sessionId],queryFn:()=>api('/api/device')});
  const reviews=useQuery({queryKey:['reviews',sessionId],queryFn:()=>api('/api/reviews'),refetchInterval:15000});
  const pending=reviews.data?.items?.length||0;
- const connected=!state.error;
+ const installingNow=!!updateSnapshot.data&&(updateSnapshot.data.installState==='downloading'||updateSnapshot.data.installState==='installing')&&Date.now()-updateSnapshot.dataUpdatedAt<120000;
+ const offline=!!state.error;
+ const [offlineSince,setOfflineSince]=useState(0);
+ // 设备重启/安装更新时接口会短暂失败，先给约 15 秒宽限并显示「重连中」，避免误报「不在同一局域网」
+ useEffect(()=>{if(state.isSuccess){setOfflineSince(0);return;}if(state.isError)setOfflineSince(prev=>prev||Date.now());},[state.isSuccess,state.isError]);
+ const reconnecting=offline&&(installingNow||(offlineSince>0&&Date.now()-offlineSince<15000));
+ const connected=!offline;
  const localOnly=!!device.data?.localOnly;
  const updateChecked=useRef(false);
  // 打开家长后台时自动检查一次版本；开启后台自动下载时等安装包下载就绪后再弹提示
@@ -349,13 +357,15 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
      }
     >
      <span className={`me-1.5 size-1.5 rounded-full ${connected?'bg-emerald-500':'bg-amber-500'}`}/>
-     {connected?'已连接':'连接中断'}
+     {connected?'已连接':reconnecting?'重连中':'连接中断'}
     </Badge>
     <GlobalSearch go={go} localOnly={localOnly}/><ThemeSwitch {...theme}/><div className="md:hidden"><DeviceMenu device={device.data} logout={logout}><Button variant="ghost" size="icon" aria-label="设备与连接"><Tv/></Button></DeviceMenu></div>
    </Header>
    <main className="page-content px-4 pt-4 md:px-6 md:pt-5 w-full max-w-6xl mx-auto">
     <div className={page==='remote'?'hidden':'mb-4 flex items-end justify-between gap-4 border-b pb-4'}><h1 className="text-2xl font-semibold tracking-tight">{current.title}</h1><p className="hidden shrink-0 text-xs text-muted-foreground sm:block">{current.description}</p></div>
-    {state.error&&<Alert variant="destructive" className="mb-4"><AlertCircle/><AlertDescription>暂未能刷新数据，请确认设备仍在同一局域网。</AlertDescription></Alert>}
+    {offline&&(reconnecting
+      ?<Alert className="mb-4"><LoaderCircle className="animate-spin"/><AlertDescription>{installingNow?'设备正在安装更新，可能会短暂离线，完成后会自动恢复。':'正在重新连接设备…'}</AlertDescription></Alert>
+      :<Alert variant="destructive" className="mb-4"><AlertCircle/><AlertDescription>暂时连不上设备。请确认设备已开机、仍在同一局域网；如果设备正在安装更新，请稍候它会自动恢复。</AlertDescription></Alert>)}
     <ErrorBoundary resetKey={`${page}-${section}`}>
      {page==='remote'&&<RemotePage state={state.data} sessionId={sessionId}/>}
      <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin"/>正在加载…</div>}>
