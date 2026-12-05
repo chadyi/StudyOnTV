@@ -307,6 +307,8 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
  const isMobile=useIsMobile();
  const{page,section,go}=useRoute();
  const state=useQuery({queryKey:['state',sessionId],queryFn:()=>api('/api/state'),refetchInterval:5000});
+ const today=state.data?.today;
+ const answerRevision=typeof today?.answered==='number'?`${today.dayStart??''}:${today.answered}`:undefined;
  // 安装更新时设备端进程会重启约十秒，/api/state 会短暂失败；读取安装状态，把「安装中短暂离线」和真的连不上设备区分开。
  const updateSnapshot=useQuery({queryKey:['update',sessionId],queryFn:()=>api('/api/update'),enabled:false});
  const device=useQuery({queryKey:['device',sessionId],queryFn:()=>api('/api/device')});
@@ -370,7 +372,7 @@ function Dashboard({sessionId,logout,onSwitchHost,theme}:{sessionId:number,logou
      {page==='remote'&&<RemotePage state={state.data} sessionId={sessionId}/>}
      <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin"/>正在加载…</div>}>
       {page==='rules'&&<RulesPage state={state.data} sessionId={sessionId}/>}
-      {page==='bank'&&<QuestionBank sessionId={sessionId}/>}
+      {page==='bank'&&<QuestionBank key={sessionId} sessionId={sessionId} activeChild={state.data?.activeChild} answerRevision={answerRevision}/>}
       {page==='wrong'&&<WrongBookPage sessionId={sessionId} state={state.data}/>}
       {page==='grading'&&<GradingPage sessionId={sessionId}/>}
       {page==='records'&&<RecordsPage sessionId={sessionId}/>}
