@@ -156,7 +156,7 @@ object GuardSync {
                     resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
                 ).orEmpty()
                 val entries = current.split(':').filter { it.isNotEmpty() }
-                val present = entries.any { it.equals(me, true) }
+                val present = entries.any { sameComponent(it, me) }
                 when {
                     !present -> {
                         Settings.Secure.putString(
@@ -174,14 +174,14 @@ object GuardSync {
                         Settings.Secure.putString(
                             resolver,
                             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                            entries.filterNot { it.equals(me, true) }.joinToString(":")
+                            entries.filterNot { sameComponent(it, me) }.joinToString(":")
                         )
                         Handler(Looper.getMainLooper()).postDelayed({
                             runCatching {
                                 val now = Settings.Secure.getString(
                                     resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
                                 ).orEmpty().split(':').filter { it.isNotEmpty() }
-                                if (now.none { it.equals(me, true) }) {
+                                if (now.none { sameComponent(it, me) }) {
                                     Settings.Secure.putString(
                                         resolver,
                                         Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
@@ -232,9 +232,30 @@ object GuardSync {
         if (needsHeal(current, me) || !masterOn) healThrottled(app, 1_000L)
     }
 
-    /** 本应用的无障碍服务是否不在系统启用列表里（比较时忽略大小写，与 heal 保持一致） */
-    internal fun needsHeal(enabledList: String, me: String): Boolean =
-        enabledList.split(':').filter { it.isNotEmpty() }.none { it.equals(me, true) }
+    /**
+     * 系统会把 `pkg/pkg.Cls` 回写成 `pkg/.Cls`，比较前统一成长形式。
+     * 只处理无障碍组件这一种格式；解析失败时返回 null，调用方按不匹配处理。
+     */
+    internal fun normalizeComponent(value: String): String? {
+        val slash = value.indexOf('/')
+        if (slash <= 0 || slash == value.length - 1) return null
+        val pkg = value.substring(0, slash)
+        val cls = value.substring(slash + 1)
+        val full = if (cls.startsWith(".")) pkg + cls else cls
+        return "$pkg/$full"
+    }
+
+    /** 本应用的无障碍服务是否不在系统启用列表里（短形式 / 长形式、大小写差异都视为同一个） */
+    internal fun needsHeal(enabledList: String, me: String): Boolean {
+        val target = normalizeComponent(me) ?: me
+        return enabledList.split(':').filter { it.isNotEmpty() }
+            .none { normalizeComponent(it)?.equals(target, true) == true }
+    }
+
+    private fun sameComponent(entry: String, me: String): Boolean {
+        val target = normalizeComponent(me) ?: me
+        return normalizeComponent(entry)?.equals(target, true) == true
+    }
 
     /** 诊断用：adb 是否已授予自愈所需的权限、同步账户是否已就绪 */
     fun status(context: Context): String {
