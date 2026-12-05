@@ -80,11 +80,22 @@ object GuardSync {
     /** 周期同步（秒）。请求 300s，系统会钳到最小值 900s。 */
     private const val PERIODIC_SYNC_SECONDS = 300L
 
-    /** 「串在但服务没绑上」时的重绑冷却，防止写 settings → 触发同步 → 再重绑的风暴 */
-    internal const val REBIND_COOLDOWN_MS = 10 * 60 * 1000L
+    /**
+     * 「串在但服务没绑上」时的重绑冷却。
+     *
+     * 丢失期间 GateService 每 5 秒检查一次，这里限制为最多每分钟真正重绑一次：
+     * 既能在一两次内把服务逼回来，又不会因为 settings 写入回调形成重绑风暴。
+     */
+    internal const val REBIND_COOLDOWN_MS = 60 * 1000L
+
+    /** 丢失期间的自愈重试间隔：略小于 5 秒检测节拍，避免每次都被节流挡掉 */
+    internal const val LOST_RETRY_MS = 4 * 1000L
 
     @Volatile
     private var lastRebindAt = -1L
+
+    @Volatile
+    private var lastHealAt = -1L
 
     /** 首次冷启动（lastRebindAt < 0）允许立即重绑，之后严格受冷却间隔保护（ST-105） */
     internal fun canRebind(lastRebindAt: Long, now: Long, cooldownMs: Long = REBIND_COOLDOWN_MS): Boolean =
@@ -131,7 +142,7 @@ object GuardSync {
      * 修复权限 / 拉起服务（对应 Aerial 的 ensureEnabled + rebindIfStalled）：
      * - 持有 WRITE_SECURE_SETTINGS 时，把本应用的无障碍服务补回 enabled 列表（只追加自己的段，
      *   保留其他应用/厂商桌面守护的段），并确保无障碍总开关开启；
-     * - 串还在但服务没绑上时，摘掉再补回，逼系统重新绑定（10 分钟最多一次）；
+     * - 串还在但服务没绑上时，摘掉再补回，逼系统重新绑定（60 秒最多一次）；
      * - GateService 不在运行时拉起它。
      * 未授权时静默返回，不影响任何功能。
      */
@@ -191,6 +202,39 @@ object GuardSync {
             GateService.ensureRunning(app, "guard-sync")
         }.onFailure { log(context, "heal failed: ${it.message}") }
     }
+
+    /**
+     * 带冷却的 [heal]。写入 secure settings 会触发 SettingsProvider 的观察者/同步回调，
+     * 用冷却避免「写入 → 回调 → 再写入」的循环。
+     */
+    internal fun healThrottled(context: Context, minIntervalMs: Long = 1_000L) {
+        val now = SystemClock.elapsedRealtime()
+        if (lastHealAt >= 0 && now - lastHealAt < minIntervalMs) return
+        lastHealAt = now
+        heal(context)
+    }
+
+    /**
+     * 无障碍设置被改写时由 GateService 的 ContentObserver 调用。
+     *
+     * 小米等固件摘除服务时只改 `ENABLED_ACCESSIBILITY_SERVICES` / `ACCESSIBILITY_ENABLED`，
+     * 不发广播。观察这两个 key 可以把恢复延迟从「最多 60 秒轮询」压到毫秒级。
+     */
+    internal fun onAccessibilitySettingsChanged(context: Context) {
+        val app = context.applicationContext
+        if (!hasWriteSecureSettings(app)) return
+        val resolver = app.contentResolver
+        val me = ComponentName(app, WatchAccessibilityService::class.java).flattenToString()
+        val current = Settings.Secure.getString(
+            resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        val masterOn = Settings.Secure.getInt(resolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
+        if (needsHeal(current, me) || !masterOn) healThrottled(app, 1_000L)
+    }
+
+    /** 本应用的无障碍服务是否不在系统启用列表里（比较时忽略大小写，与 heal 保持一致） */
+    internal fun needsHeal(enabledList: String, me: String): Boolean =
+        enabledList.split(':').filter { it.isNotEmpty() }.none { it.equals(me, true) }
 
     /** 诊断用：adb 是否已授予自愈所需的权限、同步账户是否已就绪 */
     fun status(context: Context): String {

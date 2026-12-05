@@ -73,7 +73,7 @@ export function keepAliveChecks(device:any):KeepAliveCheck[]{
   const selfHeal=!!keepalive.writeSecureSettings;
   checks.push(item('guard','无障碍自愈',selfHeal?'ok':'unknown',
    selfHeal
-    ?'已授权：系统撤销无障碍后会自动尝试补回'
+    ?'已授权：系统撤销无障碍后会在几秒内自动补回'
     :'未授权：系统撤销无障碍后无法自动补回。可在电视开启「网络调试」后执行 adb shell pm grant com.studyontv.tv android.permission.WRITE_SECURE_SETTINGS'));
  }
 

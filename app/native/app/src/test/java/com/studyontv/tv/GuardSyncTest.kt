@@ -19,4 +19,15 @@ class GuardSyncTest {
         assertFalse(GuardSync.canRebind(lastRebindAt = t0, now = t0 + GuardSync.REBIND_COOLDOWN_MS))
         assertTrue(GuardSync.canRebind(lastRebindAt = t0, now = t0 + GuardSync.REBIND_COOLDOWN_MS + 1L))
     }
+
+    @Test
+    fun detectsMissingServiceInEnabledList() {
+        val me = "com.studyontv.tv/com.studyontv.tv.WatchAccessibilityService"
+        // 空列表 / 只有别的服务：需要补回
+        assertTrue(GuardSync.needsHeal("", me))
+        assertTrue(GuardSync.needsHeal("com.other/.Svc", me))
+        // 已在列表里（含大小写差异）：不需要重复写
+        assertFalse(GuardSync.needsHeal("com.other/.Svc:$me", me))
+        assertFalse(GuardSync.needsHeal("com.other/.Svc:${me.uppercase()}", me))
+    }
 }

@@ -114,7 +114,8 @@ internal fun GateService.checkOverlayPermissionImpl() {
 
 internal fun GateService.checkAccessibilityLostImpl() {
     val now = SystemClock.elapsedRealtime()
-    if (lastAccessibilityCheckAt >= 0 && now - lastAccessibilityCheckAt < 60_000L) return
+    // 5 秒检测一次：丢失期间要尽快补回；通知仍只在「从有到无」的那一次发出，不会刷屏
+    if (lastAccessibilityCheckAt >= 0 && now - lastAccessibilityCheckAt < 5_000L) return
     lastAccessibilityCheckAt = now
     val p = getSharedPreferences("sotv", Context.MODE_PRIVATE)
     val wasEnabled = p.getBoolean("accessibility_was_enabled", false)
@@ -122,9 +123,13 @@ internal fun GateService.checkAccessibilityLostImpl() {
     val lost = !nowEnabled && (wasEnabled || p.getBoolean("accessibility_lost", false))
     p.edit().putBoolean("accessibility_was_enabled", nowEnabled).putBoolean("accessibility_lost", lost).apply()
     if (nowEnabled) (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(1005)
-    if (!wasEnabled || nowEnabled) return
-    // 系统刚把无障碍摘掉：持有 WRITE_SECURE_SETTINGS 时立刻补回，不再等下一次开机/周期同步
-    GuardSync.heal(this)
+    if (nowEnabled) return
+    // 丢失期间持续重试：首次写入可能赶在系统稳定前，单次失败不能让服务一直空着。
+    // 5 秒检测 + 4 秒写入冷却，既能把窗口压到秒级，又不会和 SettingsProvider 的回调形成风暴。
+    if (lost && GuardSync.hasWriteSecureSettings(this)) {
+        GuardSync.healThrottled(this, GuardSync.LOST_RETRY_MS)
+    }
+    if (!wasEnabled) return
     try {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "sotv_gate_alert"
