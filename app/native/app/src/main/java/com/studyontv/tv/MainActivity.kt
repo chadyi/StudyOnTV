@@ -73,7 +73,7 @@ open class MainActivity : Activity() {
         val summary = CrashDetector.readAndClear(this)
         crashDialog?.dismiss()
         crashDialog = AlertDialog.Builder(this)
-            .setTitle("🚨 上次运行时发生了崩溃")
+            .setTitle("上次运行时发生了崩溃")
             .setMessage(
                 "是否允许上传崩溃日志帮助修复问题？\n\n" +
                 "包含：崩溃调用堆栈、设备型号、Android 版本、应用版本号\n" +

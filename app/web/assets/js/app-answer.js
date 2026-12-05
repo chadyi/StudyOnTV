@@ -81,7 +81,7 @@
     var box = $('qFeedback'), c = state.config, right = !!result.correct;
     var title = right ? phrase(c.praisePhrases, PRAISE) : phrase(c.encouragePhrases, ENCOURAGE);
     var streakCount = (result.next && result.next.streak) || result.streak || 0;
-    if (right && streakCount >= 3) title = '🔥 连续答对 ' + streakCount + ' 题！' + title;
+    if (right && streakCount >= 3) title = '连续答对 ' + streakCount + ' 题！' + title;
     if (result.repeatedQuestion) title += ' · 当前范围只有这一题，继续练习';
     var answer = '';
     if (!right) {
@@ -171,7 +171,7 @@
         app.loadState();
         app.show('lock');
         app.icon($('lockIcon'), 'check');
-        $('lockTitle').textContent = result.passed === false ? '本组练习结束' : '本组闯关完成 🎉';
+        $('lockTitle').textContent = result.passed === false ? '本组练习结束' : '本组闯关完成';
         $('lockDesc').textContent = result.passed === false
           ? '错题已自动加入复习本，先背一遍解析再挑战更容易拿满分！'
           : (prevRound && prevRound.focus === 'wrong' ? '错题巩固完成！坚持复习就不容易再错啦' : '干得漂亮！你的记忆掌握度又提升了一截');

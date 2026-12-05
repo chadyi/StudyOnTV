@@ -125,7 +125,17 @@ html.tv-device .hub-foot {
   -webkit-justify-content: space-between; justify-content: space-between;
   margin-bottom: 1.4rem;
 }
-.hub-card-emoji { font-size: 3.4rem; line-height: 1; }
+.hub-card-icon {
+  display: -webkit-inline-flex; display: inline-flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  width: 3.4rem; height: 3.4rem;
+  color: #D4D4D8;
+}
+.hub-card-icon svg { width: 3rem; height: 3rem; display: block; }
+html.tv-device[data-mode="light"] .hub-card-icon { color: #3F3F46; }
+html:not(.tv-device) .hub-card-icon { width: 24px; height: 24px; color: var(--m-text-2); }
+html:not(.tv-device) .hub-card-icon svg { width: 22px; height: 22px; }
 .hub-card-badge {
   padding: .5rem 1.4rem;
   border-radius: 999px;

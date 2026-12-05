@@ -24,6 +24,8 @@ class WebShell(private val context: Context) {
 
     @SuppressLint("SetJavaScriptEnabled")
     fun create(url: String): WebView {
+        val createdAt = android.os.SystemClock.elapsedRealtime()
+        var loggedFirstPaint = false
         ensureDataDirectory(context)
         val web = createWebViewSafely(context)
         try { WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG) } catch (_: Throwable) { }
@@ -69,6 +71,14 @@ class WebShell(private val context: Context) {
                     }
                 }
                 return super.shouldInterceptRequest(view, request)
+            }
+            override fun onPageFinished(view: WebView?, finishedUrl: String?) {
+                if (!loggedFirstPaint) {
+                    loggedFirstPaint = true
+                    val elapsed = android.os.SystemClock.elapsedRealtime() - createdAt
+                    Diag.info("Startup", "webFirstPaint=${elapsed}ms")
+                }
+                super.onPageFinished(view, finishedUrl)
             }
         }
         web.webChromeClient = object : WebChromeClient() {

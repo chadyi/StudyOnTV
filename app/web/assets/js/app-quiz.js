@@ -44,7 +44,7 @@
       if (result.study) state.study = result.study;
       app.pill();
       if (result.wrongEmpty) {
-        app.toast('太棒了！当前错题已全部清零 🎉');
+        app.toast('太棒了！当前错题已全部清零');
         app.loadState(function () {
           if (app.isHubAvailable()) app.renderHub();
         });
@@ -52,7 +52,7 @@
         return;
       }
       if (result.dueEmpty) {
-        app.toast('今日到期复习题已全部完成 🎉');
+        app.toast('今日到期复习题已全部完成');
         app.loadState(function () {
           if (app.isHubAvailable()) app.renderHub();
         });

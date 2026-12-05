@@ -78,7 +78,7 @@
     var due = study.dueCount || 0;
     var wrong = study.wrongCount || 0;
     var totalQ = study.totalQuestions || 0;
-    if ($('hubStreak')) $('hubStreak').textContent = '🔥 连续学习 ' + streak + ' 天';
+    if ($('hubStreak')) $('hubStreak').textContent = '连续学习 ' + streak + ' 天';
     if ($('hubToday')) $('hubToday').textContent = todayAns > 0 ? ('今日已练 ' + todayAns + ' 题（正确率 ' + acc + '%）') : '今日尚未开始练习';
     if ($('hubMastered')) $('hubMastered').textContent = '已掌握 ' + mastered + ' 题';
     if ($('hubDueBadge')) {
@@ -86,7 +86,7 @@
       $('hubDueBadge').className = 'hub-card-badge' + (due > 0 ? '' : ' hub-badge-ok');
     }
     if ($('hubWrongBadge')) {
-      $('hubWrongBadge').textContent = wrong > 0 ? (wrong + ' 道错题') : '已清零 🎉';
+      $('hubWrongBadge').textContent = wrong > 0 ? (wrong + ' 道错题') : '已清零';
       $('hubWrongBadge').className = 'hub-card-badge ' + (wrong > 0 ? 'hub-badge-warn' : 'hub-badge-ok');
     }
     if ($('hubCardBadge')) $('hubCardBadge').textContent = totalQ > 0 ? ('共 ' + totalQ + ' 题') : '闪卡速记';
@@ -125,7 +125,7 @@
           btn.className = 'btn ' + (isAct ? 'btn-primary' : 'btn-ghost') + ' focusable hub-child-btn';
           btn.setAttribute('data-action', 'hub-switch-child');
           btn.setAttribute('data-child', kid.id);
-          btn.textContent = (isAct ? '✓ ' : '') + (kid.hasPin ? '🔒 ' : '') + kid.name;
+          btn.textContent = (isAct ? '✓ ' : '') + kid.name + (kid.hasPin ? ' · 需密码' : '');
           kidsBox.appendChild(btn);
         });
       }
@@ -155,7 +155,7 @@
       button.className = 'btn ' + (kid.active ? 'btn-primary' : 'btn-ghost') + ' focusable';
       button.setAttribute('data-action', 'start-as-child');
       button.setAttribute('data-child', kid.id);
-      var label = (kid.hasPin ? '🔒 ' : '') + kid.name;
+      var label = kid.name + (kid.hasPin ? '（需密码）' : '');
       button.textContent = isStart ? '开始学习 · ' + label : label;
       $('lockActions').appendChild(button);
     });

@@ -268,7 +268,7 @@
     var c = state.config || {}, st = state.learning || {}, study = state.study || {};
     var who = (state.children && state.children.length > 1) ? (childName() + ' · ') : '';
     if (c.supervisionEnabled === false) {
-      var streak = study.streakDays > 0 ? ' · 🔥 连续 ' + study.streakDays + ' 天' : '';
+      var streak = study.streakDays > 0 ? ' · 连续 ' + study.streakDays + ' 天' : '';
       $('topPill').textContent = who + '纯粹学习模式' + streak;
       return;
     }

@@ -209,7 +209,7 @@
     app.loadState();
     app.show('lock');
     app.icon($('lockIcon'), 'check');
-    $('lockTitle').textContent = '闪卡背诵完成 🎉';
+    $('lockTitle').textContent = '闪卡背诵完成';
     $('lockDesc').textContent = '本组共巩固 ' + count + ' 张卡片，已按记忆曲线安排下次复习时间';
     $('lockNote').textContent = '';
     $('lockActions').innerHTML =

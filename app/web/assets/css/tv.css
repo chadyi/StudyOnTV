@@ -27,10 +27,9 @@ em { font-style: normal; }
 
 .bg { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; background: #08080A; }
 
+/* 静态环境光：避免老旧 1GB/2GB 电视 WebView 因常驻全屏无限动画持续重绘吃 GPU */
 .glow {
   position: absolute; border-radius: 50%;
-  -webkit-animation: drift 30s ease-in-out infinite;
-  animation: drift 30s ease-in-out infinite;
 }
 .glow-a {
   width: 120rem; height: 120rem; right: -34rem; top: -46rem;
@@ -41,7 +40,6 @@ em { font-style: normal; }
   width: 100rem; height: 100rem; left: -30rem; bottom: -52rem;
   background: -webkit-radial-gradient(closest-side, rgba(255,176,32,.13), rgba(255,176,32,0));
   background: radial-gradient(closest-side, rgba(255,176,32,.13), rgba(255,176,32,0));
-  -webkit-animation-delay: -14s; animation-delay: -14s;
 }
 .grain {
   position: absolute; left: 0; top: 0; right: 0; bottom: 0;
@@ -49,14 +47,6 @@ em { font-style: normal; }
   background-image: radial-gradient(rgba(255,255,255,.055) 1px, rgba(255,255,255,0) 1.3px);
   background-size: 3.2rem 3.2rem;
   opacity: .7;
-}
-@-webkit-keyframes drift {
-  0%,100% { -webkit-transform: translate3d(0,0,0) scale(1); }
-  50%     { -webkit-transform: translate3d(2rem,-2rem,0) scale(1.05); }
-}
-@keyframes drift {
-  0%,100% { transform: translate3d(0,0,0) scale(1); }
-  50%     { transform: translate3d(2rem,-2rem,0) scale(1.05); }
 }
 
 
@@ -893,8 +883,7 @@ html.tv-device .options.no-grid { display: -webkit-flex; display: flex; -webkit-
 html.tv-device .options.no-grid .option { width: 47.5%; margin: 0 5% 2.2rem 0; }
 html.tv-device .options.no-grid .option:nth-child(2n) { margin-right: 0; }
 
-/* 电视端语音按钮加麦克风提示；极老 WebView 不显示 emoji 时只剩文字，不影响使用 */
-html.tv-device .input-tools .btn[data-action="voice"]::before { content: "🎤 "; }
+/* 语音按钮文字已清晰表明语义，不再拼接 Emoji */
 
 /* 填空题输入框下方的常驻操作提示（有草稿时 placeholder 不显示，所以需要这条） */
 .tv-input-hint { display: none; }
