@@ -72,6 +72,96 @@ internal class LocalAdbClient private constructor(
         return out.toString(Charsets.UTF_8.name())
     }
 
+    /**
+     * 打开一条持久交互式 ADB Shell 通道，供常驻 [AdbInputDaemon] 复用同一进程毫秒级收发指令。
+     * 注意：调用方应为交互通道建立独立的 [LocalAdbClient] 连接，避免与截屏 / dumpsys 争抢同一 socket。
+     */
+    inner class InteractiveShell internal constructor(
+        private val localId: Int,
+        private val remoteId: Int
+    ) : Closeable {
+        private val lineBuf = StringBuilder()
+        private var closed = false
+
+        @Synchronized
+        fun awaitReady(timeoutMs: Int = 4_000) {
+            val line = readUntilLine(timeoutMs) { it.startsWith("@READY") || it.startsWith("@FAIL") }
+            if (!line.startsWith("@READY")) {
+                throw IOException("输入守护启动失败：$line")
+            }
+        }
+
+        @Synchronized
+        fun exchange(commandLine: String, seq: Long, timeoutMs: Int = 3_000): String {
+            if (closed) throw IOException("交互通道已关闭")
+            socket.soTimeout = timeoutMs
+            writePacket(output, Packet(A_WRTE, localId, remoteId, "$commandLine\n".toByteArray(Charsets.UTF_8)))
+            val prefix = "@$seq "
+            val line = readUntilLine(timeoutMs) { it.startsWith(prefix) }
+            val body = line.substring(prefix.length)
+            if (body.startsWith("ERR")) throw IOException(body)
+            return body
+        }
+
+        private fun readUntilLine(timeoutMs: Int, match: (String) -> Boolean): String {
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (true) {
+                extractMatchedLine(match)?.let { return it }
+                val remain = (deadline - System.currentTimeMillis()).toInt()
+                if (remain <= 0) throw SocketTimeoutException("等待输入守护响应超时")
+                socket.soTimeout = remain
+                val pkt = readPacket(input, peerVersion)
+                when (pkt.command) {
+                    A_OKAY -> Unit // 客户端写包的流控确认，继续等待守护进程回包
+                    A_WRTE -> {
+                        if (pkt.arg1 == localId) {
+                            writePacket(output, Packet(A_OKAY, localId, pkt.arg0, EMPTY))
+                            if (pkt.payload.isNotEmpty()) {
+                                lineBuf.append(String(pkt.payload, Charsets.UTF_8))
+                                if (lineBuf.length > 65536) lineBuf.delete(0, lineBuf.length - 8192)
+                            }
+                        } else {
+                            writePacket(output, Packet(A_CLSE, pkt.arg1, pkt.arg0, EMPTY))
+                        }
+                    }
+                    A_CLSE -> {
+                        if (pkt.arg1 == localId) {
+                            closed = true
+                            try { writePacket(output, Packet(A_CLSE, localId, remoteId, EMPTY)) } catch (_: Exception) { }
+                            throw EOFException("输入守护已退出")
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun extractMatchedLine(match: (String) -> Boolean): String? {
+            while (true) {
+                val nl = lineBuf.indexOf("\n")
+                if (nl < 0) return null
+                val line = lineBuf.substring(0, nl).trim()
+                lineBuf.delete(0, nl + 1)
+                if (match(line)) return line
+            }
+        }
+
+        override fun close() {
+            if (closed) return
+            closed = true
+            try { writePacket(output, Packet(A_CLSE, localId, remoteId, EMPTY)) } catch (_: Exception) { }
+            this@LocalAdbClient.close()
+        }
+    }
+
+    @Synchronized
+    fun openInteractiveShell(command: String, timeoutMs: Int = 4_000): InteractiveShell {
+        socket.soTimeout = timeoutMs
+        val localId = nextLocalId++
+        writePacket(output, Packet(A_OPEN, localId, 0, "shell:$command\u0000".toByteArray(Charsets.UTF_8)))
+        val remoteId = awaitStreamOpen(localId)
+        return InteractiveShell(localId, remoteId)
+    }
+
     private fun awaitStreamOpen(localId: Int): Int {
         while (true) {
             val pkt = readPacket(input, peerVersion)

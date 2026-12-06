@@ -60,4 +60,19 @@ class TvRemoteServiceTest {
         assertNotNull(sig)
         assertEquals(256, sig.size)
     }
+
+    @Test
+    fun `adb input daemon command parser handles key tap swipe ping quit and rejects malformed lines`() {
+        assertEquals(AdbInputDaemon.Command.Key(12L, 23), AdbInputDaemon.parseCommand("k 12 23"))
+        assertEquals(AdbInputDaemon.Command.Tap(7L, 320f, 180f), AdbInputDaemon.parseCommand("t 7 320 180"))
+        assertEquals(
+            AdbInputDaemon.Command.Swipe(9L, 100f, 500f, 100f, 100f, 240),
+            AdbInputDaemon.parseCommand("s 9 100 500 100 100 240")
+        )
+        assertEquals(AdbInputDaemon.Command.Ping(3L), AdbInputDaemon.parseCommand("p 3"))
+        assertEquals(AdbInputDaemon.Command.Quit, AdbInputDaemon.parseCommand("q"))
+        assertNull(AdbInputDaemon.parseCommand(""))
+        assertNull(AdbInputDaemon.parseCommand("k bad 23"))
+        assertNull(AdbInputDaemon.parseCommand("unknown 1 2"))
+    }
 }

@@ -110,6 +110,7 @@ class LanServer(
 
     private fun handle(client: Socket) {
         client.use { c ->
+            c.tcpNoDelay = true
             c.soTimeout = 8000
             try {
                 val input = BufferedInputStream(c.getInputStream())
