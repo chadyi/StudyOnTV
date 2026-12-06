@@ -74,7 +74,7 @@ class UpdateActivity : Activity() {
             setPadding(dp(if (tv) 32 else 20), dp(if (tv) 44 else 28), dp(if (tv) 32 else 20), dp(30))
         }
         val preReady = preDownloadedApkPath.isNotEmpty()
-        content.addView(TvUi.text(this, getString(if (tv) R.string.app_name_tv else R.string.app_name), 14f, palette.text3))
+        content.addView(TvUi.text(this, getString(R.string.app_name), 14f, palette.text3))
         content.addView(TvUi.text(this, getString(if (preReady) R.string.update_ready_title else R.string.update_found_title), 15f, palette.text2).apply {
             setPadding(0, dp(18), 0, 0)
         })
