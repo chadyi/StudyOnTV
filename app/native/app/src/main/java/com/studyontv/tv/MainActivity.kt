@@ -51,6 +51,7 @@ open class MainActivity : Activity() {
         }
         if (handleWatchdogRevive(intent)) return
         DeviceRuntime.ensure(this)
+        syncHideOverlayWindows()
         checkCrashReport()   // 检测上次崩溃标记，有则弹窗
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (DeviceBridge.isTv(this)) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -210,8 +211,21 @@ open class MainActivity : Activity() {
         }
     }
 
+    /** Android 12+ 在受控答题期间自动隐藏抖音等第三方 TYPE_APPLICATION_OVERLAY 小窗（不影响无障碍覆盖层） */
+    private fun syncHideOverlayWindows() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
+        val shouldHide = try {
+            val cfg = DeviceRuntime.store.config()
+            cfg.optBoolean("supervisionEnabled", true) && !DeviceRuntime.learning.status().optBoolean("free")
+        } catch (_: Exception) {
+            this is GateActivity
+        }
+        try { window.setHideOverlayWindows(shouldHide) } catch (_: Exception) { }
+    }
+
     override fun onResume() {
         super.onResume()
+        syncHideOverlayWindows()
         if (!webReleased) web?.onResume()
         // 前台重试一次遗留静音恢复（非前台时系统可能拦截音量写入）。
         MediaPause.recover(this)
