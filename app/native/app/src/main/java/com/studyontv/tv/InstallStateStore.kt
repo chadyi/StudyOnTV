@@ -58,7 +58,15 @@ internal object InstallStateStore {
     }
 
     fun clear() {
-        appContextRef?.let { Prefs.setInstallSnapshot(it, "") }
+        appContextRef?.let {
+            Prefs.setInstallSnapshot(it, "")
+            Prefs.setInstallSessionId(it, -1)
+        }
+    }
+
+    /** 安装结果已经返回（成功/失败）后，这次会话就不再需要被重启对账逻辑跟踪。 */
+    fun clearSessionId() {
+        appContextRef?.let { Prefs.setInstallSessionId(it, -1) }
     }
 
     /**

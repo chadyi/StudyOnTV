@@ -68,6 +68,16 @@ object Prefs {
         sp(c).edit().putString("update_install_snapshot", v).commit()
     }
 
+    /**
+     * 本次在线安装使用的系统会话 ID；-1 表示当前没有正在等待确认的会话。
+     * 必须同步落盘：commit 后 ROM 可能在几十毫秒内杀掉进程，而重启时只有这个 ID
+     * 能证明「系统里的会话属于这次安装」，避免把历史遗留会话误当成当前安装。
+     */
+    fun installSessionId(c: Context): Int = sp(c).getInt("update_install_session_id", -1)
+    fun setInstallSessionId(c: Context, v: Int) {
+        sp(c).edit().putInt("update_install_session_id", v).commit()
+    }
+
     /** 是否在发现新版本时后台自动静默预下载更新包（默认开启，EU Local-Only 恒为 false） */
     fun autoDownloadUpdate(c: Context): Boolean = sp(c).getBoolean("auto_download_update", true)
     fun setAutoDownloadUpdate(c: Context, v: Boolean) = sp(c).edit().putBoolean("auto_download_update", v).apply()

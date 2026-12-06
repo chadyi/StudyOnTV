@@ -313,15 +313,30 @@ object ApkInstaller {
         !ApkExporter.supportsPublicDownloads(sdk)
 
     /**
-     * 系统里是否仍有本应用未完成的安装会话。
+     * 本次安装提交的系统会话是否仍在系统里等待确认。
      *
      * 小米等 ROM 在会话 commit、确认页出现后会立刻杀掉本进程；进程重启时确认页通常还开着。
-     * 只要会话仍是 active，就说明这次安装仍在等待用户确认，不能当成「上次安装未完成」。
+     * 不能简单判断「本应用还有没有 active 会话」：早期失败/取消的会话可能长期残留，
+     * 会把新一次安装失败也误判成「仍在等待用户确认」。这里只认 commit 前落盘的那个 sessionId。
      */
-    fun hasPendingInstallSession(ctx: Context): Boolean = try {
-        ctx.packageManager.packageInstaller.mySessions.any { it.isActive }
-    } catch (_: Exception) {
-        false
+    fun hasPendingInstallSession(ctx: Context): Boolean {
+        val expected = Prefs.installSessionId(ctx)
+        if (expected <= 0) return false
+        return try {
+            val sessions = ctx.packageManager.packageInstaller.mySessions
+            Diag.info(
+                "Install",
+                "pending session check id=$expected sessions=" +
+                    sessions.joinToString(",") { "${it.sessionId}:${it.isActive}" }
+            )
+            // 注意：API 28 上 commit/seal 之后 SessionInfo.isActive 会变成 false，
+            // 但会话仍留在 mySessions 里等待用户确认。这里只按 sessionId 判断，
+            // 会话完成或失败后会被系统从 mySessions 移除。
+            sessions.any { it.sessionId == expected }
+        } catch (e: Exception) {
+            Diag.warn("Install", "mySessions failed: ${e.javaClass.simpleName} ${e.message}")
+            false
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -377,6 +392,9 @@ object ApkInstaller {
                 params.setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
             sessionId = installer.createSession(params)
+            // 在 commit 之前同步落盘：ROM 可能在 session.commit() 后立刻杀进程，重启时靠这个 ID
+            // 识别「系统里仍在等待确认的是本次安装」，而不是历史遗留会话。
+            Prefs.setInstallSessionId(ctx, sessionId)
             installer.openSession(sessionId).use { session ->
                 file.inputStream().use { input ->
                     session.openWrite("base.apk", 0, file.length()).use { output ->
@@ -396,6 +414,7 @@ object ApkInstaller {
             return true
         } catch (e: Exception) {
             if (sessionId >= 0) try { installer.abandonSession(sessionId) } catch (_: Exception) { }
+            Prefs.setInstallSessionId(ctx, -1)
             Diag.warn("Install", "session install failed, falling back to ACTION_VIEW: ${e.javaClass.simpleName} ${e.message}")
             lastError = "安装会话失败：" + (e.message ?: e.javaClass.simpleName).take(80)
             return false
