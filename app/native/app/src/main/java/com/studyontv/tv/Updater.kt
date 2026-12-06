@@ -60,10 +60,17 @@ object Updater {
         val progress: Int = 0,           // 0..100
         val message: String = "",
         val version: String = "",
-        val updatedAtMs: Long = 0L
+        val updatedAtMs: Long = 0L,
+        /** true 表示已把安装确认页交给用户，正在等待他在电视上点「继续更新」。 */
+        val waitingUser: Boolean = false
     )
 
+    /** 静默安装超过这个时间没有结果，视为失败；用户确认页则用更长的 [CONFIRM_TTL_MS]。 */
     internal const val INSTALLING_TTL_MS = 60_000L
+    /** 等待用户在电视上确认安装的最长时间：超过后转为可重试的 error。 */
+    internal const val CONFIRM_TTL_MS = 15 * 60 * 1000L
+    /** 进程刚重启时，即使还没收到确认回调，也先按「等待确认」显示，避免把正常交接误报成失败。 */
+    internal const val HANDOFF_RESTORE_GRACE_MS = 3 * 60 * 1000L
     internal const val INSTALLING_RETRY_COOLDOWN_MS = 15_000L
 
     const val SILENT_DEVICE_OWNER = "device_owner"
@@ -130,8 +137,9 @@ object Updater {
         progress: Int,
         message: String,
         version: String,
-        nowMs: Long = System.currentTimeMillis()
-    ): InstallSnapshot = UpdateDownload.updateInstallState(state, progress, message, version, nowMs)
+        nowMs: Long = System.currentTimeMillis(),
+        waitingUser: Boolean = false
+    ): InstallSnapshot = UpdateDownload.updateInstallState(state, progress, message, version, nowMs, waitingUser)
     internal fun compareAndUpdateInstallState(
         expected: InstallSnapshot,
         state: String,

@@ -312,6 +312,18 @@ object ApkInstaller {
     internal fun usesSessionInstall(sdk: Int = Build.VERSION.SDK_INT): Boolean =
         !ApkExporter.supportsPublicDownloads(sdk)
 
+    /**
+     * 系统里是否仍有本应用未完成的安装会话。
+     *
+     * 小米等 ROM 在会话 commit、确认页出现后会立刻杀掉本进程；进程重启时确认页通常还开着。
+     * 只要会话仍是 active，就说明这次安装仍在等待用户确认，不能当成「上次安装未完成」。
+     */
+    fun hasPendingInstallSession(ctx: Context): Boolean = try {
+        ctx.packageManager.packageInstaller.mySessions.any { it.isActive }
+    } catch (_: Exception) {
+        false
+    }
+
     @Suppress("DEPRECATION")
     private fun archiveVersionName(ctx: Context, file: File): String =
         try {
