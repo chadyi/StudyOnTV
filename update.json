@@ -1,27 +1,27 @@
 {
-  "version": "0.6.3",
-  "versionCode": 71,
+  "version": "0.6.4",
+  "versionCode": 72,
   "force": false,
-  "notes": "release: v0.6.3\n\n- 修复开启「先做没见过的新题」后，部分模式下仍重复出旧题、新题数量不减少的问题\n- 修复部分老旧电视或平板在本机打开家长管理页面时白屏的问题",
-  "publishedAt": "2026-12-06T08:58:53.218Z",
+  "notes": "release: v0.6.4\n\n- 修复手机或平板答题时，抖音等应用缩成小窗口仍可边做题边看视频的问题\n- 降低远程按键和触控操作的延迟，修复手势区偶发点一次触发两次的问题",
+  "publishedAt": "2026-12-06T14:14:13.910Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.6.3.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.3/StudyOnTV-Android-TV-v0.6.3.apk",
-      "sha256": "acadbc23baa48ab275eefd5fe4a1d1ecbf81c5e670800944ee925b5dd4c4b74d",
-      "size": 4253434
+      "name": "StudyOnTV-Android-TV-v0.6.4.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.4/StudyOnTV-Android-TV-v0.6.4.apk",
+      "sha256": "facc08001b73efde8eee0ffdc85adb832affbeb789712eaae3a31b5022602178",
+      "size": 4266724
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.6.3.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.3/StudyOnTV-Mobile-v0.6.3.apk",
-      "sha256": "ee1cee9191f1cdcf51a6496a8bae973fcb93fe9a283e0cdfd9f3b0aeff3db316",
-      "size": 4254383
+      "name": "StudyOnTV-Mobile-v0.6.4.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.4/StudyOnTV-Mobile-v0.6.4.apk",
+      "sha256": "e41736c37f3cb78ebe20212238261734dbc9c4eb6460ae8fbf86ffd8400cd996",
+      "size": 4269513
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.6.3.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.3/StudyOnTV-Parent-v0.6.3.apk",
-      "sha256": "90b38a55862aa1c25a7f0769e6306f804a1abe7425f41bddf07a976aea34d44b",
-      "size": 827227,
+      "name": "StudyOnTV-Parent-v0.6.4.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.4/StudyOnTV-Parent-v0.6.4.apk",
+      "sha256": "b024af0589f3451d5ec8451b252865ea89b1feeede0241dfc65d3e907d9d188b",
+      "size": 827230,
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan"
     }
   }
