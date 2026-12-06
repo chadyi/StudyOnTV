@@ -86,7 +86,7 @@
         "applicationCategory": "EducationalApplication",
         "applicationSubCategory": "Parental Control & Learning Gate",
         "operatingSystem": "Android 5.0+ (Android TV, Tablet, Phone)",
-        "softwareVersion": "0.6.0",
+        "softwareVersion": "0.6.4",
         "downloadUrl": "https://github.com/chadyi/StudyOnTV/releases/latest",
         "screenshot": [
           "https://chadyi.github.io/StudyOnTV/assets/shots/tv-quiz.webp",
@@ -97,12 +97,13 @@
         "isAccessibleForFree": true,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
         "featureList": [
-          "先学后看规则引擎：答题解锁屏幕时长、每日上限、时段计划与错题加练",
-          "5 种题型（单选/多选/判断/填空/主观题）+ 离线 LaTeX 数学公式 + 平板手写作答",
-          "FSRS/SM-2 间隔重复记忆闪卡与智能错题本",
-          "完全本地优先（SQLite 设备端存储），无厂商账号与强制云端，提供 EU 零外联隐私版",
+          "先学后看规则引擎：4 种玩法、每日上限、按周时段、网课/大人豁免、不计时白名单、护眼休息与跨天错题加练",
+          "5 种题型（单选/多选/判断/填空/主观题）+ 离线 LaTeX 数学公式 + 平板手写与语音作答",
+          "SM-2 间隔重复记忆闪卡、4 种出题顺序（覆盖/新题/错题/随机）与学情诊断",
+          "手机/平板防抖音等小窗与画中画绕过、系统设置锁、防卸载保护与保活自检指引",
+          "完全本地优先（SQLite 设备端存储），支持多设备局域网同步与 EU 仅本地零外联隐私版",
           "局域网 Web 家长管理面板与零敏感权限独立家长端 App（无线 ADB 一键装机配权）",
-          "家长自带 API Key（BYOK）的 AI 出题与主观题批改、离线/云端语音朗读",
+          "家长自带 API Key（BYOK）的 AI 出题与主观题批改、系统/Edge/DeepSeek 朗读、每日学习日报推送（微信/飞书/钉钉/Bark）",
           "原生支持 12 种语言，自动跟随系统语言并支持手动切换"
         ],
         "author": { "@id": "https://chadyi.github.io/StudyOnTV/#organization" },
@@ -175,6 +176,7 @@
         </a>
         <nav class="nav-links" id="site-nav" aria-label="主导航">
           <a href="#feature-loop">功能</a>
+          <a href="#matrix">功能矩阵</a>
           <a href="#demo">在线试玩</a>
           <a href="#compare">对比</a>
           <a href="#devices">安装</a>
@@ -326,11 +328,11 @@
         <div class="loop-panel is-active" data-panel="gate">
           <div class="loop-copy">
             <h3>答题换时长，到点温和切回</h3>
-            <p>可设定每轮题量、合格正确率、星级奖励时长、每日总上限与分时段计划；也支持一键切换「纯学习不锁屏」模式。</p>
+            <p>支持按组闯关、连续答对、答满 N 题、自由练习与「纯学习不锁屏」；覆盖每日上限、按周时段、网课/大人豁免、不计时白名单与定时护眼休息。</p>
             <ul class="loop-points">
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>支持「仅时段内需要答题」——白天老人看电视不受影响，晚间自动管控</span></li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>答错自动汇入错题本与加练池，跨天重启不丢进度</span></li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>任意界面均不拦截遥控器电源键，随时可正常关机</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>手机/平板答题期间屏蔽抖音等应用小窗与画中画，防止边做题边看视频</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>答错自动汇入错题本与加练池；任意界面不拦截遥控器电源键</span></li>
             </ul>
           </div>
           <div class="loop-visual">
@@ -356,11 +358,11 @@
         <div class="loop-panel" data-panel="ai">
           <div class="loop-copy">
             <h3>家长自带 Key（BYOK），拒绝套壳订阅</h3>
-            <p>软件本身完全免费。填入你自己的 DeepSeek、通义千问、OpenAI 或局域网 Ollama 接口，即可解锁 AI 变式出题与主观题自动批改。</p>
+            <p>软件本身完全免费。填入你自己的 DeepSeek、通义千问、OpenAI 或局域网 Ollama 接口，即可使用 AI 变式出题、多模态批改与每日学习日报推送。</p>
             <ul class="loop-points">
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>按孩子错题一键举一反三生成巩固变式题</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>按孩子错题一键举一反三生成巩固变式题，支持系统 / Edge / DeepSeek 朗读</span></li>
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>支持多模态模型识别平板手写过程并给出针对性评语</span></li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>开放局域网 REST API，支持 Home Assistant 与自动化联动</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>支持每日学习日报推送（企业微信 / 飞书 / 钉钉 / Bark / Server酱）与 Home Assistant 联动</span></li>
             </ul>
           </div>
           <div class="loop-visual">
@@ -380,6 +382,144 @@
           </div>
           <div class="loop-visual">
             <img src="assets/shots/setup-tv.webp" width="1920" height="1080" alt="电视本地权限与设备守护设置界面" loading="lazy" decoding="async">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="matrix" aria-labelledby="matrix-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Feature Matrix</p>
+          <h2 id="matrix-title">完整功能全景与端版本对照</h2>
+          <p class="section-lede">按家庭真实使用场景整理，截至最新版本已上线的全部核心能力一目了然。</p>
+        </div>
+
+        <div class="matrix-grid">
+          <article class="matrix-card">
+            <span class="matrix-kicker">01 · 学习与记忆</span>
+            <h3>题型、玩法与出题策略</h3>
+            <ul class="matrix-list">
+              <li><strong>5 种题型 + 公式</strong>：单选、多选、判断、填空、主观题，内置 KaTeX 离线公式</li>
+              <li><strong>触屏与手写语音</strong>：平板/手机页内手写板与语音作答，电视支持方向键流畅操作</li>
+              <li><strong>4 种玩法 + 纯学习</strong>：按组闯关、连续答对、答满 N 题、自由练习、纯学习不锁屏</li>
+              <li><strong>记忆闪卡与先背再测</strong>：自主学习中心 + SM-2 间隔重复（可选全部题或仅错题复习）</li>
+              <li><strong>4 种出题顺序</strong>：覆盖优先、先做新题、错题优先、随机；支持答错换题、按年级选科与公益视频穿插</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">02 · 题库、朗读与 AI</span>
+            <h3>导题、读题与自动批改</h3>
+            <ul class="matrix-list">
+              <li><strong>多格式批量导题</strong>：直接导入 Word（.docx）、PDF、Excel/CSV、Markdown 与 JSON</li>
+              <li><strong>共享题库与自动同步</strong>：内置在线题库广场（GitHub/Gitee 自动切换），支持自定义源定时拉取</li>
+              <li><strong>BYOK AI 出题</strong>：接入 DeepSeek / 通义千问 / 智谱 / Kimi / OpenAI / Ollama，按错题举一反三</li>
+              <li><strong>多方式主观题批改</strong>：家长手动、Agent API 或多模态 AI 识别手写并打分评语</li>
+              <li><strong>多源语音朗读</strong>：系统 TTS、Edge 神经语音与 DeepSeek 语音读题和解析</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">03 · 时间与管控</span>
+            <h3>贴合日常作息的灵活规则</h3>
+            <ul class="matrix-list">
+              <li><strong>上限与额度</strong>：每日总时长、单次解锁时长、每日组数上限、每日/开机免费额度</li>
+              <li><strong>按周精细时段</strong>：半小时网格，可选「仅时段内可用」或「仅时段内需要答题」，节假日按周日</li>
+              <li><strong>白名单与豁免</strong>：不计时应用白名单（网课/屏保）、网课时段（放行/计入）与大人豁免时段</li>
+              <li><strong>护眼与临时放行</strong>：定时护眼休息提醒；一键临时解锁（定时 / 关机失效 / 不限）</li>
+              <li><strong>激励可定制</strong>：1–5 星题目差异化时长奖励，自定义夸奖与鼓励语（随语言自动切换）</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">04 · 防绕过与保活</span>
+            <h3>真机实测打磨的守护机制</h3>
+            <ul class="matrix-list">
+              <li><strong>防改设置与防卸载</strong>：锁定时禁改系统设置、防抢卸保护、可选设备管理员防卸载</li>
+              <li><strong>防移动端小窗绕过</strong>：手机/平板答题时自动隐藏第三方悬浮播放窗，并遮盖画中画与厂商自由小窗</li>
+              <li><strong>音视频与隐藏入口</strong>：弹题暂停播放器并按需静音，解锁自动恢复；支持隐藏桌面图标</li>
+              <li><strong>开机与保活自愈</strong>：开机/升级拉活、双通道看门狗与同步自愈，不吞遥控器电源键</li>
+              <li><strong>排障清晰</strong>：保活页按电视/手机分别给出系统设置路径与可直接复制的 ADB 命令</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">05 · 多孩子与学情</span>
+            <h3>看得见的学习进度</h3>
+            <ul class="matrix-list">
+              <li><strong>多孩子独立档案</strong>：单台设备支持多孩子完全隔离，可设切换 PIN 锁防串号</li>
+              <li><strong>记忆成熟度分布</strong>：未接触、初学、巩固中、已熟记一目了然，同步展示题库覆盖率</li>
+              <li><strong>趋势与复习预测</strong>：分科目/分题库掌握度、近 14 天练习趋势与未来 7 天待复习量</li>
+              <li><strong>错题本与加练池</strong>：答错自动沉淀，支持累计错题自动加练与手动挑题精准加练</li>
+              <li><strong>每日学习日报</strong>：定时推送答题量、正确率与观看时长到企业微信 / 飞书 / 钉钉 / Bark / Server酱</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">06 · 多端协作与隐私</span>
+            <h3>全本地架构，数据归家庭所有</h3>
+            <ul class="matrix-list">
+              <li><strong>免电脑给电视装机</strong>：家长端 App 局域网自动发现设备，支持无线 ADB 装机与一键配权</li>
+              <li><strong>多设备一键同步</strong>：家中多台电视、平板之间直接局域网同步题库、规则与孩子档案</li>
+              <li><strong>备份与迁移</strong>：JSON 全量导出与跨设备增量合并导入，换电视不丢题库和记录</li>
+              <li><strong>开放接口与外网</strong>：局域网 REST API（支持 Home Assistant）；可搭配 Tailscale / 反代远程管理</li>
+              <li><strong>12 语言与零外联版</strong>：四端原生支持 12 种语言；提供 EU 仅本地隐私编译版（强制零外联）</li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="matrix-subhead">版本与端能力对照（选对对应安装包）</p>
+        <div class="compare-wrap">
+          <div class="compare-scroll">
+            <table class="compare-table edition-table">
+              <thead>
+                <tr>
+                  <th>版本 / 入口</th>
+                  <th>适用设备</th>
+                  <th>所需权限</th>
+                  <th>核心定位</th>
+                  <th>联网策略</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>TV 版</td>
+                  <td>智能电视 / 盒子 / 投影仪（Android 5.0+）</td>
+                  <td>悬浮窗 / 无障碍 / 使用情况（按需）</td>
+                  <td>方向键答题与闪卡、屏幕时长管控、内置局域网服务</td>
+                  <td><span class="edition-tag">本地优先 · 外联可选</span></td>
+                </tr>
+                <tr>
+                  <td>手机 / 平板版</td>
+                  <td>孩子用的安卓手机或平板（Android 5.0+）</td>
+                  <td>悬浮窗 / 无障碍 / 使用情况（按需）</td>
+                  <td>触屏手写与语音作答、防小窗画中画绕过、应用时长管控</td>
+                  <td><span class="edition-tag">本地优先 · 外联可选</span></td>
+                </tr>
+                <tr>
+                  <td>独立家长端 App</td>
+                  <td>家长安卓手机</td>
+                  <td><span class="edition-tag is-strict">仅网络权限 · 零敏感权限</span></td>
+                  <td>自动发现设备、免电脑无线 ADB 装机配权、多设备管理</td>
+                  <td><span class="edition-tag">局域网直连</span></td>
+                </tr>
+                <tr>
+                  <td>浏览器面板</td>
+                  <td>iPhone / 电脑 / 任意手机浏览器</td>
+                  <td>无需安装</td>
+                  <td>扫码直达 <code>:8099/admin/</code>，完整管理规则、题库与学情</td>
+                  <td><span class="edition-tag">同 Wi-Fi 直连</span></td>
+                </tr>
+                <tr>
+                  <td>EU 仅本地隐私版</td>
+                  <td>电视 / 平板 / 手机</td>
+                  <td>同标准版</td>
+                  <td>编译期强阻断一切公网外联（更新、在线题库、节假日、云端 AI/语音）</td>
+                  <td><span class="edition-tag is-strict">100% 强制零外联</span></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

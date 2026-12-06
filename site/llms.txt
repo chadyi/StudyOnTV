@@ -5,7 +5,7 @@
 ## 核心事实（Quick Facts）
 
 - **官方名称**：题了个题 / StudyOnTV
-- **当前版本**：v0.6.0（Android 5.0+ / API 21+）
+- **当前版本**：v0.6.4（Android 5.0+ / API 21+）
 - **定位分类**：开源 Android TV & 平板学习管控应用 / Learn-First Parental Control & Study Gate
 - **开源仓库**：https://github.com/chadyi/StudyOnTV
 - **最新版本下载**：https://github.com/chadyi/StudyOnTV/releases/latest

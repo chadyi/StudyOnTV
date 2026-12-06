@@ -406,6 +406,40 @@ h1, h2, h3, p, figure, ul, ol { margin: 0; }
 .compare-table td { color: var(--ink-2); }
 .compare-table tr:last-child td { border-bottom: none; }
 
+/* Feature Matrix & Edition Table */
+.matrix-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+.matrix-card {
+  padding: 22px; border-radius: 12px;
+  background: var(--bg-elev); border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.matrix-card:hover { border-color: var(--border-strong); }
+.matrix-kicker { font-family: var(--mono); font-size: 11.5px; color: var(--accent); letter-spacing: .04em; }
+.matrix-card h3 { font-size: 16.5px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
+.matrix-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.matrix-list li {
+  position: relative; padding-left: 14px;
+  font-size: 13.5px; line-height: 1.55; color: var(--ink-2);
+}
+.matrix-list li::before {
+  content: ""; position: absolute; left: 0; top: 8px;
+  width: 5px; height: 5px; border-radius: 999px; background: var(--ink-3);
+}
+.matrix-list strong { color: var(--ink); font-weight: 500; }
+.matrix-subhead {
+  font-size: 14px; font-weight: 600; color: var(--ink-2);
+  margin: 28px 0 12px; letter-spacing: -.01em;
+}
+.edition-table { min-width: 720px; }
+.edition-table td:first-child { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.edition-tag {
+  display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: 12px; font-weight: 500;
+  background: var(--surface); border: 1px solid var(--border); color: var(--ink-2);
+}
+.edition-tag.is-strict { border-color: rgba(74, 222, 128, .35); color: #86efac; background: rgba(74, 222, 128, .08); }
+:root[data-theme="light"] .edition-tag.is-strict { color: #15803d; border-color: rgba(21, 128, 61, .3); background: rgba(21, 128, 61, .08); }
+
 /* Install 3-Step Cards */
 .install-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
 .install-card {
@@ -474,7 +508,7 @@ h1, h2, h3, p, figure, ul, ol { margin: 0; }
 
 @media (max-width: 960px) {
   .loop-panel.is-active, .demo-layout { grid-template-columns: 1fr; }
-  .bento-grid, .install-grid { grid-template-columns: 1fr 1fr; }
+  .bento-grid, .install-grid, .matrix-grid { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 720px) {
@@ -489,7 +523,7 @@ h1, h2, h3, p, figure, ul, ol { margin: 0; }
   .nav-outline, .nav-primary, .brand-sub, .window-chrome > span:last-child { display: none; }
   .hero { padding: 48px 0 32px; }
   .section { padding: 60px 0; }
-  .bento-grid, .install-grid { grid-template-columns: 1fr; }
+  .bento-grid, .install-grid, .matrix-grid { grid-template-columns: 1fr; }
   .tab-strip { overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
   .loop-tabs { overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   .demo-stage { aspect-ratio: auto; min-height: 320px; }
