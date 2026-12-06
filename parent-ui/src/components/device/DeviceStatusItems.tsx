@@ -1,28 +1,28 @@
 import { t } from '@/i18n';
+import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronRight } from 'lucide-react';
+import { ChevronRight, Copy, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
-import { Badge } from '@/components/ui/badge';
+import { getParentShell } from '@/DeviceMenu';
+import { copyText } from '@/lib/clipboard';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
-import { keepAliveSummary } from '@/keepalive';
+import { debugStatus, keepAliveSummary } from '@/keepalive';
 import { SettingItem } from './DeviceSettingsFrame';
 
 function autostartWarning(status: any): string | undefined {
   if (status.ok || status.pending) return undefined;
   if (!status.known) return t('device.t119');
   return t('device.t120');
-}
-
-function monitorWarning(monitor: any): string | undefined {
-  if (!monitor?.service) return t('device.t121');
-  if (monitor.accessibilityLost) return t('device.t122');
-  if (monitor.accessibilityEnabled && !monitor.accessibility) return t('device.t123');
-  const missing: string[] = [];
-  if (!monitor.overlay) missing.push(t('device.t124'));
-  if (!monitor.usage && !monitor.accessibility) missing.push(t('device.t125'));
-  return missing.length ? t('device.t126', { p1: missing.join('、') }) : undefined;
 }
 
 type Props = {
@@ -33,13 +33,21 @@ type Props = {
 
 export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAlive }: Props) {
   const client = useQueryClient();
+  const [guardOpen, setGuardOpen] = useState(false);
   const keepalive = deviceData?.keepalive ? keepAliveSummary(deviceData) : null;
+  const debug = debugStatus(deviceData);
+  const shell = getParentShell();
+  const hasAdbBridge = !!shell?.openAdbFix;
+  const pkg = deviceData?.flavor === 'mobile' ? 'com.studyontv.mobile' : 'com.studyontv.tv';
+  const ip = deviceData?.ip || t('device.t177');
+  const adbCmd = `adb connect ${ip}:5555\nadb shell dpm set-device-owner ${pkg}/com.studyontv.tv.UninstallGuard`;
 
   const enableGuard = useMutation({
     mutationFn: () => api('/api/device/uninstall-guard', 'PUT', {}),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['device', sessionId] });
       toast.success(t('device.t127'));
+      setGuardOpen(false);
     },
     onError: (error: any) => toast.error(error.message),
   });
@@ -48,6 +56,7 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['device', sessionId] });
       toast.success(t('device.t128'));
+      setGuardOpen(false);
     },
     onError: (error: any) => toast.error(error.message),
   });
@@ -81,6 +90,12 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
     },
     onError: (error: any) => toast.error(error.message),
   });
+
+  const copyAdbCmd = async () => {
+    const result = await copyText(adbCmd);
+    if (result === 'ok') toast.success(t('bank.t030'));
+    else toast.error(t('common.t013'));
+  };
 
   return (
     <>
@@ -136,94 +151,62 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
           </SettingItem>
         )
       )}
-      {deviceData?.monitor && (
-        <SettingItem title={t('device.t141')} description={monitorWarning(deviceData.monitor)} wideControl>
-          <div className="flex flex-wrap gap-1.5 sm:justify-end">
-            {[
-              [t('device.t142'), deviceData.monitor.service],
-              [t('device.t124'), deviceData.monitor.overlay],
-              [t('device.t143'), deviceData.monitor.usage],
-              [t('device.t144'), deviceData.monitor.accessibility],
-            ].map(([label, available]: any) => (
-              <Badge
-                key={label}
-                variant="outline"
-                className={
-                  available
-                    ? 'border-transparent bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'border-transparent bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                }
-              >
-                {available ? <Check /> : null}
-                {label}
-              </Badge>
-            ))}
-          </div>
-        </SettingItem>
-      )}
       {!!deviceData?.monitor?.lastError && (
         <SettingItem title={t('device.t145')} description={deviceData.monitor.lastError}>
           <span className="text-xs text-muted-foreground">{t('device.t146')}</span>
         </SettingItem>
       )}
-      <SettingItem title={t('device.t147')}>
-        {deviceData?.uninstallProtected ? (
-          <Button
-            size="sm"
-            variant="outline"
-            className="border-destructive/40 text-destructive hover:bg-destructive/10"
-            onClick={() => {
-              if (confirm(t('device.t148'))) disableGuard.mutate();
-            }}
-          >{t('device.t149')}</Button>
-        ) : deviceData?.deviceOwner ? (
-          <Button size="sm" variant="outline" disabled={enableGuard.isPending} onClick={() => enableGuard.mutate()}>{t('device.t150')}</Button>
-        ) : (
-          <span className="text-sm text-muted-foreground">{t('device.t151')}</span>
-        )}
-      </SettingItem>
+      <button
+        type="button"
+        onClick={() => setGuardOpen(true)}
+        className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-colors active:opacity-70"
+      >
+        <span className="text-[14.5px] font-normal text-foreground">{t('device.t147')}</span>
+        <span className="flex items-center gap-1.5">
+          <span
+            className={
+              deviceData?.uninstallProtected
+                ? 'text-sm text-emerald-600 dark:text-emerald-400'
+                : 'text-sm text-muted-foreground'
+            }
+          >
+            {deviceData?.uninstallProtected ? t('keepalive.t031') : t('device.t151')}
+          </span>
+          <ChevronRight className="size-4 text-muted-foreground/60" />
+        </span>
+      </button>
       <SettingItem title={t('device.t152')}>
         <Switch
           checked={!!deviceData?.launcherHidden}
           disabled={launcher.isPending || !deviceData}
           onCheckedChange={hidden => {
-            if (
-              hidden &&
-              !confirm(
-                t('device.t153'),
-              )
-            )
-              return;
+            if (hidden && !confirm(t('device.t153'))) return;
             launcher.mutate(hidden);
           }}
           aria-label={t('device.t152')}
         />
       </SettingItem>
-      {/* 默认发的包不带电视桌面，设备会报 supported: false，这时整项隐藏 */}
-      {deviceData?.desktop?.supported !== false && (
+      {deviceData?.desktop?.supported === true && (
         <SettingItem
           title={t('device.t154')}
           description={
-            deviceData?.desktop?.enabled && !deviceData?.desktop?.isDefault
+            deviceData.desktop.enabled && !deviceData.desktop.isDefault
               ? t('device.desktopStillDefault', { p1: deviceData.desktop.homeLabel || t('device.t155') })
               : undefined
           }
         >
           <div className="flex items-center gap-2">
-            {deviceData?.desktop?.enabled && !deviceData?.desktop?.isDefault && (
-              <Button size="sm" variant="outline" disabled={chooseDesktop.isPending} onClick={() => chooseDesktop.mutate()}>{t('device.t156')}</Button>
+            {deviceData.desktop.enabled && !deviceData.desktop.isDefault && (
+              <Button size="sm" variant="outline" disabled={chooseDesktop.isPending} onClick={() => chooseDesktop.mutate()}>
+                {t('device.t156')}
+              </Button>
             )}
             <Switch
-              checked={!!deviceData?.desktop?.enabled}
+              checked={!!deviceData.desktop.enabled}
               disabled={desktop.isPending || !deviceData}
               onCheckedChange={enabled => {
-                if (
-                  enabled &&
-                  !confirm(t('device.t157'))
-                )
-                  return;
-                if (!enabled && !confirm(t('device.t158')))
-                  return;
+                if (enabled && !confirm(t('device.t157'))) return;
+                if (!enabled && !confirm(t('device.t158'))) return;
                 desktop.mutate(enabled);
               }}
               aria-label={t('device.t154')}
@@ -237,9 +220,76 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
             target="_blank"
             rel="noreferrer"
             href={`http://${deviceData?.ip || location.hostname}:${deviceData?.port || 8099}/practice`}
-          >{t('device.t160')}</a>
+          >
+            {t('device.t160')}
+          </a>
         </Button>
       </SettingItem>
+
+      <Dialog open={guardOpen} onOpenChange={setGuardOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('device.t147')}</DialogTitle>
+            <DialogDescription>
+              {deviceData?.uninstallProtected
+                ? t('device.guardEnabledDesc')
+                : deviceData?.deviceOwner
+                  ? t('device.guardOwnerReadyDesc')
+                  : hasAdbBridge
+                    ? t('device.guardAdbReadyDesc')
+                    : debug.usb
+                      ? t('device.guardAdbCmdReadyDesc')
+                      : t('device.guardAdbGuideDesc')}
+            </DialogDescription>
+          </DialogHeader>
+
+          {!deviceData?.uninstallProtected && !deviceData?.deviceOwner && (
+            <div className="space-y-2">
+              <pre className="overflow-x-auto rounded-lg bg-muted/60 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
+                {adbCmd}
+              </pre>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2 sm:justify-end">
+            {deviceData?.uninstallProtected ? (
+              <Button
+                variant="outline"
+                className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                disabled={disableGuard.isPending}
+                onClick={() => {
+                  if (confirm(t('device.t148'))) disableGuard.mutate();
+                }}
+              >
+                {t('device.t149')}
+              </Button>
+            ) : deviceData?.deviceOwner ? (
+              <Button disabled={enableGuard.isPending} onClick={() => enableGuard.mutate()}>
+                <ShieldCheck />
+                {t('device.t150')}
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={copyAdbCmd}>
+                  <Copy />
+                  {t('device.guardCopyCmd')}
+                </Button>
+                {hasAdbBridge && (
+                  <Button
+                    onClick={() => {
+                      setGuardOpen(false);
+                      shell?.openAdbFix?.();
+                    }}
+                  >
+                    <ShieldCheck />
+                    {t('device.guardAdbEnableBtn')}
+                  </Button>
+                )}
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

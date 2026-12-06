@@ -594,6 +594,19 @@ html.tv-device .lock-note { font-size: 1.9rem; color: #6E6E6E; margin-top: 3.4re
 .pair-wrap .lock-actions { -webkit-justify-content: flex-start; justify-content: flex-start; }
 html.tv-device .qr-box { width: 42rem; height: 42rem; padding: 3rem; border-radius: 3.2rem; background: #FFFFFF; margin: 0; -webkit-flex-shrink: 0; flex-shrink: 0; -webkit-box-shadow: 0 3rem 8rem rgba(0,0,0,.5); box-shadow: 0 3rem 8rem rgba(0,0,0,.5); }
 html.tv-device .qr-box img, html.tv-device .qr-box canvas { width: 36rem; height: 36rem; }
+@media (max-width: 720px), (orientation: portrait) {
+  html.tv-device #screen-pair { -webkit-justify-content: flex-start; justify-content: flex-start; overflow-y: auto; padding-top: 8rem; padding-bottom: 5rem; }
+  html.tv-device .pair-wrap { -webkit-flex-direction: column; flex-direction: column; -webkit-align-items: stretch; align-items: stretch; -webkit-justify-content: flex-start; justify-content: flex-start; }
+  html.tv-device .pair-copy { -webkit-flex: none; flex: none; width: 100%; padding-right: 0; }
+  html.tv-device .pair-title { font-size: 4.8rem; margin-bottom: 2.8rem; }
+  html.tv-device .pair-steps { margin-bottom: 3.2rem; }
+  html.tv-device .pair-steps li { margin-bottom: 2rem; font-size: 2.4rem; }
+  html.tv-device .pair-url { display: block; word-break: break-all; font-size: 2.2rem; }
+  html.tv-device .pair-wrap .qr-box { width: 32rem; height: 32rem; padding: 2.2rem; border-radius: 2.4rem; margin: 3.2rem auto 0; }
+  html.tv-device .pair-wrap .qr-box img, html.tv-device .pair-wrap .qr-box canvas { width: 27.6rem; height: 27.6rem; }
+  html.tv-device #screen-pair .lock-actions { -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+  html.tv-device #screen-pair .lock-actions .btn { padding: 1.5rem 2.4rem; white-space: nowrap; }
+}
 html:not(.tv-device) .pair-wrap { display: block; text-align: center; }
 html:not(.tv-device) .pair-copy { padding: 0; }
 html:not(.tv-device) .pair-title { font-size: 26px; color: #26312b; margin-bottom: 20px; }

@@ -38,7 +38,6 @@ export default function DeviceSecuritySection({ onPasswordChanged }: { onPasswor
 
   return (
     <SettingsCard
-      description={t('device.t113')}
       footer={
         <Button
           disabled={changePassword.isPending || !password.current || !password.next || !password.confirm}

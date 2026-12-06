@@ -192,7 +192,7 @@ export default function DeviceUpdateSection({
                 )}
               </span>
             }
-            wideControl
+            wideControl={!!updateInfo?.hasUpdate}
           >
             <div className="flex flex-wrap items-center justify-end gap-2">
               {updateInfo?.hasUpdate && (
@@ -228,10 +228,7 @@ export default function DeviceUpdateSection({
               </Button>
             </div>
           </SettingItem>
-          <SettingItem
-            title={t('device.t192')}
-            description={t('device.t193')}
-          >
+          <SettingItem title={t('device.t192')}>
             <Switch
               aria-label={t('device.t192')}
               checked={!!updateInfo?.autoDownload}
@@ -240,16 +237,7 @@ export default function DeviceUpdateSection({
             />
           </SettingItem>
           {silentCapability && (
-            <SettingItem
-              title={t('device.t194')}
-              description={
-                supportsSilentUpdate
-                  ? t('device.t195')
-                  : isMobileOrMiui
-                    ? t('device.t196')
-                    : t('device.t197')
-              }
-            >
+            <SettingItem title={t('device.t194')}>
               {supportsSilentUpdate ? (
                 <Badge
                   variant="outline"

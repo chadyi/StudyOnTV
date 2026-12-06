@@ -5,7 +5,6 @@ import { Check, LoaderCircle, MonitorSmartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import { SettingItem, SettingsCard } from './DeviceSettingsFrame';
 import DeviceStatusItems from './DeviceStatusItems';
 
@@ -17,29 +16,27 @@ type Props = {
 
 export default function DeviceOverviewSection({ sessionId, deviceData, onOpenKeepAlive }: Props) {
   const client = useQueryClient();
-  const localOnly = !!deviceData?.localOnly;
   const [name, setName] = useState('');
+  const [justSaved, setJustSaved] = useState(false);
+  const savedTimer = useRef<number | null>(null);
   const nameSession = useRef<number | null>(null);
   const submittedName = useRef('');
+
+  useEffect(
+    () => () => {
+      if (savedTimer.current !== null) window.clearTimeout(savedTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (deviceData && nameSession.current !== sessionId) {
       setName(deviceData.name || '');
       nameSession.current = sessionId;
       submittedName.current = '';
+      setJustSaved(false);
     }
   }, [deviceData?.name, sessionId]);
-
-  const crash = useMutation({
-    mutationFn: (patch: { consent?: boolean }) => api('/api/device/crash', 'PUT', patch),
-    onSuccess: (result: any) => {
-      client.setQueryData(['device', sessionId], (old: any) =>
-        old ? { ...old, crashUpload: result.crashUpload } : old,
-      );
-      client.invalidateQueries({ queryKey: ['device', sessionId] });
-    },
-    onError: (error: any) => toast.error(error.message),
-  });
 
   const rename = useMutation({
     mutationFn: (nextName: string) => api('/api/device', 'PUT', { name: nextName.trim() }),
@@ -50,9 +47,16 @@ export default function DeviceOverviewSection({ sessionId, deviceData, onOpenKee
         old ? { ...old, name: savedName } : old,
       );
       client.invalidateQueries({ queryKey: ['device', sessionId] });
+      setJustSaved(true);
+      if (savedTimer.current !== null) window.clearTimeout(savedTimer.current);
+      savedTimer.current = window.setTimeout(() => {
+        savedTimer.current = null;
+        setJustSaved(false);
+      }, 2000);
     },
     onError: (error: any) => {
       submittedName.current = '';
+      setJustSaved(false);
       toast.error(error.message);
     },
   });
@@ -97,48 +101,41 @@ export default function DeviceOverviewSection({ sessionId, deviceData, onOpenKee
     >
       <DeviceStatusItems sessionId={sessionId} deviceData={deviceData} onOpenKeepAlive={onOpenKeepAlive} />
 
-      {!localOnly && (
-        <SettingItem title={t('device.t104')}>
-          <Switch
-            aria-label={t('device.t104')}
-            checked={!!deviceData?.crashUpload?.consent}
-            disabled={crash.isPending || !deviceData}
-            onCheckedChange={value => crash.mutate({ consent: value })}
-          />
-        </SettingItem>
-      )}
-
-      <SettingItem title={t('device.t105')} wideControl>
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+      <SettingItem title={t('device.t105')}>
+        <div className="flex items-center gap-2">
+          {(rename.isPending || !name.trim() || justSaved) && (
+            <span
+              className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+              aria-live="polite"
+            >
+              {rename.isPending ? (
+                <LoaderCircle className="size-3.5 animate-spin" />
+              ) : !name.trim() ? (
+                t('device.t107')
+              ) : (
+                <>
+                  <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                  {t('common.t011')}
+                </>
+              )}
+            </span>
+          )}
           <Input
             aria-label={t('device.t105')}
             aria-invalid={!name.trim()}
-            className="h-9 w-full sm:w-56"
+            className="h-9 w-40 sm:w-56"
             maxLength={32}
             autoComplete="off"
             value={name}
-            onChange={event => setName(event.target.value)}
+            onChange={event => {
+              setJustSaved(false);
+              setName(event.target.value);
+            }}
             onBlur={saveName}
             onKeyDown={event => {
               if (event.key === 'Enter') event.currentTarget.blur();
             }}
           />
-          <span
-            className="flex min-w-16 items-center justify-end gap-1 text-xs text-muted-foreground"
-            aria-live="polite"
-          >
-            {rename.isPending ? (
-              <>
-                <LoaderCircle className="animate-spin" />{t('device.t106')}</>
-            ) : !name.trim() ? (
-              t('device.t107')
-            ) : name.trim() === (deviceData?.name || '').trim() ? (
-              <>
-                <Check />{t('common.t011')}</>
-            ) : (
-              t('device.t108')
-            )}
-          </span>
         </div>
       </SettingItem>
     </SettingsCard>

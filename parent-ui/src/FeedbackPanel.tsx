@@ -1,12 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {useMutation,useQueryClient} from '@tanstack/react-query';
-import {MessageCircleHeart} from 'lucide-react';
 import {toast} from 'sonner';
 import {Button} from '@/components/ui/button';
-import {Card,CardContent} from '@/components/ui/card';
-import {SectionHeading} from '@/components/ui/section-heading';
 import {SaveStatus,type SaveState} from '@/components/ui/save-status';
-import {Field,FieldDescription,FieldError,FieldGroup,FieldLabel,FieldLegend,FieldSet} from '@/components/ui/field';
+import {Field,FieldError,FieldLabel,FieldLegend,FieldSet} from '@/components/ui/field';
 import {Item,ItemContent,ItemGroup,ItemTitle} from '@/components/ui/item';
 import {Textarea} from '@/components/ui/textarea';
 import {NumberValueButton} from '@/components/rules/RulePrimitives';
@@ -14,7 +11,11 @@ import {LanguageSelect} from '@/components/LanguageSelect';
 import {useI18n,normalizeLanguageSetting,t,type LanguageSetting} from './i18n';
 import {api} from './api';
 
+const LEGACY_ZH_PRAISE=['太棒了！','答对啦！','完全正确！','真厉害！','好样的，继续保持！','漂亮！你越来越熟练了'];
+const LEGACY_ZH_ENCOURAGE=['没关系，记住正确答案就好','差一点点，下一题加油！','错误也是学习的一部分','别灰心，再接再厉！'];
+
 const lines=(v:string)=>v.split('\n').map(s=>s.trim()).filter(Boolean);
+const sameList=(a:string[],b:string[])=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const phraseError=(items:string[])=>{
  const long=items.findIndex(s=>s.length>40);
  if(long>=0)return t('feedback.t001', { p1: long+1 });
@@ -27,9 +28,14 @@ const themes=[
 
 /** 答题反馈（参考多邻国）：答完在题目下方显示结果和鼓励语，孩子按“继续”进入下一题 */
 export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:number}){
- const {setLanguage,t}=useI18n();
+ const {locale,setLanguage,t}=useI18n();
  const client=useQueryClient();
  const config=state?.config;
+ const defaultPraise=()=>[t('feedback.praise1'),t('feedback.praise2'),t('feedback.praise3'),t('feedback.praise4'),t('feedback.praise5'),t('feedback.praise6')];
+ const defaultEncourage=()=>[t('feedback.encourage1'),t('feedback.encourage2'),t('feedback.encourage3'),t('feedback.encourage4')];
+ const isDefaultPraise=(list?:string[])=>!list||list.length===0||sameList(list,LEGACY_ZH_PRAISE)||sameList(list,defaultPraise());
+ const isDefaultEncourage=(list?:string[])=>!list||list.length===0||sameList(list,LEGACY_ZH_ENCOURAGE)||sameList(list,defaultEncourage());
+
  const [praise,setPraise]=useState(''),[encourage,setEncourage]=useState(''),[auto,setAuto]=useState('0'),[dirty,setDirty]=useState(false);
  const [saved,setSaved]=useState(false),[saveError,setSaveError]=useState(''),[failedSignature,setFailedSignature]=useState('');
  const praiseItems=lines(praise),encourageItems=lines(encourage);
@@ -37,11 +43,23 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
  const autoError=auto.trim()===''||!Number.isInteger(seconds)||seconds<0||seconds>30?t('feedback.t008'):'';
  const praiseError=phraseError(praiseItems),encourageError=phraseError(encourageItems);
  const valid=!autoError&&!praiseError&&!encourageError;
- const payload={praisePhrases:praiseItems,encouragePhrases:encourageItems,autoNextSeconds:seconds};
+ const payload={
+  praisePhrases:isDefaultPraise(praiseItems)?[]:praiseItems,
+  encouragePhrases:isDefaultEncourage(encourageItems)?[]:encourageItems,
+  autoNextSeconds:seconds,
+ };
  const signature=JSON.stringify(payload);
  const latestSignature=useRef(signature);
  latestSignature.current=signature;
- useEffect(()=>{if(config&&!dirty){setPraise((config.praisePhrases||[]).join('\n'));setEncourage((config.encouragePhrases||[]).join('\n'));setAuto(String(config.autoNextSeconds??0));}},[config]);
+ useEffect(()=>{
+  if(config&&!dirty){
+   const rawPraise:string[]=Array.isArray(config.praisePhrases)?config.praisePhrases:[];
+   const rawEncourage:string[]=Array.isArray(config.encouragePhrases)?config.encouragePhrases:[];
+   setPraise((isDefaultPraise(rawPraise)?defaultPraise():rawPraise).join('\n'));
+   setEncourage((isDefaultEncourage(rawEncourage)?defaultEncourage():rawEncourage).join('\n'));
+   setAuto(String(config.autoNextSeconds??0));
+  }
+ },[config,locale,dirty]);
  const theme=useMutation({mutationFn:(id:string)=>api('/api/config','PUT',{theme:id}),onSuccess:()=>{client.invalidateQueries({queryKey:['state',sessionId]});toast.success(t('feedback.themeApplied'));},onError:(e:any)=>toast.error(e.message)});
  const langMutation=useMutation({
   mutationFn:(next:LanguageSetting)=>api('/api/config','PUT',{language:next}),
@@ -63,7 +81,11 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
   return()=>window.clearTimeout(timer);
  },[dirty,valid,save.isPending,failedSignature,signature]);
  const change=(setter:(value:string)=>void,value:string)=>{setDirty(true);setSaved(false);setSaveError('');setter(value);};
- function restoreDefaults(){setDirty(true);setSaved(false);setSaveError('');setPraise('');setEncourage('');}
+ function restoreDefaults(){
+  setDirty(true);setSaved(false);setSaveError('');
+  setPraise(defaultPraise().join('\n'));
+  setEncourage(defaultEncourage().join('\n'));
+ }
  const saveState:SaveState=save.isPending?'saving':saveError?'error':dirty?(valid?'pending':'error'):saved?'saved':'idle';
  const current=['dark','light','system'].includes(config?.theme)?config.theme:'dark';
  const currentLanguage=normalizeLanguageSetting(config?.language);
@@ -76,10 +98,9 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
   <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
   <div className="px-4 py-1 sm:px-5">
    <ItemGroup className="divide-y divide-border/60">
-    <Item size="sm" className="rounded-none px-0 py-3.5">
+    <Item size="sm" className="rounded-none px-0 py-3.5" id="setting-language">
      <ItemContent>
       <ItemTitle>{t('settings.language.label')}</ItemTitle>
-      <p className="text-xs text-muted-foreground">{t('settings.language.desc')}</p>
      </ItemContent>
      <LanguageSelect value={currentLanguage} disabled={langMutation.isPending} onChange={next=>langMutation.mutate(next)}/>
     </Item>
@@ -87,14 +108,14 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
      <FieldSet className="gap-3">
      <FieldLegend variant="label" className="mb-0">{t('feedback.t009')}</FieldLegend>
      <div className="grid grid-cols-3 gap-2">
-      {themes.map(t=>{
-       const on=current===t.id;
-       return <Button key={t.id} type="button" variant={on?'secondary':'outline'} aria-pressed={on} disabled={theme.isPending} onClick={()=>theme.mutate(t.id)} className="h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 whitespace-normal rounded-xl p-1.5 text-left">
-        <div className="flex h-12 w-full flex-col justify-between rounded-lg p-2 sm:h-14" style={{background:t.bg}}>
-         <div className="h-1.5 w-8 rounded-full" style={{background:t.text,opacity:.85}}/>
-         <div className="flex gap-1"><div className="h-3.5 flex-1 rounded-sm sm:h-4" style={{background:t.focus,boxShadow:`inset 0 0 0 2px ${t.ring}`}}/><div className="h-3.5 flex-1 rounded-sm sm:h-4" style={{background:t.card}}/></div>
+      {themes.map(th=>{
+       const on=current===th.id;
+       return <Button key={th.id} type="button" variant={on?'secondary':'outline'} aria-pressed={on} disabled={theme.isPending} onClick={()=>theme.mutate(th.id)} className="h-auto min-w-0 flex-col items-stretch justify-start gap-1.5 whitespace-normal rounded-xl p-1.5 text-left">
+        <div className="flex h-12 w-full flex-col justify-between rounded-lg p-2 sm:h-14" style={{background:th.bg}}>
+         <div className="h-1.5 w-8 rounded-full" style={{background:th.text,opacity:.85}}/>
+         <div className="flex gap-1"><div className="h-3.5 flex-1 rounded-sm sm:h-4" style={{background:th.focus,boxShadow:`inset 0 0 0 2px ${th.ring}`}}/><div className="h-3.5 flex-1 rounded-sm sm:h-4" style={{background:th.card}}/></div>
         </div>
-        <div className="w-full px-0.5 pb-0.5"><div className="text-xs font-medium">{t.name}{on&&' ✓'}</div></div>
+        <div className="w-full px-0.5 pb-0.5"><div className="text-xs font-medium">{th.name}{on&&' ✓'}</div></div>
        </Button>;
       })}
      </div>
@@ -119,12 +140,11 @@ export default function FeedbackPanel({state,sessionId}:{state:any,sessionId:num
        <FieldError>{encourageError}</FieldError>
       </Field>
     </div>
-    {saveError&&<div className="py-3"><FieldError>{saveError}</FieldError></div>}
    </ItemGroup>
-   <div className="flex justify-end gap-2 border-t border-border/60 py-3">
-    <Button type="button" variant="ghost" size="sm" disabled={save.isPending} onClick={restoreDefaults}>{t('feedback.t015')}</Button>
-   </div>
   </div>
- </div>
+  <div className="flex justify-end border-t border-border/60 px-4 py-3 sm:px-5">
+   <Button type="button" variant="outline" size="sm" onClick={restoreDefaults}>{t('feedback.t015')}</Button>
+  </div>
+  </div>
  </section>;
 }

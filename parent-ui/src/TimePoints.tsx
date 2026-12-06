@@ -97,8 +97,8 @@ export default function TimePoints({points,exempt,onPoints,onExempt}:{
    <span className="text-sm font-medium">{t('rules.t055')}</span>
    <Button type="button" size="sm" variant="outline" onClick={add} disabled={list.length>=50}><Plus/>{t('timepoints.t019')}</Button>
   </div>
-  {list.length===0?<FieldDescription className="text-xs">{t('timepoints.t020')}</FieldDescription>
-   :list.map((item,index)=><Row key={item.id||index} label={item.name||t('timepoints.t017')} onRemove={()=>onPoints(list.filter((_,i)=>i!==index))}>
+
+  {list.length>0&&list.map((item,index)=><Row key={item.id||index} label={item.name||t('timepoints.t017')} onRemove={()=>onPoints(list.filter((_,i)=>i!==index))}>
     <div className="w-full space-y-3">
      <div className="flex flex-wrap items-end gap-3">
       <div className="min-w-36 flex-1 space-y-1"><span className="text-xs text-muted-foreground">{t('automation.t012')}</span>
@@ -126,14 +126,14 @@ export default function TimePoints({points,exempt,onPoints,onExempt}:{
      </div>
     </div>
    </Row>)}
-  <FieldDescription className="text-xs">{t('timepoints.t033')}</FieldDescription>
+  {(list.length>0||windows.length>0)&&<FieldDescription className="text-xs">{t('timepoints.t033')}</FieldDescription>}
 
   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-4">
    <span className="text-sm font-medium">{t('timepoints.t034')}</span>
    <Button type="button" size="sm" variant="outline" onClick={addExempt} disabled={windows.length>=50}><Plus/>{t('timepoints.t035')}</Button>
   </div>
-  {windows.length===0?<FieldDescription className="text-xs">{t('timepoints.t036')}</FieldDescription>
-   :windows.map((item,index)=><Row key={item.id||index} label={item.name||t('rules.t056')} onRemove={()=>onExempt(windows.filter((_,i)=>i!==index))}>
+
+  {windows.length>0&&windows.map((item,index)=><Row key={item.id||index} label={item.name||t('rules.t056')} onRemove={()=>onExempt(windows.filter((_,i)=>i!==index))}>
     <div className="w-full space-y-3">
      <div className="flex flex-wrap items-end gap-3">
       <div className="min-w-36 flex-1 space-y-1"><span className="text-xs text-muted-foreground">{t('automation.t012')}</span>

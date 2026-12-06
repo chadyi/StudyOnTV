@@ -74,6 +74,7 @@ const searchEntries:SearchEntry[]=[
  {id:'set-speech-language',page:'settings',section:'speech',get where() { return t('app.t013'); },get title() { return t('app.t019'); },get keywords() { return t('app.t020'); }},
  {id:'set-speech-mode',page:'settings',section:'speech',get where() { return t('app.t013'); },get title() { return t('app.t021'); },get keywords() { return t('app.t022'); }},
  {id:'set-keepalive',page:'settings',section:'keepalive',get where() { return t('app.t023'); },get title() { return t('app.t024'); },get keywords() { return t('app.t025'); }},
+ {id:'set-language',page:'settings',section:'display',get where() { return t('app.t026'); },get title() { return t('settings.language.label'); },get keywords() { return t('app.searchLanguageKeywords'); },anchor:'setting-language'},
  {id:'set-display',page:'settings',section:'display',get where() { return t('app.t026'); },get title() { return t('app.t027'); },get keywords() { return t('app.t028'); }},
  {id:'set-update',page:'settings',section:'update',get where() { return t('app.t029'); },get title() { return t('device.t191'); },get keywords() { return t('app.t030'); }},
  {id:'set-security',page:'settings',section:'security',get where() { return t('app.t031'); },get title() { return t('app.t032'); },get keywords() { return t('app.t033'); }},

@@ -100,7 +100,7 @@ export default function AiConfig({sessionId,onClose}:{sessionId:number;onClose:(
   <DialogContent className="max-h-[90svh] gap-0 overflow-y-auto p-0 sm:max-w-xl">
    <DialogHeader className="border-b bg-muted/20 px-5 py-4 text-start">
     <DialogTitle className="flex items-center gap-2 text-sm"><Bot className="size-4 text-primary"/>{t('ai.t016')}</DialogTitle>
-    <DialogDescription className="text-xs leading-5">{t('ai.t017')}</DialogDescription>
+
    </DialogHeader>
    <div className="px-5 py-5">
     <FieldGroup className="gap-5">
@@ -130,7 +130,7 @@ export default function AiConfig({sessionId,onClose}:{sessionId:number;onClose:(
       <Field orientation="horizontal" className="items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-3">
       <FieldContent>
        <FieldTitle>{t('ai.t026')}</FieldTitle>
-       <FieldDescription className="text-xs">{t('ai.t027')}</FieldDescription>
+
       </FieldContent>
       <Switch
        aria-label={t('ai.t026')}
@@ -157,7 +157,7 @@ export default function AiConfig({sessionId,onClose}:{sessionId:number;onClose:(
        </div>
       </details>
       <Field orientation="responsive" className="border-t border-border/60 pt-4">
-      <FieldDescription className="text-xs leading-5">{t('ai.t031')}</FieldDescription>
+
       <div className="flex flex-wrap items-center justify-end gap-2">
        <Button type="button" variant="outline" disabled={test.isPending} onClick={()=>test.mutate()}>{test.isPending?<RefreshCw className="animate-spin"/>:<PlugZap/>}{test.isPending?t('ai.t032'):t('ai.t033')}</Button>
        {result&&<Badge variant={result.ok?'secondary':'destructive'} role="status" className="max-w-full whitespace-normal py-1 text-left">{result.ok?t('ai.t034'):t('ai.t035')} · {result.message}</Badge>}

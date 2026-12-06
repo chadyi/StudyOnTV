@@ -86,7 +86,6 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
      <div className="flex items-center justify-between gap-2">
       <div className="min-w-0">
        <FieldLegend className="mb-0">{t('automation.t008')}</FieldLegend>
-       <FieldDescription className="mt-0.5 text-xs">{t('automation.t009')}</FieldDescription>
       </div>
       <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={form.sources.length>=20} onClick={()=>field('sources',[...form.sources,{name:'',url:'',enabled:true}])}>{t('automation.t010')}</Button>
      </div>

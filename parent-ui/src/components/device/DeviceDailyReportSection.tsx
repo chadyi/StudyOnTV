@@ -152,11 +152,7 @@ export default function DeviceDailyReportSection({
     <SettingsCard
       title={t('device.t037')}
       icon={Bell}
-      description={
-        localOnly
-          ? t('device.t038')
-          : t('device.t039')
-      }
+      description={localOnly ? t('device.t038') : undefined}
       footer={
         <>
           <Button
@@ -187,9 +183,7 @@ export default function DeviceDailyReportSection({
                 {lastStatus.message}
               </span>
             </span>
-          ) : (
-            t('device.t045')
-          )
+          ) : undefined
         }
       >
         <Switch
@@ -202,7 +196,7 @@ export default function DeviceDailyReportSection({
         />
       </SettingItem>
 
-      <SettingItem title={t('device.t047')} description={t('device.t048')}>
+      <SettingItem title={t('device.t047')}>
         <Select
           value={channel}
           onValueChange={value => {
@@ -229,7 +223,7 @@ export default function DeviceDailyReportSection({
         description={
           data?.hasUrl && !clearUrl
             ? t('device.t050', { p1: data.urlHint, p2: detectedLabel ? `（${detectedLabel}）` : '' })
-            : t('device.t051')
+            : undefined
         }
       >
         <div className="flex w-full items-center gap-2 sm:w-80">
@@ -301,7 +295,7 @@ export default function DeviceDailyReportSection({
         </SettingItem>
       )}
 
-      <SettingItem title={t('device.t059')} description={t('device.t060')}>
+      <SettingItem title={t('device.t059')}>
         <Input
           aria-label={t('device.t059')}
           type="time"
@@ -316,7 +310,7 @@ export default function DeviceDailyReportSection({
         />
       </SettingItem>
 
-      <SettingItem title={t('device.t061')} description={t('device.t062')}>
+      <SettingItem title={t('device.t061')}>
         <Switch
           aria-label={t('device.t063')}
           checked={skipIfIdle}

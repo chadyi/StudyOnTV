@@ -65,7 +65,8 @@ class ParentActivity : Activity() {
             setBackgroundColor(TvUi.background(this@ParentActivity))
         }
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(column, LinearLayout.LayoutParams(if (tv) dp(520) else -1, -2))
+        val maxColWidth = (resources.displayMetrics.widthPixels - dp(48)).coerceAtLeast(dp(240))
+        content.addView(column, LinearLayout.LayoutParams(if (tv) minOf(dp(520), maxColWidth) else -1, -2))
         fun text(value: String, size: Float, color: Int = TvUi.foreground(this)) = TextView(this).apply {
             text = value; textSize = size; setTextColor(color); setPadding(0, dp(8), 0, dp(8))
         }

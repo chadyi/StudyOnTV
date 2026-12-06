@@ -99,7 +99,7 @@ export default function QuestionImportDialog({open,onOpenChange,meta,onImported}
   >
    <DialogHeader className="border-b px-5 py-4">
     <DialogTitle>{t('bank.t261')}</DialogTitle>
-    <DialogDescription>{t('bank.t262')}</DialogDescription>
+
    </DialogHeader>
    <div className="min-h-0 overflow-y-auto px-5 py-4">
     <FieldGroup className="gap-4">

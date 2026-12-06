@@ -181,7 +181,7 @@ export default function QuestionFormDialog({ initial, meta, onClose, onSaved }: 
       <DialogContent className="grid max-h-[90dvh] w-[calc(100%-1.5rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogHeader className="border-b px-5 py-4">
           <DialogTitle>{form.id ? t('bank.t199') : t('bank.t200')}</DialogTitle>
-          <DialogDescription>{t('bank.t201')}</DialogDescription>
+
         </DialogHeader>
         <div className="min-h-0 overflow-y-auto px-5 py-4">
           <FieldGroup className="gap-4">
@@ -364,7 +364,7 @@ export default function QuestionFormDialog({ initial, meta, onClose, onSaved }: 
                   label={t('bank.t231')}
                   value={form.language || 'system'}
                   onChange={v => field('language', v === 'system' ? '' : v)}
-                  options={[['zh-CN', t('bank.t232')], ['zh-HK', t('bank.t233')], ['zh-TW', t('bank.t234')], ['en-US', t('bank.t235')], ['en-GB', t('bank.t236')], ['system', t('bank.t237')]]}
+                  options={[['zh-CN', t('bank.t232')], ['zh-HK', t('bank.t233')], ['en-US', t('bank.t235')], ['en-GB', t('bank.t236')], ['system', t('bank.t237')]]}
                 />
               </Field>
               <Field label={t('bank.t238')}>

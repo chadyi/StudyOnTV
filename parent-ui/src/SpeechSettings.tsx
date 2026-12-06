@@ -30,10 +30,11 @@ const getEdgeVoices=():[string,string][]=>[['auto',t('speech.t016')],['zh-CN-Xia
 const getDeepseekVoices=():[string,string][]=>[['stella',t('speech.t025')],['tide',t('speech.t026')]];
 const getRecognizeModes=():[string,string][]=>[['system',t('speech.t027')],['auto',t('speech.t028')],['deepseek',t('speech.t029')]];
 /** #126：设备级朗读语言。空 = 跟随每道题的标注，"system" = 跟随系统语言 */
-const getReadLanguages=():[string,string][]=>[['auto',t('speech.t030')],['system',t('bank.t237')],['zh-CN',t('speech.t031')],['zh-HK',t('speech.t032')],['zh-TW',t('bank.t234')],['en-US',t('bank.t235')],['en-GB',t('bank.t236')]];
+const getReadLanguages=():[string,string][]=>[['auto',t('speech.t030')],['system',t('bank.t237')],['zh-CN',t('speech.t031')],['zh-HK',t('speech.t032')],['en-US',t('bank.t235')],['en-GB',t('bank.t236')]];
 const readLanguageValue=(value:any)=>(getReadLanguages().some(([v])=>v===value)?value:'auto');
 /** 朗读内容：只读题干、题干加选项、再加正确答案（答案在作答之后再读，作答前不剧透） */
 const getReadScopes=():[string,string][]=>[['question',t('speech.t033')],['questionOptions',t('speech.t034')],['questionOptionsAnswer',t('speech.t035')]];
+const readScopeHints:Record<string,string>={get question(){return t('speech.readScopeQuestionHint');},get questionOptions(){return t('speech.readScopeOptionsHint');},get questionOptionsAnswer(){return t('speech.readScopeAnswerHint');}};
 const readScopeValue=(value:any)=>(getReadScopes().some(([v])=>v===value)?value:'question');
 const labels:Record<string,string>={get azureRegion() { return t('speech.t036'); },get azureVoice() { return t('speech.t037'); },azureKey:'Azure Key',get aliyunAppKey() { return t('speech.t038'); },get aliyunAccessKeyId() { return t('speech.t039'); },get aliyunSecret() { return t('speech.t040'); },get aliyunVoice() { return t('speech.t041'); },deepseekKey:'DeepSeek API Key',get deepseekVoice() { return t('speech.t042'); },get recognizeMode() { return t('speech.t043'); }};
 const azureFields=['azureRegion','azureVoice','azureKey'],aliyunFields=['aliyunAppKey','aliyunAccessKeyId','aliyunSecret','aliyunVoice'],deepseekFields=['deepseekKey','deepseekVoice'];
@@ -41,7 +42,7 @@ const azureFields=['azureRegion','azureVoice','azureKey'],aliyunFields=['aliyunA
 function validate(form:any){
  const errors:Record<string,string>={};
  if(!modes.includes(form.mode))errors.mode=t('speech.t044');
- if(String(form.readLanguage??'')!=='' && readLanguageValue(form.readLanguage)==='auto')errors.readLanguage=t('speech.t045');
+ if(String(form.readLanguage??'')!=='' && form.readLanguage!=='zh-TW' && readLanguageValue(form.readLanguage)==='auto')errors.readLanguage=t('speech.t045');
  if(form.recognizeMode&&!getRecognizeModes().some(([value])=>value===form.recognizeMode))errors.recognizeMode=t('speech.t046');
  if(form.deepseekVoice&&!getDeepseekVoices().some(([value])=>value===form.deepseekVoice))errors.deepseekVoice=t('speech.t047');
  if(form.readScope&&!getReadScopes().some(([value])=>value===form.readScope))errors.readScope=t('speech.t048');
@@ -158,7 +159,7 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
      <ItemActions>
       <Select value={readScopeValue(form.readScope)} onValueChange={value=>change('readScope',value)}>
        <SelectTrigger variant="inline" aria-label={t('speech.t064')} aria-invalid={!!errors.readScope}><SelectValue>{readScopes.find(([value])=>value===readScopeValue(form.readScope))?.[1]}</SelectValue></SelectTrigger>
-       <SelectContent>{readScopes.map(([value,label])=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+       <SelectContent className="max-w-72">{readScopes.map(([value,label])=><SelectItem key={value} value={value} description={readScopeHints[value]}>{label}</SelectItem>)}</SelectContent>
       </Select>
      </ItemActions>
     </Item>
@@ -172,11 +173,11 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
      </ItemActions>
     </Item>
     <Item size="sm" className="rounded-none px-0 py-3.5" data-invalid={!!errors.mode}>
-     <ItemContent><ItemTitle>{t('speech.t065')}</ItemTitle><ItemDescription className="text-xs">{modeHints[form.mode]||t('speech.t066')}</ItemDescription><FieldError>{errors.mode}</FieldError></ItemContent>
+     <ItemContent><ItemTitle>{t('speech.t065')}</ItemTitle><FieldError>{errors.mode}</FieldError></ItemContent>
      <ItemActions>
      <Select value={form.mode} onValueChange={value=>change('mode',value)}>
       <SelectTrigger variant="inline" aria-label={t('speech.t067')} aria-invalid={!!errors.mode}><SelectValue>{modeLabels[form.mode]||t('common.t018')}</SelectValue></SelectTrigger>
-      <SelectContent>{modes.map(value=><SelectItem key={value} value={value}>{modeLabels[value]}</SelectItem>)}</SelectContent>
+      <SelectContent className="max-w-72">{modes.map(value=><SelectItem key={value} value={value} description={modeHints[value]}>{modeLabels[value]}</SelectItem>)}</SelectContent>
      </Select>
      </ItemActions>
     </Item>
@@ -208,7 +209,7 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
      </details>}
     </div>
     <Item size="sm" className="rounded-none px-0 py-4" data-invalid={!!errors.recognizeMode}>
-     <ItemContent><ItemTitle>{t('speech.t043')}</ItemTitle><ItemDescription className="text-xs">{t('speech.t077')}</ItemDescription><FieldError>{errors.recognizeMode}</FieldError></ItemContent>
+     <ItemContent><ItemTitle>{t('speech.t043')}</ItemTitle><FieldError>{errors.recognizeMode}</FieldError></ItemContent>
      <ItemActions>
      <Select value={form.recognizeMode||'system'} onValueChange={value=>change('recognizeMode',value)}>
       <SelectTrigger variant="inline" aria-label={t('speech.t043')} aria-invalid={!!errors.recognizeMode}><SelectValue>{recognizeModes.find(([value])=>value===(form.recognizeMode||'system'))?.[1]}</SelectValue></SelectTrigger>
@@ -223,7 +224,7 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
        <SelectTrigger id="speech-edgeVoice" aria-label={t('speech.t078')} className="w-full sm:w-64"><SelectValue>{edgeVoices.find(([value])=>value===(form.edgeVoice||'auto'))?.[1]||t('speech.t016')}</SelectValue></SelectTrigger>
        <SelectContent>{edgeVoices.map(([value,label])=><SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
       </Select>
-      <FieldDescription className="text-xs">{t('speech.t079')}</FieldDescription>
+
      </Field>
     </div>}
     {deepseekVisible&&<div className="grid gap-4 py-4 sm:grid-cols-2">

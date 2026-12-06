@@ -91,9 +91,8 @@ export default function DeviceIntegrationSection({
       <SettingsCard
         title={t('device.t079')}
         icon={RadioTower}
-        description={t('device.t080')}
       >
-        <SettingItem title={t('device.t081')} description={t('device.t082')}>
+        <SettingItem title={t('device.t081')}>
           <Switch
             aria-label={t('device.t083')}
             checked={!!integration.data?.enabled}
@@ -105,7 +104,7 @@ export default function DeviceIntegrationSection({
           description={
             integration.data?.hasToken
               ? t('device.t085', { p1: integration.data.hint, p2: new Date(integration.data.createdAt).toLocaleString('zh-CN', { hour12: false }) })
-              : t('device.t086')
+              : undefined
           }
         >
           <Button
@@ -125,7 +124,7 @@ export default function DeviceIntegrationSection({
             >{t('device.t089')}</Button>
           )}
         </SettingItem>
-        <SettingItem title={t('device.t090')} description={t('device.t091')}>
+        <SettingItem title={t('device.t090')}>
           <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
             <Field orientation="horizontal" className="w-auto">
               <Checkbox

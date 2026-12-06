@@ -105,19 +105,8 @@ export default function ChildrenPanel({ sessionId }: { sessionId: number }) {
             )}
             <div className="divide-y divide-border/60">
               {items.map((child: any) => {
-                const initial = String(child.name || t('children.t007')).trim().slice(0, 1);
                 return (
                   <div key={child.id} className="flex items-center gap-3 py-3.5">
-                    <div
-                      aria-hidden="true"
-                      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                        child.active
-                          ? 'bg-primary/12 text-primary'
-                          : 'bg-secondary text-muted-foreground'
-                      }`}
-                    >
-                      {initial}
-                    </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-sm font-medium text-foreground">{child.name}</span>
