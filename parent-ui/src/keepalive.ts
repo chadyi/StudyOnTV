@@ -68,14 +68,20 @@ export function keepAliveChecks(device:any):KeepAliveCheck[]{
   checks.push(item('accessibility','无障碍服务','warn','未开启。它是最可靠的后台拉起方式，建议到系统设置里开启'));
  }
 
- // #222：电视无障碍自愈依赖 ADB 一次性授权的 WRITE_SECURE_SETTINGS；未授权时家长要能看出来
+ // #222 / #219：电视无障碍自愈依赖 ADB 一次性授权的 WRITE_SECURE_SETTINGS；未授权或被固件拒写时家长要能看出来
  // 手机/平板可直接进系统设置开关无障碍，不展示面向电视包名的 ADB 命令
  if(tv&&!monitor.accessibility){
   const selfHeal=!!keepalive.writeSecureSettings;
-  checks.push(item('guard','无障碍自愈',selfHeal?'ok':'unknown',
-   selfHeal
-    ?'已授权：系统撤销无障碍后会在几秒内自动补回'
-    :'未授权：系统撤销无障碍后无法自动补回。可在电视开启「网络调试」后执行 adb shell pm grant com.studyontv.tv android.permission.WRITE_SECURE_SETTINGS'));
+  const denied=!!keepalive.writeSecureSettingsDenied;
+  if(selfHeal&&denied){
+   checks.push(item('guard','无障碍自愈','warn',
+    '权限已授予，但本机固件仍拒绝写入安全设置，无法自动恢复无障碍。如需持久恢复请改用外部看门狗或手动重新开启'));
+  }else{
+   checks.push(item('guard','无障碍自愈',selfHeal?'ok':'unknown',
+    selfHeal
+     ?'已授权：系统撤销无障碍后会在几秒内自动补回'
+     :'未授权：系统撤销无障碍后无法自动补回。可在电视开启「网络调试」后执行 adb shell pm grant com.studyontv.tv android.permission.WRITE_SECURE_SETTINGS'));
+  }
  }
 
  if(monitor.notificationListener){

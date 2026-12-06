@@ -54,16 +54,19 @@ object Updater {
     private val checkingFlag = java.util.concurrent.atomic.AtomicBoolean(false)
     val checking: Boolean get() = checkingFlag.get()
 
-    /** Web 端一键在线更新的线程安全状态机快照（ST-603 / #184）。 */
+    /** Web 端一键在线更新的线程安全状态机快照（ST-603 / #184 / #225）。 */
     data class InstallSnapshot(
         val state: String = "idle",      // "idle" | "downloading" | "installing" | "error"
         val progress: Int = 0,           // 0..100
         val message: String = "",
         val version: String = "",
-        val updatedAtMs: Long = 0L
+        val updatedAtMs: Long = 0L,
+        val waitingUser: Boolean = false
     )
 
     internal const val INSTALLING_TTL_MS = 60_000L
+    internal const val CONFIRM_TTL_MS = 15 * 60 * 1000L
+    internal const val HANDOFF_RESTORE_GRACE_MS = 3 * 60 * 1000L
     internal const val INSTALLING_RETRY_COOLDOWN_MS = 15_000L
 
     const val SILENT_DEVICE_OWNER = "device_owner"
@@ -130,18 +133,20 @@ object Updater {
         progress: Int,
         message: String,
         version: String,
-        nowMs: Long = System.currentTimeMillis()
-    ): InstallSnapshot = UpdateDownload.updateInstallState(state, progress, message, version, nowMs)
+        nowMs: Long = System.currentTimeMillis(),
+        waitingUser: Boolean = false
+    ): InstallSnapshot = UpdateDownload.updateInstallState(state, progress, message, version, nowMs, waitingUser)
     internal fun compareAndUpdateInstallState(
         expected: InstallSnapshot,
         state: String,
         progress: Int,
         message: String,
         version: String,
-        nowMs: Long = System.currentTimeMillis()
-    ): Boolean = UpdateDownload.compareAndUpdateInstallState(expected, state, progress, message, version, nowMs)
-    internal fun onInstallPendingUserAction(nowMs: Long = System.currentTimeMillis()) =
-        UpdateDownload.onInstallPendingUserAction(nowMs)
+        nowMs: Long = System.currentTimeMillis(),
+        waitingUser: Boolean = false
+    ): Boolean = UpdateDownload.compareAndUpdateInstallState(expected, state, progress, message, version, nowMs, waitingUser)
+    internal fun onInstallPendingUserAction(nowMs: Long = System.currentTimeMillis(), version: String = "") =
+        UpdateDownload.onInstallPendingUserAction(nowMs, version)
     internal fun onInstallResult(success: Boolean, message: String = "", nowMs: Long = System.currentTimeMillis()) =
         UpdateDownload.onInstallResult(success, message, nowMs)
     internal fun validateRemoteInstallPrecondition(localOnly: Boolean, newerInfo: Info?): Pair<Int, String>? =

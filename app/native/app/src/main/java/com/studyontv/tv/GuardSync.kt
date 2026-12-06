@@ -104,6 +104,9 @@ object GuardSync {
     @Volatile
     private var writeDeniedBySystem = false
 
+    internal val isWriteDeniedBySystem: Boolean
+        get() = writeDeniedBySystem
+
     internal fun canAttemptSecureWrite(hasPermission: Boolean, deniedBySystem: Boolean = writeDeniedBySystem): Boolean =
         hasPermission && !deniedBySystem
 

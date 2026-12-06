@@ -59,6 +59,10 @@ assert.equal(guardItem?.level,'unknown');
 assert.match(guardItem?.detail||'',/WRITE_SECURE_SETTINGS/);
 const tvNoA11yWss:any={...tvNoA11y,keepalive:{...tvNoA11y.keepalive,writeSecureSettings:true}};
 assert.equal(keepAliveChecks(tvNoA11yWss).find(item=>item.id==='guard')?.level,'ok');
+const tvNoA11yWssDenied:any={...tvNoA11y,keepalive:{...tvNoA11y.keepalive,writeSecureSettings:true,writeSecureSettingsDenied:true}};
+const guardDenied=keepAliveChecks(tvNoA11yWssDenied).find(item=>item.id==='guard');
+assert.equal(guardDenied?.level,'warn');
+assert.match(guardDenied?.detail||'',/固件仍拒绝写入/);
 // 手机/平板版无障碍未开时已有系统设置引导，不展示带电视包名的 ADB 自愈命令
 assert.equal(keepAliveChecks(broken).some(item=>item.id==='guard'),false);
 

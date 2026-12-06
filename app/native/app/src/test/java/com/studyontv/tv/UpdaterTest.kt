@@ -106,35 +106,83 @@ class UpdaterTest {
     }
 
     @Test
-    fun restoredInstallingSnapshotBecomesVisibleErrorOnlyWhenTargetIsStillNewer() {
+    fun restoredInstallingSnapshotRespectsHandoffGraceAndWaitingUserConfirmWindow() {
         val t0 = 5_000_000L
         val installing = Updater.InstallSnapshot(
             state = "installing",
             progress = 100,
             message = "请在设备屏幕上确认安装",
-            version = "0.5.19",
+            version = "0.6.2",
             updatedAtMs = t0
         )
 
-        // Process restarted while still on the old version: surface it as a retryable error instead of idle
-        val restored = InstallStateStore.reconcile(installing, "0.5.16", t0 + 10_000L)
-        assertEquals("error", restored?.state)
-        assertEquals("0.5.19", restored?.version)
-        assertTrue(restored!!.message.contains("上次安装未完成"))
-        assertTrue(restored.message.contains("0.5.19"))
+        // #225：刚 commit 就被小米/澎湃 ROM 强停重启（3 分钟交接宽限内）不能误报「上次安装未完成」
+        val withinGrace = InstallStateStore.reconcile(installing, "0.5.20", t0 + 10_000L)
+        assertEquals("installing", withinGrace?.state)
+        assertEquals("0.6.2", withinGrace?.version)
+        assertEquals(t0, withinGrace?.updatedAtMs)
+
+        // 等待用户确认中（waitingUser=true）使用 15 分钟窗口，进程重启后仍保持 installing
+        val waiting = installing.copy(waitingUser = true)
+        val restoredWaiting = InstallStateStore.reconcile(waiting, "0.5.20", t0 + Updater.CONFIRM_TTL_MS - 1_000L)
+        assertEquals("installing", restoredWaiting?.state)
+        assertTrue(restoredWaiting?.waitingUser == true)
+        assertTrue(restoredWaiting!!.message.contains("继续更新"))
+
+        // 即使 waitingUser 未落盘，但系统 PackageInstaller 仍有本应用活跃会话，也保持等待确认
+        val restoredBySession = InstallStateStore.reconcile(
+            installing,
+            "0.5.20",
+            t0 + Updater.HANDOFF_RESTORE_GRACE_MS + 60_000L,
+            hasActiveSession = true
+        )
+        assertEquals("installing", restoredBySession?.state)
+        assertTrue(restoredBySession?.waitingUser == true)
+
+        // 超过 3 分钟宽限且无活跃会话、无 waitingUser：转成可重试 error
+        val expiredGrace = InstallStateStore.reconcile(installing, "0.5.20", t0 + Updater.HANDOFF_RESTORE_GRACE_MS + 1_000L)
+        assertEquals("error", expiredGrace?.state)
+        assertEquals("0.6.2", expiredGrace?.version)
+        assertTrue(expiredGrace!!.message.contains("上次安装未完成"))
+        assertTrue(expiredGrace.message.contains("0.6.2"))
+
+        // 超过 15 分钟确认超时：即使 waitingUser=true 也转为可重试 error
+        val expiredConfirm = InstallStateStore.reconcile(waiting, "0.5.20", t0 + Updater.CONFIRM_TTL_MS + 1_000L)
+        assertEquals("error", expiredConfirm?.state)
+        assertFalse(expiredConfirm?.waitingUser == true)
 
         // Install actually succeeded: current version already caught up, so the stale snapshot must be dropped
-        assertNull(InstallStateStore.reconcile(installing, "0.5.19", t0 + 10_000L))
-        assertNull(InstallStateStore.reconcile(installing, "0.5.20", t0 + 10_000L))
+        assertNull(InstallStateStore.reconcile(installing, "0.6.2", t0 + 10_000L))
+        assertNull(InstallStateStore.reconcile(waiting, "0.6.3", t0 + 10_000L))
 
         // A real failure message should survive a restart unchanged
         val failed = installing.copy(state = "error", message = "安装已取消")
-        assertEquals(failed, InstallStateStore.reconcile(failed, "0.5.16", t0 + 10_000L))
-        assertNull(InstallStateStore.reconcile(failed, "0.5.19", t0 + 10_000L))
+        assertEquals(failed, InstallStateStore.reconcile(failed, "0.5.20", t0 + 10_000L))
+        assertNull(InstallStateStore.reconcile(failed, "0.6.2", t0 + 10_000L))
 
         // Non-install states are ignored
-        assertNull(InstallStateStore.reconcile(Updater.InstallSnapshot(), "0.5.16", t0))
-        assertNull(InstallStateStore.reconcile(installing.copy(state = "downloading"), "0.5.16", t0))
+        assertNull(InstallStateStore.reconcile(Updater.InstallSnapshot(), "0.5.20", t0))
+        assertNull(InstallStateStore.reconcile(installing.copy(state = "downloading"), "0.5.20", t0))
+    }
+
+    @Test
+    fun waitingUserBlocksDuplicateInstallSessionsAndWorksFromIdle() {
+        val t0 = 6_000_000L
+        // #227：电视端直接发起安装后收到 STATUS_PENDING_USER_ACTION，即使此前处于 idle 也要切到 waitingUser=true
+        Updater.resetInstallState()
+        Updater.onInstallPendingUserAction(nowMs = t0, version = "0.6.3")
+        val snap = Updater.currentInstallSnapshot(t0 + 1_000L)
+        assertEquals("installing", snap.state)
+        assertTrue(snap.waitingUser)
+        assertEquals("0.6.3", snap.version)
+
+        // #225：等待用户点确认期间（15 分钟内）拒绝重复提交新会话，避免顶掉屏幕上的确认页
+        assertFalse(Updater.tryBeginInstall("0.6.3", nowMs = t0 + Updater.INSTALLING_RETRY_COOLDOWN_MS + 5_000L))
+        assertFalse(Updater.tryBeginInstall("0.6.3", nowMs = t0 + Updater.CONFIRM_TTL_MS - 1L))
+        // 15 分钟超时后自动转为 error，允许重新发起
+        val expired = Updater.currentInstallSnapshot(t0 + Updater.CONFIRM_TTL_MS)
+        assertEquals("error", expired.state)
+        assertTrue(Updater.tryBeginInstall("0.6.3", nowMs = t0 + Updater.CONFIRM_TTL_MS + 1L))
     }
 
     @Test

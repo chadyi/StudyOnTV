@@ -39,10 +39,11 @@ internal object UpdateDownload {
 
     internal fun attach(ctx: Context) = InstallStateStore.attach(ctx)
 
-    /** 进程启动时调用：恢复上次未完成的在线安装状态，避免面板重启后直接回到 idle。 */
+    /** 进程启动时调用：恢复上次未完成的在线安装状态，避免面板重启后直接回到 idle 或误报失败（#225）。 */
     fun restoreInstallState(ctx: Context, nowMs: Long = System.currentTimeMillis()) {
         val saved = InstallStateStore.load(ctx)
-        val reconciled = saved?.let { InstallStateStore.reconcile(it, Updater.currentVersion(ctx), nowMs) }
+        val activeSession = if (saved?.state == "installing") InstallStateStore.hasActiveSession(ctx) else false
+        val reconciled = saved?.let { InstallStateStore.reconcile(it, Updater.currentVersion(ctx), nowMs, activeSession) }
         if (reconciled == null) {
             if (saved != null) {
                 clearReadyApk(ctx)
@@ -54,10 +55,14 @@ internal object UpdateDownload {
         }
         installSnapshotRef.set(reconciled)
         InstallStateStore.persist(reconciled)
-        Prefs.setUpdateInProgress(ctx, false)
+        if (reconciled.state == "error") {
+            Prefs.setUpdateInProgress(ctx, false)
+        } else if (reconciled.waitingUser) {
+            GateService.allowInstallPage()
+        }
         Diag.warn(
             "Install",
-            "restored install state=${reconciled.state} target=${reconciled.version} current=${Updater.currentVersion(ctx)}"
+            "restored install state=${reconciled.state} waitingUser=${reconciled.waitingUser} activeSession=$activeSession target=${reconciled.version} current=${Updater.currentVersion(ctx)}"
         )
     }
 
@@ -137,8 +142,9 @@ internal object UpdateDownload {
 
     fun currentInstallSnapshot(nowMs: Long = System.currentTimeMillis()): Updater.InstallSnapshot {
         val current = installSnapshotRef.get()
+        val ttlMs = if (current.waitingUser) Updater.CONFIRM_TTL_MS else Updater.INSTALLING_TTL_MS
         if (current.state == "installing" && current.updatedAtMs > 0L &&
-            nowMs - current.updatedAtMs >= Updater.INSTALLING_TTL_MS
+            nowMs - current.updatedAtMs >= ttlMs
         ) {
             // 以前这里会悄悄回到 idle，家长面板就再也看不到「等待确认」。
             // 超时只代表没收到安装结果，不能当成没发生过：转成可重试的 error 继续显示。
@@ -147,7 +153,8 @@ internal object UpdateDownload {
                 progress = 100,
                 message = "安装尚未完成：如果电视上仍在确认安装，请完成确认；否则点「重试更新」再试一次。",
                 version = current.version,
-                updatedAtMs = current.updatedAtMs
+                updatedAtMs = current.updatedAtMs,
+                waitingUser = false
             )
             if (installSnapshotRef.compareAndSet(current, stale)) {
                 InstallStateStore.persist(stale)
@@ -168,9 +175,10 @@ internal object UpdateDownload {
         progress: Int,
         message: String,
         version: String,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        waitingUser: Boolean = false
     ): Updater.InstallSnapshot {
-        val next = Updater.InstallSnapshot(state, progress.coerceIn(0, 100), message, version, nowMs)
+        val next = Updater.InstallSnapshot(state, progress.coerceIn(0, 100), message, version, nowMs, waitingUser)
         installSnapshotRef.set(next)
         InstallStateStore.persist(next)
         return next
@@ -182,19 +190,26 @@ internal object UpdateDownload {
         progress: Int,
         message: String,
         version: String,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        waitingUser: Boolean = false
     ): Boolean {
-        val next = Updater.InstallSnapshot(state, progress.coerceIn(0, 100), message, version, nowMs)
+        val next = Updater.InstallSnapshot(state, progress.coerceIn(0, 100), message, version, nowMs, waitingUser)
         val updated = installSnapshotRef.compareAndSet(expected, next)
         if (updated) InstallStateStore.persist(next)
         return updated
     }
 
-    fun onInstallPendingUserAction(nowMs: Long = System.currentTimeMillis()) {
+    fun onInstallPendingUserAction(nowMs: Long = System.currentTimeMillis(), version: String = "") {
         val cur = currentInstallSnapshot(nowMs)
-        if (cur.state == "installing") {
-            updateInstallState("installing", 100, "安装包已就绪，请在设备屏幕上确认安装", cur.version, nowMs)
-        }
+        val targetVersion = cur.version.ifBlank { version.trim() }
+        updateInstallState(
+            state = "installing",
+            progress = 100,
+            message = "安装包已就绪，请在设备屏幕上点「继续更新」确认安装",
+            version = targetVersion,
+            nowMs = nowMs,
+            waitingUser = true
+        )
     }
 
     fun onInstallResult(success: Boolean, message: String = "", nowMs: Long = System.currentTimeMillis()) {
@@ -202,7 +217,7 @@ internal object UpdateDownload {
         if (success) {
             resetInstallState()
         } else {
-            updateInstallState("error", 100, message.ifBlank { "安装失败" }, cur.version, nowMs)
+            updateInstallState("error", 100, message.ifBlank { "安装失败" }, cur.version, nowMs, waitingUser = false)
         }
     }
 
@@ -216,7 +231,8 @@ internal object UpdateDownload {
 
     /**
      * 原子尝试进入 downloading 状态：
-     * downloading 期间严格拒绝并发重入；installing 期间仅在冷却期后允许重新发起。
+     * downloading 期间严格拒绝并发重入；waitingUser 确认期内拒绝重复提交会话（#225）；
+     * 普通 installing 期间在冷却期后允许重新发起。
      */
     fun tryBeginInstall(
         version: String,
@@ -226,17 +242,19 @@ internal object UpdateDownload {
         while (true) {
             val current = installSnapshotRef.get()
             if (current.state == "downloading") return false
-            if (current.state == "installing" &&
-                (current.updatedAtMs <= 0L || nowMs - current.updatedAtMs < Updater.INSTALLING_RETRY_COOLDOWN_MS)
-            ) {
-                return false
+            if (current.state == "installing") {
+                val blockMs = if (current.waitingUser) Updater.CONFIRM_TTL_MS else Updater.INSTALLING_RETRY_COOLDOWN_MS
+                if (current.updatedAtMs <= 0L || nowMs - current.updatedAtMs < blockMs) {
+                    return false
+                }
             }
             val next = Updater.InstallSnapshot(
                 state = "downloading",
                 progress = 0,
                 message = message,
                 version = version,
-                updatedAtMs = nowMs
+                updatedAtMs = nowMs,
+                waitingUser = false
             )
             if (installSnapshotRef.compareAndSet(current, next)) {
                 // 新一轮安装开始，旧失败/交接快照作废，避免重启后误报上一轮的错误
