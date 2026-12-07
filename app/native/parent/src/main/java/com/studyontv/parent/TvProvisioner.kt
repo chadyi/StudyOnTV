@@ -16,6 +16,7 @@ object TvProvisioner {
     const val PKG_MOBILE = "com.studyontv.mobile"
     const val MAIN_ACTIVITY_CLASS = "com.studyontv.tv.MainActivity"
     const val A11Y_SERVICE_CLASS = "com.studyontv.tv.WatchAccessibilityService"
+    const val REVIVAL_LISTENER_CLASS = "com.studyontv.tv.RevivalListener"
     const val UNINSTALL_GUARD_CLASS = "com.studyontv.tv.UninstallGuard"
     const val REMOTE_TMP_APK = "/data/local/tmp/studyontv-install.apk"
 
@@ -167,7 +168,16 @@ object TvProvisioner {
         val fallbackCommand: String? = null
     )
 
-    internal fun buildPermissionPlan(pkg: String, sdk: Int, mergedA11y: String): List<PermissionSpec> {
+    /** 非破坏性合并 `enabled_notification_listeners`（保留既有通知监听，校验组件字符防注入）。 */
+    internal fun mergeNotificationListeners(existingRaw: String?, targetComponent: String): String =
+        mergeAccessibilityServices(existingRaw, targetComponent)
+
+    internal fun buildPermissionPlan(
+        pkg: String,
+        sdk: Int,
+        mergedA11y: String,
+        mergedListeners: String = "$pkg/$REVIVAL_LISTENER_CLASS"
+    ): List<PermissionSpec> {
         val list = ArrayList<PermissionSpec>()
         list.add(PermissionSpec("perm_overlay", "悬浮窗权限", "appops set $pkg SYSTEM_ALERT_WINDOW allow", if (sdk >= 24) "cmd appops set $pkg SYSTEM_ALERT_WINDOW allow" else null))
         list.add(PermissionSpec("perm_usage", "使用情况权限", "appops set $pkg GET_USAGE_STATS allow", if (sdk >= 24) "cmd appops set $pkg GET_USAGE_STATS allow" else null))
@@ -176,6 +186,14 @@ object TvProvisioner {
         }
         list.add(PermissionSpec("perm_a11y", "无障碍服务", "settings put secure enabled_accessibility_services '$mergedA11y' && settings put secure accessibility_enabled 1"))
         list.add(PermissionSpec("perm_secure", "无障碍自愈权限", "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"))
+        val revivalComponent = "$pkg/$REVIVAL_LISTENER_CLASS"
+        val putListeners = "settings put secure enabled_notification_listeners '$mergedListeners'"
+        val allowListener = "cmd notification allow_listener $revivalComponent"
+        if (sdk >= 28) {
+            list.add(PermissionSpec("perm_revival", "强停自动拉活", allowListener, putListeners))
+        } else {
+            list.add(PermissionSpec("perm_revival", "强停自动拉活", putListeners, if (sdk >= 24) allowListener else null))
+        }
         if (sdk >= 33) {
             list.add(PermissionSpec("perm_notify", "通知权限", "pm grant $pkg android.permission.POST_NOTIFICATIONS"))
         }
@@ -191,6 +209,7 @@ object TvProvisioner {
             lower.contains("securityexception") ||
             lower.contains("error:") ||
             lower.contains("unknown operation") ||
+            lower.contains("unknown command") ||
             lower.contains("not found") ||
             lower.contains("permission denied") ||
             lower.contains("failed")
@@ -267,10 +286,12 @@ object TvProvisioner {
                 okCount++
             }
 
-            // 3. 读取现有无障碍服务并逐项授权
+            // 3. 读取现有无障碍与通知监听列表并逐项授权（非破坏性并集，绝不覆盖已有服务）
             val existingA11y = try { client.shell("settings get secure enabled_accessibility_services", 10_000) } catch (_: Exception) { "" }
             val mergedA11y = mergeAccessibilityServices(existingA11y, "$targetPkg/$A11Y_SERVICE_CLASS")
-            for (spec in buildPermissionPlan(targetPkg, deviceInfo.sdk, mergedA11y)) {
+            val existingListeners = try { client.shell("settings get secure enabled_notification_listeners", 10_000) } catch (_: Exception) { "" }
+            val mergedListeners = mergeNotificationListeners(existingListeners, "$targetPkg/$REVIVAL_LISTENER_CLASS")
+            for (spec in buildPermissionPlan(targetPkg, deviceInfo.sdk, mergedA11y, mergedListeners)) {
                 emit(listener, spec.id, spec.title, StepState.RUNNING)
                 var out = safeShell(client, spec.command)
                 if (isCommandOutputError(out) && spec.fallbackCommand != null) {

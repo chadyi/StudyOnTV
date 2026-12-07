@@ -155,19 +155,42 @@ class TvProvisionerAndLanTest {
 
     @Test
     fun buildPermissionPlanAdaptsToAndroidSdk() {
-        val api21 = TvProvisioner.buildPermissionPlan(TvProvisioner.PKG_TV, 21, "a/b")
+        val api21 = TvProvisioner.buildPermissionPlan(TvProvisioner.PKG_TV, 21, "a/b", "other/.L:com.studyontv.tv/com.studyontv.tv.RevivalListener")
         assertFalse(api21.any { it.id == "perm_install" })
         assertFalse(api21.any { it.id == "perm_battery" })
         assertTrue(api21.any { it.command.contains("GET_USAGE_STATS") })
+        val api21Revival = api21.first { it.id == "perm_revival" }
+        assertTrue(api21Revival.command.contains("enabled_notification_listeners 'other/.L:com.studyontv.tv/com.studyontv.tv.RevivalListener'"))
+        assertNull(api21Revival.fallbackCommand)
 
-        val api29 = TvProvisioner.buildPermissionPlan(TvProvisioner.PKG_TV, 29, "a/b")
+        val api29 = TvProvisioner.buildPermissionPlan(TvProvisioner.PKG_TV, 29, "a/b", "other/.L:com.studyontv.tv/com.studyontv.tv.RevivalListener")
         assertTrue(api29.any { it.id == "perm_install" })
         assertTrue(api29.any { it.id == "perm_battery" })
         assertTrue(api29.any { it.command.contains("WRITE_SECURE_SETTINGS") })
+        val api29Revival = api29.first { it.id == "perm_revival" }
+        assertEquals("cmd notification allow_listener com.studyontv.tv/com.studyontv.tv.RevivalListener", api29Revival.command)
+        assertTrue(api29Revival.fallbackCommand!!.contains("enabled_notification_listeners"))
         assertFalse(api29.any { it.id == "perm_notify" })
 
         val api33 = TvProvisioner.buildPermissionPlan(TvProvisioner.PKG_TV, 33, "a/b")
         assertTrue(api33.any { it.id == "perm_notify" && it.command.contains("POST_NOTIFICATIONS") })
+        assertTrue(api33.any { it.id == "perm_revival" })
+
+        assertTrue(TvProvisioner.isCommandOutputError("Unknown command: allow_listener"))
+        assertEquals(
+            "com.vendor/.Listener:com.studyontv.tv/com.studyontv.tv.RevivalListener",
+            TvProvisioner.mergeNotificationListeners(
+                "com.vendor/.Listener:null:bad;cmd",
+                "com.studyontv.tv/com.studyontv.tv.RevivalListener"
+            )
+        )
+        assertEquals(
+            "com.vendor/.Listener:com.studyontv.tv/.RevivalListener",
+            TvProvisioner.mergeNotificationListeners(
+                "com.vendor/.Listener:com.studyontv.tv/.RevivalListener",
+                "com.studyontv.tv/com.studyontv.tv.RevivalListener"
+            )
+        )
     }
 
     @Test
