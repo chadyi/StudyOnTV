@@ -1043,6 +1043,7 @@
   "keepalive.t026": "Làm theo hướng dẫn bên dưới rồi bấm \"Kiểm tra lại\".",
   "keepalive.t027": "Khởi động lại thiết bị một lần để xác minh tự khởi chạy khi bật máy.",
   "keepalive.t028": "Trạng thái gỡ lỗi",
+  "keepalive.autoHealAdb": "Tự khôi phục ADB mạng khi khởi động",
   "keepalive.t029": "Công tắc gỡ lỗi hệ thống, không ảnh hưởng tới quản lý học tập.",
   "keepalive.t030": "Tùy chọn nhà phát triển",
   "keepalive.t031": "Đã bật",

@@ -45,4 +45,12 @@ class GuardSyncTest {
         assertFalse(GuardSync.canAttemptSecureWrite(hasPermission = false, deniedBySystem = false))
         assertFalse(GuardSync.canAttemptSecureWrite(hasPermission = true, deniedBySystem = true))
     }
+
+    @Test
+    fun adbHealRunsOnlyWhenOptedInPermittedAndDisabled() {
+        assertFalse(GuardSync.shouldHealAdb(enabled = false, hasPermission = true, currentAdbEnabled = 0))
+        assertFalse(GuardSync.shouldHealAdb(enabled = true, hasPermission = false, currentAdbEnabled = 0))
+        assertFalse(GuardSync.shouldHealAdb(enabled = true, hasPermission = true, currentAdbEnabled = 1))
+        assertTrue(GuardSync.shouldHealAdb(enabled = true, hasPermission = true, currentAdbEnabled = 0))
+    }
 }

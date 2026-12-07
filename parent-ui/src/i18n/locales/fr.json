@@ -1043,6 +1043,7 @@
   "keepalive.t026": "Suivez les conseils ci-dessous puis cliquez sur « Revérifier ».",
   "keepalive.t027": "Redémarrez une fois l'appareil pour vérifier le démarrage automatique.",
   "keepalive.t028": "État du débogage",
+  "keepalive.autoHealAdb": "Restaurer ADB réseau au démarrage",
   "keepalive.t029": "Options développeur système (n'affectent pas le contrôle parental).",
   "keepalive.t030": "Options développeur",
   "keepalive.t031": "Activé",

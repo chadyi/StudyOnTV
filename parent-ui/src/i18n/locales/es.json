@@ -1043,6 +1043,7 @@
   "keepalive.t026": "Sigue las indicaciones de abajo y pulsa «Volver a comprobar».",
   "keepalive.t027": "Reinicia el dispositivo una vez para verificar el inicio automático.",
   "keepalive.t028": "Estado de depuración",
+  "keepalive.autoHealAdb": "Restaurar ADB de red al iniciar",
   "keepalive.t029": "Opciones de depuración del sistema; no afectan al control de estudio.",
   "keepalive.t030": "Opciones de desarrollador",
   "keepalive.t031": "Activado",

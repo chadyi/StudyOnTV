@@ -46,6 +46,7 @@ object KeepAlive {
         .put("writeSecureSettings", GuardSync.hasWriteSecureSettings(context))
         // 部分固件（如 MiTV-ANTL0 Android 5.1 #219）即使授予了 WRITE_SECURE_SETTINGS 仍拒绝写入，避免面板误报绿色可用
         .put("writeSecureSettingsDenied", GuardSync.isWriteDeniedBySystem)
+        .put("autoHealAdb", Prefs.autoHealAdb(context))
         .put("sdk", Build.VERSION.SDK_INT)
         .put("manufacturer", Build.MANUFACTURER)
         .put("brand", Build.BRAND)

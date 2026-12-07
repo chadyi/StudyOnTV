@@ -110,6 +110,34 @@ object GuardSync {
     internal fun canAttemptSecureWrite(hasPermission: Boolean, deniedBySystem: Boolean = writeDeniedBySystem): Boolean =
         hasPermission && !deniedBySystem
 
+    /** 是否应执行开机网络 ADB 自愈（#228）：仅当开关开启、持有 WRITE_SECURE_SETTINGS 且当前为 0 时才写 */
+    internal fun shouldHealAdb(enabled: Boolean, hasPermission: Boolean, currentAdbEnabled: Int): Boolean =
+        enabled && hasPermission && currentAdbEnabled == 0
+
+    /**
+     * 部分小米 / 红米电视冷启动后会将 `Settings.Global.adb_enabled` 重置为 0（#228）。
+     * 仅在家长手动打开开关且持有 WRITE_SECURE_SETTINGS、且当前值确实为 0 时写回 1，失败静默忽略。
+     */
+    fun healAdbIfEnabled(context: Context): Boolean {
+        val app = context.applicationContext ?: context
+        if (!Prefs.autoHealAdb(app)) return false
+        val hasPerm = hasWriteSecureSettings(app)
+        return try {
+            val resolver = app.contentResolver
+            val cur = Settings.Global.getInt(resolver, Settings.Global.ADB_ENABLED, 0)
+            if (!shouldHealAdb(true, hasPerm, cur)) return false
+            Settings.Global.putInt(resolver, Settings.Global.ADB_ENABLED, 1)
+            log(app, "adb_enabled healed: 0 -> 1")
+            true
+        } catch (e: SecurityException) {
+            log(app, "adb_enabled heal skipped: ${e.message}")
+            false
+        } catch (e: Exception) {
+            log(app, "adb_enabled heal failed: ${e.message}")
+            false
+        }
+    }
+
     /** 首次冷启动（lastRebindAt < 0）允许立即重绑，之后严格受冷却间隔保护（ST-105） */
     internal fun canRebind(lastRebindAt: Long, now: Long, cooldownMs: Long = REBIND_COOLDOWN_MS): Boolean =
         lastRebindAt < 0L || now - lastRebindAt > cooldownMs
@@ -216,6 +244,8 @@ object GuardSync {
                     log(app, "heal disabled: system denied secure settings write (${e.message})")
                 }
             }
+            // 家长显式开启「开机自愈网络 ADB」时，在开机 / 复活通道里按需恢复 adb_enabled（#228）
+            healAdbIfEnabled(app)
             // 进程已被同步框架 bind 拉起，把门卫服务一并带上
             GateService.ensureRunning(app, "guard-sync")
         }.onFailure { log(context, "heal failed: ${it.message}") }
