@@ -310,6 +310,11 @@ object TvProvisioner {
             // 若设备已登录账号或固件限制则静默忽略，不向家长展示额外报错或新增步骤。
             safeShell(client, "dpm set-device-owner $targetPkg/$UNINSTALL_GUARD_CLASS", 10_000)
 
+            // 电视端静默停用 ADB 7 天授权超时（改为永久有效），避免小米/红米电视 7 天后自动失效（#228）
+            if (targetPkg == PKG_TV) {
+                safeShell(client, "settings put global adb_allowed_connection_time 0", 8_000)
+            }
+
             // 4. 重启并启动应用（确保部分电视重新读取刚授予的 AppOps），再探测 /api/hello
             emit(listener, "launch", "启动应用", StepState.RUNNING)
             try { client.shell("am force-stop $targetPkg", 10_000) } catch (_: Exception) {}

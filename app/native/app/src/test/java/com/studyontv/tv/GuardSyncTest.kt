@@ -52,5 +52,12 @@ class GuardSyncTest {
         assertFalse(GuardSync.shouldHealAdb(enabled = true, hasPermission = false, currentAdbEnabled = 0))
         assertFalse(GuardSync.shouldHealAdb(enabled = true, hasPermission = true, currentAdbEnabled = 1))
         assertTrue(GuardSync.shouldHealAdb(enabled = true, hasPermission = true, currentAdbEnabled = 0))
+
+        // ADB 授权 7 天超时 → 永久有效（0）
+        assertFalse(GuardSync.shouldDisableAdbTimeout(enabled = false, hasPermission = true, currentTimeoutMs = 604_800_000L))
+        assertFalse(GuardSync.shouldDisableAdbTimeout(enabled = true, hasPermission = false, currentTimeoutMs = 604_800_000L))
+        assertFalse(GuardSync.shouldDisableAdbTimeout(enabled = true, hasPermission = true, currentTimeoutMs = 0L))
+        assertTrue(GuardSync.shouldDisableAdbTimeout(enabled = true, hasPermission = true, currentTimeoutMs = -1L))
+        assertTrue(GuardSync.shouldDisableAdbTimeout(enabled = true, hasPermission = true, currentTimeoutMs = 604_800_000L))
     }
 }

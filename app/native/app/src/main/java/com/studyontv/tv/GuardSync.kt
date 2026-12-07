@@ -110,32 +110,56 @@ object GuardSync {
     internal fun canAttemptSecureWrite(hasPermission: Boolean, deniedBySystem: Boolean = writeDeniedBySystem): Boolean =
         hasPermission && !deniedBySystem
 
+    /** Android 11+ ADB 授权超时（默认 7 天 = 604800000ms，设为 0 表示永久有效，#228） */
+    internal const val ADB_ALLOWED_CONNECTION_TIME = "adb_allowed_connection_time"
+
     /** 是否应执行开机网络 ADB 自愈（#228）：仅当开关开启、持有 WRITE_SECURE_SETTINGS 且当前为 0 时才写 */
     internal fun shouldHealAdb(enabled: Boolean, hasPermission: Boolean, currentAdbEnabled: Int): Boolean =
         enabled && hasPermission && currentAdbEnabled == 0
 
+    /** 是否应停用 ADB 7 天授权超时（改为永久有效）：仅当开关开启、持有 WRITE_SECURE_SETTINGS 且当前不为 0 时才写 */
+    internal fun shouldDisableAdbTimeout(enabled: Boolean, hasPermission: Boolean, currentTimeoutMs: Long): Boolean =
+        enabled && hasPermission && currentTimeoutMs != 0L
+
     /**
-     * 部分小米 / 红米电视冷启动后会将 `Settings.Global.adb_enabled` 重置为 0（#228）。
-     * 仅在开关开启（电视版默认开启）、持有 WRITE_SECURE_SETTINGS 且当前值确实为 0 时写回 1，失败静默忽略。
+     * 部分小米 / 红米电视冷启动后会将 `Settings.Global.adb_enabled` 重置为 0，且默认 7 天后回收 ADB 授权（#228）。
+     * 仅在开关开启（电视版默认开启）、持有 WRITE_SECURE_SETTINGS 时：
+     * 1. 若 `adb_enabled == 0`，写回 1；
+     * 2. 若 `adb_allowed_connection_time != 0`，写为 0（永久有效）。
+     * 异常均静默忽略，不影响主流程。
      */
     fun healAdbIfEnabled(context: Context): Boolean {
         val app = context.applicationContext ?: context
         if (!Prefs.autoHealAdb(app)) return false
         val hasPerm = hasWriteSecureSettings(app)
-        return try {
-            val resolver = app.contentResolver
+        if (!hasPerm) return false
+        val resolver = app.contentResolver
+        var changed = false
+        try {
             val cur = Settings.Global.getInt(resolver, Settings.Global.ADB_ENABLED, 0)
-            if (!shouldHealAdb(true, hasPerm, cur)) return false
-            Settings.Global.putInt(resolver, Settings.Global.ADB_ENABLED, 1)
-            log(app, "adb_enabled healed: 0 -> 1")
-            true
+            if (shouldHealAdb(true, true, cur)) {
+                Settings.Global.putInt(resolver, Settings.Global.ADB_ENABLED, 1)
+                log(app, "adb_enabled healed: 0 -> 1")
+                changed = true
+            }
         } catch (e: SecurityException) {
             log(app, "adb_enabled heal skipped: ${e.message}")
-            false
         } catch (e: Exception) {
             log(app, "adb_enabled heal failed: ${e.message}")
-            false
         }
+        try {
+            val curTimeout = Settings.Global.getLong(resolver, ADB_ALLOWED_CONNECTION_TIME, -1L)
+            if (shouldDisableAdbTimeout(true, true, curTimeout)) {
+                Settings.Global.putLong(resolver, ADB_ALLOWED_CONNECTION_TIME, 0L)
+                log(app, "adb_allowed_connection_time healed: $curTimeout -> 0")
+                changed = true
+            }
+        } catch (e: SecurityException) {
+            log(app, "adb_allowed_connection_time heal skipped: ${e.message}")
+        } catch (e: Exception) {
+            log(app, "adb_allowed_connection_time heal failed: ${e.message}")
+        }
+        return changed
     }
 
     /** 首次冷启动（lastRebindAt < 0）允许立即重绑，之后严格受冷却间隔保护（ST-105） */
