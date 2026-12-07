@@ -36,8 +36,17 @@ internal fun LanServer.registerQuestionRoutes() {
         json(ctx, 200, store.questionMeta())
     }
     router.get("/api/coverage") { ctx ->
-        val gradeSubjects = LocalStore.parseGradeSubjects(store.config().optJSONObject("gradeSubjects"))
-        json(ctx, 200, store.coverage(ctx.query["sample"]?.toIntOrNull()?.coerceIn(1, 100) ?: 20, gradeSubjects = gradeSubjects))
+        val config = store.config()
+        val gradeSubjects = LocalStore.parseGradeSubjects(config.optJSONObject("gradeSubjects"))
+        val selectedBanks = scopeValues(config, "quizBanks")
+        val banks = if (store.hasQuestionsInBanks(selectedBanks)) selectedBanks else emptyList()
+        json(ctx, 200, store.coverage(
+            ctx.query["sample"]?.toIntOrNull()?.coerceIn(1, 100) ?: 20,
+            gradeSubjects = gradeSubjects,
+            subjects = scopeValues(config, "quizSubjects"),
+            levels = scopeValues(config, "quizLevels"),
+            banks = banks
+        ))
     }
     router.get("/api/wrong-questions") { ctx ->
         val q = ctx.query
