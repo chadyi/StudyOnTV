@@ -1,27 +1,27 @@
 {
-  "version": "0.6.5",
-  "versionCode": 73,
+  "version": "0.6.6",
+  "versionCode": 74,
   "force": false,
-  "notes": "release: v0.6.5\n\n- 家长端一键装机与修复权限新增自动开启「强停自动拉活」，改善小米 / 红米电视退回桌面后容易断联的问题\n- 电视端「设置 → 后台保活」新增「开机自愈网络 ADB」开关（默认关闭）\n- 修复部分小米电视在线更新时误报「上次安装未完成」和重复发起安装的问题，并补全老款电视更新失败提示\n- 统一电视端应用名称显示，并优化部分机型的后台状态提示与外部看门狗恢复体验",
-  "publishedAt": "2026-12-07T01:54:54.173Z",
+  "notes": "release: v0.6.6\n\n- 电视版「开机自愈网络 ADB」改为默认开启（可在「设置 → 后台保活」随时关闭）\n- 电视端自愈及家长端无线配权限时，同步将 ADB 授权从默认 7 天改为永久有效，减少小米 / 红米电视到期失效",
+  "publishedAt": "2026-12-07T04:36:56.866Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.6.5.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.5/StudyOnTV-Android-TV-v0.6.5.apk",
-      "sha256": "a5dfdc86e8aed28c6e1e21bfadd0b0d25588c7b6d1ce0b8297a1951cf74129bb",
-      "size": 4270956
+      "name": "StudyOnTV-Android-TV-v0.6.6.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.6/StudyOnTV-Android-TV-v0.6.6.apk",
+      "sha256": "f8c8ef3b462698328d40703e1743ff608ec5ca91ca5981cf7e981182fcc95c53",
+      "size": 4271483
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.6.5.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.5/StudyOnTV-Mobile-v0.6.5.apk",
-      "sha256": "bad1e9ebb5d74e9598e76f61017bef3bf344cb83bd22b69d68b1696b571f007e",
-      "size": 4273387
+      "name": "StudyOnTV-Mobile-v0.6.6.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.6/StudyOnTV-Mobile-v0.6.6.apk",
+      "sha256": "cc4b8b0437993b07aebc9dd58da594f6f8372c45553afb7d1963271237ab8461",
+      "size": 4273712
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.6.5.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.5/StudyOnTV-Parent-v0.6.5.apk",
-      "sha256": "25bd6ba115ee30b0efc662897837f26c677bed41687105cd08a40050564aa3ce",
-      "size": 827844,
+      "name": "StudyOnTV-Parent-v0.6.6.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.6/StudyOnTV-Parent-v0.6.6.apk",
+      "sha256": "e3b6ffc1f602d462a49a3836b930c7104ee05511240dcfaae6b4dbe6ee534807",
+      "size": 827865,
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan"
     }
   }
