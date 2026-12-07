@@ -136,15 +136,14 @@ export default function TvRemoteScreenTab({ connected, active }: Props) {
               src={image}
               alt={t('remote.t073')}
               draggable={false}
-              onMouseDown={e => beginPointer(e.clientX, e.clientY)}
-              onMouseUp={e => void endPointer(e.clientX, e.clientY)}
-              onTouchStart={e => {
-                const t = e.touches[0];
-                if (t) beginPointer(t.clientX, t.clientY);
+              onPointerDown={e => {
+                if (e.button !== 0 && e.pointerType === 'mouse') return;
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                beginPointer(e.clientX, e.clientY);
               }}
-              onTouchEnd={e => {
-                const t = e.changedTouches[0];
-                if (t) void endPointer(t.clientX, t.clientY);
+              onPointerUp={e => void endPointer(e.clientX, e.clientY)}
+              onPointerCancel={() => {
+                dragRef.current = null;
               }}
               className="block max-h-[52vh] w-full cursor-crosshair object-contain"
             />

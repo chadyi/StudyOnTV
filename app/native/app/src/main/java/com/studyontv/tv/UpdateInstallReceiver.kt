@@ -15,6 +15,8 @@ import android.content.pm.PackageInstaller
 class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ApkInstaller.ACTION_INSTALL_RESULT) return
+        // 安装回调可能单独冷启动进程，仍须落盘结果并清理会话，不能依赖主界面先初始化。
+        UpdateDownload.attach(context)
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, Int.MIN_VALUE)
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
@@ -23,12 +25,14 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
             else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
             GateService.allowInstallPage()
+            val targetVer = Updater.cachedInfo(context)?.latest.orEmpty()
             if (confirm != null) {
                 try {
                     confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(confirm)
-                    Updater.onInstallPendingUserAction()
-                    Diag.info("Install", "user confirm page started")
+                    Updater.onInstallPendingUserAction(version = targetVer)
+                    val targetComp = confirm.component?.flattenToShortString() ?: confirm.action.orEmpty()
+                    Diag.info("Install", "user confirm page started target=$targetComp")
                     return
                 } catch (e: Exception) {
                     Diag.warn("Install", "cannot start confirm page: ${e.javaClass.simpleName}")
@@ -36,7 +40,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             }
             // 拉不起确认页（部分电视限制后台启动界面）：退回交给系统安装器
             if (ApkInstaller.fallbackToView(context)) {
-                Updater.onInstallPendingUserAction()
+                Updater.onInstallPendingUserAction(version = targetVer)
                 Diag.info("Install", "fallback installer started")
             } else {
                 val err = ApkInstaller.lastError.ifEmpty { "无法打开安装确认页" }

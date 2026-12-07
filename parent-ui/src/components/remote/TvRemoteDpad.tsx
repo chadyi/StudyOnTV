@@ -60,29 +60,30 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
         <div
           role="application"
           aria-label={t('remote.t061')}
-          onTouchStart={e => {
-            const t = e.touches[0];
-            if (t) handleTouchStart(t.clientX, t.clientY);
+          onPointerDown={e => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            handleTouchStart(e.clientX, e.clientY);
           }}
-          onTouchEnd={e => {
-            const t = e.changedTouches[0];
-            if (t) handleTouchEnd(t.clientX, t.clientY);
+          onPointerUp={e => {
+            handleTouchEnd(e.clientX, e.clientY);
           }}
-          onMouseDown={e => handleTouchStart(e.clientX, e.clientY)}
-          onMouseUp={e => handleTouchEnd(e.clientX, e.clientY)}
+          onPointerCancel={() => {
+            startRef.current = null;
+          }}
           className="flex h-48 w-full max-w-[260px] touch-none select-none flex-col items-center justify-center gap-2 rounded-3xl border border-border bg-secondary/70 text-muted-foreground active:bg-secondary"
         >
           <Hand className="size-6 opacity-60" />
           <span className="text-xs">{t('remote.t062')}</span>
         </div>
       ) : (
-        <div className="relative flex size-48 items-center justify-center rounded-full border border-border bg-secondary/75 shadow-inner">
+        <div className="relative flex size-48 touch-manipulation select-none items-center justify-center rounded-full border border-border bg-secondary/75 shadow-inner">
           <button
             type="button"
             disabled={disabled}
             aria-label={t('remote.t063')}
             onClick={() => onKey(19)}
-            className="absolute top-2 left-1/2 flex size-12 -translate-x-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
+            className="absolute top-2 left-1/2 flex size-12 -translate-x-1/2 touch-manipulation select-none items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:scale-95 active:bg-card disabled:opacity-40"
           >
             <ChevronUp className="size-6" />
           </button>
@@ -91,7 +92,7 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
             disabled={disabled}
             aria-label={t('remote.t064')}
             onClick={() => onKey(20)}
-            className="absolute bottom-2 left-1/2 flex size-12 -translate-x-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
+            className="absolute bottom-2 left-1/2 flex size-12 -translate-x-1/2 touch-manipulation select-none items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:scale-95 active:bg-card disabled:opacity-40"
           >
             <ChevronDown className="size-6" />
           </button>
@@ -100,7 +101,7 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
             disabled={disabled}
             aria-label={t('remote.t065')}
             onClick={() => onKey(21)}
-            className="absolute top-1/2 left-2 flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
+            className="absolute top-1/2 left-2 flex size-12 -translate-y-1/2 touch-manipulation select-none items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:scale-95 active:bg-card disabled:opacity-40"
           >
             <ChevronLeft className="size-6" />
           </button>
@@ -109,7 +110,7 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
             disabled={disabled}
             aria-label={t('remote.t066')}
             onClick={() => onKey(22)}
-            className="absolute top-1/2 right-2 flex size-12 -translate-y-1/2 items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:bg-card disabled:opacity-40"
+            className="absolute top-1/2 right-2 flex size-12 -translate-y-1/2 touch-manipulation select-none items-center justify-center rounded-full text-foreground transition-colors hover:bg-card/80 active:scale-95 active:bg-card disabled:opacity-40"
           >
             <ChevronRight className="size-6" />
           </button>
@@ -118,7 +119,7 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
             disabled={disabled}
             aria-label={t('remote.t067')}
             onClick={() => onKey(23)}
-            className="flex size-20 items-center justify-center rounded-full border border-border bg-card text-sm font-semibold text-foreground shadow-sm transition-transform active:scale-95 disabled:opacity-40"
+            className="flex size-20 touch-manipulation select-none items-center justify-center rounded-full border border-border bg-card text-sm font-semibold text-foreground shadow-sm transition-transform active:scale-95 disabled:opacity-40"
           >
             OK
           </button>

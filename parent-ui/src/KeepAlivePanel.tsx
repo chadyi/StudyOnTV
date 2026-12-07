@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronRight,
   CircleAlert,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import {
   Dialog,
   DialogContent,
@@ -88,10 +89,16 @@ function selfCheckText(device: any) {
 type InfoModal = 'debug' | 'autostart' | 'brand' | 'lastError' | null;
 
 export default function KeepAlivePanel({ sessionId }: { sessionId: number }) {
+  const qc = useQueryClient();
   const device = useQuery({
     queryKey: ['device', sessionId],
     queryFn: () => api('/api/device'),
     refetchInterval: 5000,
+  });
+  const adbHeal = useMutation({
+    mutationFn: (enabled: boolean) => api('/api/device/adb-heal', 'PUT', { enabled }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['device', sessionId] }),
+    onError: (e: any) => toast.error(e?.message || t('keepalive.t017')),
   });
   const [activeCheck, setActiveCheck] = useState<KeepAliveCheck | null>(null);
   const [infoModal, setInfoModal] = useState<InfoModal>(null);
@@ -186,6 +193,18 @@ export default function KeepAlivePanel({ sessionId }: { sessionId: number }) {
                   <ChevronRight className="size-4 text-muted-foreground/60" />
                 </span>
               </button>
+
+              {data.flavor === 'tv' && (
+                <div className="flex w-full items-center justify-between gap-3 py-3.5">
+                  <span className="text-[14.5px] font-normal text-foreground">{t('keepalive.autoHealAdb')}</span>
+                  <Switch
+                    checked={!!data.keepalive.autoHealAdb}
+                    disabled={adbHeal.isPending}
+                    onCheckedChange={enabled => adbHeal.mutate(enabled)}
+                    aria-label={t('keepalive.autoHealAdb')}
+                  />
+                </div>
+              )}
 
               {autostart && (
                 <button

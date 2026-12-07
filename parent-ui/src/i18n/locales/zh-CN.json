@@ -1043,6 +1043,7 @@
   "keepalive.t026": "按下方提示处理后点「重新检测」。",
   "keepalive.t027": "重启一次设备即可验证开机自启。",
   "keepalive.t028": "调试状态",
+  "keepalive.autoHealAdb": "开机自愈网络 ADB",
   "keepalive.t029": "系统调试开关，不影响学习管控。",
   "keepalive.t030": "开发者选项",
   "keepalive.t031": "已开启",

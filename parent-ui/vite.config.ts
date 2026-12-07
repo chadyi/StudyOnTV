@@ -154,7 +154,8 @@ export default defineConfig({
     outDir: '../admin',
     emptyOutDir: true,
     sourcemap: false,
-    target: 'es2020',
+    // 兼容 Android 8/9/10 老旧系统 WebView（Chromium 69–79 不支持可选链 ?. 和空值合并 ??）
+    target: 'chrome64',
     cssTarget: 'chrome95',
   },
   server: { proxy: { '/api': 'http://127.0.0.1:8099' } },

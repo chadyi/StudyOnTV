@@ -1,27 +1,27 @@
 {
-  "version": "0.6.2",
-  "versionCode": 70,
+  "version": "0.6.6",
+  "versionCode": 74,
   "force": false,
-  "notes": "release: v0.6.2\n\n- 权限和防卸载说明里补充了具体设置步骤和快捷命令\n- 切换界面语言后，默认的夸奖和鼓励语会跟着切换\n- 修复偶发的升级完成后仍显示上次安装失败提示的问题",
-  "publishedAt": "2026-12-06T01:49:00.154Z",
+  "notes": "release: v0.6.6\n\n- 电视版「开机自愈网络 ADB」改为默认开启（可在「设置 → 后台保活」随时关闭）\n- 电视端自愈及家长端无线配权限时，同步将 ADB 授权从默认 7 天改为永久有效，减少小米 / 红米电视到期失效",
+  "publishedAt": "2026-12-07T04:36:56.866Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.6.2.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.2/StudyOnTV-Android-TV-v0.6.2.apk",
-      "sha256": "fa489da7b4bb8a72c2886c9b94687baa99a9db181a780116cdd291a339b3ccea",
-      "size": 4245590
+      "name": "StudyOnTV-Android-TV-v0.6.6.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.6/StudyOnTV-Android-TV-v0.6.6.apk",
+      "sha256": "f8c8ef3b462698328d40703e1743ff608ec5ca91ca5981cf7e981182fcc95c53",
+      "size": 4271483
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.6.2.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.2/StudyOnTV-Mobile-v0.6.2.apk",
-      "sha256": "8b184d33ac4f769736daca4eb4b7e1c4aea6ea52c16f8d868d3b0ccd48c531a6",
-      "size": 4246851
+      "name": "StudyOnTV-Mobile-v0.6.6.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.6/StudyOnTV-Mobile-v0.6.6.apk",
+      "sha256": "cc4b8b0437993b07aebc9dd58da594f6f8372c45553afb7d1963271237ab8461",
+      "size": 4273712
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.6.2.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.2/StudyOnTV-Parent-v0.6.2.apk",
-      "sha256": "16b1b52b3769221b5854400e1fcd80d2132307eeb9cd9b776112600265407fc0",
-      "size": 827232,
+      "name": "StudyOnTV-Parent-v0.6.6.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.6/StudyOnTV-Parent-v0.6.6.apk",
+      "sha256": "e3b6ffc1f602d462a49a3836b930c7104ee05511240dcfaae6b4dbe6ee534807",
+      "size": 827865,
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan"
     }
   }

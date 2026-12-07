@@ -193,9 +193,9 @@ class LocalStore(
         coverageFirst: Boolean = false, newFirst: Boolean = false, excludeId: String? = null,
         onlyWrong: Boolean = false, missedOnly: Boolean = false, child: String = activeChild(),
         gradeSubjects: Map<String, List<String>> = emptyMap(), explicitSubjectFilter: Boolean = false,
-        excludeIds: Set<String> = emptySet()
+        excludeIds: Set<String> = emptySet(), spacedWrongOnly: Boolean = false
     ): JSONObject? = pickQuestionImpl(
-        subjects, levels, selectedLevel, banks, spaced, wrongFirst, coverageFirst, newFirst,
+        subjects, levels, selectedLevel, banks, spaced, spacedWrongOnly, wrongFirst, coverageFirst, newFirst,
         excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter, excludeIds
     )
 
@@ -205,9 +205,10 @@ class LocalStore(
         wrongFirst: Boolean = false, coverageFirst: Boolean = false, newFirst: Boolean = false,
         excludeId: String? = null, onlyWrong: Boolean = false, missedOnly: Boolean = false,
         child: String = activeChild(), gradeSubjects: Map<String, List<String>> = emptyMap(),
-        explicitSubjectFilter: Boolean = false, excludeIds: Set<String> = emptySet()
+        explicitSubjectFilter: Boolean = false, excludeIds: Set<String> = emptySet(),
+        spacedWrongOnly: Boolean = false
     ): JSONArray = pickDeckImpl(
-        count, subjects, levels, selectedLevel, banks, spaced, wrongFirst, coverageFirst, newFirst,
+        count, subjects, levels, selectedLevel, banks, spaced, spacedWrongOnly, wrongFirst, coverageFirst, newFirst,
         excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter, excludeIds
     )
 

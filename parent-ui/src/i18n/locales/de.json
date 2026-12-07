@@ -1043,6 +1043,7 @@
   "keepalive.t026": "Folgen Sie den Hinweisen unten und tippen Sie dann auf „Erneut prüfen“.",
   "keepalive.t027": "Starten Sie das Gerät einmal neu, um den Autostart zu verifizieren.",
   "keepalive.t028": "Debugging-Status",
+  "keepalive.autoHealAdb": "Netzwerk-ADB beim Start wiederherstellen",
   "keepalive.t029": "System-Debugging-Schalter, beeinflusst die Lernsteuerung nicht.",
   "keepalive.t030": "Entwickleroptionen",
   "keepalive.t031": "Aktiviert",

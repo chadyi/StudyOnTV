@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   FastForward,
@@ -52,6 +52,7 @@ export default function TvRemoteSheet({
   const [textInput, setTextInput] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [sendingText, setSendingText] = useState(false);
+  const queryClient = useQueryClient();
 
   const statusQuery = useQuery({
     queryKey: ['tv-remote-status'],
@@ -79,7 +80,7 @@ export default function TvRemoteSheet({
     setConnecting(true);
     try {
       const res = await api('/api/tv-remote/connect', 'POST', customPort ? { port: customPort } : {}, 12000);
-      await statusQuery.refetch();
+      queryClient.setQueryData(['tv-remote-status'], res);
       if (res?.connected) toast.success(t('remote.t081'));
       else if (res?.message) toast.error(res.message);
     } catch (e: any) {
@@ -209,33 +210,33 @@ export default function TvRemoteSheet({
           )}
 
           {tab === 'pad' && (
-            <div className="space-y-4">
+            <div className="space-y-4 touch-manipulation">
               <TvRemoteDpad disabled={!connected} onKey={code => void sendKey(code)} />
 
               <div className="grid grid-cols-3 gap-2">
-                <Button type="button" variant="secondary" className="h-10 gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(4)}>
+                <Button type="button" variant="secondary" className="h-10 touch-manipulation select-none gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(4)}>
                   <ArrowLeft className="size-4" />{t('remote.t098')}</Button>
-                <Button type="button" variant="secondary" className="h-10 gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(3)}>
+                <Button type="button" variant="secondary" className="h-10 touch-manipulation select-none gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(3)}>
                   <Home className="size-4" />{t('remote.t099')}</Button>
-                <Button type="button" variant="secondary" className="h-10 gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(82)}>
+                <Button type="button" variant="secondary" className="h-10 touch-manipulation select-none gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(82)}>
                   <Menu className="size-4" />{t('remote.t100')}</Button>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                <Button type="button" variant="outline" className="h-10 gap-1 rounded-xl" onClick={() => void sendKey(25)}>
+                <Button type="button" variant="outline" className="h-10 touch-manipulation select-none gap-1 rounded-xl" onClick={() => void sendKey(25)}>
                   <Volume1 className="size-4" />{t('remote.t101')}</Button>
-                <Button type="button" variant="outline" className="h-10 gap-1 rounded-xl" onClick={() => void sendKey(164)}>
+                <Button type="button" variant="outline" className="h-10 touch-manipulation select-none gap-1 rounded-xl" onClick={() => void sendKey(164)}>
                   <VolumeX className="size-4" />{t('remote.t102')}</Button>
-                <Button type="button" variant="outline" className="h-10 gap-1 rounded-xl" onClick={() => void sendKey(24)}>
+                <Button type="button" variant="outline" className="h-10 touch-manipulation select-none gap-1 rounded-xl" onClick={() => void sendKey(24)}>
                   <Volume2 className="size-4" />{t('remote.t103')}</Button>
               </div>
 
               <div className="grid grid-cols-3 gap-2">
-                <Button type="button" variant="ghost" className="h-9 gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(89)}>
+                <Button type="button" variant="ghost" className="h-9 touch-manipulation select-none gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(89)}>
                   <Rewind className="size-3.5" />{t('remote.t104')}</Button>
-                <Button type="button" variant="ghost" className="h-9 gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(85)}>
+                <Button type="button" variant="ghost" className="h-9 touch-manipulation select-none gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(85)}>
                   <Play className="size-3.5" />{t('remote.t105')}</Button>
-                <Button type="button" variant="ghost" className="h-9 gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(90)}>
+                <Button type="button" variant="ghost" className="h-9 touch-manipulation select-none gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(90)}>
                   <FastForward className="size-3.5" />{t('remote.t106')}</Button>
               </div>
 

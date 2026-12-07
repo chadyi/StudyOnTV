@@ -86,7 +86,7 @@
         "applicationCategory": "EducationalApplication",
         "applicationSubCategory": "Parental Control & Learning Gate",
         "operatingSystem": "Android 5.0+ (Android TV, Google TV, Tablet, Phone)",
-        "softwareVersion": "0.6.0",
+        "softwareVersion": "0.6.4",
         "downloadUrl": "https://github.com/chadyi/StudyOnTV/releases/latest",
         "screenshot": [
           "https://chadyi.github.io/StudyOnTV/assets/shots/en/tv-quiz.webp",
@@ -154,6 +154,7 @@
         </a>
         <nav class="nav-links" id="site-nav" aria-label="Primary navigation">
           <a href="#feature-loop">Features</a>
+          <a href="#matrix">Matrix</a>
           <a href="#demo">Live Demo</a>
           <a href="#compare">Compare</a>
           <a href="#devices">Install</a>
@@ -305,11 +306,11 @@
         <div class="loop-panel is-active" data-panel="gate">
           <div class="loop-copy">
             <h3>Earn viewing minutes, automatically</h3>
-            <p>Configure questions per round, pass thresholds, star-based time rewards, daily caps, and weekly schedules—or switch to Study-Only (No Lock) anytime.</p>
+            <p>Configure rounds, streaks, question counts, free practice, or Study-Only mode—plus weekly schedules, online-class/adult-exempt windows, app whitelists, and eye-care rest breaks.</p>
             <ul class="loop-points">
               <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Supervised-hours-only mode keeps daytime TV free for adults</span></li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Wrong answers auto-queue into the Mistake Book across reboots</span></li>
-              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Power and standby remote keys are never intercepted</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Blocks floating video windows and Picture-in-Picture during quizzes on phones &amp; tablets</span></li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg><span>Wrong answers auto-queue across reboots; TV power keys are never intercepted</span></li>
             </ul>
           </div>
           <div class="loop-visual">
@@ -359,6 +360,144 @@
           </div>
           <div class="loop-visual">
             <img src="../assets/shots/en/tv-flashcard.webp" width="1280" height="720" alt="StudyOnTV offline flashcard session" loading="lazy" decoding="async">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="matrix" aria-labelledby="matrix-title">
+      <div class="container">
+        <div class="section-head">
+          <p class="section-kicker">Feature Matrix</p>
+          <h2 id="matrix-title">Complete feature &amp; edition matrix.</h2>
+          <p class="section-lede">Every capability shipped through the latest release, organized by real family workflows.</p>
+        </div>
+
+        <div class="matrix-grid">
+          <article class="matrix-card">
+            <span class="matrix-kicker">01 · STUDY &amp; MEMORY</span>
+            <h3>Formats, Modes &amp; Ordering</h3>
+            <ul class="matrix-list">
+              <li><strong>5 Formats + Offline Math</strong>: single/multiple choice, true/false, fill-in, open-ended with offline KaTeX</li>
+              <li><strong>Multi-Modal Input</strong>: TV D-pad navigation, tablet handwriting canvas, and voice dictation</li>
+              <li><strong>4 Modes + Study-Only</strong>: round pass, streak, fixed count, free practice, and no-lock Study-Only mode</li>
+              <li><strong>Spaced Repetition</strong>: Self-Study Hub, Memorize-First cards, and SM-2 scheduling (all or missed-only)</li>
+              <li><strong>4 Question Orders</strong>: coverage-first, unseen-first, wrong-first, or random; plus per-grade subjects &amp; educational videos</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">02 · BANKS, SPEECH &amp; AI</span>
+            <h3>Import, Read-Aloud &amp; Grading</h3>
+            <ul class="matrix-list">
+              <li><strong>Bulk File Import</strong>: Word (.docx), PDF, Excel/CSV, Markdown, and shareable JSON banks</li>
+              <li><strong>Online Banks &amp; Auto-Sync</strong>: built-in shared bank catalog with custom URL sources and scheduled sync</li>
+              <li><strong>BYOK AI Generation</strong>: DeepSeek, OpenAI, Qwen, Zhipu, Kimi, Ollama presets for mistake-based variants</li>
+              <li><strong>Flexible Grading</strong>: manual parent review, Agent API, or vision-model handwriting grading</li>
+              <li><strong>Multi-Engine Speech</strong>: system TTS, Edge neural voices, and DeepSeek voice read-aloud</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">03 · TIME &amp; SCHEDULE</span>
+            <h3>Granular Screen-Time Rules</h3>
+            <ul class="matrix-list">
+              <li><strong>Caps &amp; Allowances</strong>: daily time limit, per-round reward, daily round cap, and daily/boot free minutes</li>
+              <li><strong>Weekly 30-Min Grid</strong>: allow-window or supervised-hours-only mode, holiday-as-Sunday, custom timezone</li>
+              <li><strong>Exemptions &amp; Whitelist</strong>: untimed app whitelist, online-class windows, and adult-exempt windows</li>
+              <li><strong>Eye Care &amp; Quick Unlock</strong>: periodic rest breaks; one-tap temporary unlock (timed, until shutdown, or indefinite)</li>
+              <li><strong>Custom Incentives</strong>: 1–5 star difficulty rewards and language-adaptive encouragement phrases</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">04 · ANTI-BYPASS &amp; GUARD</span>
+            <h3>Field-Tested Device Protection</h3>
+            <ul class="matrix-list">
+              <li><strong>Settings &amp; Uninstall Guard</strong>: blocks System Settings while locked, tamper lock, optional Device Admin &amp; hidden launcher icon</li>
+              <li><strong>Mobile Floating-Window Block</strong>: hides third-party video overlays and covers PiP / vendor freeform windows during quizzes</li>
+              <li><strong>Media &amp; Power Safe</strong>: pauses/mutes background players while quizzing and restores volume on unlock; never traps TV power keys</li>
+              <li><strong>Recovery &amp; Watchdog</strong>: boot/upgrade recovery, dual-channel watchdog, and accessibility self-healing</li>
+              <li><strong>Clear Setup Guides</strong>: per-device TV/mobile settings paths and ready-to-copy ADB commands inside Keep-Alive</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">05 · PROFILES &amp; REPORTS</span>
+            <h3>Visibility Without Cloud Tracking</h3>
+            <ul class="matrix-list">
+              <li><strong>Multi-Child Isolation</strong>: independent rules, banks, mistake books, quotas, and optional switch PIN per child</li>
+              <li><strong>Memory Maturity</strong>: unseen, learning, young, and mature breakdown alongside bank coverage progress</li>
+              <li><strong>Trends &amp; Forecast</strong>: per-subject mastery, 14-day practice trend, and 7-day review forecast</li>
+              <li><strong>Mistake Book &amp; Extra Pool</strong>: automatic mistake collection, threshold-based extra drills, and manual queue</li>
+              <li><strong>Daily Digest Push</strong>: scheduled summaries to WeCom, Feishu, DingTalk, Bark, ServerChan, or custom webhooks</li>
+            </ul>
+          </article>
+
+          <article class="matrix-card">
+            <span class="matrix-kicker">06 · SYNC &amp; PRIVACY</span>
+            <h3>Local-First Across Every Screen</h3>
+            <ul class="matrix-list">
+              <li><strong>PC-Free TV Setup</strong>: Parent App discovers devices over LAN and pushes APKs &amp; permissions via wireless ADB</li>
+              <li><strong>Multi-Device LAN Sync</strong>: sync banks, rules, and child profiles directly between TVs and tablets on home Wi-Fi</li>
+              <li><strong>Backup &amp; Migration</strong>: full JSON backup export with merge-safe restore across replacement devices</li>
+              <li><strong>Open Integrations</strong>: authenticated LAN REST API (Home Assistant ready) plus Tailscale / HTTPS remote access</li>
+              <li><strong>12 Languages &amp; EU Build</strong>: native 12-language UI and compile-time zero-outbound EU Local-Only edition</li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="matrix-subhead">Editions &amp; Surfaces (Choose the right APK)</p>
+        <div class="compare-wrap">
+          <div class="compare-scroll">
+            <table class="compare-table edition-table">
+              <thead>
+                <tr>
+                  <th>Edition / Surface</th>
+                  <th>Target Device</th>
+                  <th>Permissions</th>
+                  <th>Primary Role</th>
+                  <th>Network Policy</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>TV Edition</td>
+                  <td>Android TV / Box / Projector (Android 5.0+)</td>
+                  <td>Overlay / Accessibility / Usage (optional)</td>
+                  <td>D-pad quizzes &amp; flashcards, TV time gate, built-in LAN server</td>
+                  <td><span class="edition-tag">Local-first · Opt-in web</span></td>
+                </tr>
+                <tr>
+                  <td>Mobile / Tablet</td>
+                  <td>Kids' Android phone or tablet (Android 5.0+)</td>
+                  <td>Overlay / Accessibility / Usage (optional)</td>
+                  <td>Touch, handwriting &amp; voice quizzes, PiP/floating-window blocking</td>
+                  <td><span class="edition-tag">Local-first · Opt-in web</span></td>
+                </tr>
+                <tr>
+                  <td>Parent App</td>
+                  <td>Parent's Android phone</td>
+                  <td><span class="edition-tag is-strict">Network only · Zero sensitive perms</span></td>
+                  <td>Auto-discovery, wireless ADB TV install &amp; permission fix, multi-device control</td>
+                  <td><span class="edition-tag">LAN direct</span></td>
+                </tr>
+                <tr>
+                  <td>Web Panel</td>
+                  <td>iPhone / Desktop / any browser</td>
+                  <td>No install required</td>
+                  <td>QR to <code>:8099/admin/</code> for full rules, banks, grading &amp; reports</td>
+                  <td><span class="edition-tag">Same Wi-Fi LAN</span></td>
+                </tr>
+                <tr>
+                  <td>EU Local-Only</td>
+                  <td>TV / Tablet / Phone</td>
+                  <td>Same as standard</td>
+                  <td>Compile-time hard block on all internet calls (updates, online banks, cloud AI/TTS)</td>
+                  <td><span class="edition-tag is-strict">100% Zero Outbound</span></td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

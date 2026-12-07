@@ -82,6 +82,10 @@ object Prefs {
     fun autoDownloadUpdate(c: Context): Boolean = sp(c).getBoolean("auto_download_update", true)
     fun setAutoDownloadUpdate(c: Context, v: Boolean) = sp(c).edit().putBoolean("auto_download_update", v).apply()
 
+    /** 电视版默认开启、手机/平板版默认关闭：开启后在开机/复活通道持有 WRITE_SECURE_SETTINGS 时自动把 adb_enabled 恢复为 1（#228） */
+    fun autoHealAdb(c: Context): Boolean = sp(c).getBoolean("auto_heal_adb", BuildConfig.FLAVOR == "tv")
+    fun setAutoHealAdb(c: Context, v: Boolean) = sp(c).edit().putBoolean("auto_heal_adb", v).apply()
+
     /** 已在本地完成校验就绪的预下载 APK 版本号与 SHA-256 */
     fun readyApkVersion(c: Context): String = sp(c).getString("ready_apk_version", "") ?: ""
     fun setReadyApkVersion(c: Context, v: String) = sp(c).edit().putString("ready_apk_version", v).apply()

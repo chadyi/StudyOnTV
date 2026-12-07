@@ -1043,6 +1043,7 @@
   "keepalive.t026": "Follow the steps below, then tap \"Re-check\".",
   "keepalive.t027": "Reboot the device once to verify boot auto-start.",
   "keepalive.t028": "Debug Status",
+  "keepalive.autoHealAdb": "Auto-restore Network ADB on Boot",
   "keepalive.t029": "Developer toggles; does not affect screen time guard.",
   "keepalive.t030": "Developer Options",
   "keepalive.t031": "Enabled",

@@ -1043,6 +1043,7 @@
   "keepalive.t026": "依下方提示處理後點「重新偵測」。",
   "keepalive.t027": "重啟一次裝置即可驗證開機自啟。",
   "keepalive.t028": "偵錯狀態",
+  "keepalive.autoHealAdb": "開機自癒網路 ADB",
   "keepalive.t029": "系統偵錯開關，不影響學習管控。",
   "keepalive.t030": "開發人員選項",
   "keepalive.t031": "已開啟",

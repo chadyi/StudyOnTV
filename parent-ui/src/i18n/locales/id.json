@@ -1043,6 +1043,7 @@
   "keepalive.t026": "Ikuti petunjuk di bawah lalu ketuk \"Periksa Ulang\".",
   "keepalive.t027": "Restart perangkat sekali untuk memverifikasi mulai otomatis saat boot.",
   "keepalive.t028": "Status Debugging",
+  "keepalive.autoHealAdb": "Pulihkan ADB Jaringan saat Booting",
   "keepalive.t029": "Sakelar debugging sistem; tidak memengaruhi pengawasan belajar.",
   "keepalive.t030": "Opsi Pengembang",
   "keepalive.t031": "Aktif",

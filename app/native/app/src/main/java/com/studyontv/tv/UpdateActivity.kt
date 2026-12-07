@@ -74,7 +74,7 @@ class UpdateActivity : Activity() {
             setPadding(dp(if (tv) 32 else 20), dp(if (tv) 44 else 28), dp(if (tv) 32 else 20), dp(30))
         }
         val preReady = preDownloadedApkPath.isNotEmpty()
-        content.addView(TvUi.text(this, getString(if (tv) R.string.app_name_tv else R.string.app_name), 14f, palette.text3))
+        content.addView(TvUi.text(this, getString(R.string.app_name), 14f, palette.text3))
         content.addView(TvUi.text(this, getString(if (preReady) R.string.update_ready_title else R.string.update_found_title), 15f, palette.text2).apply {
             setPadding(0, dp(18), 0, 0)
         })
@@ -179,12 +179,15 @@ class UpdateActivity : Activity() {
             goButton?.text = getString(R.string.update_btn_allow_install)
             status.text = getString(R.string.update_status_need_perm)
         } else if (installHandedOff) {
-            // 交接后回到前台：安装成功时系统会先替换并停掉本进程，能执行到这里基本等于
-            // 「用户取消了确认页」或「系统丢了这次安装」。这里不再立刻把按钮点回来
-            // （会和探测线程的自动重试打架），只把判定截止时间提前几秒，
-            // 统一交给 onHandoffTimeout 决定是重试还是提示手动安装。
-            val target = System.currentTimeMillis() + HANDOFF_RESUME_GRACE_MS
-            if (probeDeadline <= 0L || target < probeDeadline) probeDeadline = target
+            if (ApkInstaller.lastInstallUsedSession) {
+                // 会话路径下回到更新页：部分定制安装器（如小米 GITV Android 6 #227）失败退出时不发回调，
+                // 给系统留出宽限后若活跃会话已消失且无错误回调，主动落盘错误并恢复重试按钮，避免一直卡死。
+                goButton?.let { armSessionReturnProbe(it) }
+            } else {
+                // ACTION_VIEW 交接后回到前台：提前判定截止时间，统一交给 onHandoffTimeout 处理。
+                val target = System.currentTimeMillis() + HANDOFF_RESUME_GRACE_MS
+                if (probeDeadline <= 0L || target < probeDeadline) probeDeadline = target
+            }
             status.text = getString(R.string.update_status_waiting_system)
         } else if (goButton?.text?.toString() == getString(R.string.update_btn_allow_install)) {
             goButton?.let { refreshPrimaryButtonLabel(it) }
@@ -196,7 +199,8 @@ class UpdateActivity : Activity() {
         probeToken++   // 作废仍在排队的探测任务
         if (!installHandedOff) {
             Prefs.setUpdateInProgress(this, false)
-            if (Updater.currentInstallSnapshot().state == "installing") {
+            val snap = Updater.currentInstallSnapshot()
+            if (snap.state == "installing" && !snap.waitingUser) {
                 Updater.resetInstallState()
             }
         }
@@ -252,6 +256,46 @@ class UpdateActivity : Activity() {
      * 就是这次安装没有生效的信号。走 `ACTION_VIEW` 时系统不会给任何结果回调，
      * 以前界面会一直停在「正在安装…」，家长只能猜要不要再点一次。
      */
+    /** 会话路径返回更新页后的轻探测（#227）：仅在系统已无活跃会话且未收到回调时显式报错并恢复重试，不盲目重复提交会话。 */
+    private fun armSessionReturnProbe(button: TextView) {
+        val token = ++probeToken
+        val baseline = Updater.currentVersionCode(this)
+        val deadline = System.currentTimeMillis() + HANDOFF_TIMEOUT_MS
+        val check = object : Runnable {
+            override fun run() {
+                if (token != probeToken || isFinishing || isDestroyed || !installHandedOff) return
+                if (Updater.currentVersionCode(this@UpdateActivity) > baseline) return
+                val err = Prefs.updateInstallError(this@UpdateActivity)
+                if (err.isNotEmpty()) {
+                    installHandedOff = false
+                    Prefs.setUpdateInProgress(this@UpdateActivity, false)
+                    Updater.updateInstallState("error", 100, err, targetVersion)
+                    status.text = getString(R.string.update_status_install_err, err)
+                    button.isEnabled = true
+                    button.text = getString(R.string.update_btn_retry_install)
+                    button.requestFocus()
+                    return
+                }
+                val sessionActive = InstallStateStore.hasActiveSession(this@UpdateActivity)
+                if (sessionActive && System.currentTimeMillis() < deadline) {
+                    ui.postDelayed(this, HANDOFF_POLL_MS)
+                    return
+                }
+                installHandedOff = false
+                Prefs.setUpdateInProgress(this@UpdateActivity, false)
+                val msg = "系统安装器未完成安装（可能被安全审核拦截或已取消）。如弹出安全提示请按右键选「继续更新」；仍失败请用家长端或电脑 ADB 远程更新。"
+                Diag.warn("Install", "session install returned without callback (activeSession=$sessionActive)")
+                Prefs.setUpdateInstallError(this@UpdateActivity, msg)
+                Updater.updateInstallState("error", 100, msg, targetVersion)
+                status.text = msg
+                button.isEnabled = true
+                button.text = getString(R.string.update_btn_retry_install)
+                button.requestFocus()
+            }
+        }
+        ui.postDelayed(check, HANDOFF_RESUME_GRACE_MS)
+    }
+
     private fun armInstallProbe(button: TextView) {
         val token = ++probeToken
         val baseline = Updater.currentVersionCode(this)
@@ -324,12 +368,15 @@ class UpdateActivity : Activity() {
             try {
                 val ready = resolvePreDownloadedApk() ?: if (hasValidCachedApk()) ApkInstaller.apkFile(this) else null
                 if (ready != null) {
+                    Updater.updateInstallState("installing", 100, "正在提交系统安装器…", targetVersion)
                     val installed = ApkInstaller.install(this, ready)
                     if (installed) {
                         installHandedOff = true
                     } else {
+                        val err = ApkInstaller.lastError.ifEmpty { "系统没有接受这次安装" }
                         Prefs.setUpdateInProgress(this, false)
-                        Updater.updateInstallState("error", 100, ApkInstaller.lastError.ifEmpty { "系统没有接受这次安装" }, targetVersion)
+                        Prefs.setUpdateInstallError(this, err)
+                        Updater.updateInstallState("error", 100, err, targetVersion)
                     }
                     runOnUiThread {
                         if (installed) {
@@ -350,17 +397,24 @@ class UpdateActivity : Activity() {
                     button.text = "下载中 0%"
                     progress?.visibility = View.VISIBLE
                 }
+                Updater.updateInstallState("downloading", 0, "正在下载 v$targetVersion…", targetVersion)
                 val file = ApkInstaller.download(this, url, sha256, { source -> runOnUiThread { status.text = "下载线路：$source" } }) { percent ->
                     runOnUiThread {
                         button.text = if (percent < 0) "下载中…" else if (percent < 100) "下载中 $percent%" else "正在准备安装…"
                         if (percent >= 0) progress?.progress = percent.coerceIn(0, 100)
                     }
                 }
+                if (file != null) {
+                    Updater.updateInstallState("installing", 100, "正在提交系统安装器…", targetVersion)
+                }
                 val installed = if (file != null) ApkInstaller.install(this, file) else false
                 if (installed) {
                     installHandedOff = true
                 } else {
+                    val err = ApkInstaller.lastError.ifEmpty { if (file == null) "下载失败，请检查网络" else "系统没有接受这次安装" }
                     Prefs.setUpdateInProgress(this, false)
+                    if (file != null) Prefs.setUpdateInstallError(this, err)
+                    Updater.updateInstallState("error", if (file == null) 0 else 100, err, targetVersion)
                 }
                 runOnUiThread {
                     if (installed) {

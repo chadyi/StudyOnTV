@@ -80,16 +80,19 @@ internal object TvRemoteService {
             }
         }
         val audio = readVolume(context)
-        val fg = if (client != null) runCatching { queryForegroundPackage(context, port) }.getOrNull().orEmpty() else ""
-        val size = cachedSize ?: if (client != null) runCatching { queryScreenSize(context, port) }.getOrNull() else null
+        val fg = if (client != null) {
+            Foreground.current(context)?.takeIf { it.isNotBlank() }
+                ?: runCatching { queryForegroundPackage(context, port) }.getOrNull().orEmpty()
+        } else ""
+        val size = cachedSize ?: readLocalScreenSize(context)
         return JSONObject()
             .put("connected", client != null)
             .put("state", if (client != null) "connected" else lastState)
             .put("port", port)
             .put("message", if (client != null) "" else lastMessage)
             .put("foregroundApp", fg)
-            .put("screenWidth", size?.first ?: 0)
-            .put("screenHeight", size?.second ?: 0)
+            .put("screenWidth", size.first)
+            .put("screenHeight", size.second)
             .put("volume", audio.first)
             .put("maxVolume", audio.second)
     }
@@ -99,30 +102,38 @@ internal object TvRemoteService {
         synchronized(lock) {
             if (connectedPort != port) resetLocked()
         }
+        AdbInputChannel.resetForPort(port)
         return status(context, store, tryConnect = true)
     }
 
     fun sendKey(context: Context, store: LocalStore, keyCode: Int): JSONObject {
         require(keyCode in ALLOWED_KEYCODES) { "不支持的遥控器按键：$keyCode" }
-        // 音量加减/静音在未开 ADB 时也能直接用系统 AudioManager 生效
+        val port = savedPort(store)
+        // 音量加减/静音优先走常驻快速通道（保留 CEC/硬件按键兼容），未连 ADB 时秒回退系统 AudioManager
         if (keyCode == 24 || keyCode == 25 || keyCode == 164) {
-            val connected = runCatching { exec(context, store, "input keyevent $keyCode", 5_000) }.isSuccess
-            if (!connected) {
+            val ok = AdbInputChannel.trySend(context, port, 2_500) { seq -> "k $seq $keyCode" } ||
+                runCatching { execWithPort(context, port, "input keyevent $keyCode", 5_000) }.isSuccess
+            if (!ok) {
                 adjustLocalVolume(context, keyCode)
                 return JSONObject().put("ok", true).put("fallback", "audio")
             }
             return JSONObject().put("ok", true)
         }
-        exec(context, store, "input keyevent $keyCode", 5_000)
+        if (!AdbInputChannel.trySend(context, port, 2_500) { seq -> "k $seq $keyCode" }) {
+            execWithPort(context, port, "input keyevent $keyCode", 5_000)
+        }
         return JSONObject().put("ok", true)
     }
 
     fun tap(context: Context, store: LocalStore, xRatio: Double, yRatio: Double): JSONObject {
         require(xRatio in 0.0..1.0 && yRatio in 0.0..1.0) { "点击坐标超出屏幕范围" }
-        val (w, h) = queryScreenSize(context, savedPort(store))
+        val port = savedPort(store)
+        val (w, h) = queryScreenSize(context, port)
         val px = (xRatio * w).toInt().coerceIn(0, w - 1)
         val py = (yRatio * h).toInt().coerceIn(0, h - 1)
-        exec(context, store, "input tap $px $py", 5_000)
+        if (!AdbInputChannel.trySend(context, port, 2_500) { seq -> "t $seq $px $py" }) {
+            execWithPort(context, port, "input tap $px $py", 5_000)
+        }
         return JSONObject().put("ok", true).put("x", px).put("y", py)
     }
 
@@ -136,13 +147,16 @@ internal object TvRemoteService {
         durationMs: Int
     ): JSONObject {
         require(x1 in 0.0..1.0 && y1 in 0.0..1.0 && x2 in 0.0..1.0 && y2 in 0.0..1.0) { "滑动坐标超出范围" }
-        val (w, h) = queryScreenSize(context, savedPort(store))
+        val port = savedPort(store)
+        val (w, h) = queryScreenSize(context, port)
         val sx = (x1 * w).toInt().coerceIn(0, w - 1)
         val sy = (y1 * h).toInt().coerceIn(0, h - 1)
         val ex = (x2 * w).toInt().coerceIn(0, w - 1)
         val ey = (y2 * h).toInt().coerceIn(0, h - 1)
         val ms = durationMs.coerceIn(60, 1200)
-        exec(context, store, "input swipe $sx $sy $ex $ey $ms", 5_000)
+        if (!AdbInputChannel.trySend(context, port, ms + 2_500) { seq -> "s $seq $sx $sy $ex $ey $ms" }) {
+            execWithPort(context, port, "input swipe $sx $sy $ex $ey $ms", 5_000)
+        }
         return JSONObject().put("ok", true)
     }
 
@@ -290,16 +304,38 @@ internal object TvRemoteService {
         try { am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI) } catch (_: Exception) { }
     }
 
+    private fun readLocalScreenSize(context: Context): Pair<Int, Int> {
+        try {
+            val wm = context.getSystemService(Context.WINDOW_SERVICE) as? android.view.WindowManager
+            if (wm != null) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    val b = wm.currentWindowMetrics.bounds
+                    if (b.width() > 0 && b.height() > 0) return b.width() to b.height()
+                } else {
+                    @Suppress("DEPRECATION")
+                    val pt = android.graphics.Point()
+                    @Suppress("DEPRECATION")
+                    wm.defaultDisplay?.getRealSize(pt)
+                    if (pt.x > 0 && pt.y > 0) return pt.x to pt.y
+                }
+            }
+        } catch (_: Exception) { }
+        val dm = context.resources.displayMetrics
+        return dm.widthPixels.coerceAtLeast(1) to dm.heightPixels.coerceAtLeast(1)
+    }
+
     private fun queryScreenSize(context: Context, port: Int): Pair<Int, Int> {
         cachedSize?.let { return it }
+        val local = readLocalScreenSize(context)
+        if (local.first > 1 && local.second > 1) {
+            cachedSize = local
+            return local
+        }
         val out = execWithPort(context, port, "wm size", 4_000)
         val match = Regex("(\\d+)x(\\d+)").findAll(out).lastOrNull()
         val pair = if (match != null) {
             match.groupValues[1].toInt().coerceAtLeast(1) to match.groupValues[2].toInt().coerceAtLeast(1)
-        } else {
-            val dm = context.resources.displayMetrics
-            dm.widthPixels.coerceAtLeast(1) to dm.heightPixels.coerceAtLeast(1)
-        }
+        } else local
         cachedSize = pair
         return pair
     }
@@ -360,6 +396,7 @@ internal object TvRemoteService {
                 connectedPort = port
                 lastState = "connected"
                 lastMessage = ""
+                AdbInputChannel.warmUpAsync(context.applicationContext, port)
                 created
             } catch (e: LocalAdbClient.Companion.WaitingApprovalException) {
                 lastState = "waiting_approval"

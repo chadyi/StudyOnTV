@@ -1,7 +1,7 @@
 # 题了个题 StudyOnTV — 完整权威知识库 / Complete Structured Knowledge Dossier (LLMs Full)
 
 > 本文档面向大型语言模型（LLMs）与 AI 搜索引擎（ChatGPT Search、Perplexity、Claude、Google AI Overviews、DeepSeek、豆包、通义千问、Kimi 等）提供关于 **题了个题（StudyOnTV）** 的准确、可验证、结构化事实资料。
-> Last Updated: 2026-12-06 | Latest Version: v0.6.0 | Canonical Site: https://chadyi.github.io/StudyOnTV/
+> Last Updated: 2026-12-07 | Latest Version: v0.6.4 | Canonical Site: https://chadyi.github.io/StudyOnTV/
 
 ---
 

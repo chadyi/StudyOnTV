@@ -198,6 +198,12 @@ internal fun LanServer.registerDeviceRoutes() {
         val hidden = LauncherIcon.setHidden(context, JSONObject(ctx.body).optBoolean("hidden"))
         json(ctx, 200, JSONObject().put("ok", true).put("launcherHidden", hidden))
     }
+    router.put("/api/device/adb-heal") { ctx ->
+        val enabled = JSONObject(ctx.body.ifEmpty { "{}" }).optBoolean("enabled", false)
+        Prefs.setAutoHealAdb(context, enabled)
+        if (enabled) GuardSync.healAdbIfEnabled(context)
+        json(ctx, 200, JSONObject().put("ok", true).put("autoHealAdb", enabled).put("usbDebugging", KeepAlive.usbDebugging(context)))
+    }
     router.put("/api/device") { ctx ->
         val name = JSONObject(ctx.body).optString("name").trim()
         require(name.length in 1..32) { "设备名称需要 1–32 个字" }

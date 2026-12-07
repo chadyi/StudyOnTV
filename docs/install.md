@@ -151,7 +151,23 @@ adb shell appops set com.studyontv.tv SYSTEM_ALERT_WINDOW allow
 
 **开机启动：** 首次打开并完成设置后，App 接收 Android 开机、部分电视快速开机与覆盖安装广播，尝试恢复前台管理服务。请在厂商设置中允许自启动和后台运行。小米等电视的遥控器待机、关机清后台未必触发 Android 开机广播；系统强制停止或厂商禁用后台启动时，仍需重新打开 App，不能保证自动恢复。
 
-部分小米 / Redmi TV 固件没有自启动白名单入口。若「打开应用正常，回桌面数秒后手机管理页断开」，应先区分应用崩溃和厂商强制停止。日志中的 `has system window, so kill it`、`PeriodicCleaner`、`killAllThirdApp`、`Force stopping` 分别可指向系统窗口策略、周期清理、待机清理等路径（[#43](https://github.com/chadyi/StudyOnTV/issues/43)、[#48](https://github.com/chadyi/StudyOnTV/issues/48)、[#73](https://github.com/chadyi/StudyOnTV/issues/73)）。前台服务并不能保证绕过这些清理。
+部分小米 / Redmi TV 固件没有自启动白名单入口。若「打开应用正常，回桌面数秒后手机管理页断开」，应先区分应用崩溃和厂商强制停止。日志中的 `has system window, so kill it`、`PeriodicCleaner`、`killAllThirdApp`、`Force stopping` 分别可指向系统窗口策略、周期清理、待机清理等路径（[#43](https://github.com/chadyi/StudyOnTV/issues/43)、[#48](https://github.com/chadyi/StudyOnTV/issues/48)、[#73](https://github.com/chadyi/StudyOnTV/issues/73)、[#219](https://github.com/chadyi/StudyOnTV/issues/219)）。前台服务并不能保证绕过这些清理。
+
+**小米 / Redmi 电视推荐加开的两条复活权限（家长端 App「一键配权限」已自动包含）：**
+
+部分小米 / 红米电视断电冷启动后会把「ADB 调试」开关重置关闭，但之前通过 ADB 授给本应用的权限通常会保留。装机时一次性补开「通知监听复活通道（仅利用系统重绑生命周期，不读取通知内容）」与无障碍自愈权限，退桌面被强停后约 0.5 秒内即可自动拉活进程和 `8099` 面板：
+
+```bash
+# 1. 开启通知监听复活通道（Android 9+ 优先用第一条；老版本 Android 5–8 用第二条，注意保留原有值）
+adb shell cmd notification allow_listener com.studyontv.tv/com.studyontv.tv.RevivalListener
+# 若提示 Unknown command，改为非破坏性追加 enabled_notification_listeners：
+# adb shell settings put secure enabled_notification_listeners "<原有值>:com.studyontv.tv/com.studyontv.tv.RevivalListener"
+
+# 2. 授予无障碍自愈权限（系统强停摘掉无障碍后自动写回）
+adb shell pm grant com.studyontv.tv android.permission.WRITE_SECURE_SETTINGS
+```
+
+注意：**悬浮窗权限必须保持 `allow`，不要设为 `ignore`**（在部分老小米电视如 `MiTV-ANTL0` 上设为 `ignore` 会导致应用反复尝试弹窗刷屏且依然会被强停）。
 
 部分报告在关闭悬浮窗、保留无障碍和使用情况访问后改善了存活，但这依赖机型；Android 10+ 的后台全屏启动也可能受限。采用该配置后，应实际验证到时能否拦截视频应用，而不能只看管理页是否在线。新规则中的「显示剩余时间角标」只控制角标，不会移除服务的 anchor 窗口，也不等同于撤销悬浮窗权限。
 
