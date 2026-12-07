@@ -116,7 +116,7 @@ object GuardSync {
 
     /**
      * 部分小米 / 红米电视冷启动后会将 `Settings.Global.adb_enabled` 重置为 0（#228）。
-     * 仅在家长手动打开开关且持有 WRITE_SECURE_SETTINGS、且当前值确实为 0 时写回 1，失败静默忽略。
+     * 仅在开关开启（电视版默认开启）、持有 WRITE_SECURE_SETTINGS 且当前值确实为 0 时写回 1，失败静默忽略。
      */
     fun healAdbIfEnabled(context: Context): Boolean {
         val app = context.applicationContext ?: context
