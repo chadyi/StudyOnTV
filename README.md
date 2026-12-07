@@ -24,7 +24,7 @@
 
 ## 安装
 
-不同设备安装对应版本即可（同一套题库与规则）：
+您可以从下列渠道下载安装：
 
 - [**GitHub Release 下载（首选，含全部安装包）**](https://github.com/chadyi/StudyOnTV/releases/latest)
 - [**Gitee 镜像**](https://gitee.com/chadyi/StudyOnTV)（国内访问 GitHub 慢时用这个：代码、tag 和安装包一致）
