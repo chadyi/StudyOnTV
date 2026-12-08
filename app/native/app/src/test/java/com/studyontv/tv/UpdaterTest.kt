@@ -210,6 +210,13 @@ class UpdaterTest {
         val expired = Updater.currentInstallSnapshot(t0 + Updater.CONFIRM_TTL_MS)
         assertEquals("error", expired.state)
         assertTrue(Updater.tryBeginInstall("0.6.3", nowMs = t0 + Updater.CONFIRM_TTL_MS + 1L))
+
+        // #232：等待确认期间用户主动取消（resetInstallState）后，必须立即解锁并允许重新发起安装
+        Updater.onInstallPendingUserAction(nowMs = t0, version = "0.6.6")
+        assertFalse(Updater.tryBeginInstall("0.6.6", nowMs = t0 + 30_000L))
+        Updater.resetInstallState()
+        assertEquals("idle", Updater.currentInstallSnapshot(t0 + 30_001L).state)
+        assertTrue(Updater.tryBeginInstall("0.6.6", nowMs = t0 + 30_001L))
     }
 
     @Test

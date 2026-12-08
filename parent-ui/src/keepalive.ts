@@ -96,6 +96,10 @@ export function keepAliveChecks(device:any):KeepAliveCheck[]{
   checks.push(item('battery','电池优化','ok','已忽略电池优化，后台不容易被系统清理'));
  }else if(tv){
   checks.push(item('battery','电池优化','unknown','电视通常没有电池优化选项；如果系统里有，请设为不限制'));
+ }else if(monitor.service&&monitor.accessibility&&autostart.ok){
+  // #233：MIUI 等系统把省电策略独立管理或在电池优化列表中隐藏第三方应用，isIgnoringBatteryOptimizations 仍返回 false；
+  // 核心守护（服务、无障碍、开机自启）均正常时降级为「待确认」，避免持续红黄告警困扰家长。
+  checks.push(item('battery','电池优化','unknown','系统未标记为忽略电池优化，但当前管控服务、无障碍与开机自启均正常。部分小米/MIUI 机型可在「应用详情 → 省电策略」设为无限制，若无此选项可忽略'));
  }else{
   checks.push(item('battery','电池优化','warn','仍受电池优化限制，长时间不用可能被系统清理'));
  }

@@ -107,6 +107,29 @@
     }
   }
 
+  function fitHub() {
+    var wrap = document.querySelector('#screen-hub .hub-wrap');
+    var stage = $('stage');
+    if (!wrap || !stage) return;
+    if (!app.isTv() || state.screen !== 'hub') { wrap.className = 'hub-wrap'; return; }
+    // #229：海信 VIDAA 等高密度（320dpi）或大字号电视上，检测卡片标题是否意外折行或内容超出可视高度，自动逐档收紧
+    function needsTighten() {
+      if (stage.clientHeight > 0 && wrap.scrollHeight > stage.clientHeight + 2) return true;
+      var titles = wrap.querySelectorAll('.hub-card-title');
+      for (var i = 0; i < titles.length; i++) {
+        var el = titles[i];
+        var fs = parseFloat(window.getComputedStyle(el).fontSize) || 18;
+        if (el.offsetHeight > fs * 1.75) return true;
+      }
+      return false;
+    }
+    wrap.className = 'hub-wrap';
+    if (!needsTighten()) return;
+    wrap.className = 'hub-wrap compact';
+    if (!needsTighten()) return;
+    wrap.className = 'hub-wrap compact-2';
+  }
+
   function renderHub() {
     app.nativeCall('stopReading');
     state.round = null;
@@ -132,6 +155,8 @@
       app.setTopNav(T('common.exitHome'), 'home');
     }
     if ($('hubNote')) $('hubNote').textContent = '';
+    app.applyFont();
+    fitHub();
     app.focusDefault();
   }
 
@@ -264,7 +289,7 @@
   }
 
   app.isPinModalOpen = isPinModalOpen; app.openPinModal = openPinModal; app.closePinModal = closePinModal;
-  app.performChildSwitch = performChildSwitch; app.updateHubStats = updateHubStats; app.renderHub = renderHub;
+  app.performChildSwitch = performChildSwitch; app.updateHubStats = updateHubStats; app.fitHub = fitHub; app.renderHub = renderHub;
   app.appendChildChooser = appendChildChooser; app.chooseChild = chooseChild;
   app.handlePinAction = handlePinAction; app.handlePinKeydown = handlePinKeydown;
   app.handleHubSwitchChild = handleHubSwitchChild; app.handleStartAsChild = handleStartAsChild;

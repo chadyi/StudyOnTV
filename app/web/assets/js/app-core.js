@@ -349,31 +349,24 @@
       if (callback) callback(error, result);
     });
   }
-  // TV 统一按 128rem × 72rem（16:9）逻辑画布双轴等比缩放：
-  // 无论电视是 720p/1080p/4K、density 1.0~4.0，还是 4:3/16:10/21:9 投影，
-  // 都能与老版 960×540（8px）一样占满画面，同时避免高密度或非 16:9 下竖向裁切。
-  function tvBaseFontSize(w, h) {
-    if (w <= 0 || h <= 0) return 7.5;
-    return Math.max(4, Math.min(w / 128, h / 72));
+  function minPos(a, b, c) {
+    var m = 0, list = [a, b, c], i;
+    for (i = 0; i < 3; i++) if (list[i] > 0 && (m === 0 || list[i] < m)) m = list[i];
+    return m;
   }
+  // #229：取 clientWidth/innerWidth/visualViewport 中最小正值，避免 VIDAA 320dpi 首屏按 1920 物理像素算大 2 倍
+  function tvBaseFontSize(w, h) { return (w > 0 && h > 0) ? Math.max(4, Math.min(w / 128, h / 72)) : 7.5; }
   function applyFont() {
-    var scale = Math.max(75, Math.min(200, +state.config.fontScale || 100));
-    var tv = isTv();
-    var w = window.innerWidth || document.documentElement.clientWidth || 0;
-    var h = window.innerHeight || document.documentElement.clientHeight || 0;
+    var scale = Math.max(75, Math.min(200, +state.config.fontScale || 100)), tv = isTv(), de = document.documentElement, vv = window.visualViewport;
+    var w = minPos(de && de.clientWidth, window.innerWidth, vv && vv.width);
+    var h = minPos(de && de.clientHeight, window.innerHeight, vv && vv.height);
     var key = (tv ? 'tv' : 'm') + ':' + scale + ':' + w + 'x' + h;
     if (state.fontKey === key) return;
-    var base;
-    if (tv) {
-      base = tvBaseFontSize(w, h);
-    } else {
-      document.documentElement.style.fontSize = '';
-      base = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 9;
-    }
-    document.documentElement.style.setProperty('--learn-scale', String(scale / 100));
-    document.documentElement.style.fontSize = (base * scale / 100) + 'px';
-    state.fontScale = scale;
-    state.fontKey = key;
+    var base = tv ? tvBaseFontSize(w, h) : (de.style.fontSize = '', parseFloat(window.getComputedStyle(de).fontSize) || 9);
+    de.style.setProperty('--learn-scale', String(scale / 100));
+    de.style.fontSize = (base * scale / 100) + 'px';
+    state.fontScale = scale; state.fontKey = key;
+    if (tv && app.fitHub && typeof window.setTimeout === 'function') window.setTimeout(app.fitHub, 0);
   }
   // 深色 / 浅色 / 跟随系统（电视系统的深色模式设置）
   function applyTheme(name) {
@@ -396,10 +389,13 @@
     el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>';
   }
   function isTv() { return document.documentElement.classList.contains('tv-device'); }
-  window.addEventListener('resize', function () {
+  function onViewportResize() {
     state.fontKey = ''; applyFont();
     if (app.fitQuiz) window.setTimeout(app.fitQuiz, 0);
-  });
+    if (app.fitHub) window.setTimeout(app.fitHub, 0);
+  }
+  window.addEventListener('resize', onViewportResize);
+  if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') window.visualViewport.addEventListener('resize', onViewportResize);
 
   app.$ = $; app.all = all; app.MEDIA_SRC_RE = MEDIA_SRC_RE; app.state = state; app.rt = rt;
   app.clearResumeTimer = clearResumeTimer; app.clearNextTimer = clearNextTimer;

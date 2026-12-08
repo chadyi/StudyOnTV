@@ -843,6 +843,8 @@
   "device.t186": "자동 설치 중…",
   "device.t187": "설치 화면 여는 중…",
   "device.t188": "업데이트 다시 시도",
+  "device.cancelInstall": "대기 취소",
+  "device.cancelInstallDone": "설치 대기를 취소했습니다. 다시 시도할 수 있습니다",
   "device.t189": "지금 업데이트",
   "device.t190": "확인 중…",
   "device.t191": "업데이트 확인",

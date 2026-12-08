@@ -280,12 +280,27 @@ open class DeviceBridge(protected val activity: Activity, private val connection
          * 家长找不到「应用管理 → 权限」这类入口，应用里需要一个能把完整设置调起来的按钮。
          * 逐级回退：系统设置 → 本应用详情页；都打不开时返回 false，由调用方提示。
          */
-        fun openSystemSettings(context: Context): Boolean {
+        fun openSystemSettings(context: Context, target: String = ""): Boolean {
             try { GateService.openingSystemPage(parentAuthorized = true) } catch (_: Exception) { }
-            val options = listOf(
-                Intent(android.provider.Settings.ACTION_SETTINGS),
-                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))
-            )
+            val pkgUri = android.net.Uri.parse("package:${context.packageName}")
+            val options = if (target == "battery") {
+                buildList {
+                    // #233：MIUI 等系统在电池优化列表中隐藏第三方应用，优先直接弹出白名单授权窗或打开本应用详情页（内含「省电策略」）
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M && !KeepAlive.ignoringBattery(context)) {
+                        add(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri))
+                    }
+                    add(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri))
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                        add(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    }
+                    add(Intent(android.provider.Settings.ACTION_SETTINGS))
+                }
+            } else {
+                listOf(
+                    Intent(android.provider.Settings.ACTION_SETTINGS),
+                    Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
+                )
+            }
             for (intent in options) try {
                 context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 Diag.info("UI", "opened system settings ${intent.action}")

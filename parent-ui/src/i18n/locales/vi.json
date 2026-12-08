@@ -843,6 +843,8 @@
   "device.t186": "Đang cài đặt ngầm…",
   "device.t187": "Đang mở cài đặt…",
   "device.t188": "Thử cập nhật lại",
+  "device.cancelInstall": "Hủy chờ",
+  "device.cancelInstallDone": "Đã hủy trạng thái chờ cài đặt, có thể thử lại ngay",
   "device.t189": "Cập nhật ngay",
   "device.t190": "Đang kiểm tra…",
   "device.t191": "Kiểm tra cập nhật",

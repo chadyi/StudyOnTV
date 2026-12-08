@@ -119,6 +119,16 @@ export default function DeviceUpdateSection({
     onError: (error: any) => toast.error(error?.message || t('device.t171')),
   });
 
+  const cancelInstall = useMutation({
+    mutationFn: () => api('/api/update/cancel', 'POST', {}),
+    onSuccess: (result: any) => {
+      client.setQueryData(['update', sessionId], result);
+      client.invalidateQueries({ queryKey: ['update', sessionId] });
+      toast.message(t('device.cancelInstallDone'));
+    },
+    onError: (error: any) => toast.error(error?.message || t('device.t171')),
+  });
+
   const updateSettings = useMutation({
     mutationFn: (body: { autoDownload: boolean }) => api('/api/update', 'PUT', body),
     onSuccess: (result: any, variables) => {
@@ -272,6 +282,15 @@ export default function DeviceUpdateSection({
                 </span>
                 {installState === 'downloading' && (
                   <span className="tabular-nums text-muted-foreground">{installProgress}%</span>
+                )}
+                {installState === 'installing' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    disabled={cancelInstall.isPending}
+                    onClick={() => cancelInstall.mutate()}
+                  >{t('device.cancelInstall')}</Button>
                 )}
                 {installState === 'error' && updateInfo?.hasUpdate && (
                   <Button

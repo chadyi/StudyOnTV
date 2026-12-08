@@ -843,6 +843,8 @@
   "device.t186": "Installation silencieuse…",
   "device.t187": "Lancement de l'installation…",
   "device.t188": "Réessayer",
+  "device.cancelInstall": "Annuler l'attente",
+  "device.cancelInstallDone": "Attente d'installation annulée ; vous pouvez réessayer",
   "device.t189": "Mettre à jour",
   "device.t190": "Vérification…",
   "device.t191": "Vérifier",

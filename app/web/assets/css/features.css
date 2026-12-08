@@ -39,12 +39,14 @@ html:not(.tv-device) .fb-answer, html:not(.tv-device) .fb-tip { font-size: calc(
   -webkit-flex-direction: column; flex-direction: column;
   -webkit-justify-content: center; justify-content: center;
 }
-/* 电视上学习中心内容可能超过可视高度；取消垂直居中与绝对定位，让退出按钮稳稳排在卡片下方、不与右上角 #hubChildren 或卡片重叠，超出由 #stage 滚动。 */
+/* 电视上学习中心适配 128rem × 72rem 逻辑画布（#229）：收紧外边距与卡片字号，避免 1080p / 320dpi 下底部卡片截断或标题单字折行；超出仍由 #stage 滚动。 */
+html.tv-device body.on-hub #stage { padding: .6rem 8rem 2.4rem; }
 html.tv-device #screen-hub { height: auto; min-height: 100%; }
 html.tv-device .hub-wrap {
+  max-width: 112rem;
   height: auto; min-height: 100%;
   -webkit-justify-content: flex-start; justify-content: flex-start;
-  padding: 1rem 0 2.4rem;
+  padding: .4rem 0 1.2rem;
 }
 html.tv-device .hub-top,
 html.tv-device .hub-heading,
@@ -52,9 +54,37 @@ html.tv-device .hub-grid,
 html.tv-device .hub-foot {
   -webkit-flex-shrink: 0; flex-shrink: 0;
 }
+html.tv-device .hub-top { margin-bottom: 1.4rem; }
+html.tv-device .hub-stat { margin: 0 1.2rem .6rem 0; padding: .65rem 1.5rem; font-size: 1.7rem; }
+html.tv-device .hub-heading { margin-bottom: 1.8rem; }
+html.tv-device .hub-title { margin: 0 0 .5rem; font-size: 3.8rem; }
+html.tv-device .hub-subtitle { font-size: 1.85rem; }
+html.tv-device .hub-grid { margin: 0 -2% .4rem 0; }
+html.tv-device .hub-card { padding: 2rem 2.4rem; margin: 0 2% 1.6rem 0; border-radius: 1.8rem; }
+html.tv-device .hub-card-head { margin-bottom: 1.1rem; }
+html.tv-device .hub-card-icon { width: 3rem; height: 3rem; }
+html.tv-device .hub-card-icon svg { width: 2.6rem; height: 2.6rem; }
+html.tv-device .hub-card-badge { padding: .42rem 1.2rem; font-size: 1.55rem; }
+html.tv-device .hub-card-title { font-size: 2.45rem; line-height: 1.25; }
+html.tv-device .hub-wrap.compact .hub-top { margin-bottom: 1rem; }
+html.tv-device .hub-wrap.compact .hub-heading { margin-bottom: 1.2rem; }
+html.tv-device .hub-wrap.compact .hub-title { font-size: 3.2rem; }
+html.tv-device .hub-wrap.compact .hub-card { padding: 1.5rem 2rem; margin: 0 2% 1.2rem 0; }
+html.tv-device .hub-wrap.compact .hub-card-head { margin-bottom: .8rem; }
+html.tv-device .hub-wrap.compact .hub-card-title { font-size: 2.1rem; }
+html.tv-device .hub-wrap.compact-2 .hub-top { margin-bottom: .7rem; }
+html.tv-device .hub-wrap.compact-2 .hub-stat { padding: .45rem 1.2rem; font-size: 1.45rem; }
+html.tv-device .hub-wrap.compact-2 .hub-heading { margin-bottom: .9rem; }
+html.tv-device .hub-wrap.compact-2 .hub-title { font-size: 2.6rem; }
+html.tv-device .hub-wrap.compact-2 .hub-card { padding: 1.2rem 1.6rem; margin: 0 2% 1rem 0; border-radius: 1.4rem; }
+html.tv-device .hub-wrap.compact-2 .hub-card-head { margin-bottom: .6rem; }
+html.tv-device .hub-wrap.compact-2 .hub-card-icon { width: 2.4rem; height: 2.4rem; }
+html.tv-device .hub-wrap.compact-2 .hub-card-icon svg { width: 2.1rem; height: 2.1rem; }
+html.tv-device .hub-wrap.compact-2 .hub-card-badge { padding: .32rem 1rem; font-size: 1.35rem; }
+html.tv-device .hub-wrap.compact-2 .hub-card-title { font-size: 1.85rem; }
 html.tv-device .hub-foot {
   position: static;
-  margin-top: 1.2rem;
+  margin-top: .8rem;
   -webkit-justify-content: flex-end; justify-content: flex-end;
 }
 .hub-top {
@@ -420,14 +450,14 @@ html:not(.tv-device) .pin-actions > * { margin: 0 5px; }
 html:not(.tv-device) .pin-actions > *:first-child { margin-left: 0; }
 html:not(.tv-device) .pin-actions > *:last-child { margin-right: 0; }
 
-/* QA 增强：孩子切换胶囊触控高度 >= 44px，电视/键盘焦点框高对比可见（含白底激活态） */
+/* QA 增强：孩子切换胶囊触控高度 >= 44px，电视/键盘焦点框用 box-shadow 贴合圆角（老 WebView 的 outline 为直角，#229） */
 .hub-child { min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
 .hub-child.focused,
 .hub-card.focused,
 .pin-key.focused {
-  outline: 3px solid #FFB020;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 5px rgba(255, 176, 32, .32);
+  outline: none;
+  -webkit-box-shadow: inset 0 0 0 3px #FFB020, 0 0 0 4px rgba(255, 176, 32, .32);
+  box-shadow: inset 0 0 0 3px #FFB020, 0 0 0 4px rgba(255, 176, 32, .32);
 }
 
 .top-nav-btn {

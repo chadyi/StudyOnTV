@@ -112,9 +112,9 @@ export default function KeepAlivePanel({ sessionId }: { sessionId: number }) {
   const LevelIcon = LEVEL[summary.level].icon;
   const autostart = data?.autostart;
 
-  const openSystemSettings = async () => {
+  const openSystemSettings = async (target?: string) => {
     try {
-      const result = await api('/api/system-settings', 'POST', {});
+      const result = await api('/api/system-settings', 'POST', target ? { target } : {});
       if (result?.ok === false) toast.error(t('keepalive.t015'));
       else toast.success(t('keepalive.t016'));
     } catch (e: any) {
@@ -253,7 +253,7 @@ export default function KeepAlivePanel({ sessionId }: { sessionId: number }) {
                 <Copy />
                 {t('keepalive.t048')}
               </Button>
-              <Button variant="ghost" size="sm" onClick={openSystemSettings}>
+              <Button variant="ghost" size="sm" onClick={() => void openSystemSettings()}>
                 <Settings />
                 {t('keepalive.t049')}
               </Button>
@@ -318,8 +318,9 @@ export default function KeepAlivePanel({ sessionId }: { sessionId: number }) {
                   <Button
                     variant={activeGuide.adbCommand ? 'default' : 'outline'}
                     onClick={() => {
+                      const target = activeCheck.id === 'battery' ? 'battery' : undefined;
                       setActiveCheck(null);
-                      void openSystemSettings();
+                      void openSystemSettings(target);
                     }}
                   >
                     <Settings />

@@ -69,6 +69,21 @@ internal object InstallStateStore {
         appContextRef?.let { Prefs.setInstallSessionId(it, -1) }
     }
 
+    /** 家长手动取消卡住的安装等待时，只放弃本次落盘的 sessionId，不碰其它历史会话（#232）。 */
+    fun abandonTrackedSession(ctx: Context): Boolean {
+        val id = Prefs.installSessionId(ctx)
+        Prefs.setInstallSessionId(ctx, -1)
+        if (id <= 0) return false
+        return try {
+            ctx.packageManager.packageInstaller.abandonSession(id)
+            Diag.info("Install", "abandoned tracked install session id=$id")
+            true
+        } catch (e: Exception) {
+            Diag.warn("Install", "abandon tracked session id=$id skipped: ${e.javaClass.simpleName}")
+            false
+        }
+    }
+
     /**
      * 进程重启后把落盘的安装快照和当前版本对账（#220 / #225）：
      * - 目标版本已经装上（当前版本 >= 目标）→ 返回 null，调用方清掉状态和就绪包；

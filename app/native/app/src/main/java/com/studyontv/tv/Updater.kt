@@ -161,6 +161,7 @@ object Updater {
     internal fun appendInstallStatus(target: JSONObject, snap: InstallSnapshot = currentInstallSnapshot()): JSONObject =
         UpdateDownload.appendInstallStatus(target, snap)
     fun startRemoteInstall(ctx: Context): Pair<Int, JSONObject> = UpdateDownload.startRemoteInstall(ctx)
+    fun cancelPendingInstall(ctx: Context): Pair<Int, JSONObject> = UpdateDownload.cancelPendingInstall(ctx)
 
     /** 管理面板“立即检查”：后台执行，面板轮询 status()（不能加锁，否则会等正在进行的检查） */
     fun startCheck(ctx: Context) {

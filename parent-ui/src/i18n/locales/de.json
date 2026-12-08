@@ -843,6 +843,8 @@
   "device.t186": "Stille Installation…",
   "device.t187": "Starte Installation…",
   "device.t188": "Update wiederholen",
+  "device.cancelInstall": "Warten abbrechen",
+  "device.cancelInstallDone": "Installationswartezeit abgebrochen; erneut versuchen möglich",
   "device.t189": "Jetzt aktualisieren",
   "device.t190": "Prüfe…",
   "device.t191": "Nach Updates suchen",

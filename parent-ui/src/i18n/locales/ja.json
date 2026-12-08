@@ -843,6 +843,8 @@
   "device.t186": "サイレントインストール中…",
   "device.t187": "インストールを起動中…",
   "device.t188": "更新を再試行",
+  "device.cancelInstall": "待機をキャンセル",
+  "device.cancelInstallDone": "インストール待機を解除しました。再試行できます",
   "device.t189": "今すぐ更新",
   "device.t190": "確認中…",
   "device.t191": "更新を確認",

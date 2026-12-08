@@ -843,6 +843,8 @@
   "device.t186": "正在静默安装…",
   "device.t187": "正在拉起安装…",
   "device.t188": "重试更新",
+  "device.cancelInstall": "取消等待",
+  "device.cancelInstallDone": "已取消本次安装等待，可重新点击立即安装",
   "device.t189": "立即更新",
   "device.t190": "检查中…",
   "device.t191": "检查更新",

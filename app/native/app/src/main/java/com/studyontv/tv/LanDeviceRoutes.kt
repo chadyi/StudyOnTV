@@ -59,7 +59,8 @@ internal fun LanServer.registerDeviceRoutes() {
         json(ctx, 200, JSONObject().put("items", JSONArray(items)))
     }
     router.post("/api/system-settings") { ctx ->
-        json(ctx, 200, JSONObject().put("ok", DeviceBridge.openSystemSettings(context)))
+        val target = try { JSONObject(ctx.body.ifEmpty { "{}" }).optString("target", "").trim() } catch (_: Exception) { "" }
+        json(ctx, 200, JSONObject().put("ok", DeviceBridge.openSystemSettings(context, target)))
     }
     router.post("/api/password") { ctx ->
         val input = JSONObject(ctx.body)

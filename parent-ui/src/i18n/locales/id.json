@@ -843,6 +843,8 @@
   "device.t186": "Menginstal diam-diam…",
   "device.t187": "Membuka pemasang…",
   "device.t188": "Coba Perbarui Lagi",
+  "device.cancelInstall": "Batalkan tunggu",
+  "device.cancelInstallDone": "Status tunggu pemasangan dibatalkan; silakan coba lagi",
   "device.t189": "Perbarui Sekarang",
   "device.t190": "Memeriksa…",
   "device.t191": "Periksa Pembaruan",

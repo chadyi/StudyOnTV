@@ -843,6 +843,8 @@
   "device.t186": "Instalando en silencio…",
   "device.t187": "Abriendo instalador…",
   "device.t188": "Reintentar actualización",
+  "device.cancelInstall": "Cancelar espera",
+  "device.cancelInstallDone": "Espera de instalación cancelada; ya puedes reintentar",
   "device.t189": "Actualizar ahora",
   "device.t190": "Comprobando…",
   "device.t191": "Buscar actualizaciones",

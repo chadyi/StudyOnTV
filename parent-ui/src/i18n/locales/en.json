@@ -843,6 +843,8 @@
   "device.t186": "Installing silently…",
   "device.t187": "Opening installer…",
   "device.t188": "Retry Update",
+  "device.cancelInstall": "Cancel waiting",
+  "device.cancelInstallDone": "Pending installation cleared; you can retry now",
   "device.t189": "Update Now",
   "device.t190": "Checking…",
   "device.t191": "Check for Updates",

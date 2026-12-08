@@ -60,4 +60,8 @@ internal fun LanServer.registerSettingsRoutes() {
         val (code, payload) = Updater.startRemoteInstall(context)
         json(ctx, code, payload)
     }
+    router.post("/api/update/cancel") { ctx ->
+        val (code, payload) = Updater.cancelPendingInstall(context)
+        json(ctx, code, payload)
+    }
 }
