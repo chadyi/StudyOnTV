@@ -316,6 +316,13 @@ object FeatureRegression {
             check(cov.getInt("percent") == 33) { "覆盖率应当是 33%: $cov" }
             check(cov.getJSONArray("items").length() == 2) { "未答对的样本数量不对: $cov" }
 
+            store.upsertQuestion(JSONObject("""{"id":"grade2","q":"二年级","a":["对","错"],"k":0,"level":"二年级","subject":"数学","bank":"范围题库"}"""))
+            store.upsertQuestion(JSONObject("""{"id":"grade3","q":"三年级","a":["对","错"],"k":0,"level":"三年级","subject":"数学","bank":"范围题库"}"""))
+            store.upsertQuestion(JSONObject("""{"id":"otherbank","q":"其他题库","a":["对","错"],"k":0,"level":"二年级","subject":"数学","bank":"其他题库"}"""))
+            val scoped = store.coverage(levels = listOf("二年级"), subjects = listOf("数学"), banks = listOf("范围题库"))
+            check(scoped.getInt("total") == 1 && scoped.getInt("pending") == 1) { "覆盖统计应仅包含选定范围: $scoped" }
+            check(scoped.getJSONArray("items").getJSONObject(0).getString("id") == "grade2") { "未答对列表混入范围外题目: $scoped" }
+
             val round = engine.start()
             check(round.getJSONObject("question").getString("id") != "c0") { "第一题不该出已答对的题: $round" }
 

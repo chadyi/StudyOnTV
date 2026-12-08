@@ -255,8 +255,10 @@ class LocalStore(
 
     fun questionMeta(child: String = activeChild()): JSONObject = questionMetaImpl(child)
     fun countQuestions(): Int = countQuestionsImpl()
-    fun coverage(sample: Int = 20, child: String = activeChild(), gradeSubjects: Map<String, List<String>> = emptyMap()): JSONObject =
-        coverageImpl(sample, child, gradeSubjects)
+    fun coverage(
+        sample: Int = 20, child: String = activeChild(), gradeSubjects: Map<String, List<String>> = emptyMap(),
+        subjects: List<String> = emptyList(), levels: List<String> = emptyList(), banks: List<String> = emptyList()
+    ): JSONObject = coverageImpl(sample, child, gradeSubjects, subjects, levels, banks)
     fun studySummary(child: String = activeChild()): JSONObject = studySummaryImpl(child)
     fun learningAnalytics(days: Int = 14, child: String = activeChild()): JSONObject = learningAnalyticsImpl(days, child)
 
