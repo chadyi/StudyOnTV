@@ -218,6 +218,8 @@ internal object UpdateDownload {
             resetInstallState()
         } else {
             updateInstallState("error", 100, message.ifBlank { "安装失败" }, cur.version, nowMs, waitingUser = false)
+            // 失败或取消后，旧会话不能再被用来恢复等待确认状态。
+            InstallStateStore.clearSessionId()
         }
     }
 

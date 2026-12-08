@@ -166,6 +166,33 @@ class UpdaterTest {
     }
 
     @Test
+    fun restoredHandoffKeepsConfirmationWindowAndBlocksDuplicateSessions() {
+        val t0 = 5_500_000L
+        val saved = Updater.InstallSnapshot(
+            state = "installing",
+            progress = 100,
+            version = "0.6.2",
+            updatedAtMs = t0
+        )
+        // 确认回调尚未落盘、系统会话查询不可用时，重启恢复不能重新启用 60 秒失败和 15 秒重试。
+        val restored = InstallStateStore.reconcile(saved, "0.5.20", t0 + 10_000L)!!
+        Updater.updateInstallState(
+            restored.state, restored.progress, restored.message, restored.version,
+            nowMs = restored.updatedAtMs, waitingUser = restored.waitingUser
+        )
+        assertFalse(Updater.tryBeginInstall("0.6.2", nowMs = t0 + 16_000L))
+        assertEquals("installing", Updater.currentInstallSnapshot(t0 + 60_000L).state)
+        assertFalse(Updater.tryBeginInstall("0.6.2", nowMs = t0 + 899_999L))
+
+        // 重复重启不会刷新原始时间戳，也不会无限延长确认窗口。
+        val restarted = InstallStateStore.reconcile(restored, "0.5.20", t0 + 600_000L)!!
+        assertEquals(t0, restarted.updatedAtMs)
+        assertEquals("error", Updater.currentInstallSnapshot(t0 + 900_000L).state)
+        assertEquals("error", InstallStateStore.reconcile(restarted, "0.5.20", t0 + 900_000L)?.state)
+        assertTrue(Updater.tryBeginInstall("0.6.2", nowMs = t0 + 900_001L))
+    }
+
+    @Test
     fun waitingUserBlocksDuplicateInstallSessionsAndWorksFromIdle() {
         val t0 = 6_000_000L
         // #227：电视端直接发起安装后收到 STATUS_PENDING_USER_ACTION，即使此前处于 idle 也要切到 waitingUser=true

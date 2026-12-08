@@ -15,6 +15,8 @@ import android.content.pm.PackageInstaller
 class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ApkInstaller.ACTION_INSTALL_RESULT) return
+        // 安装回调可能单独冷启动进程，仍须落盘结果并清理会话，不能依赖主界面先初始化。
+        UpdateDownload.attach(context)
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, Int.MIN_VALUE)
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {

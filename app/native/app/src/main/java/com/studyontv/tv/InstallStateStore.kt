@@ -44,15 +44,8 @@ internal object InstallStateStore {
 
     fun load(ctx: Context): Updater.InstallSnapshot? = parse(Prefs.installSnapshot(ctx))
 
-    /** 本应用在系统 PackageInstaller 中是否仍有未结束的安装会话（#225 / #227）。 */
-    fun hasActiveSession(ctx: Context): Boolean = try {
-        val pkg = ctx.packageName
-        ctx.packageManager.packageInstaller.mySessions.any { session ->
-            session.appPackageName == null || session.appPackageName == pkg
-        }
-    } catch (_: Exception) {
-        false
-    }
+    /** 恢复状态和安装页探测共用本次会话 ID，避免历史残留会话被误判为仍在等待确认。 */
+    fun hasActiveSession(ctx: Context): Boolean = ApkInstaller.hasPendingInstallSession(ctx)
 
     /** 只持久化交接态/失败态；其它状态不写盘，避免下载进度每秒刷盘。 */
     fun persist(snap: Updater.InstallSnapshot) {
@@ -65,14 +58,22 @@ internal object InstallStateStore {
     }
 
     fun clear() {
-        appContextRef?.let { Prefs.setInstallSnapshot(it, "") }
+        appContextRef?.let {
+            Prefs.setInstallSnapshot(it, "")
+            Prefs.setInstallSessionId(it, -1)
+        }
+    }
+
+    /** 安装结果已经返回后，不再用这次会话证明仍在等待用户确认。 */
+    fun clearSessionId() {
+        appContextRef?.let { Prefs.setInstallSessionId(it, -1) }
     }
 
     /**
      * 进程重启后把落盘的安装快照和当前版本对账（#220 / #225）：
      * - 目标版本已经装上（当前版本 >= 目标）→ 返回 null，调用方清掉状态和就绪包；
      * - 正在等待用户确认或系统仍有本应用活跃会话（15 分钟内）→ 保持 installing(waitingUser=true)，避免误报并防止重复提交会话；
-     * - 刚提交会话就被 ROM 强停交接（3 分钟宽限内）→ 保持 installing，给确认页和回调留出时间；
+     * - 刚提交会话就被 ROM 强停交接（3 分钟宽限内）→ 恢复等待确认，给确认页和回调留出时间；
      * - 超过等待窗口且无活跃会话 → 转成可见、可重试的 error；
      * - 非安装态的快照 → 返回 null，直接丢弃。
      */
@@ -96,10 +97,12 @@ internal object InstallStateStore {
             )
         }
         if (saved.updatedAtMs > 0L && ageMs < Updater.HANDOFF_RESTORE_GRACE_MS) {
+            // 恢复后也必须使用确认窗口，否则查询状态会在 60 秒报失败，15 秒后又允许重复提交。
             return saved.copy(
                 state = "installing",
                 progress = 100,
-                message = saved.message.ifBlank { "安装包已交给系统安装器，请在设备上点「继续更新」确认安装" }
+                message = "安装包已交给系统安装器，请在设备上点「继续更新」确认安装",
+                waitingUser = true
             )
         }
         val target = saved.version.trim()
