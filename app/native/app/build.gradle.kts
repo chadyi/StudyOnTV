@@ -19,8 +19,8 @@ android {
         minSdk = 21          // Android 5.0
         targetSdk = 34
         testInstrumentationRunner = "com.studyontv.tv.RegressionInstrumentation"
-        versionCode = 75
-        versionName = "0.6.7"
+        versionCode = 76
+        versionName = "0.6.8"
         // 带电视桌面的包在 desktop 这个 buildType 里改成 true
         buildConfigField("boolean", "DESKTOP", "false")
         // 仅本地隐私版（EU Local-Only，Issue #175）：通过 -PlocalOnly=true 构建，彻底关闭一切公网连接与上报
