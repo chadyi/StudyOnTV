@@ -11,12 +11,17 @@
     var hash = location.hash || '#/quiz';
     var fromGate = hash.indexOf('?reason=') >= 0;
     state.settingsGate = hash.indexOf('reason=settings') >= 0;
+    state.restrictedGate = hash.indexOf('reason=app_restricted') >= 0;
     if (hash.indexOf('#/pair') === 0) return app.pair();
     app.loadState(function (error) {
       if (error) { app.show('quiz'); ($('qBody') || $('qText')).textContent = error; if ($('readAloudBtn')) $('readAloudBtn').style.display = 'none'; return; }
       if (state.settingsGate) {
         if (app.isSettingsLockActive()) { app.lock('settings'); return; }
         state.settingsGate = false;
+      }
+      if (state.restrictedGate || state.restrictedApp) {
+        if (state.restrictedApp) { app.lock('app_restricted'); return; }
+        state.restrictedGate = false;
       }
       if (!state.settingsGate && hash.indexOf('#/lock') !== 0 && !state.learning.awaitingReview && !state.learning.autoFeedbackPending &&
           (state.children || []).length > 1 && !state.chosen) {
@@ -114,6 +119,12 @@
       if (state.settingsGate) {
         if (app.isSettingsLockActive()) return;
         state.settingsGate = false;
+        if (app.isHubAvailable()) app.renderHub(); else app.start();
+        return;
+      }
+      if (state.restrictedGate) {
+        if (state.restrictedApp) return;
+        state.restrictedGate = false;
         if (app.isHubAvailable()) app.renderHub(); else app.start();
         return;
       }

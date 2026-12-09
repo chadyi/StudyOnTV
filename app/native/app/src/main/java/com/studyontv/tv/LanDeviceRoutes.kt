@@ -105,6 +105,25 @@ internal fun LanServer.registerDeviceRoutes() {
         GateService.refreshNow()
         json(ctx, 200, JSONObject().put("learning", status))
     }
+    router.post("/api/reminder") { ctx ->
+        val parent = ctx.parent
+        val control = ctx.integration?.control == true
+        if (!parent && !control) return@post json(ctx, 403, err("forbidden").put("message", "请先用管理密码登录"))
+        val input = JSONObject(ctx.body.ifEmpty { "{}" })
+        val req = ReminderOverlay.normalizeRequest(
+            input.optString("message"),
+            if (input.has("durationSeconds")) input.optInt("durationSeconds") else null
+        )
+        val speak = input.optBoolean("speak", false)
+        val shownVia = GateService.showReminder(context, req.message, req.durationSeconds)
+        if (speak) {
+            try { SpeechReader.read(context, req.message) } catch (_: Exception) { }
+        }
+        UsageTelemetrySummary.record(store, "remote_reminder")
+        Diag.info("Reminder", "shown via=$shownVia duration=${req.durationSeconds}s speak=$speak len=${req.message.length}")
+        json(ctx, 200, JSONObject().put("ok", true).put("shownVia", shownVia)
+            .put("message", req.message).put("durationSeconds", req.durationSeconds).put("speak", speak))
+    }
     router.get("/api/integration") { ctx -> json(ctx, 200, IntegrationAuth.state(context)) }
     router.post("/api/integration") { ctx ->
         val input = JSONObject(ctx.body.ifEmpty { "{}" })

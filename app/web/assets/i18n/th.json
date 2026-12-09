@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "พยายามอีกนิดนะ คำตอบที่ถูกต้อง: {answer}",
   "practice.roundDone": "จบรอบแล้ว: ถูก {correct} / {total} ข้อ",
   "practice.noSpeech": "เบราว์เซอร์นี้ไม่รองรับการสังเคราะห์เสียง",
-  "practice.lastSummary": "ครั้งล่าสุด: ถูก {correct} / {total} ข้อ"
+  "practice.lastSummary": "ครั้งล่าสุด: ถูก {correct} / {total} ข้อ",
+  "lock.appRestrictedTitle": "แอปนี้ถูกจำกัดการใช้งาน",
+  "lock.appRestrictedDesc": "ผู้ปกครองจำกัดแอปนี้ไว้ กรุณากลับหน้าหลักเพื่อเปิดแอปที่อนุญาต",
+  "lock.appRestrictedDescNamed": "ผู้ปกครองจำกัดการใช้งาน \"{app}\" กรุณากลับหน้าหลักเพื่อเปิดแอปที่อนุญาต",
+  "lock.goHome": "กลับหน้าหลัก"
 }

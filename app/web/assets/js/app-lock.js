@@ -7,7 +7,7 @@
 
   function lock(reason) {
     app.nativeCall('stopReading');
-    if (app.isPureStudyMode() && reason !== 'settings') { app.renderHub(); return; }
+    if (app.isPureStudyMode() && reason !== 'settings' && reason !== 'app_restricted') { app.renderHub(); return; }
     state.lockReason = reason;
     app.show('lock'); state.round = null; app.clearRound();
     if (reason === 'feedback') { app.start(); return; }
@@ -23,6 +23,16 @@
       $('lockNote').textContent = '';
       $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="return-learning">' + T('lock.returnLearning') + '</button>' +
         (app.canUnlockSettings() ? '<button class="btn btn-ghost focusable" data-action="settings-unlock">' + T('lock.settingsUnlockBtn') + '</button>' : '');
+      appendUnlockButton();
+      app.focusDefault(); return;
+    }
+    if (reason === 'app_restricted') {
+      var appName = state.restrictedApp && state.restrictedApp.name ? state.restrictedApp.name : '';
+      app.icon($('lockIcon'), 'lock');
+      $('lockTitle').textContent = T('lock.appRestrictedTitle');
+      $('lockDesc').textContent = appName ? T('lock.appRestrictedDescNamed', { app: appName }) : T('lock.appRestrictedDesc');
+      $('lockNote').textContent = '';
+      $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="go-home">' + T('lock.goHome') + '</button>';
       appendUnlockButton();
       app.focusDefault(); return;
     }

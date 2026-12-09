@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "Не сдавайтесь. Правильный ответ: {answer}",
   "practice.roundDone": "Раунд завершён: {correct} из {total} верно",
   "practice.noSpeech": "Синтез речи недоступен в этом браузере",
-  "practice.lastSummary": "Прошлый сеанс: {correct} из {total} верно"
+  "practice.lastSummary": "Прошлый сеанс: {correct} из {total} верно",
+  "lock.appRestrictedTitle": "Доступ к приложению ограничен",
+  "lock.appRestrictedDesc": "Родитель ограничил это приложение. Вернитесь на главный экран и выберите разрешённое.",
+  "lock.appRestrictedDescNamed": "Родитель ограничил «{app}». Вернитесь на главный экран и выберите разрешённое приложение.",
+  "lock.goHome": "На главный экран"
 }

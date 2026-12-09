@@ -2,6 +2,7 @@ import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BellRing,
   ChevronRight,
   ClipboardCheck,
   LockKeyhole,
@@ -11,6 +12,7 @@ import {
 import { toast } from 'sonner';
 import { api } from './api';
 import RemoteActionDialog, { type CustomRemoteAction } from './components/remote/RemoteActionDialog';
+import ReminderDialog from './components/remote/ReminderDialog';
 import HomeActionNotices from './components/remote/HomeActionNotices';
 import RemoteSummaryCard from './components/remote/RemoteSummaryCard';
 import { defaults } from './schema';
@@ -43,6 +45,7 @@ const reasonText: Record<string, string> = {
   get timeup() { return t('remote.t118'); },
   get rest() { return t('remote.t119'); },
   get feedback() { return t('remote.t120'); },
+  get app_restricted() { return t('rules.appAccessLabel'); },
   get ''() { return t('remote.t121'); },
 };
 
@@ -128,6 +131,7 @@ export default function RemotePage({
 
   const [adjustSign, setAdjustSign] = useState(1);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
   const [custom, setCustom] = useState<CustomRemoteAction | null>(null);
 
   function submitCustom() {
@@ -279,6 +283,13 @@ export default function RemotePage({
           <span className="truncate text-sm text-muted-foreground">{planSummary}</span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
         </button>
+        <div className="ms-12 h-px bg-border/80" />
+        <button type="button" onClick={() => setReminderOpen(true)} className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent">
+          <BellRing className="size-[18px] shrink-0 text-foreground/75" />
+          <span className="min-w-0 flex-1 text-[15px]">{t('reminder.entryTitle')}</span>
+          <span className="truncate text-sm text-muted-foreground">{t('reminder.entryHint')}</span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
+        </button>
 
         {pendingCount > 0 && (
           <>
@@ -377,6 +388,7 @@ export default function RemotePage({
         onChangeAdjustSign={setAdjustSign}
         onSubmit={submitCustom}
       />
+      <ReminderDialog open={reminderOpen} onOpenChange={setReminderOpen} />
     </div>
   );
 }

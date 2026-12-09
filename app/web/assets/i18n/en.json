@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "Keep trying. Correct answer: {answer}",
   "practice.roundDone": "Round complete: {correct} / {total} correct",
   "practice.noSpeech": "Speech synthesis is unavailable in this browser",
-  "practice.lastSummary": "Last session: {correct} / {total} correct"
+  "practice.lastSummary": "Last session: {correct} / {total} correct",
+  "lock.appRestrictedTitle": "This app is restricted",
+  "lock.appRestrictedDesc": "A parent restricted this app. Return Home to open an allowed app.",
+  "lock.appRestrictedDescNamed": "A parent restricted \"{app}\". Return Home to open an allowed app.",
+  "lock.goHome": "Back to Home"
 }

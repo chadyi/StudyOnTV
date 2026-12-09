@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "Terus semangat. Jawaban benar: {answer}",
   "practice.roundDone": "Ronde selesai: {correct} / {total} benar",
   "practice.noSpeech": "Sintesis suara tidak tersedia di browser ini",
-  "practice.lastSummary": "Sesi terakhir: {correct} / {total} benar"
+  "practice.lastSummary": "Sesi terakhir: {correct} / {total} benar",
+  "lock.appRestrictedTitle": "Aplikasi ini dibatasi",
+  "lock.appRestrictedDesc": "Orang tua membatasi aplikasi ini. Kembali ke Beranda untuk membuka aplikasi yang diizinkan.",
+  "lock.appRestrictedDescNamed": "Orang tua membatasi \"{app}\". Kembali ke Beranda untuk membuka aplikasi yang diizinkan.",
+  "lock.goHome": "Kembali ke Beranda"
 }

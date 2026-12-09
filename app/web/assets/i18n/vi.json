@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "Cố gắng lần sau nhé. Đáp án đúng: {answer}",
   "practice.roundDone": "Hoàn thành lượt: đúng {correct} / {total} câu",
   "practice.noSpeech": "Trình duyệt này không hỗ trợ tổng hợp giọng nói",
-  "practice.lastSummary": "Lần trước: đúng {correct} / {total} câu"
+  "practice.lastSummary": "Lần trước: đúng {correct} / {total} câu",
+  "lock.appRestrictedTitle": "Ứng dụng này đã bị hạn chế",
+  "lock.appRestrictedDesc": "Phụ huynh đã hạn chế ứng dụng này. Hãy về màn hình chính để mở ứng dụng được phép.",
+  "lock.appRestrictedDescNamed": "Phụ huynh đã hạn chế \"{app}\". Hãy về màn hình chính để mở ứng dụng được phép.",
+  "lock.goHome": "Về màn hình chính"
 }

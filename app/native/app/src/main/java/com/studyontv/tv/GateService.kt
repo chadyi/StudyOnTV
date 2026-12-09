@@ -32,6 +32,8 @@ class GateService : Service() {
     @Volatile internal var freeNow = false
     @Volatile internal var gateExpectedNow = false
     @Volatile internal var settingsBlockedNow = false
+    @Volatile internal var appRestrictedNow = false
+    @Volatile internal var restrictedAppPackage: String? = null
     internal var lastDiag = ""
     internal var lastAccessibilityCheckAt = -1L
     internal var lastOverlayCheckAt = -1L
@@ -66,6 +68,7 @@ class GateService : Service() {
     // 字段名供 HomeNavigationUiRegression 反射读取，禁止改名
     private lateinit var overlay: GateOverlay
     internal val countdown by lazy { CountdownOverlay(this) }
+    internal val reminder by lazy { ReminderOverlay(this) }
 
     internal fun currentOverlay(): GateOverlay = overlay
     internal fun overlayOrNull(): GateOverlay? = if (::overlay.isInitialized) overlay else null
@@ -181,7 +184,7 @@ class GateService : Service() {
             accessibilityObserver = null
         }
         if (::overlay.isInitialized) overlay.destroy()
-        WatchAccessibilityService.hideGate(); countdown.destroy(); updateAnchorImpl(false)
+        WatchAccessibilityService.hideGate(); countdown.destroy(); reminder.destroy(); updateAnchorImpl(false)
         if (GatePresentation.shouldReleaseAllMuteOnDestroy(Foreground.learningActivity() != null)) {
             MediaPause.releaseAll(this)
         } else {
@@ -291,6 +294,38 @@ class GateService : Service() {
 
         fun onForegroundChanged(context: Context, pkg: String?) {
             instance?.handler?.post { instance?.checkForegroundImpl() }
+        }
+
+        /** 在设备屏幕上弹出家长提醒浮层；无悬浮窗权限或服务未起时降级为 Toast。 */
+        fun showReminder(context: Context, message: String, durationSeconds: Int): String {
+            var shownVia = "toast"
+            val latch = java.util.concurrent.CountDownLatch(1)
+            val main = Handler(Looper.getMainLooper())
+            main.post {
+                try {
+                    val service = instance
+                    shownVia = if (service != null) {
+                        service.reminder.show(message, durationSeconds)
+                    } else {
+                        ReminderOverlay(context.applicationContext).show(message, durationSeconds)
+                    }
+                } catch (e: Exception) {
+                    Diag.warn("Reminder", "showReminder failed: ${e.javaClass.simpleName}: ${e.message}")
+                } finally {
+                    latch.countDown()
+                }
+            }
+            try { latch.await(2, java.util.concurrent.TimeUnit.SECONDS) } catch (_: InterruptedException) { }
+            return shownVia
+        }
+
+        fun restrictedAppInfo(context: Context): org.json.JSONObject? {
+            val service = instance ?: return null
+            val pkg = if (service.appRestrictedNow) service.restrictedAppPackage else null
+            if (pkg.isNullOrEmpty()) return null
+            return org.json.JSONObject()
+                .put("package", pkg)
+                .put("name", AppAccessPolicy.appLabel(context, pkg))
         }
     }
 }

@@ -160,6 +160,7 @@ internal object LanAccessPolicy {
                 path == "/api/coverage" && method == "GET" -> "read"
                 path == "/api/analytics" && method == "GET" -> "read"
                 path == "/api/remote" && method == "POST" -> "control"
+                path == "/api/reminder" && method == "POST" -> "control"
                 else -> null
             } ?: return 403 to "这个接口需要家长登录"
             if ((scope == "read" && !integration.read) || (scope == "control" && !integration.control)) {

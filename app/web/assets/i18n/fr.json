@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "Continue ! Bonne réponse : {answer}",
   "practice.roundDone": "Série terminée : {correct} / {total} bonnes réponses",
   "practice.noSpeech": "La synthèse vocale n'est pas disponible dans ce navigateur",
-  "practice.lastSummary": "Dernière session : {correct} / {total} bonnes réponses"
+  "practice.lastSummary": "Dernière session : {correct} / {total} bonnes réponses",
+  "lock.appRestrictedTitle": "Cette application est restreinte",
+  "lock.appRestrictedDesc": "Un parent a bloqué cette application. Revenez à l’accueil pour ouvrir une app autorisée.",
+  "lock.appRestrictedDescNamed": "« {app} » est restreinte par un parent. Revenez à l’accueil pour ouvrir une app autorisée.",
+  "lock.goHome": "Retour à l’accueil"
 }

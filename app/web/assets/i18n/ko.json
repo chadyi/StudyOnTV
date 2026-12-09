@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "조금만 더 힘내요. 정답: {answer}",
   "practice.roundDone": "라운드 완료: {correct} / {total} 정답",
   "practice.noSpeech": "이 브라우저에서는 음성 합성을 사용할 수 없습니다",
-  "practice.lastSummary": "최근 기록: {correct} / {total} 정답"
+  "practice.lastSummary": "최근 기록: {correct} / {total} 정답",
+  "lock.appRestrictedTitle": "사용이 제한된 앱입니다",
+  "lock.appRestrictedDesc": "보호자가 이 앱을 제한했습니다. 홈으로 돌아가 허용된 앱을 열어 주세요.",
+  "lock.appRestrictedDescNamed": "보호자가 \"{app}\" 사용을 제한했습니다. 홈으로 돌아가 허용된 앱을 열어 주세요.",
+  "lock.goHome": "홈으로 돌아가기"
 }
