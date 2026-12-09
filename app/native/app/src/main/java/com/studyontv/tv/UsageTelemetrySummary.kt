@@ -21,6 +21,7 @@ internal object UsageTelemetrySummary {
         "remote_credit",
         "remote_indefinite",
         "remote_cancel",
+        "remote_reminder",
         "tv_remote_use",
         "bank_import",
         "bank_market_fetch",
@@ -81,6 +82,8 @@ internal object UsageTelemetrySummary {
                 .put("allDay", cfg.optBoolean("allDay", true))
                 .put("forceFullscreenGate", cfg.optBoolean("forceFullscreenGate", false))
                 .put("whitelistCount", cfg.optJSONArray("watchWhitelist")?.length() ?: 0)
+                .put("appAccessMode", cfg.optString("appAccessMode", AppAccessPolicy.MODE_NONE))
+                .put("restrictedAppsCount", cfg.optJSONArray("restrictedApps")?.length() ?: 0)
                 .put("questionsCount", store.countQuestions())
                 .put("childrenCount", store.children().length())
                 .put("study", store.studySummary())

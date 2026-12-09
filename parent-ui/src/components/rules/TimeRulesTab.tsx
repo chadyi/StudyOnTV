@@ -146,6 +146,63 @@ export default function TimeRulesTab({
                   )}
                 />
               </Field>
+              <Field orientation="horizontal" className="items-center justify-between py-3.5">
+                <FieldContent>
+                  <FieldTitle>{t('rules.appAccessLabel')}</FieldTitle>
+                </FieldContent>
+                <Controller
+                  control={form.control}
+                  name="appAccessMode"
+                  render={({ field }) => (
+                    <Choice
+                      label={t('rules.appAccessLabel')}
+                      value={field.value || 'none'}
+                      onChange={v => field.onChange(v)}
+                      options={[
+                        ['none', t('rules.appAccessNone')],
+                        ['blacklist', t('rules.appAccessBlacklist')],
+                        ['allowlist', t('rules.appAccessAllowlist')],
+                      ]}
+                    />
+                  )}
+                />
+              </Field>
+              {c.appAccessMode && c.appAccessMode !== 'none' && (
+                <Field className="py-3.5">
+                  <Controller
+                    name="restrictedApps"
+                    control={form.control}
+                    render={({ field }) => (
+                      <WatchWhitelistField
+                        title={
+                          c.appAccessMode === 'allowlist'
+                            ? t('rules.appAccessAllowlistTitle')
+                            : t('rules.appAccessBlacklistTitle')
+                        }
+                        warning={
+                          <div className="space-y-1">
+                            <p className="text-xs leading-5 text-muted-foreground">
+                              {c.appAccessMode === 'allowlist'
+                                ? t('rules.appAccessAllowlistHint')
+                                : t('rules.appAccessBlacklistHint')}
+                            </p>
+                            {!!(c.restrictedApps && c.restrictedApps.length > 0) &&
+                              deviceData?.monitor &&
+                              !deviceData.monitor.accessibility &&
+                              !deviceData.monitor.usage && (
+                                <p className="text-xs leading-5 text-amber-600 dark:text-amber-400">
+                                  {t('rules.t126')}
+                                </p>
+                              )}
+                          </div>
+                        }
+                        value={field.value || []}
+                        onChange={field.onChange}
+                      />
+                    )}
+                  />
+                </Field>
+              )}
             </FieldGroup>
             <details className="group border-t border-border/60">
               <summary className="flex cursor-pointer list-none items-center gap-1.5 py-3.5 text-xs text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">

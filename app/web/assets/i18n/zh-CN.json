@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "再接再厉。正确答案：{answer}",
   "practice.roundDone": "本组完成：答对 {correct} / {total} 题",
   "practice.noSpeech": "此浏览器没有可用的朗读服务",
-  "practice.lastSummary": "上次练习：答对 {correct} / {total} 题"
+  "practice.lastSummary": "上次练习：答对 {correct} / {total} 题",
+  "lock.appRestrictedTitle": "此应用已限制使用",
+  "lock.appRestrictedDesc": "家长已限制当前应用，请返回桌面选择允许观看的应用",
+  "lock.appRestrictedDescNamed": "家长已限制使用「{app}」，请返回桌面选择允许观看的应用",
+  "lock.goHome": "返回桌面"
 }

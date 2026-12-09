@@ -62,6 +62,16 @@ assert.equal(ruleSchema.safeParse({...defaults,allowQuizUnlock:true}).success,tr
 assert.equal(ruleSchema.safeParse({...defaults,watchWhitelist:['com.example.app']}).success,true);
 assert.equal(ruleSchema.safeParse({...defaults,watchWhitelist:['not a package']}).success,false);
 assert.equal(ruleSchema.safeParse({...defaults,watchWhitelist:Array.from({length:101},(_,i)=>`com.example.app${i}`)}).success,false);
+// 应用访问限制（黑/白名单）默认值与校验
+const preAppAccess={...defaults} as Record<string,unknown>;
+delete preAppAccess.appAccessMode;delete preAppAccess.restrictedApps;
+const parsedAppAccess=ruleSchema.parse(preAppAccess);
+assert.equal(parsedAppAccess.appAccessMode,'none');
+assert.deepEqual(parsedAppAccess.restrictedApps,[]);
+assert.equal(ruleSchema.parse({...defaults,appAccessMode:'allowlist',restrictedApps:['com.example.video']}).appAccessMode,'allowlist');
+assert.equal(ruleSchema.safeParse({...defaults,appAccessMode:'invalid'}).success,false);
+assert.equal(ruleSchema.safeParse({...defaults,restrictedApps:['not a package']}).success,false);
+assert.equal(normalizeRules({appAccessMode:'unknown' as any}).appAccessMode,'none');
 // #230：出题顺序「没做过的题先出」。旧配置没有这个键时按关闭处理。
 const orderConfig={...defaults} as Record<string,unknown>;
 delete orderConfig.newFirst;

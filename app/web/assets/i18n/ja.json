@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "おしい！正解：{answer}",
   "practice.roundDone": "セット完了：{total} 問中 {correct} 問正解",
   "practice.noSpeech": "このブラウザでは音声合成を利用できません",
-  "practice.lastSummary": "前回の記録：{total} 問中 {correct} 問正解"
+  "practice.lastSummary": "前回の記録：{total} 問中 {correct} 問正解",
+  "lock.appRestrictedTitle": "このアプリは制限されています",
+  "lock.appRestrictedDesc": "保護者により使用が制限されています。ホームに戻って許可されたアプリを開いてください。",
+  "lock.appRestrictedDescNamed": "「{app}」は保護者により制限されています。ホームに戻って許可されたアプリを開いてください。",
+  "lock.goHome": "ホームに戻る"
 }

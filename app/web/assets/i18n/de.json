@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "Weiter versuchen. Richtige Antwort: {answer}",
   "practice.roundDone": "Runde abgeschlossen: {correct} / {total} richtig",
   "practice.noSpeech": "Sprachausgabe ist in diesem Browser nicht verfügbar",
-  "practice.lastSummary": "Letzte Sitzung: {correct} / {total} richtig"
+  "practice.lastSummary": "Letzte Sitzung: {correct} / {total} richtig",
+  "lock.appRestrictedTitle": "Diese App ist gesperrt",
+  "lock.appRestrictedDesc": "Ein Elternteil hat diese App gesperrt. Kehre zum Startbildschirm zurück.",
+  "lock.appRestrictedDescNamed": "\"{app}\" wurde von den Eltern gesperrt. Kehre zum Startbildschirm zurück.",
+  "lock.goHome": "Zum Startbildschirm"
 }

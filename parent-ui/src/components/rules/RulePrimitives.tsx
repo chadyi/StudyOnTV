@@ -52,6 +52,7 @@ const errorNames: Record<string, string> = {
   get timePoints() { return t('rules.t055'); },
   get exemptWindows() { return t('rules.t056'); },
   get watchWhitelist() { return t('rules.t057'); },
+  get restrictedApps() { return t('rules.appAccessLabel'); },
 };
 
 const localizeMessage = (message: string) =>

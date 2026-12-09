@@ -325,6 +325,12 @@ class GateOverlay(
                 hide()
             }
         }
+        @JavascriptInterface fun goHome() {
+            handler.post {
+                GateService.hideGates()
+                try { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+            }
+        }
         @JavascriptInterface fun readAloud(text: String) = SpeechReader.read(context, text, "", ::speechNotice)
         @JavascriptInterface fun readInLanguage(text: String, language: String) = SpeechReader.read(context, text, language, ::speechNotice)
         /** 听力题：按题指定语速朗读（listenRate），rate 传 -1 表示跟随全局语速 */

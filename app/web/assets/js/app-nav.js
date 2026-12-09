@@ -164,6 +164,7 @@
     if (action === 'start-as-child') app.handleStartAsChild(el);
     if (action === 'skip-review') app.skipReview();
     if (action === 'return-learning') app.nativeCall('backToQuiz');
+    if (action === 'go-home') app.nativeCall('goHome');
     if (action === 'home') app.nativeCall('exitToLauncher');
     if (action === 'resume') { app.clearResumeTimer(); app.nativeCall('resumePrevious'); }
     if (action === 'quiz') { if (state.screen === 'pair') app.nativeCall('backToQuiz'); else if (app.isHubAvailable()) app.renderHub(); else app.start(); }

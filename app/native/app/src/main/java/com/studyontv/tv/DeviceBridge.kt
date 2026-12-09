@@ -150,6 +150,23 @@ open class DeviceBridge(protected val activity: Activity, private val connection
     }
 
     @JavascriptInterface
+    fun goHome() {
+        activity.runOnUiThread {
+            GateService.hideGates()
+            try {
+                val home = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                activity.startActivity(home)
+            } catch (e: Exception) {
+                Diag.warn("UI", "goHome failed ${e.javaClass.simpleName}: ${e.message.orEmpty().take(80)}")
+            }
+            if (activity is GateActivity) activity.finish()
+        }
+    }
+
+    @JavascriptInterface
     fun exitToLauncher() {
         val status = DeviceRuntime.learning.status()
         if (!status.optBoolean("canExit")) return

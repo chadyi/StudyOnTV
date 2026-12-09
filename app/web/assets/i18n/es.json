@@ -256,5 +256,9 @@
   "practice.wrongAnswer": "Sigue intentando. Respuesta correcta: {answer}",
   "practice.roundDone": "Ronda completada: {correct} / {total} correctas",
   "practice.noSpeech": "La síntesis de voz no está disponible en este navegador",
-  "practice.lastSummary": "Última sesión: {correct} / {total} correctas"
+  "practice.lastSummary": "Última sesión: {correct} / {total} correctas",
+  "lock.appRestrictedTitle": "Esta app está restringida",
+  "lock.appRestrictedDesc": "Un padre restringió esta app. Vuelve al inicio para abrir una app permitida.",
+  "lock.appRestrictedDescNamed": "Se ha restringido \"{app}\". Vuelve al inicio para abrir una app permitida.",
+  "lock.goHome": "Volver al inicio"
 }

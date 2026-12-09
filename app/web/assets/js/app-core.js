@@ -342,6 +342,7 @@
         // 多孩子（#132）：孩子列表和当前是谁由设备端算好，页面只负责显示 / 切换
         state.children = result.children || [];
         state.activeChild = result.activeChild || '';
+        state.restrictedApp = result.restrictedApp || null;
         state.loaded = true;
         if (window.SOTV_I18N) window.SOTV_I18N.init(state.config.language);
         pill(); applyTheme(state.config.theme); applyFont();

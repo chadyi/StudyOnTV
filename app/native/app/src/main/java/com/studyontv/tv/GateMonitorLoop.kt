@@ -33,6 +33,8 @@ internal fun GateService.checkForegroundImpl() {
         freeNow = true
         gateExpectedNow = false
         settingsBlockedNow = false
+        appRestrictedNow = false
+        restrictedAppPackage = null
         beatWatchImpl(false)
         updateAnchorImpl(false)
         hideAllImpl()
@@ -128,30 +130,52 @@ internal fun GateService.checkForegroundImpl() {
         now = now
     )
     settingsBlockedNow = settingsBlocked
-    val effectiveFree = free && !settingsBlocked
+    val inExemptWindow = DeviceRuntime.learning.activeWindow(config)?.mode == "exempt"
+    val appRestricted = !settingsBlocked && awake && monitoring && !ownForeground && AppAccessPolicy.isBlocked(
+        mode = config.optString("appAccessMode", AppAccessPolicy.MODE_NONE),
+        restrictedApps = AppAccessPolicy.restrictedAppsOf(config),
+        watchWhitelist = whitelistNow,
+        pkg = pkg,
+        ownPackage = packageName,
+        supervisionEnabled = true,
+        unlimited = unlimited,
+        inExemptWindow = inExemptWindow,
+        recentlyVerified = AdminAuth.recentlyVerified(),
+        isSystemExempt = pkg != null && exempt(pkg, includeLauncher = true),
+        hasLauncherActivity = pkg != null && AppAccessPolicy.hasLauncherActivity(this, pkg)
+    )
+    appRestrictedNow = appRestricted
+    restrictedAppPackage = if (appRestricted) pkg else null
+    val effectiveFree = free && !settingsBlocked && !appRestricted
     freeNow = effectiveFree
     if (effectiveFree && MediaPause.active) MediaPause.releaseAll(this)
     // 手机 / 平板的桌面本身不是内容页：到点后允许孩子回桌面挑白名单应用，但绝不能放行系统设置。
     val mobileHome = !settingsBlocked && pkg != null && !DeviceBridge.isTv(this) &&
         (pkg == launcherPackage() || Foreground.isLauncher(pkg)) && !launcherPlaying(pkg)
     val exemptNonSettings = !settingsBlocked && pkg != null && exempt(pkg, false)
-    val protecting = awake && monitoring && !ownForeground && !whitelistedNow && !mobileHome && !exemptNonSettings
+    val protecting = awake && monitoring && !ownForeground && (appRestricted || (!whitelistedNow && !mobileHome && !exemptNonSettings))
     val reason = status.getString("reason")
-    val gateReason = if (settingsBlocked) "settings" else reason
+    val gateReason = when {
+        settingsBlocked -> "settings"
+        appRestricted -> "app_restricted"
+        else -> reason
+    }
     val pendingFeedback = DeviceRuntime.store.get("review_feedback").isNotEmpty()
     val practice = config.optString("playMode") == "practice"
     // 一次 tick 内统一口径：什么情况下应该有 Gate（静音与弹窗共用这个判断）
-    gateExpectedNow = settingsBlocked || (!free && !whitelistedNow && !mobileHome && !exemptNonSettings && (gateReason.isNotEmpty() || pendingFeedback || practice))
+    gateExpectedNow = settingsBlocked || appRestricted || (!free && !whitelistedNow && !mobileHome && !exemptNonSettings && (gateReason.isNotEmpty() || pendingFeedback || practice))
     val feedbackVisible = !free && GateService.hasGate() && pendingFeedback
     AudioController.syncLearningActivity(effectiveFree, gateExpectedNow)
-    wasUsing = active && !free && reason.isEmpty() && !feedbackVisible
+    wasUsing = active && !free && !appRestricted && reason.isEmpty() && !feedbackVisible
     beatWatchImpl(wasUsing)
-    if (!awake || !monitoring || mobileHome || (!settingsBlocked && (ownForeground || (reason.isEmpty() && !feedbackVisible) || exemptNonSettings))) hideAllImpl()
-    // 冷启动校时后新一天的免费额度到账，收起先前为旧额度弹出的全屏页。
-    if (awake && !gateExpectedNow && status.optBoolean("canExit") && status.optLong("freeQuotaSeconds") > 0) {
+    if (!awake || !monitoring || mobileHome || (!settingsBlocked && !appRestricted && (ownForeground || whitelistedNow || (reason.isEmpty() && !feedbackVisible) || exemptNonSettings))) hideAllImpl()
+    // 白名单即时生效 / 大人豁免 / 新一天免费额度到账时，主动收起先前弹出的全屏学习页（解决「应用豁免不及时」）。
+    val rememberedPkg = GateService.rememberedActive()
+    val underlyingWhitelisted = rememberedPkg != null && whitelistNow.contains(rememberedPkg)
+    if (awake && !gateExpectedNow && (underlyingWhitelisted || free || (status.optBoolean("canExit") && status.optLong("freeQuotaSeconds") > 0))) {
         val gateActivity = Foreground.learningActivity() as? GateActivity
         val launchReason = gateActivity?.intent?.getStringExtra("reason")
-        if (!launchReason.isNullOrEmpty() && launchReason != "settings") gateActivity?.finish()
+        if (!launchReason.isNullOrEmpty() && launchReason != "settings" && launchReason != "app_restricted") gateActivity?.finish()
     }
     // #162：无障碍按键过滤只在学习页真的要拦 Home / 任务键时打开，避免影响厂商系统音量条
     try { WatchAccessibilityService.setHomeFilter(LearningNavigation.shouldBlockHome()) } catch (_: Exception) { }
