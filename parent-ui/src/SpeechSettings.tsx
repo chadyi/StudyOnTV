@@ -11,7 +11,6 @@ import {Field,FieldDescription,FieldError,FieldGroup,FieldLabel} from '@/compone
 import {Input} from '@/components/ui/input';
 import {Item,ItemActions,ItemContent,ItemDescription,ItemGroup,ItemTitle} from '@/components/ui/item';
 import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
-import {Switch} from '@/components/ui/switch';
 
 // deepseek：DeepSeek 语音合成。老电视（华为智慧屏、TCL 等）常常没有内置朗读引擎，选这个才有声音
 const modes=['system','edge','auto','deepseek','azure','aliyun'];
@@ -100,6 +99,7 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
   onMutate:()=>setSaveError(''),
   onSuccess:(r,body)=>{
    client.setQueryData(['speech',sessionId],r);
+   void client.invalidateQueries({queryKey:['state',sessionId]});
    if(latestSignature.current===JSON.stringify(body)){setForm((old:any)=>({...r,azureKey:old.azureKey,aliyunSecret:old.aliyunSecret,deepseekKey:old.deepseekKey}));setDirty(false);setSaved(true);setFailedSignature('');}
   },
   onError:(e:any,body)=>{setSaveError(e.message||t('common.t008'));setFailedSignature(JSON.stringify(body));}
@@ -151,8 +151,19 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
   <div className="px-4 py-1 sm:px-5">
    <ItemGroup className="divide-y divide-border/60">
     <Item size="sm" className="rounded-none px-0 py-3.5" id="setting-auto-read">
-     <ItemContent><ItemTitle>{t('app.t015')}</ItemTitle></ItemContent>
-     <ItemActions><Switch aria-label={t('app.t015')} checked={!!form.autoRead} onCheckedChange={value=>change('autoRead',value)}/></ItemActions>
+     <ItemContent>
+      <ItemTitle>{t('speech.autoReadModeLabel')}</ItemTitle>
+      <ItemDescription className="text-xs leading-5">{t('speech.autoReadSettingsHint')}</ItemDescription>
+     </ItemContent>
+     <ItemActions>
+      <Select value={form.autoRead?'auto':'manual'} onValueChange={value=>change('autoRead',value==='auto')}>
+       <SelectTrigger variant="inline" aria-label={t('speech.autoReadModeLabel')}><SelectValue>{form.autoRead?t('speech.autoReadImmediate'):t('speech.autoReadManual')}</SelectValue></SelectTrigger>
+       <SelectContent>
+        <SelectItem value="manual">{t('speech.autoReadManual')}</SelectItem>
+        <SelectItem value="auto">{t('speech.autoReadImmediate')}</SelectItem>
+       </SelectContent>
+      </Select>
+     </ItemActions>
     </Item>
     <Item size="sm" className="rounded-none px-0 py-3.5" id="setting-read-scope" data-invalid={!!errors.readScope}>
      <ItemContent><ItemTitle>{t('speech.t064')}</ItemTitle><FieldError>{errors.readScope}</FieldError></ItemContent>

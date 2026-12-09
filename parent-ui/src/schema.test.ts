@@ -27,7 +27,7 @@ for (const bootFreeIntervalMinutes of [-1, 1.5, 1441]) {
 const legacy={...defaults} as Record<string,unknown>;
 delete legacy.shuffleOptions;delete legacy.showCountdown;delete legacy.countdownPosition;delete legacy.bootFreeIntervalMinutes;
 const migrated=ruleSchema.parse(legacy);
-assert.equal(migrated.shuffleOptions,false);
+assert.equal(migrated.shuffleOptions,true);
 assert.equal(migrated.showCountdown,true);
 assert.equal(migrated.countdownPosition,'top-right');
 assert.equal(migrated.bootFreeIntervalMinutes,0);

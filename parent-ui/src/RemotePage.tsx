@@ -11,6 +11,7 @@ import {
 import { toast } from 'sonner';
 import { api } from './api';
 import RemoteActionDialog, { type CustomRemoteAction } from './components/remote/RemoteActionDialog';
+import HomeActionNotices from './components/remote/HomeActionNotices';
 import RemoteSummaryCard from './components/remote/RemoteSummaryCard';
 import { defaults } from './schema';
 import { Badge } from '@/components/ui/badge';
@@ -45,7 +46,19 @@ const reasonText: Record<string, string> = {
   get ''() { return t('remote.t121'); },
 };
 
-export default function RemotePage({ state, sessionId }: { state: any; sessionId: number }) {
+export default function RemotePage({
+  state,
+  sessionId,
+  device,
+  update,
+  localOnly,
+}: {
+  state: any;
+  sessionId: number;
+  device?: any;
+  update?: any;
+  localOnly?: boolean;
+}) {
   const client = useQueryClient();
   const reviews = useQuery({
     queryKey: ['reviews', sessionId],
@@ -186,6 +199,14 @@ export default function RemotePage({ state, sessionId }: { state: any; sessionId
 
   return (
     <div className="space-y-4 pb-6">
+      <HomeActionNotices
+        supervisionEnabled={supervisionEnabled}
+        questionCount={state?.questions}
+        device={device}
+        update={update}
+        localOnly={localOnly}
+      />
+
       <div className="grid grid-cols-2 rounded-xl bg-secondary p-1" role="tablist" aria-label={t('remote.t140')}>
         <button
           type="button"

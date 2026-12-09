@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ClipboardCheck, History, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardCheck, History, LoaderCircle, RefreshCw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -138,7 +138,7 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
                 onChange={v => change('passScore', v)}
               />
             </div>
-            {config.mode === 'ai' && (
+            {config.mode === 'ai' ? (
               <button
                 type="button"
                 onClick={() => {
@@ -154,6 +154,43 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
                 </span>
               </button>
+            ) : (
+              <div className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                    <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                    <span>{aiConfigured ? t('grading.aiEnableAction') : t('grading.aiSetupAction')}</span>
+                  </div>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    {aiConfigured ? t('grading.aiReadyHint') : t('grading.aiSetupHint')}
+                  </p>
+                </div>
+                {aiConfigured ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 shrink-0 rounded-full px-3 text-xs"
+                    disabled={save.isPending}
+                    onClick={() => change('mode', 'ai')}
+                  >
+                    {t('grading.aiEnableAction')}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 shrink-0 rounded-full px-3 text-xs"
+                    onClick={() => {
+                      location.hash = '/settings/ai';
+                    }}
+                  >
+                    {t('grading.t025')}
+                    <ChevronRight className="size-3.5" />
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -207,6 +244,22 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
                 <EmptyTitle>{t('grading.t031')}</EmptyTitle>
                 <EmptyDescription>{t('grading.t032')}</EmptyDescription>
               </EmptyHeader>
+              {config.mode !== 'ai' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 gap-1.5 rounded-full"
+                  disabled={save.isPending}
+                  onClick={() => {
+                    if (aiConfigured) change('mode', 'ai');
+                    else location.hash = '/settings/ai';
+                  }}
+                >
+                  <Sparkles className="size-3.5 text-primary" />
+                  {aiConfigured ? t('grading.aiEnableAction') : t('grading.aiSetupAction')}
+                </Button>
+              )}
             </Empty>
           ) : (
             <PendingReviewCard

@@ -8,7 +8,9 @@ internal fun LanServer.registerQuestionRoutes() {
     router.post("/api/questions/generate") { ctx ->
         val input = try { JSONObject(ctx.body.ifEmpty { "{}" }) } catch (_: Exception) { return@post json(ctx, 200, err("bad_json")) }
         try {
-            json(ctx, 200, GradingService.generateQuestions(store, input))
+            val generated = GradingService.generateQuestions(store, input)
+            UsageTelemetrySummary.record(store, "bank_ai_generate")
+            json(ctx, 200, generated)
         } catch (e: Exception) {
             json(ctx, 200, err("generate_failed").put("message", e.message ?: "生成失败，请稍后重试"))
         }
@@ -70,6 +72,7 @@ internal fun LanServer.registerQuestionRoutes() {
         val idsArr = input.optJSONArray("ids") ?: JSONArray()
         val ids = (0 until idsArr.length()).map { idsArr.optString(it) }.filter { it.isNotBlank() }
         val result = DeviceRuntime.learning.addWrongToExtraPool(ids)
+        if (ids.isNotEmpty()) UsageTelemetrySummary.record(store, "wrong_extra_add")
         GateService.refreshNow()
         json(ctx, 200, result)
     }
@@ -93,6 +96,7 @@ internal fun LanServer.registerQuestionRoutes() {
         val payload = try { JSONObject(ctx.body) } catch (_: Exception) { return@post json(ctx, 200, err("bad_json")) }
         if (payload.has("items")) {
             val result = store.importQuestions(payload.getJSONArray("items"), payload.optBoolean("skipDuplicates"))
+            if (result.optInt("added") > 0) UsageTelemetrySummary.record(store, "bank_import")
             return@post json(ctx, 200, JSONObject().put("ok", true)
                 .put("added", result.getInt("added")).put("skipped", result.getInt("skipped")))
         }
@@ -117,6 +121,7 @@ internal fun LanServer.registerQuestionRoutes() {
     }
     router.post("/api/banks/fetch") { ctx ->
         val payload = JSONObject(ctx.body.ifEmpty { "{}" })
+        UsageTelemetrySummary.record(store, "bank_market_fetch")
         json(ctx, 200, JSONObject().put("ok", true).put("data", BankMarket.json(payload.optString("url"))))
     }
     router.post("/api/bank-automation/sync") { ctx ->

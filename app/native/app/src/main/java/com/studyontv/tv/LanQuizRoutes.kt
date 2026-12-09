@@ -77,6 +77,7 @@ internal fun LanServer.registerQuizRoutes() {
             )
         }
         DeviceRuntime.learning.switchChild(targetId)
+        UsageTelemetrySummary.record(store, "child_switch")
         GateService.refreshNow()
         json(ctx, 200, JSONObject().put("ok", true).put("items", store.children())
             .put("active", store.activeChild()))

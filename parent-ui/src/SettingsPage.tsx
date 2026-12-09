@@ -66,7 +66,7 @@ function renderSectionBody(
   go: (p: PageId, s?: SectionId) => void,
 ) {
   if (activeSection === 'children') return <ChildrenPanel sessionId={sessionId} />;
-  if (activeSection === 'speech') return <SpeechSettings sessionId={sessionId} />;
+  if (activeSection === 'speech') return <SpeechSettings key={`${sessionId}-${state?.activeChild ?? ''}`} sessionId={sessionId} />;
   if (activeSection === 'keepalive') return <KeepAlivePanel sessionId={sessionId} />;
   if (activeSection === 'display') return <FeedbackPanel state={state} sessionId={sessionId} />;
   if (activeSection === 'logs') return <LogsPage sessionId={sessionId} />;

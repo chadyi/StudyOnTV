@@ -21,7 +21,9 @@ import {SettingsPage,sections,type SectionId} from './SettingsPage';
 import {useIsMobile} from './hooks/use-mobile';
 import {I18nProvider,useI18n,t} from './i18n';
 import {LanguageSelect} from './components/LanguageSelect';
+import ChildSwitcherBar from './components/ChildSwitcherBar';
 import TvRemoteSheet from './components/remote/TvRemoteSheet';
+const CHILD_SCOPED_PAGES=new Set<PageId>(['remote','rules','wrong','records']);
 const RulesPage=lazy(()=>import('./RulesPage'));
 const QuestionBank=lazy(()=>import('./QuestionBank'));
 const WrongBookPage=lazy(()=>import('./WrongBookPage'));
@@ -264,6 +266,7 @@ function Dashboard({sessionId,logout,onSwitchHost}:{sessionId:number,logout:()=>
  const isMobile=useIsMobile();
  const{page,section,go}=useRoute();
  const[remoteOpen,setRemoteOpen]=useState(false);
+ const[switchingChild,setSwitchingChild]=useState(false);
  const state=useQuery({queryKey:['state',sessionId],queryFn:()=>api('/api/state'),refetchInterval:5000});
  useEffect(()=>{if(state.data?.config?.language)syncFromDevice(state.data.config.language);},[state.data?.config?.language,syncFromDevice]);
  const today=state.data?.today;
@@ -293,6 +296,7 @@ function Dashboard({sessionId,logout,onSwitchHost}:{sessionId:number,logout:()=>
    try{
     const u=await api('/api/update');
     if(stop)return;
+    client.setQueryData(['update',sessionId],u);
     if(!u.checking){
      if(!u.hasUpdate||!u.latest){clearInterval(timer);return;}
      if(u.apkReady){clearInterval(timer);toast.message(t('app.t133', { p1: u.latest }),{action:{label:t('common.t022'),onClick:()=>go('settings','update')}});return;}
@@ -325,10 +329,11 @@ function Dashboard({sessionId,logout,onSwitchHost}:{sessionId:number,logout:()=>
     {offline&&(reconnecting
       ?<Alert className="mb-4"><LoaderCircle className="animate-spin"/><AlertDescription>{installingNow?t('app.t141'):t('app.t142')}</AlertDescription></Alert>
       :<Alert variant="destructive" className="mb-4"><AlertCircle/><AlertDescription>{t('app.t143')}</AlertDescription></Alert>)}
+    {(CHILD_SCOPED_PAGES.has(page)||(page==='settings'&&section==='speech'))&&<ChildSwitcherBar childrenList={state.data?.children} activeChild={state.data?.activeChild} sessionId={sessionId} onSwitchingChange={setSwitchingChild}/>}
     <ErrorBoundary resetKey={`${page}-${section??''}`}>
-     {page==='remote'&&<RemotePage state={state.data} sessionId={sessionId}/>}
+     {page==='remote'&&<RemotePage state={state.data} sessionId={sessionId} device={device.data} update={updateSnapshot.data} localOnly={localOnly}/>}
      <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin"/>{t('app.t144')}</div>}>
-      {page==='rules'&&<RulesPage state={state.data} sessionId={sessionId}/>}
+      {page==='rules'&&<RulesPage key={`${sessionId}-${state.data?.activeChild??''}`} state={state.data} sessionId={sessionId} switchingChild={switchingChild}/>}
       {page==='bank'&&<QuestionBank key={sessionId} sessionId={sessionId} activeChild={state.data?.activeChild} answerRevision={answerRevision}/>}
       {page==='wrong'&&<WrongBookPage sessionId={sessionId} state={state.data}/>}
       {page==='grading'&&<GradingPage sessionId={sessionId}/>}

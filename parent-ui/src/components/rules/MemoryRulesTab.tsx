@@ -93,8 +93,6 @@ export default function MemoryRulesTab({
           </FieldGroup>
         </FieldSet>
       </Panel>
-      <p className="px-1 text-xs leading-5 text-muted-foreground">{t('rules.t012')}<a className="mx-1 underline underline-offset-4" href="#/settings/speech">{t('rules.t013')}</a>
-      </p>
     </>
   );
 }

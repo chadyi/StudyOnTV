@@ -147,10 +147,49 @@ export default function TaskRulesTab({
 
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
-              <FieldTitle>{t('rules.t025')}</FieldTitle>
+              <FieldTitle>{t('rules.t042')}</FieldTitle>
             </FieldContent>
-            {toggle('memorizeFirst')}
+            {toggle('shuffleOptions')}
           </Field>
+
+          <Field orientation="horizontal" className="items-center justify-between py-3.5">
+            <FieldContent>
+              <FieldTitle>{t('speech.autoReadModeLabel')}</FieldTitle>
+              <FieldDescription className="text-xs leading-5">
+                {t('speech.autoReadRuleHint')}
+                <a className="mx-1 underline underline-offset-4" href="#/settings/speech">
+                  {t('rules.t013')}
+                </a>
+              </FieldDescription>
+            </FieldContent>
+            <Choice
+              label={t('speech.autoReadModeLabel')}
+              value={c.autoRead ? 'auto' : 'manual'}
+              onChange={v => change('autoRead', v === 'auto')}
+              options={[
+                ['manual', t('speech.autoReadManual')],
+                ['auto', t('speech.autoReadImmediate')],
+              ]}
+            />
+          </Field>
+
+          {c.autoRead && (
+            <Field orientation="horizontal" className="items-center justify-between py-3.5">
+              <FieldContent>
+                <FieldTitle>{t('speech.t064')}</FieldTitle>
+              </FieldContent>
+              <Choice
+                label={t('speech.t064')}
+                value={c.readScope || 'question'}
+                onChange={v => change('readScope', v)}
+                options={[
+                  ['question', t('speech.t033')],
+                  ['questionOptions', t('speech.t034')],
+                  ['questionOptionsAnswer', t('speech.t035')],
+                ]}
+              />
+            </Field>
+          )}
 
           {supervisionEnabled && rewardAndQuotaFields}
         </FieldGroup>
@@ -296,9 +335,9 @@ export default function TaskRulesTab({
 
               <Field orientation="horizontal" className="items-center justify-between py-3.5">
                 <FieldContent>
-                  <FieldTitle>{t('rules.t042')}</FieldTitle>
+                  <FieldTitle>{t('rules.t025')}</FieldTitle>
                 </FieldContent>
-                {toggle('shuffleOptions')}
+                {toggle('memorizeFirst')}
               </Field>
 
               {supervisionEnabled && (

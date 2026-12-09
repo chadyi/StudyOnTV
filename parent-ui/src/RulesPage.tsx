@@ -25,7 +25,7 @@ import { normalizeRules, ruleSchema, type Rules } from './schema';
 
 export { Choice, Panel, Row };
 
-export default function RulesPage({ state, sessionId }: { state: any; sessionId: number }) {
+export default function RulesPage({ state, sessionId, switchingChild = false }: { state: any; sessionId: number; switchingChild?: boolean }) {
   const initial = normalizeRules(state?.config);
   const form = useForm<Rules>({ resolver: zodResolver(ruleSchema), defaultValues: initial });
   const c = form.watch();
@@ -51,7 +51,7 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
     form.setValue(key, value, { shouldDirty: true, shouldValidate: true });
 
   const configSnapshot = state?.config ? JSON.stringify(state.config) : '';
-  const activeChildId = state?.child?.id ?? '';
+  const activeChildId = state?.activeChild ?? state?.child?.id ?? '';
   const lastChildId = useRef(activeChildId);
   useEffect(() => {
     if (state?.config && !form.formState.isDirty) {
@@ -78,6 +78,7 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
         form.reset(normalizeRules(r.config));
       }
       client.invalidateQueries({ queryKey: ['state', sessionId] });
+      client.invalidateQueries({ queryKey: ['speech', sessionId] });
       toast.success(t('common.t011'));
     },
     onError: (e: any, body) => {
@@ -87,7 +88,7 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
   });
 
   useEffect(() => {
-    if (!form.formState.isDirty || save.isPending) return;
+    if (!form.formState.isDirty || save.isPending || switchingChild) return;
     const signature = JSON.stringify(c);
     if (failedSignature.current === signature) return;
     const timer = window.setTimeout(async () => {
@@ -106,7 +107,7 @@ export default function RulesPage({ state, sessionId }: { state: any; sessionId:
       }
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [JSON.stringify(c), form.formState.isDirty, save.isPending]);
+  }, [JSON.stringify(c), form.formState.isDirty, save.isPending, switchingChild]);
 
   const toggle = (key: any) => (
     <Controller

@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { api } from './api';
+import { consumeOpenBankMarket } from './components/remote/HomeActionNotices';
 import { loadViewPref, saveViewPref, useViewPref } from './lib/view-prefs';
 import BankAutomationPanel from './BankAutomationPanel';
 import {
@@ -63,7 +64,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const [drawer, setDrawer] = useState<string | null>(null);
   const [form, setForm] = useState<any>(null);
   const [importing, setImporting] = useState(false);
-  const [marketOpen, setMarketOpen] = useState(false);
+  const [marketOpen, setMarketOpen] = useState(() => consumeOpenBankMarket());
   const [aiOpen, setAiOpen] = useState(false);
   const [remove, setRemove] = useState<any>(null);
   const [exporting, setExporting] = useState(false);
