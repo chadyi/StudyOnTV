@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { SettingItem, SettingsCard } from './DeviceSettingsFrame';
+import DeviceAdbInstallFallback from './DeviceAdbInstallFallback';
+import AdbSendButton from './AdbSendButton';
 
 const formatTime = (value: number) =>
   value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : t('device.t161');
@@ -312,6 +314,10 @@ export default function DeviceUpdateSection({
               )}
             </div>
           )}
+          <DeviceAdbInstallFallback
+            visible={Boolean(updateInfo?.apkReady)}
+            disabled={installingNow}
+          />
           {updateInfo?.hasUpdate && (
             <SettingItem
               title={t('device.t204')}
@@ -356,10 +362,11 @@ export default function DeviceUpdateSection({
                     <Copy />{t('device.t216')}</Button>
                 </div>
               </SettingItem>
-              <div className="pb-4">
+              <div className="space-y-2 pb-4">
                 <pre className="overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-3 text-xs leading-5">
                   {adbScript}
                 </pre>
+                <AdbSendButton command={adbScript} install />
               </div>
             </>
           )}

@@ -26,6 +26,7 @@ import { api } from './api';
 import { getParentShell } from './DeviceMenu';
 import { buildCheckGuide } from './components/device/keepalive-guides';
 import { copyText } from './lib/clipboard';
+import AdbSendButton from '@/components/device/AdbSendButton';
 import { Panel } from './RulesPage';
 import {
   brandTip,
@@ -291,6 +292,7 @@ export default function KeepAlivePanel({ sessionId }: { sessionId: number }) {
                       <pre className="overflow-x-auto rounded-lg bg-muted/60 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
                         {activeGuide.adbCommand}
                       </pre>
+                      <AdbSendButton command={activeGuide.adbCommand} />
                     </div>
                   )}
                 </div>

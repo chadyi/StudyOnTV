@@ -18,6 +18,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { debugStatus, keepAliveSummary } from '@/keepalive';
 import { SettingItem } from './DeviceSettingsFrame';
+import AdbSendButton from './AdbSendButton';
 
 function autostartWarning(status: any): string | undefined {
   if (status.ok || status.pending) return undefined;
@@ -248,6 +249,7 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
               <pre className="overflow-x-auto rounded-lg bg-muted/60 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
                 {adbCmd}
               </pre>
+              <AdbSendButton command={adbCmd} />
             </div>
           )}
 
