@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import RuntimeUpdateItem, { notifyUnifiedCheckResult, type RuntimeInfo } from './RuntimeUpdateItem';
 import { ListRow } from '@/components/ui/list';
+import DeviceAdbInstallFallback from './DeviceAdbInstallFallback';
 
 const formatTime = (value: number) => (value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '');
 
@@ -196,6 +197,9 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
             </div>
           )}
         </div>
+      )}
+      {!localOnly && (
+        <DeviceAdbInstallFallback visible={apkReady} disabled={installingNow} />
       )}
       {!localOnly && notes && <ListRow title={t('device.t204')} hint={<span className="whitespace-pre-line">{notes}</span>} />}
       {!localOnly && info?.installError && (

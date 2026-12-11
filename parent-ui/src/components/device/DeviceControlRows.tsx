@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { mutationSaveState } from '@/components/settings/save-state';
 import { debugStatus } from '@/keepalive';
 import { copyCommand } from './DeviceCheckRow';
+import AdbSendButton from './AdbSendButton';
 import { ListRow } from '@/components/ui/list';
 
 type PendingConfirm = 'hide-launcher' | 'enable-desktop' | 'disable-desktop' | null;
@@ -97,7 +98,10 @@ export default function DeviceControlRows({
           <div className="space-y-3 pb-4">
             <p className="text-xs leading-5 text-muted-foreground">{guardDesc}</p>
             {!protectedNow && !deviceData?.deviceOwner && (
-              <pre className="overflow-x-auto rounded-lg bg-muted/60 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">{adbCmd}</pre>
+              <>
+                <pre className="overflow-x-auto rounded-lg bg-muted/60 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">{adbCmd}</pre>
+                <AdbSendButton command={adbCmd} />
+              </>
             )}
             {protectedNow && confirmDisableGuard ? (
               <InlineConfirmBar
