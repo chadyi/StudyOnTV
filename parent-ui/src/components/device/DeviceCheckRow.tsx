@@ -10,6 +10,7 @@ import { ListRow } from '@/components/ui/list';
 import { cn } from '@/lib/utils';
 import type { CheckLevel, KeepAliveCheck } from '@/keepalive';
 import { buildCheckGuide } from './keepalive-guides';
+import AdbSendButton from './AdbSendButton';
 
 function levelStyle(level: CheckLevel) {
   if (level === 'ok') return { Icon: CircleCheck, label: t('device.t137'), className: 'text-status-success' };
@@ -62,6 +63,7 @@ export default function DeviceCheckRow({ check, device }: { check: KeepAliveChec
             <div className="space-y-1.5">
               <div className="text-xs font-medium text-foreground">{t('keepalive.guideAdbTitle')}</div>
               <pre className="overflow-x-auto rounded-lg bg-muted/60 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">{guide.adbCommand}</pre>
+              <AdbSendButton command={guide.adbCommand} />
             </div>
           )}
           {check.level !== 'ok' && (
