@@ -64,4 +64,7 @@ internal fun LanServer.registerSettingsRoutes() {
         val (code, payload) = Updater.cancelPendingInstall(context)
         json(ctx, code, payload)
     }
+    router.post("/api/update/install-adb") { ctx ->
+        json(ctx, 200, TvRemoteService.installDownloadedApk(context, store))
+    }
 }

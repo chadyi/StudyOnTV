@@ -27,11 +27,12 @@ import { useViewPref } from '@/lib/view-prefs';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import TvRemoteAdbTab from './TvRemoteAdbTab';
 import TvRemoteAppsTab from './TvRemoteAppsTab';
 import TvRemoteDpad from './TvRemoteDpad';
 import TvRemoteScreenTab from './TvRemoteScreenTab';
 
-type TabId = 'pad' | 'screen' | 'apps';
+type TabId = 'pad' | 'screen' | 'apps' | 'adb';
 
 /** 基于设备本机回环 ADB 的电视遥控器面板（浏览器与家长端 App 通用）。 */
 export default function TvRemoteSheet({
@@ -46,7 +47,7 @@ export default function TvRemoteSheet({
   const [tab, setTab] = useViewPref<TabId>(
     'tvRemote.tab',
     'pad',
-    (v): v is TabId => v === 'pad' || v === 'screen' || v === 'apps',
+    (v): v is TabId => v === 'pad' || v === 'screen' || v === 'apps' || v === 'adb',
   );
   const [portInput, setPortInput] = useState('5555');
   const [textInput, setTextInput] = useState('');
@@ -156,12 +157,13 @@ export default function TvRemoteSheet({
         </DialogHeader>
 
         <div className="border-b border-border/60 px-4 py-2.5">
-          <div className="grid grid-cols-3 rounded-xl bg-secondary p-1 text-xs font-medium">
+          <div className="grid grid-cols-4 rounded-xl bg-secondary p-1 text-xs font-medium">
             {(
               [
                 ['pad', t('remote.t091')],
                 ['screen', t('remote.t092')],
                 ['apps', t('remote.t093')],
+                ['adb', t('remote.adbTab')],
               ] as [TabId, string][]
             ).map(([id, label]) => (
               <button
@@ -301,6 +303,8 @@ export default function TvRemoteSheet({
               onAction={(action, pkg, msg) => void runAction(action, pkg, msg)}
             />
           )}
+
+          {tab === 'adb' && <TvRemoteAdbTab connected={connected} />}
         </div>
       </DialogContent>
     </Dialog>
