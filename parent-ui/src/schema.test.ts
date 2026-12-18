@@ -139,4 +139,17 @@ assert.deepEqual(questionOrderPatch('random'),{wrongFirst:false,newFirst:false,c
 for (const mode of ['coverage','wrong_first','new_first','random'] as const) {
  assert.equal(resolveQuestionOrderMode(questionOrderPatch(mode)),mode);
 }
+// 答对自由使用阈值、答对自动下一题、答题提示音：默认值与边界校验
+const preBatch4={...defaults} as Record<string,unknown>;
+delete preBatch4.dailyFreeAfterQuestions;delete preBatch4.autoNextSeconds;delete preBatch4.soundEffects;
+const migratedBatch4=ruleSchema.parse(preBatch4);
+assert.equal(migratedBatch4.dailyFreeAfterQuestions,0);
+assert.equal(migratedBatch4.autoNextSeconds,0);
+assert.equal(migratedBatch4.soundEffects,false);
+for (const v of [0, 20, 500]) assert.equal(ruleSchema.parse({...defaults,dailyFreeAfterQuestions:v}).dailyFreeAfterQuestions,v);
+for (const v of [-1, 1.5, 501, NaN]) assert.equal(ruleSchema.safeParse({...defaults,dailyFreeAfterQuestions:v}).success,false);
+for (const v of [0, 3, 30]) assert.equal(ruleSchema.parse({...defaults,autoNextSeconds:v}).autoNextSeconds,v);
+for (const v of [-1, 0.5, 31, NaN]) assert.equal(ruleSchema.safeParse({...defaults,autoNextSeconds:v}).success,false);
+assert.equal(ruleSchema.parse({...defaults,soundEffects:true}).soundEffects,true);
+assert.equal(normalizeRules({soundEffects:true}).soundEffects,true);
 console.log('PASS schedule validation, quotas, rest/review/font bounds, video settings, watch whitelist, question order, study modes and backward-compatible defaults');

@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "Blocked Apps",
   "rules.appAccessAllowlistTitle": "Allowed Apps Only",
   "rules.appAccessBlacklistHint": "Blocked apps cannot be opened even when watch time remains.",
-  "rules.appAccessAllowlistHint": "Only listed apps, exempt whitelist apps, and Home can be opened; empty list disables blocking."
+  "rules.appAccessAllowlistHint": "Only listed apps, exempt whitelist apps, and Home can be opened; empty list disables blocking.",
+  "bank.tplListeningLabel": "English Listening",
+  "bank.tplListeningTopic": "Everyday sentences and short dialogues",
+  "bank.tplListeningExtra": "Set listen to the spoken English script and language to \"en-US\"; keep the stem short like \"Listen and choose the right answer\" without showing the transcript.",
+  "bank.listenDefaultStem": "Listen and answer",
+  "bank.invalidSvg": "Invalid or empty SVG file",
+  "bank.importOutOfScope": "\"{p1}\" is outside the current quiz scope",
+  "bank.addToQuizScope": "Add to quiz scope",
+  "bank.addedToQuizScope": "Added to quiz scope",
+  "rules.dailyFreeAfterQuestions": "Free use after correct answers",
+  "rules.autoNextSeconds": "Auto-next after correct",
+  "rules.soundEffects": "Answer sound effects",
+  "rules.off": "Off",
+  "automation.dailyRefill": "Daily auto-refill batch"
 }

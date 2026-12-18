@@ -21,7 +21,7 @@ import QuestionFilters from './components/bank/QuestionFilters';
 import QuestionList from './components/bank/QuestionList';
 import QuestionDetailSheet from './components/bank/QuestionDetailSheet';
 import QuestionFormDialog from './components/bank/QuestionFormDialog';
-import QuestionImportDialog from './components/bank/QuestionImportDialog';
+import QuestionImportDialog, { ImportScopeNotice, type ImportScopeNoticeData } from './components/bank/QuestionImportDialog';
 const BankMarketDialog = lazy(() => import('./components/bank/BankMarketDialog'));
 const AiGenerateDialog = lazy(() => import('./components/bank/AiGenerateDialog'));
 import { answerOf, blank, download, MathText, questionImages } from './components/bank/shared';
@@ -59,6 +59,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const [marketOpen, setMarketOpen] = useState(() => consumeOpenBankMarket());
   const [aiOpen, setAiOpen] = useState(false);
   const [confirmClearBank, setConfirmClearBank] = useState(false);
+  const [scopeNotice, setScopeNotice] = useState<ImportScopeNoticeData | null>(null);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -109,12 +110,14 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
       setSelected([]);
       setDrawer(null);
       setConfirmClearBank(false);
+      setScopeNotice(null);
     }
   }, [responseChild, childChanged]);
 
   useEffect(() => {
     setSelected([]);
     setConfirmClearBank(false);
+    setScopeNotice(null);
   }, [activeChild, statusRevision]);
 
   const metaQuery = useQuery({
@@ -311,6 +314,12 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
         />
       )}
 
+      <ImportScopeNotice
+        sessionId={sessionId}
+        notice={scopeNotice}
+        onDismiss={() => setScopeNotice(null)}
+      />
+
       <BankAutomationPanel sessionId={sessionId} />
 
       <QuestionList
@@ -385,7 +394,13 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
           open={importing}
           onOpenChange={setImporting}
           meta={meta}
-          onImported={message => toast.success(message)}
+          onImported={(message, importedBanks) => {
+            const stateData = client.getQueryData<any>(['state', sessionId]);
+            const scopeBanks: string[] = Array.isArray(stateData?.config?.quizBanks) ? stateData.config.quizBanks : [];
+            const missing = scopeBanks.length > 0 ? (importedBanks || []).filter(b => !scopeBanks.includes(b)) : [];
+            if (missing.length > 0) setScopeNotice({ message, missingBanks: missing });
+            else toast.success(message);
+          }}
         />
       )}
 

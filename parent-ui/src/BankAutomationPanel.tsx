@@ -23,7 +23,7 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
  const client=useQueryClient();
  const query=useQuery({queryKey:['bankAutomation',sessionId],queryFn:()=>api('/api/bank-automation'),refetchInterval:5000});
  const [accordionValue,setAccordionValue]=useViewPref<string>('bank.automationOpen','');
- const [dirty,setDirty]=useState(false),[form,setForm]=useState<any>({sources:[],autoAi:false,minimum:30,batch:10,masteryAttempts:5,masteryAccuracy:90,topic:'',types:['single','text']});
+ const [dirty,setDirty]=useState(false),[form,setForm]=useState<any>({sources:[],autoAi:false,dailyRefill:false,minimum:30,batch:10,masteryAttempts:5,masteryAccuracy:90,topic:'',types:['single','text']});
  const [saveError,setSaveError]=useState(''),[failedSignature,setFailedSignature]=useState('');
  const signature=JSON.stringify(form);
  const latestSignature=useRef(signature);
@@ -112,6 +112,7 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
       <Switch aria-label={t('automation.t021')} className="w-8! shrink-0" checked={!!form.autoAi} onCheckedChange={v=>field('autoAi',v)}/>
      </Field>
      {form.autoAi&&<>
+      <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-3"><FieldContent><FieldTitle>{t('automation.dailyRefill')}</FieldTitle></FieldContent><Switch aria-label={t('automation.dailyRefill')} className="w-8! shrink-0" checked={!!form.dailyRefill} onCheckedChange={v=>field('dailyRefill',v)}/></Field>
       <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-3"><FieldContent><FieldTitle>{t('automation.t022')}</FieldTitle></FieldContent><NumberValueButton label={t('automation.t022')} value={Number(form.minimum)||30} min={1} max={500} unit={t('common.t009')} presets={[10,20,30,50,100]} onChange={v=>field('minimum',v)}/></Field>
       <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-3"><FieldContent><FieldTitle>{t('automation.t023')}</FieldTitle></FieldContent><NumberValueButton label={t('automation.t023')} value={Number(form.batch)||10} min={1} max={20} unit={t('common.t009')} presets={[5,10,15,20]} onChange={v=>field('batch',v)}/></Field>
       <Field orientation="horizontal" className="items-center justify-between border-t border-border/60 py-3"><FieldContent><FieldTitle>{t('automation.t024')}</FieldTitle></FieldContent><NumberValueButton label={t('automation.t024')} value={Number(form.masteryAttempts)||5} min={1} max={100} unit={t('common.t010')} presets={[3,5,8,10,15]} onChange={v=>field('masteryAttempts',v)}/></Field>
@@ -136,6 +137,7 @@ export default function BankAutomationPanel({sessionId}:{sessionId:number}){
     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
      <div className="min-w-0 space-y-0.5 text-xs text-muted-foreground">
       {status?.at&&<p className="tabular-nums">{t('automation.t032')}{new Date(status.at).toLocaleString()} {status.message||''}</p>}
+      {status?.skipReason&&<p className="text-foreground/80">{status.skipReason}</p>}
       {(status?.sources||[]).map((s:any)=><p key={s.name}>{s.name}：{s.ok?t('automation.t033', { p1: s.imported }):s.message}</p>)}
       {status?.generated!==undefined&&<p>{t('automation.t034')} {status.generated} {t('automation.t035')} {status.pausedMastered||0} {t('common.t009')}</p>}
      </div>

@@ -9,10 +9,15 @@
     var modal = $('pinModal');
     return !!(modal && modal.className.indexOf('show') >= 0);
   }
-  function openPinModal(kid, afterMode, errorMsg) {
+  function openPinModal(kid, afterMode, errorMsg, verifyPin) {
     var modal = $('pinModal'), input = $('pinInput'), err = $('pinError');
     if (!modal || !input) return;
-    state.pinTarget = { id: kid.id, name: kid.name || app.childName(kid.id) || T('child.defaultName'), afterMode: afterMode || 'hub' };
+    state.pinTarget = {
+      id: kid.id,
+      name: kid.name || app.childName(kid.id) || T('child.defaultName'),
+      afterMode: afterMode || 'hub',
+      verifyPin: !!verifyPin
+    };
     if ($('pinTitle')) $('pinTitle').textContent = T('child.switchTitle', { name: state.pinTarget.name });
     if (err) err.textContent = errorMsg || '';
     input.value = '';
@@ -29,9 +34,10 @@
     state.pinTarget = null;
     app.focusDefault();
   }
-  function performChildSwitch(kidId, pin, afterMode, fromModal) {
+  function performChildSwitch(kidId, pin, afterMode, fromModal, verifyPin) {
     if (state.busy) return;
     var body = { id: kidId };
+    if (verifyPin) body.verifyPin = true;
     if (fromModal || (pin !== undefined && pin !== null && pin !== '')) body.pin = String(pin || '');
     state.busy = true;
     app.request('/api/children/switch', body, function (error, result) {
@@ -42,7 +48,7 @@
           var msg = (result && result.message) || T(code === 'child_pin_invalid' ? 'pin.wrong' : 'pin.enterRequired');
           if (!isPinModalOpen()) {
             var targetKid = app.findChild(kidId) || { id: kidId, name: app.childName(kidId) || T('child.defaultName') };
-            openPinModal(targetKid, afterMode, msg);
+            openPinModal(targetKid, afterMode, msg, verifyPin);
           } else {
             if ($('pinError')) $('pinError').textContent = msg;
             if (code === 'child_pin_invalid' && $('pinInput')) $('pinInput').value = '';
@@ -221,7 +227,7 @@
         if ($('pinError')) $('pinError').textContent = T('pin.enterRequired');
         return true;
       }
-      performChildSwitch(state.pinTarget.id, pVal, state.pinTarget.afterMode, true);
+      performChildSwitch(state.pinTarget.id, pVal, state.pinTarget.afterMode, true, state.pinTarget.verifyPin);
       return true;
     }
     return false;
@@ -260,19 +266,15 @@
   function handleStartAsChild(el) {
     if (state.busy) return;
     var kidId = el.getAttribute('data-child');
-    var wantStart = !state.chosen || state.lockReason === 'timeup';
-    if (kidId === state.activeChild) {
-      state.chosen = true;
-      if (app.isHubAvailable()) renderHub(); else if (wantStart) app.start();
-      return;
-    }
     var kidObj = app.findChild(kidId);
+    var wantStart = !state.chosen || state.lockReason === 'timeup';
     var afterMode = wantStart ? 'start' : 'route';
+    // 选人页点带密码孩子时即使仍是当前 activeChild 也必须重新验密，防止重开页面绕过密码
     if (kidObj && kidObj.hasPin) {
-      openPinModal(kidObj, afterMode);
+      openPinModal(kidObj, afterMode, '', true);
       return;
     }
-    performChildSwitch(kidId, '', afterMode, false);
+    performChildSwitch(kidId, '', afterMode, false, true);
   }
 
   app.isPinModalOpen = isPinModalOpen; app.openPinModal = openPinModal; app.closePinModal = closePinModal;

@@ -50,6 +50,9 @@ object SpeechReader {
     @Volatile private var lastUtteranceId = ""
     @Volatile private var retriedDefault = false
     @Volatile private var retriedSpeakError = false
+    @Volatile private var utteranceStarted = false
+    private var startWatchdog: Runnable? = null
+    private const val START_TIMEOUT_MS = 2500L
 
     /** 需要直接弹在电视屏幕上的失败：老电视上「点了朗读没声音」最常见的几类 */
     private val TOAST_REASONS = setOf("engine-unavailable", "language-unavailable", "language-check-failed", "utterance-error", "cloud-unavailable")
@@ -246,18 +249,37 @@ object SpeechReader {
         try { Toast.makeText(context, "音频无法播放，请检查网络或改用朗读", Toast.LENGTH_SHORT).show() } catch (_: Exception) { }
     }
 
+    internal fun shouldRebuildOnStartTimeout(requestGen: Int, currentGen: Int, started: Boolean, alreadyRetried: Boolean): Boolean =
+        requestGen == currentGen && !started && !alreadyRetried
+
+    private fun cancelStartWatchdog() {
+        startWatchdog?.let { main.removeCallbacks(it) }
+        startWatchdog = null
+    }
+
     private fun stopNow(stopSystem: Boolean = true) {
         generation++; pending = null
+        cancelStartWatchdog()
         if (stopSystem) system?.stop()
         SpeechAudioPlayer.stopNow()
-        markSpeaking(false); currentText = ""; currentLanguage = ""; lastUtteranceId = ""; retriedDefault = false; retriedSpeakError = false
+        markSpeaking(false); currentText = ""; currentLanguage = ""; lastUtteranceId = ""
+        retriedDefault = false; retriedSpeakError = false; utteranceStarted = false
         notice = null
     }
 
     private val progress = object : UtteranceProgressListener() {
-        override fun onStart(utteranceId: String?) { markSpeaking(true) }
+        override fun onStart(utteranceId: String?) {
+            val req = utteranceId?.split("-")?.getOrNull(1)?.toIntOrNull()
+            if (req != null && req != generation) return
+            utteranceStarted = true
+            cancelStartWatchdog()
+            markSpeaking(true)
+        }
         override fun onDone(utteranceId: String?) {
+            val req = utteranceId?.split("-")?.getOrNull(1)?.toIntOrNull()
+            if (req == generation) { utteranceStarted = true; cancelStartWatchdog() }
             if (utteranceId != lastUtteranceId) return
+            cancelStartWatchdog()
             markSpeaking(false); currentText = ""; currentLanguage = ""; lastUtteranceId = ""
         }
         @Deprecated("Deprecated in Java")
@@ -266,6 +288,7 @@ object SpeechReader {
             Diag.warn("Speech", "utterance error id=$utteranceId code=$errorCode language=${currentLanguage.ifEmpty { "-" }}")
             val request = utteranceId?.split("-")?.getOrNull(1)?.toIntOrNull() ?: return
             if (request != generation) return
+            cancelStartWatchdog()
             markSpeaking(false)
             val text = currentText; val context = cachedContext
             val fallback = defaultLanguage()
@@ -342,24 +365,66 @@ object SpeechReader {
         val max = minOf(180, TextToSpeech.getMaxSpeechInputLength())
         val parts = packedSentences(text, max).ifEmpty { listOf(text) }
         lastUtteranceId = "sotv-$request-${parts.size - 1}"
+        utteranceStarted = false
+        cancelStartWatchdog()
         parts.forEachIndexed { index, part ->
-            val rc = engine.speak(part, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, speakParams, "sotv-$request-$index")
+            val rc = try {
+                engine.speak(part, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, speakParams, "sotv-$request-$index")
+            } catch (e: Exception) {
+                Diag.warn("Speech", "engine.speak threw ${e.javaClass.simpleName}: ${e.message.orEmpty().take(120)}")
+                TextToSpeech.ERROR
+            }
             if (rc == TextToSpeech.ERROR) {
-                Diag.warn("Speech", "engine.speak returned ERROR on part $index, reinitializing TTS")
-                try { engine.shutdown() } catch (_: Exception) { }
-                system = null; ready = false
-                if (!retriedSpeakError) {
-                    retriedSpeakError = true
-                    systemRead(context, text, language, request, mode, cloudError)
-                } else {
-                    notify(false, mode, "speak-error", plan.requested, plan.language, plan.degraded,
-                        "系统语音引擎无响应，请重试或改用云端语音")
-                }
+                rebuildAndRetrySystem(
+                    context, text, language, request, mode, cloudError,
+                    plan.requested, plan.language, plan.degraded, "engine.speak returned ERROR on part $index"
+                )
                 return
             }
         }
+        val watchdog = Runnable {
+            if (request != generation || utteranceStarted) return@Runnable
+            if (shouldRebuildOnStartTimeout(request, generation, utteranceStarted, retriedSpeakError)) {
+                rebuildAndRetrySystem(
+                    context, text, language, request, mode, cloudError,
+                    plan.requested, plan.language, plan.degraded, "tts onStart timed out after ${START_TIMEOUT_MS}ms"
+                )
+            } else {
+                markSpeaking(false)
+                notify(false, mode, "speak-error", plan.requested, plan.language, plan.degraded,
+                    "系统语音引擎无响应，请重试或改用云端语音")
+            }
+        }
+        startWatchdog = watchdog
+        main.postDelayed(watchdog, START_TIMEOUT_MS)
         markSpeaking(true)
         notify(true, mode, if (plan.degraded) "language-fallback" else "ok", plan.requested.ifEmpty { plan.language }, plan.language, plan.degraded, "")
+    }
+
+    private fun rebuildAndRetrySystem(
+        context: Context,
+        text: String,
+        language: String,
+        request: Int,
+        mode: String,
+        cloudError: String,
+        planRequested: String,
+        planLanguage: String,
+        planDegraded: Boolean,
+        reason: String
+    ) {
+        Diag.warn("Speech", "$reason, reinitializing TTS")
+        cancelStartWatchdog()
+        try { system?.shutdown() } catch (_: Exception) { }
+        system = null; ready = false; utteranceStarted = false
+        if (!retriedSpeakError) {
+            retriedSpeakError = true
+            systemRead(context, text, language, request, mode, cloudError)
+        } else {
+            markSpeaking(false)
+            notify(false, mode, "speak-error", planRequested, planLanguage, planDegraded,
+                "系统语音引擎无响应，请重试或改用云端语音")
+        }
     }
 
     private fun currentSettings(): JSONObject = try { JSONObject(DeviceRuntime.store.get("speech_settings", "{}")) } catch (_: Exception) { JSONObject() }

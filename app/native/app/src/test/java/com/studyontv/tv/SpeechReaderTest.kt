@@ -322,4 +322,15 @@ class SpeechReaderTest {
     fun extractChildReadingPatchRejectsUnknownReadScope() {
         SpeechSettings.extractChildReadingPatch(JSONObject().put("readScope", "all"))
     }
+
+    @Test
+    fun shouldRebuildOnStartTimeoutOnlyTriggersOnceForActiveUnstartedGeneration() {
+        assertTrue(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = false))
+        // 已开始播放（收到 onStart/onDone）后不再触发重建
+        assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = true, alreadyRetried = false))
+        // 已经重建重试过一次则不再死循环重建
+        assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = true))
+        // 过期的旧请求代际不能误重建当前朗读引擎
+        assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 4, currentGen = 5, started = false, alreadyRetried = false))
+    }
 }

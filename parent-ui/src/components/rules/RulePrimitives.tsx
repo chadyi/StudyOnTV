@@ -46,6 +46,9 @@ export const fieldLabels: Record<string, string> = {
   get wrongFirst() { return t('rules.t016'); },
   get coverageFirst() { return t('rules.t053'); },
   get allowQuizUnlock() { return t('rules.t054'); },
+  get dailyFreeAfterQuestions() { return t('rules.dailyFreeAfterQuestions'); },
+  get autoNextSeconds() { return t('rules.autoNextSeconds'); },
+  get soundEffects() { return t('rules.soundEffects'); },
 };
 
 const errorNames: Record<string, string> = {
@@ -111,6 +114,8 @@ const NUMBER_META: Record<string, { unit?: string; presets?: number[]; zeroLabel
   restMinutes: { get unit() { return t('common.t024'); }, presets: [5, 10, 15, 20, 30, 45] },
   wrongThreshold: { get unit() { return t('common.t009'); }, presets: [1, 2, 3, 5, 8, 10] },
   extraQuestions: { get unit() { return t('common.t009'); }, presets: [1, 2, 3, 5, 8, 10] },
+  dailyFreeAfterQuestions: { get unit() { return t('common.t009'); }, presets: [0, 10, 20, 30, 50, 100], get zeroLabel() { return t('rules.off'); } },
+  autoNextSeconds: { get unit() { return t('rules.t065'); }, presets: [0, 1, 2, 3, 5, 10], get zeroLabel() { return t('rules.off'); } },
 };
 
 function formatNumberValue(value: number, unit: string, zeroLabel?: string): string {

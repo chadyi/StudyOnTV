@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "Explanation: ",
   "feedback.viewResult": "View Results",
   "feedback.reviewWait": "Review · {seconds}s",
+  "feedback.autoNextWait": "Continue · {seconds}s",
   "feedback.roundEnded": "Practice Round Ended",
   "feedback.roundCompleted": "Round Completed",
   "feedback.roundFailedDesc": "Missed questions were added to your review list. Study them first to ace the next round!",

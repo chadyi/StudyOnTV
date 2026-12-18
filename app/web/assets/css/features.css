@@ -1,7 +1,7 @@
 .question-media { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: center; align-items: center; margin: 0 -16px 2px 0; }
 .question-media > * { margin: 0 16px 16px 0; }
 .question-media:empty { display: none; }
-.question-media-image { display: block; max-width: 100%; max-height: 28vh; object-fit: contain; border-radius: 12px; background: rgba(255,255,255,.04); }
+.question-media-image { display: block; max-width: 100%; max-height: 28vh; object-fit: contain; border-radius: 12px; }
 .question-media-image.is-multi { max-width: calc(50% - 16px); max-height: 24vh; }
 .question-media audio { max-width: 100%; }
 .question-body, .fb-tip { white-space: pre-wrap; }
@@ -28,7 +28,7 @@ html:not(.tv-device) .fb-answer, html:not(.tv-device) .fb-tip { font-size: calc(
 }
 .opt-body { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; min-width: 0; -webkit-flex: 1; flex: 1; }
 .opt-body > * + * { margin-top: 8px; }
-.opt-image { display: block; max-width: 100%; max-height: 14vh; object-fit: contain; border-radius: 10px; background: rgba(255,255,255,.04); }
+.opt-image { display: block; max-width: 100%; max-height: 14vh; object-fit: contain; border-radius: 10px; }
 
 /* =====================================================================
  * 自主学习中心 (#screen-hub) — 兼容 Android 5+ WebView (margin 间距回退)

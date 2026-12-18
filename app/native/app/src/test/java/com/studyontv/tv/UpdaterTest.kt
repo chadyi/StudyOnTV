@@ -366,4 +366,87 @@ class UpdaterTest {
         assertTrue(Updater.canRetryPreDownload(t0, "0.5.13", "0.5.13", t0 + UpdateDownload.PRE_DOWNLOAD_RETRY_COOLDOWN_MS))
         assertTrue(Updater.canRetryPreDownload(t0, "0.5.13", "0.5.14", t0 + 1_000L))
     }
+
+    @Test
+    fun parseReleaseJsonHandlesGitHubReleasesAndCustomManifestWhileSkippingSpecialApks() {
+        val ghJson = """
+            {
+              "tag_name": "v0.6.10",
+              "body": "修复若干问题 [force]\n---\nSHA256SUMS",
+              "assets": [
+                {"name": "StudyOnTV-Android-TV-EU-LocalOnly-v0.6.10.apk", "browser_download_url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Android-TV-EU-LocalOnly-v0.6.10.apk"},
+                {"name": "StudyOnTV-Parent-v0.6.10.apk", "browser_download_url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Parent-v0.6.10.apk"},
+                {"name": "StudyOnTV-Android-TV-v0.6.10.apk", "browser_download_url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Android-TV-v0.6.10.apk"},
+                {"name": "StudyOnTV-Mobile-v0.6.10.apk", "browser_download_url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Mobile-v0.6.10.apk"}
+              ]
+            }
+        """.trimIndent()
+
+        val tvInfo = Updater.parseReleaseJson(ghJson, current = "0.6.9", flavor = "tv")!!
+        assertEquals("0.6.10", tvInfo.latest)
+        assertTrue(tvInfo.force)
+        assertEquals("修复若干问题 [force]", tvInfo.notes)
+        assertTrue(tvInfo.url.endsWith("/StudyOnTV-Android-TV-v0.6.10.apk"))
+
+        val mobileInfo = Updater.parseReleaseJson(ghJson, current = "0.6.9", flavor = "mobile")!!
+        assertTrue(mobileInfo.url.endsWith("/StudyOnTV-Mobile-v0.6.10.apk"))
+
+        // 同版本或更旧版本返回 null
+        assertNull(Updater.parseReleaseJson(ghJson, current = "0.6.10", flavor = "tv"))
+
+        // 自定义 update.json 清单格式
+        val manifestJson = """
+            {
+              "version": "0.6.11",
+              "notes": "常规更新",
+              "force": false,
+              "assets": {
+                "tv": {"url": "https://mirror.example.com/tv.apk", "sha256": "deadbeef"}
+              }
+            }
+        """.trimIndent()
+        val manifestInfo = Updater.parseReleaseJson(manifestJson, current = "0.6.10", flavor = "tv", source = "自定义源")!!
+        assertEquals("0.6.11", manifestInfo.latest)
+        assertEquals("https://mirror.example.com/tv.apk", manifestInfo.url)
+        assertEquals("deadbeef", manifestInfo.sha256)
+        assertEquals("自定义源", manifestInfo.source)
+    }
+
+    @Test
+    fun buildDownloadCandidatesProvidesPgyerFallbackMirrorAndGitHubUrls() {
+        assertEquals(
+            "https://api.pgyer.com/app/installUpdate/abc",
+            Pgyer.alternateHostUrl("https://www.pgyer.com/app/installUpdate/abc")
+        )
+        assertEquals(
+            "https://www.pgyer.com/app/installUpdate/abc",
+            Pgyer.alternateHostUrl("https://api.pgyer.com/app/installUpdate/abc")
+        )
+        assertNull(Pgyer.alternateHostUrl("https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/a.apk"))
+
+        val pgyerCandidates = Updater.buildDownloadCandidates(
+            url = "https://www.pgyer.com/app/installUpdate/abc",
+            mirrors = listOf("https://ghproxy.example.com/"),
+            flavor = "tv",
+            version = "0.6.10"
+        )
+        assertEquals(
+            listOf(
+                "https://www.pgyer.com/app/installUpdate/abc",
+                "https://api.pgyer.com/app/installUpdate/abc",
+                "https://ghproxy.example.com/https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Android-TV-v0.6.10.apk",
+                "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Android-TV-v0.6.10.apk"
+            ),
+            pgyerCandidates.map { it.second }
+        )
+
+        val ghUrl = "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Mobile-v0.6.10.apk"
+        val ghCandidates = Updater.buildDownloadCandidates(
+            url = ghUrl,
+            mirrors = listOf("https://ghproxy.example.com/"),
+            flavor = "mobile",
+            version = "0.6.10"
+        )
+        assertEquals(listOf(ghUrl, "https://ghproxy.example.com/$ghUrl"), ghCandidates.map { it.second })
+    }
 }

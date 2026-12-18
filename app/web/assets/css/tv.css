@@ -796,3 +796,9 @@ html.tv-device .feedback .fb-read-btn.focused, html.tv-device .feedback.is-wrong
 html.tv-device[data-mode="light"] .feedback .fb-read-btn, html.tv-device[data-mode="light"] .feedback.is-wrong .fb-read-btn { background: #E4E4E4; color: #1E1E1E; }
 html.tv-device[data-mode="light"] .feedback .fb-read-btn.focused, html.tv-device[data-mode="light"] .feedback.is-wrong .fb-read-btn.focused { background: #FFFFFF; color: #1E1E1E; }
 html:not(.tv-device) .feedback .fb-read-btn, html:not(.tv-device) .feedback.is-wrong .fb-read-btn { min-width: auto; background: var(--m-surface-2); color: var(--m-text); font-weight: 500; }
+
+/* 题目与选项配图统一柔和浅色圆角底板，确保深色主题下透明黑线 SVG 图示清晰可读 */
+.question-media-image, .opt-image { background: #F5F6F8; padding: 8px; box-sizing: border-box; }
+.opt-image { padding: 6px; }
+.question-media-image.is-svg, .opt-image.is-svg { background: #FFFFFF; }
+.question-media-image.is-svg { min-width: 96px; }

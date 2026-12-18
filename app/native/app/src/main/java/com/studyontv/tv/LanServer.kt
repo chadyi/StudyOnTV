@@ -46,9 +46,10 @@ class LanServer(
             targetHasPin: Boolean,
             pin: String?,
             verifyChildPin: (String) -> Boolean,
-            verifyParentPassword: (String) -> Boolean
+            verifyParentPassword: (String) -> Boolean,
+            requirePinForActive: Boolean = false
         ): ChildSwitchDecision = LanAccessPolicy.evaluateChildSwitch(
-            targetId, activeId, isParent, targetHasPin, pin, verifyChildPin, verifyParentPassword
+            targetId, activeId, isParent, targetHasPin, pin, verifyChildPin, verifyParentPassword, requirePinForActive
         )
         internal fun checkApiAccess(
             method: String,

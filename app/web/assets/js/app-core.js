@@ -6,9 +6,10 @@
   var $ = function (id) { return document.getElementById(id); };
   var all = function (selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); };
   var T = function (k, p) { return window.SOTV_T ? window.SOTV_T(k, p) : k; };
-  var MEDIA_SRC_RE = /^(\/api\/media\/|https?:\/\/|data:image\/)/;
-  var QUESTION_INPUT_GUARD_MS = 300;
+  var MEDIA_SRC_RE = /^(\/api\/media\/|https?:\/\/|data:image\/)/i;
+  var QUESTION_INPUT_GUARD_MS = 450;
   var ROUND_KEY = 'sotv_round';
+  function isSvgSrc(src) { var s = String(src || ''); return /^data:image\/svg\+xml/i.test(s) || /\.svg(?:[?#]|$)/i.test(s); }
 
   var state = {
     screen: '', round: null, config: {}, learning: {}, study: {},
@@ -29,16 +30,18 @@
   function questionInputTime() {
     return window.performance && typeof window.performance.now === 'function' ? window.performance.now() : Date.now();
   }
-  function questionInputBlocked() {
-    return state.screen === 'quiz' && state.round && state.round.nonce && state.round.nonce === rt.renderedQuestionNonce &&
-      questionInputTime() < rt.questionInputAllowedAt;
+  function questionInputKey() {
+    var r = state.round;
+    return !r ? '' : (r.nonce || (r.id + ':' + (r.answered || 0) + ':' + (r.question && r.question.id || '')));
   }
-  function markQuestionRendered(nonce) {
+  function questionInputBlocked() {
+    var key = questionInputKey();
+    return state.screen === 'quiz' && !!key && key === rt.renderedQuestionNonce && questionInputTime() < rt.questionInputAllowedAt;
+  }
+  function markQuestionRendered(key) {
     // 新题刚显示时丢弃残留连点；同一题的输入回填 / 重绘不重新计时。
-    if (rt.renderedQuestionNonce !== nonce) {
-      rt.renderedQuestionNonce = nonce;
-      rt.questionInputAllowedAt = questionInputTime() + QUESTION_INPUT_GUARD_MS;
-    }
+    var k = key || questionInputKey();
+    if (k && rt.renderedQuestionNonce !== k) { rt.renderedQuestionNonce = k; rt.questionInputAllowedAt = questionInputTime() + QUESTION_INPUT_GUARD_MS; }
   }
 
   // 断电 / 被系统清后台后恢复当前这组题。用 localStorage 而不是 sessionStorage：
@@ -259,6 +262,7 @@
       setTopNav(T('common.backHub'), 'back-hub');
     }
     if (screen !== 'quiz') {
+      clearNextTimer();
       nativeCall('stopReading');
       nativeCall('stopInlineVoice');
     }
@@ -398,7 +402,7 @@
   window.addEventListener('resize', onViewportResize);
   if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') window.visualViewport.addEventListener('resize', onViewportResize);
 
-  app.$ = $; app.all = all; app.MEDIA_SRC_RE = MEDIA_SRC_RE; app.state = state; app.rt = rt;
+  app.$ = $; app.all = all; app.MEDIA_SRC_RE = MEDIA_SRC_RE; app.isSvgSrc = isSvgSrc; app.state = state; app.rt = rt;
   app.clearResumeTimer = clearResumeTimer; app.clearNextTimer = clearNextTimer;
   app.questionInputTime = questionInputTime; app.questionInputBlocked = questionInputBlocked; app.markQuestionRendered = markQuestionRendered;
   app.saveRound = saveRound; app.clearRound = clearRound; app.savedRound = savedRound;

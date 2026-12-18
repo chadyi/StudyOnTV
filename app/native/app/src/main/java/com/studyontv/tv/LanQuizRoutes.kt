@@ -69,7 +69,8 @@ internal fun LanServer.registerQuizRoutes() {
             targetHasPin = store.childHasPin(targetId),
             pin = LanServer.extractOptionalPin(input),
             verifyChildPin = { store.verifyChildPin(targetId, it) },
-            verifyParentPassword = { AdminAuth.verify(context, it) }
+            verifyParentPassword = { AdminAuth.verify(context, it) },
+            requirePinForActive = input.optBoolean("verifyPin", false)
         )
         if (!decision.allowed) {
             return@post json(

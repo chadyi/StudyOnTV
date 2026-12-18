@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "Pembahasan: ",
   "feedback.viewResult": "Lihat Hasil",
   "feedback.reviewWait": "Pembahasan · {seconds}d",
+  "feedback.autoNextWait": "Lanjutkan · {seconds}d",
   "feedback.roundEnded": "Ronde Latihan Selesai",
   "feedback.roundCompleted": "Ronde Selesai",
   "feedback.roundFailedDesc": "Soal yang salah telah dimasukkan ke daftar tinjauan. Pelajari dulu agar ronde berikutnya sempurna!",

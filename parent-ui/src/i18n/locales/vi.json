@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "Ứng dụng bị chặn",
   "rules.appAccessAllowlistTitle": "Chỉ cho phép ứng dụng này",
   "rules.appAccessBlacklistHint": "Ứng dụng bị chặn sẽ không thể mở dù vẫn còn thời gian xem.",
-  "rules.appAccessAllowlistHint": "Chỉ cho phép ứng dụng trong danh sách, danh sách miễn trừ và màn hình chính; để trống sẽ không chặn."
+  "rules.appAccessAllowlistHint": "Chỉ cho phép ứng dụng trong danh sách, danh sách miễn trừ và màn hình chính; để trống sẽ không chặn.",
+  "bank.tplListeningLabel": "Nghe tiếng Anh",
+  "bank.tplListeningTopic": "Câu ngắn và hội thoại hằng ngày",
+  "bank.tplListeningExtra": "Điền văn bản tiếng Anh vào listen và đặt language là \"en-US\"; giữ đề bài ngắn như \"Nghe và chọn đáp án đúng\", không hiện nội dung nghe.",
+  "bank.listenDefaultStem": "Nghe và trả lời",
+  "bank.invalidSvg": "Tệp SVG không hợp lệ hoặc trống",
+  "bank.importOutOfScope": "\"{p1}\" chưa nằm trong phạm vi ra đề hiện tại",
+  "bank.addToQuizScope": "Thêm vào phạm vi ra đề",
+  "bank.addedToQuizScope": "Đã thêm vào phạm vi ra đề",
+  "rules.dailyFreeAfterQuestions": "Dùng tự do sau khi trả lời đúng",
+  "rules.autoNextSeconds": "Tự chuyển câu khi đúng",
+  "rules.soundEffects": "Âm báo trả lời",
+  "rules.off": "Tắt",
+  "automation.dailyRefill": "Tự bổ sung mỗi ngày"
 }

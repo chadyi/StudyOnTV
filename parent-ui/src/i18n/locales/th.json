@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "แอปที่ห้ามใช้",
   "rules.appAccessAllowlistTitle": "แอปที่อนุญาตเท่านั้น",
   "rules.appAccessBlacklistHint": "แอปที่อยู่ในรายการจะถูกบล็อกแม้ยังมีเวลาดูเหลืออยู่",
-  "rules.appAccessAllowlistHint": "อนุญาตเฉพาะแอปในรายการ แอปยกเว้น และหน้าหลัก หากรายการว่างจะไม่บล็อก"
+  "rules.appAccessAllowlistHint": "อนุญาตเฉพาะแอปในรายการ แอปยกเว้น และหน้าหลัก หากรายการว่างจะไม่บล็อก",
+  "bank.tplListeningLabel": "การฟังภาษาอังกฤษ",
+  "bank.tplListeningTopic": "ประโยคและบทสนทนาสั้นในชีวิตประจำวัน",
+  "bank.tplListeningExtra": "ใส่บทพูดภาษาอังกฤษใน listen และกำหนด language เป็น \"en-US\" ใช้โจทย์สั้นๆ เช่น \"ฟังแล้วเลือกคำตอบที่ถูกต้อง\" โดยไม่แสดงข้อความที่อ่านบนหน้าจอ",
+  "bank.listenDefaultStem": "ฟังแล้วตอบคำถาม",
+  "bank.invalidSvg": "ไฟล์ SVG ไม่ถูกต้องหรือว่างเปล่า",
+  "bank.importOutOfScope": "\"{p1}\" อยู่นอกขอบเขตข้อสอบปัจจุบัน",
+  "bank.addToQuizScope": "เพิ่มเข้าขอบเขตข้อสอบ",
+  "bank.addedToQuizScope": "เพิ่มเข้าขอบเขตข้อสอบแล้ว",
+  "rules.dailyFreeAfterQuestions": "ใช้งานอิสระหลังตอบถูกครบ",
+  "rules.autoNextSeconds": "ไปข้อถัดไปอัตโนมัติเมื่อตอบถูก",
+  "rules.soundEffects": "เสียงเอฟเฟกต์การตอบ",
+  "rules.off": "ปิด",
+  "automation.dailyRefill": "เติมข้อสอบอัตโนมัติทุกวัน"
 }

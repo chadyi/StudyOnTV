@@ -14,27 +14,67 @@ internal fun planUsageDeductionImpl(
     freeQuotaMs: Long,
     bootQuotaMs: Long,
     creditMs: Long,
-    maxSingleMs: Long
+    maxSingleMs: Long,
+    dailyGoalDone: Boolean = false
 ): LearningEngine.Companion.UsageDeduction {
     var left = min(requestedMs.coerceIn(0L, maxSingleMs.coerceAtLeast(0L)), availableMs.coerceAtLeast(0L))
+    if (dailyGoalDone) {
+        return LearningEngine.Companion.UsageDeduction(0L, 0L, 0L, left)
+    }
     val freeConsumed = min(left, freeQuotaMs.coerceAtLeast(0L))
     left -= freeConsumed
     val bootConsumed = min(left, bootQuotaMs.coerceAtLeast(0L))
     left -= bootConsumed
     val creditConsumed = min(left, creditMs.coerceAtLeast(0L))
-    return LearningEngine.Companion.UsageDeduction(freeConsumed, bootConsumed, creditConsumed)
+    return LearningEngine.Companion.UsageDeduction(freeConsumed, bootConsumed, creditConsumed, 0L)
 }
 
 internal fun hasUsableWatchQuotaImpl(remainingMs: Long, freeQuotaMs: Long): Boolean =
     (remainingMs / 1000L) > 0L || (freeQuotaMs / 1000L) > 0L
+
+internal fun isDailyGoalDoneImpl(targetQuestions: Int, todayCorrect: Int): Boolean =
+    targetQuestions > 0 && todayCorrect >= targetQuestions
+
+internal fun resolveStatusReasonImpl(
+    supervision: Boolean,
+    locked: Boolean,
+    free: Boolean,
+    restMs: Long,
+    holdMs: Long,
+    usedMs: Long,
+    dailyLimitMs: Long,
+    scheduleMode: String,
+    inWindow: Boolean,
+    dailyGoalDone: Boolean,
+    freeQuotaMs: Long,
+    roundsLimitEnabled: Boolean,
+    rounds: Int,
+    roundsPerDay: Int,
+    remainingMs: Long
+): String = when {
+    !supervision -> if (holdMs > 0) "feedback" else ""
+    locked -> "locked"
+    free -> ""
+    restMs > 0 -> "rest"
+    holdMs > 0 -> "feedback"
+    usedMs >= dailyLimitMs -> "quota"
+    scheduleMode != "control" && !inWindow -> "schedule"
+    dailyGoalDone -> ""
+    freeQuotaMs > 0 -> ""
+    roundsLimitEnabled && rounds >= roundsPerDay && remainingMs <= 0 -> "rounds"
+    roundsLimitEnabled && rounds >= roundsPerDay -> ""
+    remainingMs > 0 -> ""
+    else -> "timeup"
+}
 
 internal fun computeCanExitImpl(
     supervision: Boolean,
     reason: String,
     remainingMs: Long,
     freeQuotaMs: Long,
-    free: Boolean
-): Boolean = !supervision || (reason.isEmpty() && (free || hasUsableWatchQuotaImpl(remainingMs, freeQuotaMs)))
+    free: Boolean,
+    dailyGoalDone: Boolean = false
+): Boolean = !supervision || (reason.isEmpty() && (free || dailyGoalDone || hasUsableWatchQuotaImpl(remainingMs, freeQuotaMs)))
 
 /** 今天还能扣掉的额度：每日上限 - 已用，并且不能超过「距离必须休息」的额度。 */
 internal fun LearningEngine.capacity(config: JSONObject): Long {
@@ -71,6 +111,7 @@ internal fun LearningEngine.day() {
         db.beginTransaction()
         try {
             put("usage_day_rounds", store.roundsDoneToday().toLong())
+            put("usage_day_correct", store.correctDoneToday().toLong())
             put("usage_day", current)
             store.set("usage_day_source", clock.source.id)
             put("usage_day_rejected_system", minOf(previousUsageDay, rejectedSystemDay ?: previousUsageDay))
@@ -84,8 +125,10 @@ internal fun LearningEngine.day() {
         try {
             if (pendingUsageMs > 0) store.logEvent("usage", JSONObject().put("milliseconds", pendingUsageMs))
             val rounds = if (previousUsageDay == null) store.roundsInDay(current) else 0
+            val correct = if (previousUsageDay == null) store.correctInDay(current) else 0
             put("usage_day", current)
             put("usage_day_rounds", rounds.toLong())
+            put("usage_day_correct", correct.toLong())
             store.set("usage_day_source", clock.source.id)
             if (networkTime && rejectedSystemDay != null && current >= rejectedSystemDay) {
                 store.set("usage_day_rejected_system", "")
@@ -156,6 +199,9 @@ internal fun LearningEngine.statusImpl(): JSONObject {
     val remaining = usableCredit(c)
     val used = number("used_ms")
     val rounds = store.roundsDoneToday()
+    val todayCorrect = store.correctDoneToday()
+    val dailyGoalTarget = c.optInt("dailyFreeAfterQuestions", 0)
+    val dailyGoalDone = LearningEngine.isDailyGoalDone(dailyGoalTarget, todayCorrect)
     val o = if (supervision) override() else null
     val point = if (supervision) activeWindow(c) else null
     val limit = if (point?.mode == "counted") JSONObject(c.toString()).put("dailyMinutes", point.dailyMinutes) else c
@@ -163,24 +209,27 @@ internal fun LearningEngine.statusImpl(): JSONObject {
     val freeQuota = usableFree(c)
     val rest = if (supervision) time.restLeft(c) else 0L
     val hold = time.left("feedback_deadline")
-    val reason = when {
-        !supervision -> if (hold > 0) "feedback" else ""
-        o?.optString("mode") == "lock" -> "locked"
-        free -> ""
-        rest > 0 -> "rest"
-        hold > 0 -> "feedback"
-        used >= time.dailyLimit(limit) -> "quota"
-        c.optString("scheduleMode", "allow") != "control" && !inWindow(c) -> "schedule"
-        freeQuota > 0 -> ""
-        c.optBoolean("roundsLimitEnabled", true) && rounds >= c.getInt("roundsPerDay") && remaining <= 0 -> "rounds"
-        c.optBoolean("roundsLimitEnabled", true) && rounds >= c.getInt("roundsPerDay") -> ""
-        remaining > 0 -> ""
-        else -> "timeup"
-    }
+    val reason = LearningEngine.resolveStatusReason(
+        supervision = supervision,
+        locked = o?.optString("mode") == "lock",
+        free = free,
+        restMs = rest,
+        holdMs = hold,
+        usedMs = used,
+        dailyLimitMs = time.dailyLimit(limit),
+        scheduleMode = c.optString("scheduleMode", "allow"),
+        inWindow = inWindow(c),
+        dailyGoalDone = dailyGoalDone,
+        freeQuotaMs = freeQuota,
+        roundsLimitEnabled = c.optBoolean("roundsLimitEnabled", true),
+        rounds = rounds,
+        roundsPerDay = c.getInt("roundsPerDay"),
+        remainingMs = remaining
+    )
     val nextAt = if (reason == "locked") o?.optLong("until") ?: 0L
         else if (reason in listOf("quota", "rounds", "schedule")) nextAvailable(c, reason != "schedule") else 0L
-    // 每日免费、开机免费和奖励额度都可以放行返回键和 Home 键。
-    val canExit = LearningEngine.computeCanExit(supervision, reason, remaining, freeQuota, free)
+    // 每日免费、开机免费、每日达标自由使用和奖励额度都可以放行返回键和 Home 键。
+    val canExit = LearningEngine.computeCanExit(supervision, reason, remaining, freeQuota, free, dailyGoalDone)
     val activeRound = active()
     val heldFeedback = try { JSONObject(store.get("feedback_result").ifEmpty { "{}" }) } catch (_: Exception) { JSONObject() }
     val heldResult = heldFeedback.optJSONObject("result")
@@ -196,6 +245,9 @@ internal fun LearningEngine.statusImpl(): JSONObject {
         .put("todayLimitMinutes", if (supervision && c.optBoolean("dailyLimitEnabled", true)) time.dailyLimit(limit) / 60000.0 else JSONObject.NULL)
         .put("bootFreeSeconds", min(number("boot_quota_ms"), freeQuota) / 1000)
         .put("freeQuotaSeconds", freeQuota / 1000)
+        .put("todayCorrect", todayCorrect)
+        .put("dailyFreeAfterQuestions", dailyGoalTarget)
+        .put("dailyGoalDone", dailyGoalDone)
         .put("roundsDoneToday", rounds).put("reason", reason).put("override", o ?: JSONObject.NULL).put("awaitingReview", activeRound?.has("pendingReview") == true)
         .put("autoFeedbackPending", heldResult?.optBoolean("wrongAnswerNext") == true && heldFeedback.optJSONObject("question") != null &&
             (heldReviewId.isEmpty() || heldReviewId == store.get("review_feedback")))
@@ -232,12 +284,15 @@ internal fun LearningEngine.consumeUsage(milliseconds: Long) {
     val freeQuotaNow = number("free_quota_ms")
     val bootQuotaNow = number("boot_quota_ms")
     val creditNow = number("credit_ms")
+    val availableNow = capacity(config)
+    val dailyGoalDone = LearningEngine.isDailyGoalDone(config.optInt("dailyFreeAfterQuestions", 0), store.correctDoneToday())
     val plan = LearningEngine.planUsageDeduction(
         requestedMs = milliseconds,
-        availableMs = capacity(config),
+        availableMs = availableNow,
         freeQuotaMs = freeQuotaNow,
         bootQuotaMs = bootQuotaNow,
-        creditMs = creditNow
+        creditMs = creditNow,
+        dailyGoalDone = dailyGoalDone
     )
     if (plan.totalConsumed <= 0L) { flushUsage(); return }
     val db = store.writableDatabase
@@ -258,7 +313,8 @@ internal fun LearningEngine.consumeUsage(milliseconds: Long) {
         time.consumed(config, plan.totalConsumed)
         val quotaExhausted = (plan.freeQuotaConsumed > 0L && freeQuotaNow <= plan.freeQuotaConsumed) ||
             (plan.bootQuotaConsumed > 0L && bootQuotaNow <= plan.bootQuotaConsumed) ||
-            (plan.creditConsumed > 0L && creditNow <= plan.creditConsumed)
+            (plan.creditConsumed > 0L && creditNow <= plan.creditConsumed) ||
+            (plan.goalFreeConsumed > 0L && availableNow <= plan.totalConsumed)
         if (pendingUsageMs >= 30_000L || quotaExhausted) flushUsage()
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }

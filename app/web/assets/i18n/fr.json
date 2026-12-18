@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "Explication : ",
   "feedback.viewResult": "Voir le résultat",
   "feedback.reviewWait": "Relire · {seconds} s",
+  "feedback.autoNextWait": "Continuer · {seconds} s",
   "feedback.roundEnded": "Série d'exercices terminée",
   "feedback.roundCompleted": "Série réussie",
   "feedback.roundFailedDesc": "Les erreurs ont été ajoutées à ta liste de révision. Revois-les d'abord pour réussir la prochaine série !",

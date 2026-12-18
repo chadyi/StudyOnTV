@@ -72,7 +72,7 @@
         var optImg = Array.isArray(card.optionImages) ? card.optionImages[i] : '';
         if (optImg && app.MEDIA_SRC_RE.test(optImg)) {
           var img = document.createElement('img');
-          img.className = 'opt-image';
+          img.className = 'opt-image' + (app.isSvgSrc(optImg) ? ' is-svg' : '');
           img.src = optImg;
           img.alt = T('common.optionLabel', { letter: String.fromCharCode(65 + i) });
           img.onload = function () { window.setTimeout(app.fitQuiz, 0); };
@@ -194,6 +194,7 @@
 
   function finishFlashcards(count) {
     app.nativeCall('stopReading');
+    if (app.playSound) app.playSound('clear');
     state.round = null;
     app.clearRound();
     app.loadState();

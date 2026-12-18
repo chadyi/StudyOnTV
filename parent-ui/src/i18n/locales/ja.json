@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "禁止するアプリ",
   "rules.appAccessAllowlistTitle": "許可するアプリのみ",
   "rules.appAccessBlacklistHint": "残り視聴時間があってもリスト内のアプリはブロックされます。",
-  "rules.appAccessAllowlistHint": "リスト内アプリ・計測除外・ホーム以外はブロックされます（空の場合は無効）。"
+  "rules.appAccessAllowlistHint": "リスト内アプリ・計測除外・ホーム以外はブロックされます（空の場合は無効）。",
+  "bank.tplListeningLabel": "英語リスニング",
+  "bank.tplListeningTopic": "日常の短文・会話の聞き取り",
+  "bank.tplListeningExtra": "各問に英語音声テキストの listen と language:\"en-US\" を設定し、問題文は「音声を聞いて正しい答えを選びましょう」のように簡潔にして本文を表示しない。",
+  "bank.listenDefaultStem": "音声を聞いて回答",
+  "bank.invalidSvg": "SVG ファイルが無効または空です",
+  "bank.importOutOfScope": "「{p1}」は現在の出題範囲に含まれていません",
+  "bank.addToQuizScope": "出題範囲に追加",
+  "bank.addedToQuizScope": "出題範囲に追加しました",
+  "rules.dailyFreeAfterQuestions": "正解数達成で当日フリー利用",
+  "rules.autoNextSeconds": "正解後に自動で次へ",
+  "rules.soundEffects": "解答効果音",
+  "rules.off": "オフ",
+  "automation.dailyRefill": "毎日1回自動補充"
 }

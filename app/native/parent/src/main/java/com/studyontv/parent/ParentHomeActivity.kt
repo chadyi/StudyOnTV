@@ -129,7 +129,7 @@ class ParentHomeActivity : Activity() {
                         views.renderDevices(devices, onlineIds, scanning.get())
                     }
                 }
-                ParentDiag.info("LanScan", "udp=${res.udpCount} mdns=${res.mdnsCount} live=${res.liveIds.size} total=${res.merged.size}")
+                ParentDiag.info("LanScan", "udp=${res.udpCount} mdns=${res.mdnsCount} subnet=${res.subnetCount} live=${res.liveIds.size} total=${res.merged.size}")
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     devices = res.merged

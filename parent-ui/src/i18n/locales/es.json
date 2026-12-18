@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "Apps bloqueadas",
   "rules.appAccessAllowlistTitle": "Solo apps permitidas",
   "rules.appAccessBlacklistHint": "Las apps bloqueadas no se podrán abrir aunque quede tiempo disponible.",
-  "rules.appAccessAllowlistHint": "Solo se permiten las apps de la lista, exentas y el inicio; una lista vacía no bloquea."
+  "rules.appAccessAllowlistHint": "Solo se permiten las apps de la lista, exentas y el inicio; una lista vacía no bloquea.",
+  "bank.tplListeningLabel": "Comprensión auditiva en inglés",
+  "bank.tplListeningTopic": "Frases cotidianas y diálogos cortos",
+  "bank.tplListeningExtra": "Rellena listen con el texto en inglés y language como \"en-US\"; mantén el enunciado breve como \"Escucha y elige la respuesta correcta\" sin mostrar la transcripción.",
+  "bank.listenDefaultStem": "Escucha y responde",
+  "bank.invalidSvg": "Archivo SVG no válido o vacío",
+  "bank.importOutOfScope": "\"{p1}\" no está en el alcance actual",
+  "bank.addToQuizScope": "Añadir al alcance actual",
+  "bank.addedToQuizScope": "Añadido al alcance actual",
+  "rules.dailyFreeAfterQuestions": "Uso libre tras respuestas correctas",
+  "rules.autoNextSeconds": "Siguiente automático al acertar",
+  "rules.soundEffects": "Sonidos de respuesta",
+  "rules.off": "Desactivado",
+  "automation.dailyRefill": "Relleno automático diario"
 }

@@ -59,7 +59,7 @@ class MediaStoreTest {
             "/api/media/" + "a".repeat(64) + ".png",
             "A".repeat(64) + ".png",
             "a".repeat(63) + ".png",
-            "a".repeat(64) + ".svg",
+            "a".repeat(64) + ".html",
             "a".repeat(64) + ".png.bak",
             ""
         )
@@ -140,5 +140,76 @@ class MediaStoreTest {
     fun normalizeRejectsJavascriptScheme() {
         val dir = temp.newFolder("media_scheme")
         MediaStore.normalizeImageRef(dir, "javascript:alert(1)")
+    }
+
+    @Test
+    fun svgDataUrlIsSanitizedStoredAndServedWithSecurityHeaders() {
+        val dir = temp.newFolder("media_svg")
+        val dirtySvg = """
+            <!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+            <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 100 100" onload="alert(1)">
+              <script>alert('xss')</script>
+              <foreignObject width="100" height="100"><body><img src="x" onerror="alert(2)"/></body></foreignObject>
+              <a xlink:href="javascript:alert(3)"><circle cx="50" cy="50" r="40" onclick="evil()"/></a>
+            </svg>
+        """.trimIndent()
+        val dataUrl = "data:image/svg+xml;charset=utf-8;base64," + MediaStore.encodeBase64(dirtySvg.toByteArray(Charsets.UTF_8))
+
+        val path = MediaStore.normalizeImageRef(dir, dataUrl)
+        assertTrue(path.endsWith(".svg"))
+        assertTrue(MediaStore.isMediaPath(path))
+        assertEquals("https://example.com/diagram.svg", MediaStore.normalizeImageRef(dir, "https://example.com/diagram.svg"))
+
+        val name = path.removePrefix(MediaStore.PREFIX)
+        val readBack = MediaStore.readMedia(dir, name)
+        assertNotNull(readBack)
+        assertEquals("image/svg+xml", readBack!!.second)
+        val cleanText = readBack.first.toString(Charsets.UTF_8)
+        assertTrue(cleanText.contains("<circle"))
+        assertTrue(cleanText.contains("""version="1.1""""))
+        assertFalse(cleanText.contains("<script", ignoreCase = true))
+        assertFalse(cleanText.contains("foreignObject", ignoreCase = true))
+        assertFalse(cleanText.contains("onload", ignoreCase = true))
+        assertFalse(cleanText.contains("onclick", ignoreCase = true))
+        assertFalse(cleanText.contains("javascript:", ignoreCase = true))
+        assertFalse(cleanText.contains("DOCTYPE", ignoreCase = true))
+        assertFalse(cleanText.contains("ENTITY", ignoreCase = true))
+
+        // JSON 引用扫描与备份还原往返兼容 .svg
+        val refs = mutableSetOf<String>()
+        MediaStore.collectMediaNamesFromJson("""{"image":"\/api\/media\/$name"}""", refs)
+        assertEquals(setOf(name), refs)
+        assertTrue(MediaStore.toDataUrl(dir, path).startsWith("data:image/svg+xml;base64,"))
+
+        // 响应头安全策略：SVG 必须附带 CSP 沙箱与 nosniff；光栅图附带 nosniff 且不误加沙箱
+        val svgHeaders = MediaStore.mediaResponseHeaders("image/svg+xml", "\"$name\"")
+        assertEquals("nosniff", svgHeaders["X-Content-Type-Options"])
+        val csp = svgHeaders["Content-Security-Policy"].orEmpty()
+        assertTrue(csp.contains("default-src 'none'"))
+        assertTrue(csp.contains("sandbox"))
+
+        val pngHeaders = MediaStore.mediaResponseHeaders("image/png", "\"x\"")
+        assertEquals("nosniff", pngHeaders["X-Content-Type-Options"])
+        assertNull(pngHeaders["Content-Security-Policy"])
+    }
+
+    @Test
+    fun sanitizeSvgRejectsMalformedNonSvgAndEntityObfuscatedXss() {
+        val invalidPayloads = listOf(
+            "<svg>",
+            "<html><body><script>alert(1)</script></body></html>",
+            "plain text",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><a href=\"&#106;avascript:alert(1)\">x</a></svg>",
+            "<svg xmlns=\"http://www.w3.org/2000/svg\">\u0000</svg>"
+        )
+        for (payload in invalidPayloads) {
+            var threw = false
+            try {
+                MediaStore.sanitizeSvg(payload.toByteArray(Charsets.UTF_8))
+            } catch (_: IllegalArgumentException) {
+                threw = true
+            }
+            assertTrue("Expected sanitizeSvg to reject: $payload", threw)
+        }
     }
 }

@@ -250,7 +250,7 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
                 }
             }
 
-            val usageDayFields = setOf("usage_day_rounds", "usage_day_source", "usage_day_rejected_system")
+            val usageDayFields = setOf("usage_day_rounds", "usage_day_correct", "usage_day_source", "usage_day_rejected_system")
             backup.optJSONObject("kv")?.let { kv ->
                 val keys = kv.keys()
                 while (keys.hasNext()) {
@@ -345,6 +345,16 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
                         val rounds = rawGet(roundsKey).toIntOrNull() ?: continue
                         val end = dayEnds.getOrPut(child) { nextDayStart(day, child) }
                         if (ts in day until end) rawSet(roundsKey, (rounds + 1).toString())
+                    } else {
+                        val parsed = payloadObj ?: try { JSONObject(payloadStr) } catch (_: Exception) { JSONObject() }
+                        val correctDelta = eventCorrectDelta(type, parsed)
+                        if (correctDelta > 0) {
+                            val day = priorUsageDays[scoped("usage_day", child)] ?: continue
+                            val correctKey = scoped("usage_day_correct", child)
+                            val prev = rawGet(correctKey).toIntOrNull() ?: continue
+                            val end = dayEnds.getOrPut(child) { nextDayStart(day, child) }
+                            if (ts in day until end) rawSet(correctKey, (prev + correctDelta).toString())
+                        }
                     }
                 }
             }

@@ -7,7 +7,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 internal fun LocalStore.upsertQuestionImpl(item: JSONObject): String {
-    val stem = item.optString("q").trim()
+    val listen = item.optString("listen").trim()
+    val stem = item.optString("q").trim().ifEmpty { if (listen.isNotEmpty()) "听录音作答" else "" }
     require(stem.isNotEmpty() && stem.length <= 10000) { "请填写题干" }
     val type = item.optString("type", "single")
     require(type in listOf("single", "multiple", "boolean", "text", "subjective")) { "不支持此题型" }
@@ -42,7 +43,7 @@ internal fun LocalStore.upsertQuestionImpl(item: JSONObject): String {
     val difficulty = item.optInt("difficulty", 2)
     require(difficulty in 1..5) { "难度需要为 1–5 星" }
     val id = item.optString("id").ifEmpty { "q_" + UUID.randomUUID().toString() }
-    val details = JSONObject(item.toString()).put("type", type)
+    val details = JSONObject(item.toString()).put("type", type).put("q", stem)
     details.remove("stats")
     if (normalizedOptionImages != null) details.put("optionImages", normalizedOptionImages) else details.remove("optionImages")
     val bank = item.optString("bank", "默认题库").trim()
@@ -54,7 +55,6 @@ internal fun LocalStore.upsertQuestionImpl(item: JSONObject): String {
     require(rawAudio.isEmpty() || ((rawAudio.startsWith("https://") || rawAudio.startsWith("http://")) && rawAudio.length <= 2048)) { "图片或音频地址无效" }
     details.put("audio", rawAudio)
     // 听力题：listen 只交给朗读，屏幕上不显示，与音频地址二选一
-    val listen = item.optString("listen").trim()
     require(listen.isEmpty() || listen.length <= 1000) { "听力文本不能超过 1000 字" }
     require(listen.isEmpty() || rawAudio.isEmpty()) { "听力文本和音频地址只能二选一" }
     details.put("listen", listen)

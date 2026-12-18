@@ -61,6 +61,29 @@ class TvProvisionerAndLanTest {
         assertFalse(ips.contains("192.168.31.85"))
         assertTrue(ips.contains("192.168.31.1"))
         assertTrue(ips.contains("192.168.31.254"))
+        assertTrue(ips.all { LanNet.isPrivateLanIp(it) })
+        // 非私网 IP 不得生成任何扫描目标
+        assertTrue(LanNet.buildSubnetScanIps(listOf("8.8.8.8", "127.0.0.1")).isEmpty())
+    }
+
+    @Test
+    fun lanScannerPoolSizeAvoidsStarvationAndTriggersSubnetFallbackOnlyWhenNeeded() {
+        assertEquals(4, ParentLanScanner.computeScanPoolSize(0))
+        assertEquals(4, ParentLanScanner.computeScanPoolSize(2))
+        assertEquals(10, ParentLanScanner.computeScanPoolSize(8))
+        assertEquals(12, ParentLanScanner.computeScanPoolSize(10))
+        assertEquals(12, ParentLanScanner.computeScanPoolSize(25))
+
+        // 在线为 0 -> 触发子网兜底（即使没有已存设备）
+        assertTrue(ParentLanScanner.shouldRunSubnetFallback(emptySet(), emptySet()))
+        assertTrue(ParentLanScanner.shouldRunSubnetFallback(setOf("tv-1"), emptySet()))
+        // 已存设备未全部在线（如 IP 变动） -> 触发子网兜底
+        assertTrue(ParentLanScanner.shouldRunSubnetFallback(setOf("tv-1", "tv-2"), setOf("tv-1")))
+        // 全部已存设备都已在线（含额外新设备） -> 跳过子网兜底
+        assertFalse(ParentLanScanner.shouldRunSubnetFallback(setOf("tv-1", "tv-2"), setOf("tv-1", "tv-2")))
+        assertFalse(ParentLanScanner.shouldRunSubnetFallback(setOf("tv-1"), setOf("tv-1", "tv-new")))
+        // 无已存设备但已搜到在线设备 -> 跳过子网兜底
+        assertFalse(ParentLanScanner.shouldRunSubnetFallback(emptySet(), setOf("tv-new")))
     }
 
     @Test

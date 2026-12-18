@@ -18,13 +18,109 @@ import java.util.UUID
 object MediaStore {
     const val PREFIX = "/api/media/"
 
-    private val NAME_PATTERN = Regex("^[0-9a-f]{64}\\.(webp|jpg|png|gif)$")
+    private val NAME_PATTERN = Regex("^[0-9a-f]{64}\\.(webp|jpg|png|gif|svg)$")
 
     /**
      * 扫描 JSON 文本里的媒体引用。Android 自带的 `org.json.JSONObject.toString()` 会把 `/` 转义成 `\/`，
      * 所以必须同时识别 `/api/media/...` 与 `\/api\/media\/...`，否则孤儿清理会误删仍在使用的图片。
      */
-    private val JSON_REF_PATTERN = Regex("""(?:/|\\/)api(?:/|\\/)media(?:/|\\/)([0-9a-f]{64}\.(?:webp|jpg|png|gif))""")
+    private val JSON_REF_PATTERN = Regex("""(?:/|\\/)api(?:/|\\/)media(?:/|\\/)([0-9a-f]{64}\.(?:webp|jpg|png|gif|svg))""")
+
+    private val SVG_COMMENT = Regex("<!--[\\s\\S]*?-->")
+    private val SVG_DOCTYPE_INTERNAL = Regex("<!DOCTYPE\\b[^>]*\\[[\\s\\S]*?\\]\\s*>", RegexOption.IGNORE_CASE)
+    private val SVG_DOCTYPE_SIMPLE = Regex("<!DOCTYPE\\b[^>]*>", RegexOption.IGNORE_CASE)
+    private val SVG_ENTITY_DECL = Regex("<!ENTITY\\b[^>]*>", RegexOption.IGNORE_CASE)
+    private val SVG_DANGEROUS_PAIRED = Regex(
+        "<(script|foreignobject|iframe|object|embed|applet|handler|base|meta)\\b[^>]*>[\\s\\S]*?</\\1\\s*>",
+        RegexOption.IGNORE_CASE
+    )
+    private val SVG_DANGEROUS_SINGLE = Regex(
+        "<(script|foreignobject|iframe|object|embed|applet|handler|base|meta)\\b[^>]*/?>",
+        RegexOption.IGNORE_CASE
+    )
+    private val SVG_EVENT_ATTR = Regex(
+        """(?<=[\s/])on[a-z][a-z0-9_-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s/>]+)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val SVG_UNSAFE_URI_ATTR = Regex(
+        """(?<=[\s/])(?:xlink:)?(?:href|src|action|formaction)\s*=\s*(?:"\s*(?:javascript|vbscript|data\s*:\s*text/html|data\s*:\s*application/)[^"]*"|'\s*(?:javascript|vbscript|data\s*:\s*text/html|data\s*:\s*application/)[^']*'|[^\s/>]*(?:javascript|vbscript):[^\s/>]*)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val SVG_UNSAFE_INLINE = Regex(
+        """(?:javascript|vbscript)\s*:|data\s*:\s*text/html|expression\s*\(|@import\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val SVG_OPEN_TAG = Regex("^\\s*(?:<\\?xml\\b[^>]*\\?>\\s*)*<svg(?:\\s|>|/)", RegexOption.IGNORE_CASE)
+    private val SVG_SELF_CLOSING = Regex("<svg\\b[^>]*/>\\s*$", RegexOption.IGNORE_CASE)
+    private val HTML_ENTITY_DEC = Regex("&#(\\d+);?")
+    private val HTML_ENTITY_HEX = Regex("&#x([0-9a-fA-F]+);?")
+    private val SVG_RESIDUAL_TAG = Regex(
+        "<\\s*(?:script|foreignobject|iframe|object|embed|applet|handler|base|meta)\\b|<!(?:doctype|entity)\\b",
+        RegexOption.IGNORE_CASE
+    )
+    private val SVG_RESIDUAL_EVENT = Regex("""(?<=[\s/])on[a-z][a-z0-9_-]*\s*=""", RegexOption.IGNORE_CASE)
+
+    /** 媒体 HTTP 响应安全头：统一防 MIME 嗅探，SVG 强制加沙箱 CSP 阻断脚本执行。 */
+    fun mediaResponseHeaders(mime: String, etag: String): Map<String, String> {
+        val headers = LinkedHashMap<String, String>()
+        headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        headers["ETag"] = etag
+        headers["X-Content-Type-Options"] = "nosniff"
+        if (mime == "image/svg+xml") {
+            headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+        }
+        return headers
+    }
+
+    /**
+     * SVG 服务端二次清洗：多轮剥离危险标签、事件属性、危险协议与 DOCTYPE/ENTITY，
+     * 解码字符实体复检残余风险，并校验必须为完整 `<svg>...</svg>` 或自闭合 `<svg .../>`。
+     */
+    fun sanitizeSvg(rawBytes: ByteArray, maxBytes: Int = 2_000_000): ByteArray {
+        require(rawBytes.isNotEmpty() && rawBytes.size <= maxBytes) { "SVG 大小超出限制" }
+        var text = rawBytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+        require(!text.contains('\u0000')) { "SVG 包含非法控制字符" }
+        repeat(4) {
+            val before = text
+            text = SVG_COMMENT.replace(text, "")
+            text = SVG_DOCTYPE_INTERNAL.replace(text, "")
+            text = SVG_DOCTYPE_SIMPLE.replace(text, "")
+            text = SVG_ENTITY_DECL.replace(text, "")
+            text = SVG_DANGEROUS_PAIRED.replace(text, "")
+            text = SVG_DANGEROUS_SINGLE.replace(text, "")
+            text = SVG_EVENT_ATTR.replace(text, "")
+            text = SVG_UNSAFE_URI_ATTR.replace(text, "")
+            text = SVG_UNSAFE_INLINE.replace(text, "")
+            if (text == before) return@repeat
+        }
+        val cleaned = text.trim()
+        val validStructure = SVG_OPEN_TAG.containsMatchIn(cleaned) &&
+            (cleaned.endsWith("</svg>", ignoreCase = true) || SVG_SELF_CLOSING.containsMatchIn(cleaned))
+        require(validStructure) { "不是有效的 SVG 图形" }
+        val decodedProbe = decodeNumericEntities(cleaned)
+        val compactProbe = buildString(decodedProbe.length) {
+            for (ch in decodedProbe) if (ch.code >= 0x20 && ch != '\u007F') append(ch)
+        }
+        require(
+            !SVG_RESIDUAL_TAG.containsMatchIn(decodedProbe) &&
+                !SVG_RESIDUAL_EVENT.containsMatchIn(decodedProbe) &&
+                !SVG_UNSAFE_INLINE.containsMatchIn(compactProbe)
+        ) { "SVG 包含不安全内容" }
+        val out = cleaned.toByteArray(Charsets.UTF_8)
+        require(out.isNotEmpty() && out.size <= maxBytes) { "SVG 大小超出限制" }
+        return out
+    }
+
+    private fun decodeNumericEntities(input: String): String {
+        val afterHex = HTML_ENTITY_HEX.replace(input) { m ->
+            val cp = m.groupValues[1].toIntOrNull(16)
+            if (cp != null && cp in 1..0x10FFFF) String(Character.toChars(cp)) else m.value
+        }
+        return HTML_ENTITY_DEC.replace(afterHex) { m ->
+            val cp = m.groupValues[1].toIntOrNull()
+            if (cp != null && cp in 1..0x10FFFF) String(Character.toChars(cp)) else m.value
+        }
+    }
 
     fun isValidName(name: String): Boolean = NAME_PATTERN.matches(name)
 
@@ -68,7 +164,7 @@ object MediaStore {
     }
 
     /**
-     * 解析 `data:image/(webp|jpeg|jpg|png|gif);base64,<payload>` 并按 SHA-256 原子落盘，
+     * 解析 `data:image/(webp|jpeg|jpg|png|gif|svg+xml);base64,<payload>` 并按 SHA-256 原子落盘，
      * 返回 `/api/media/<sha256>.<ext>`。不用正则匹配整段大文本，避免百 KB 级字符串触发正则栈溢出。
      */
     fun saveDataUrl(dir: File, dataUrl: String, maxDecodedBytes: Int = 2_000_000): String {
@@ -77,17 +173,19 @@ object MediaStore {
         val marker = ";base64,"
         val markerIndex = trimmed.indexOf(marker, ignoreCase = true)
         require(trimmed.startsWith(prefix, ignoreCase = true) && markerIndex > prefix.length) { "图片格式不受支持" }
-        val subtype = trimmed.substring(prefix.length, markerIndex).lowercase(Locale.US)
+        val subtype = trimmed.substring(prefix.length, markerIndex).substringBefore(';').trim().lowercase(Locale.US)
         val ext = when (subtype) {
             "jpeg", "jpg" -> "jpg"
             "webp" -> "webp"
             "png" -> "png"
             "gif" -> "gif"
+            "svg+xml" -> "svg"
             else -> throw IllegalArgumentException("不支持的图片格式：$subtype")
         }
         val payload = trimmed.substring(markerIndex + marker.length)
-        val bytes = decodeBase64(payload)
-        require(bytes.isNotEmpty() && bytes.size <= maxDecodedBytes) { "图片大小超出限制" }
+        val rawBytes = decodeBase64(payload)
+        require(rawBytes.isNotEmpty() && rawBytes.size <= maxDecodedBytes) { "图片大小超出限制" }
+        val bytes = if (ext == "svg") sanitizeSvg(rawBytes, maxDecodedBytes) else rawBytes
         val sha256 = MessageDigest.getInstance("SHA-256").digest(bytes)
             .joinToString("") { "%02x".format(Locale.US, it) }
         val name = "$sha256.$ext"
@@ -153,6 +251,7 @@ object MediaStore {
             "jpg" -> "image/jpeg"
             "png" -> "image/png"
             "gif" -> "image/gif"
+            "svg" -> "image/svg+xml"
             else -> return null
         }
         val bytes = try { canonicalFile.readBytes() } catch (_: Exception) { return null }

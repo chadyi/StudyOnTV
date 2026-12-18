@@ -1,10 +1,10 @@
 import { t } from '@/i18n';
 import {useEffect,useRef,useState} from 'react';
 import {useMutation,useQueryClient} from '@tanstack/react-query';
-import {Upload} from 'lucide-react';
+import {CheckCircle2,LoaderCircle,Upload,X} from 'lucide-react';
 import {toast} from 'sonner';
 import {Button} from '@/components/ui/button';
-import {Dialog,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle} from '@/components/ui/dialog';
+import {Dialog,DialogContent,DialogFooter,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {FieldDescription,FieldGroup} from '@/components/ui/field';
 import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
@@ -13,15 +13,59 @@ import {api} from '@/api';
 import {extractDocument,parseQuestionText} from '@/document-import';
 import {browserFileDropAvailable,singleFileDrop} from '@/file-drop';
 import {normalizeBank,parseBankJson} from '@/question-import';
+import {normalizeRules} from '@/schema';
 import {Field} from './shared';
 import type {BankMeta} from './QuestionFilters';
+
+export type ImportScopeNoticeData={message:string;missingBanks:string[]};
+
+/** 导入新题库不在当前「出题范围」内时的行内轻提示条，点一下直接写入 quizBanks */
+export function ImportScopeNotice({sessionId,notice,onDismiss}:{
+ sessionId:number;
+ notice:ImportScopeNoticeData|null;
+ onDismiss:()=>void;
+}){
+ const client=useQueryClient();
+ const addToScope=useMutation({
+  mutationFn:async(banks:string[])=>{
+   const stateData=client.getQueryData<any>(['state',sessionId])||await api('/api/state');
+   const current=normalizeRules(stateData?.config);
+   const existing=Array.isArray(current.quizBanks)?current.quizBanks:[];
+   const nextBanks=existing.length?Array.from(new Set([...existing,...banks])):[];
+   return api('/api/config','PUT',{...current,quizBanks:nextBanks});
+  },
+  onSuccess:(r:any)=>{
+   client.setQueryData(['state',sessionId],(old:any)=>old?{...old,config:r.config}:old);
+   client.invalidateQueries({queryKey:['state',sessionId]});
+   toast.success(t('bank.addedToQuizScope'));
+   onDismiss();
+  },
+  onError:(e:any)=>toast.error(e?.message||t('common.t008')),
+ });
+ if(!notice)return null;
+ return <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs">
+  <div className="flex min-w-0 flex-1 items-center gap-2 text-foreground">
+   <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"/>
+   <span className="min-w-0 leading-5">{notice.message} · {t('bank.importOutOfScope',{p1:notice.missingBanks.join('、')})}</span>
+  </div>
+  <div className="flex shrink-0 items-center gap-1.5">
+   <Button type="button" size="sm" variant="outline" disabled={addToScope.isPending} onClick={()=>addToScope.mutate(notice.missingBanks)}>
+    {addToScope.isPending&&<LoaderCircle className="animate-spin"/>}
+    {t('bank.addToQuizScope')}
+   </Button>
+   <Button type="button" size="icon" variant="ghost" className="size-7" aria-label={t('bank.t094')} onClick={onDismiss}>
+    <X className="size-3.5"/>
+   </Button>
+  </div>
+ </div>;
+}
 
 /** 导入题库：JSON / Word / PDF / 纯文本，导入成功后刷新题库页 */
 export default function QuestionImportDialog({open,onOpenChange,meta,onImported}:{
  open:boolean;
  onOpenChange:(open:boolean)=>void;
  meta:BankMeta;
- onImported:(message:string)=>void;
+ onImported:(message:string,importedBanks?:string[])=>void;
 }){
  const client=useQueryClient();
  const [importBank,setImportBank]=useState('默认题库');
@@ -41,12 +85,13 @@ export default function QuestionImportDialog({open,onOpenChange,meta,onImported}
  const pendingIssues=useRef<{index:number,reason:string}[]>([]);
  const importing=useMutation({
   mutationFn:(items:any[])=>api('/api/questions','POST',{items},60000),
-  onSuccess:(r:any)=>{
+  onSuccess:(r:any,items:any[])=>{
    client.invalidateQueries({queryKey:['bank']});
    client.invalidateQueries({queryKey:['bank-meta']});
    client.invalidateQueries({queryKey:['analytics']});
    onOpenChange(false);
-   onImported(t('bank.t252', { p1: r.added }));
+   const importedBanks=Array.from(new Set(items.map((q:any)=>String(q?.bank||'').trim()||'默认题库')));
+   onImported(t('bank.t252', { p1: r.added }),importedBanks);
    const skipped=pendingIssues.current;pendingIssues.current=[];
    if(skipped.length){
     const shown=skipped.slice(0,3).map(i=>t('bank.t253', { p1: i.index, p2: i.reason })).join('；');
@@ -99,7 +144,6 @@ export default function QuestionImportDialog({open,onOpenChange,meta,onImported}
   >
    <DialogHeader className="border-b px-5 py-4">
     <DialogTitle>{t('bank.t261')}</DialogTitle>
-
    </DialogHeader>
    <div className="min-h-0 overflow-y-auto px-5 py-4">
     <FieldGroup className="gap-4">

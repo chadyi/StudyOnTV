@@ -283,6 +283,8 @@ class LocalStore(
     fun todayStats(): JSONObject = todayStatsImpl()
     fun roundsDoneToday(): Int = roundsDoneTodayFor(activeChild())
     internal fun roundsInDay(dayStart: Long, child: String = activeChild()): Int = roundsInDayImpl(dayStart, child)
+    fun correctDoneToday(): Int = correctDoneTodayFor(activeChild())
+    internal fun correctInDay(dayStart: Long, child: String = activeChild()): Int = correctInDayImpl(dayStart, child)
     fun historyDays(days: Int = 7): JSONArray = historyDaysImpl(days)
     fun timeZoneFor(child: String = activeChild()): TimeZone = timeZoneForImpl(child)
     fun calendarFor(child: String = activeChild()): Calendar = calendarForImpl(child)

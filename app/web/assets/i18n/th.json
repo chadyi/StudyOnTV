@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "คำอธิบาย: ",
   "feedback.viewResult": "ดูผลลัพธ์",
   "feedback.reviewWait": "ทบทวน · {seconds} วิ",
+  "feedback.autoNextWait": "ดำเนินการต่อ · {seconds} วิ",
   "feedback.roundEnded": "จบรอบฝึกฝนแล้ว",
   "feedback.roundCompleted": "ผ่านด่านรอบนี้แล้ว",
   "feedback.roundFailedDesc": "ข้อที่ตอบผิดถูกเพิ่มลงสมุดทบทวนแล้ว อ่านคำอธิบายก่อนแล้วค่อยลองใหม่นะ!",

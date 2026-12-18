@@ -1,7 +1,9 @@
 package com.studyontv.tv
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaPauseTest {
@@ -29,5 +31,16 @@ class MediaPauseTest {
         assertEquals(10, MediaPause.computePostUnmuteVolume(originallyMuted = false, preWrote = false, touched = true, savedVolume = 17, userVolume = 10, nowVolume = 17))
         assertEquals(10, MediaPause.computePostUnmuteVolume(originallyMuted = false, preWrote = false, touched = true, savedVolume = 17, userVolume = 10, nowVolume = 10))
         assertEquals(8, MediaPause.computePostUnmuteVolume(originallyMuted = false, preWrote = false, touched = true, savedVolume = 17, userVolume = 10, nowVolume = 8))
+    }
+
+    @Test
+    fun canAllowStreamMutePreservesFixedVolumeAndSystemDenyFuse() {
+        assertTrue(MediaPause.canAllowStreamMute(muteDenied = false, originalVolume = 12, originalMuted = false))
+        // #116 天猫魔盒 HDMI 固定音量（读数 0）：绝不允许全局静音
+        assertFalse(MediaPause.canAllowStreamMute(muteDenied = false, originalVolume = 0, originalMuted = false))
+        // 用户原本已静音：绝不允许介入全局静音与后续反向解除
+        assertFalse(MediaPause.canAllowStreamMute(muteDenied = false, originalVolume = 12, originalMuted = true))
+        // 固件抛出 SecurityException 触发熔断后保持禁用
+        assertFalse(MediaPause.canAllowStreamMute(muteDenied = true, originalVolume = 12, originalMuted = false))
     }
 }

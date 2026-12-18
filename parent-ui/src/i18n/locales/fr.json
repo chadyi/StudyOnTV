@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "Applications bloquées",
   "rules.appAccessAllowlistTitle": "Applications autorisées uniquement",
   "rules.appAccessBlacklistHint": "Les applications bloquées sont interdites même s’il reste du temps.",
-  "rules.appAccessAllowlistHint": "Seules les apps listées, la liste blanche et l’accueil sont autorisés ; vide = inactif."
+  "rules.appAccessAllowlistHint": "Seules les apps listées, la liste blanche et l’accueil sont autorisés ; vide = inactif.",
+  "bank.tplListeningLabel": "Compréhension orale en anglais",
+  "bank.tplListeningTopic": "Phrases courantes et courts dialogues",
+  "bank.tplListeningExtra": "Renseignez listen avec le texte anglais et language à \"en-US\" ; gardez un énoncé court comme \"Écoutez et choisissez la bonne réponse\" sans afficher le texte.",
+  "bank.listenDefaultStem": "Écoutez et répondez",
+  "bank.invalidSvg": "Fichier SVG invalide ou vide",
+  "bank.importOutOfScope": "« {p1} » ne fait pas partie de la sélection actuelle",
+  "bank.addToQuizScope": "Ajouter à la sélection",
+  "bank.addedToQuizScope": "Ajouté à la sélection actuelle",
+  "rules.dailyFreeAfterQuestions": "Accès libre après bonnes réponses",
+  "rules.autoNextSeconds": "Question suivante auto si correct",
+  "rules.soundEffects": "Sons de réponse",
+  "rules.off": "Désactivé",
+  "automation.dailyRefill": "Ajout auto quotidien"
 }

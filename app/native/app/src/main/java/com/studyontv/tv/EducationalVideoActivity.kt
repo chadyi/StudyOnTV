@@ -3,6 +3,7 @@ package com.studyontv.tv
 import android.app.Activity
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -101,7 +102,9 @@ class EducationalVideoActivity : Activity() {
             // 公益视频是普通媒体内容，用 USAGE_MEDIA 才能走电视的主音频输出；
             // 部分 Amlogic 盒子（如天猫魔盒）没有独立的无障碍音频路由，用
             // USAGE_ASSISTANCE_ACCESSIBILITY 会表现为完全无声（issue #116）。
-            setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            if (Build.VERSION.SDK_INT >= 26) {
+                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            }
             setMediaController(MediaController(this@EducationalVideoActivity))
             setOnPreparedListener { preparedAt = SystemClock.elapsedRealtime();renderStarted = false;if (resumed) start() }
             setOnInfoListener { _, what, _ ->

@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "Explicación: ",
   "feedback.viewResult": "Ver resultados",
   "feedback.reviewWait": "Repasar · {seconds} s",
+  "feedback.autoNextWait": "Continuar · {seconds} s",
   "feedback.roundEnded": "Ronda de práctica terminada",
   "feedback.roundCompleted": "Ronda completada",
   "feedback.roundFailedDesc": "Las preguntas falladas se agregaron a tu lista de repaso. ¡Estúdialas primero para lograr el máximo!",

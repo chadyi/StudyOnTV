@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "차단할 앱",
   "rules.appAccessAllowlistTitle": "허용할 앱만",
   "rules.appAccessBlacklistHint": "남은 시청 시간이 있어도 목록의 앱은 차단됩니다.",
-  "rules.appAccessAllowlistHint": "목록의 앱·예외 화이트리스트·홈 외의 타사 앱을 차단합니다(비어 있으면 미적용)."
+  "rules.appAccessAllowlistHint": "목록의 앱·예외 화이트리스트·홈 외의 타사 앱을 차단합니다(비어 있으면 미적용).",
+  "bank.tplListeningLabel": "영어 듣기",
+  "bank.tplListeningTopic": "일상 짧은 문장 및 대화 듣기",
+  "bank.tplListeningExtra": "각 문항에 영어 듣기 대본 listen 과 language:\"en-US\" 를 넣고, 문제 문장은 \"잘 듣고 알맞은 답을 고르세요\"처럼 간단히 작성하며 대본은 화면에 표시하지 않습니다.",
+  "bank.listenDefaultStem": "듣고 답하기",
+  "bank.invalidSvg": "유효하지 않거나 비어 있는 SVG 파일입니다",
+  "bank.importOutOfScope": "\"{p1}\"은(는) 현재 출제 범위에 없습니다",
+  "bank.addToQuizScope": "출제 범위에 추가",
+  "bank.addedToQuizScope": "출제 범위에 추가했습니다",
+  "rules.dailyFreeAfterQuestions": "정답 수 달성 시 당일 자유 사용",
+  "rules.autoNextSeconds": "정답 시 자동 다음 문제",
+  "rules.soundEffects": "정답 효과음",
+  "rules.off": "꺼짐",
+  "automation.dailyRefill": "매일 자동 보충"
 }

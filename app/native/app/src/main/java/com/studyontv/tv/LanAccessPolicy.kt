@@ -110,7 +110,8 @@ internal object LanAccessPolicy {
 
     /**
      * 评估孩子切换权限（ST-610）：
-     * 家长会话、同孩子或未设密码直接放行；学习页切换已设密码的孩子需提供切换密码或家长主密码。
+     * 家长会话或未设密码直接放行；学习页切换已设密码的孩子（或选人页显式要求验密 `requirePinForActive=true`）
+     * 需提供切换密码或家长主密码。
      */
     fun evaluateChildSwitch(
         targetId: String,
@@ -119,9 +120,11 @@ internal object LanAccessPolicy {
         targetHasPin: Boolean,
         pin: String?,
         verifyChildPin: (String) -> Boolean,
-        verifyParentPassword: (String) -> Boolean
+        verifyParentPassword: (String) -> Boolean,
+        requirePinForActive: Boolean = false
     ): LanServer.Companion.ChildSwitchDecision {
-        if (isParent || targetId == activeId || !targetHasPin) {
+        val needPin = !isParent && targetHasPin && (targetId != activeId || requirePinForActive)
+        if (!needPin) {
             return LanServer.Companion.ChildSwitchDecision(allowed = true)
         }
         val candidate = pin?.trim().orEmpty()

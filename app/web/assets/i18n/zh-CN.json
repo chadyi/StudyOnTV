@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "解析：",
   "feedback.viewResult": "查看结果",
   "feedback.reviewWait": "查看解析 · {seconds} 秒",
+  "feedback.autoNextWait": "继续 · {seconds} 秒",
   "feedback.roundEnded": "本组练习结束",
   "feedback.roundCompleted": "本组闯关完成",
   "feedback.roundFailedDesc": "错题已自动加入复习本，先背一遍解析再挑战更容易拿满分！",

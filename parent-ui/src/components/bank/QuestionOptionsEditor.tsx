@@ -44,7 +44,7 @@ export default function QuestionOptionsEditor({
       <input
         ref={optFileRef}
         type="file"
-        accept="image/*"
+        accept="image/*,.svg,image/svg+xml"
         tabIndex={-1}
         className="sr-only"
         onChange={e => {
@@ -151,7 +151,7 @@ export default function QuestionOptionsEditor({
                   <img
                     src={resolveMediaUrl(optImg)}
                     alt={t('bank.t158', { p1: String.fromCharCode(65 + i) })}
-                    className="h-16 rounded border bg-muted/20 object-contain p-0.5"
+                    className="h-16 rounded-md border bg-white object-contain p-1 dark:bg-zinc-100"
                   />
                   <Button
                     type="button"

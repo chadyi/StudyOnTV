@@ -246,4 +246,76 @@ class LearningEngineStateTest {
         assertEquals(4_000L, cappedByAvailable.creditConsumed)
         assertEquals(10_000L, cappedByAvailable.totalConsumed)
     }
+
+    @Test
+    fun dailyGoalDoneUnlocksWatchWhileRespectingLockScheduleQuotaAndRest() {
+        assertFalse(LearningEngine.isDailyGoalDone(targetQuestions = 0, todayCorrect = 50))
+        assertFalse(LearningEngine.isDailyGoalDone(targetQuestions = 10, todayCorrect = 9))
+        assertTrue(LearningEngine.isDailyGoalDone(targetQuestions = 10, todayCorrect = 10))
+        assertTrue(LearningEngine.isDailyGoalDone(targetQuestions = 10, todayCorrect = 15))
+
+        fun reason(
+            locked: Boolean = false,
+            restMs: Long = 0L,
+            usedMs: Long = 0L,
+            dailyLimitMs: Long = 2_400_000L,
+            inWindow: Boolean = true,
+            dailyGoalDone: Boolean = true
+        ) = LearningEngine.resolveStatusReason(
+            supervision = true, locked = locked, free = false, restMs = restMs, holdMs = 0L,
+            usedMs = usedMs, dailyLimitMs = dailyLimitMs, scheduleMode = "allow", inWindow = inWindow,
+            dailyGoalDone = dailyGoalDone, freeQuotaMs = 0L, roundsLimitEnabled = true,
+            rounds = 3, roundsPerDay = 3, remainingMs = 0L
+        )
+
+        // 达标后在允许时段且未超每日上限时免弹题放行，且允许退出学习页
+        assertEquals("", reason(dailyGoalDone = true))
+        assertTrue(LearningEngine.computeCanExit(true, "", 0L, 0L, free = false, dailyGoalDone = true))
+
+        // 家长手动锁定、休息中、已达每日观看上限、不在允许时段内仍必须拦截
+        assertEquals("locked", reason(locked = true))
+        assertEquals("rest", reason(restMs = 30_000L))
+        assertEquals("quota", reason(usedMs = 2_400_000L, dailyLimitMs = 2_400_000L))
+        assertEquals("schedule", reason(inWindow = false))
+        for (blocked in listOf("locked", "rest", "quota", "schedule")) {
+            assertFalse(LearningEngine.computeCanExit(true, blocked, 0L, 0L, free = false, dailyGoalDone = true))
+        }
+
+        // 未达标且无剩余额度/次数已满时照常拦截
+        assertEquals("rounds", reason(dailyGoalDone = false))
+
+        // 达标自由观看期间仍按 availableMs 累计已用时长（保障每日上限与定时休息生效），且不误扣奖励额度
+        val goalDeduct = LearningEngine.planUsageDeduction(
+            requestedMs = 60_000L, availableMs = 45_000L,
+            freeQuotaMs = 0L, bootQuotaMs = 0L, creditMs = 300_000L, dailyGoalDone = true
+        )
+        assertEquals(0L, goalDeduct.creditConsumed)
+        assertEquals(45_000L, goalDeduct.goalFreeConsumed)
+        assertEquals(45_000L, goalDeduct.totalConsumed)
+    }
+
+    @Test
+    fun configValidationEnforcesBoundsAndRejectsFractionsForGoalAndAutoNext() {
+        val goalRange = CONFIG_INT_RANGES.getValue("dailyFreeAfterQuestions")
+        assertEquals(0, validateConfigIntField(JSONObject().put("dailyFreeAfterQuestions", 0), "dailyFreeAfterQuestions", goalRange))
+        assertEquals(500, validateConfigIntField(JSONObject().put("dailyFreeAfterQuestions", 500), "dailyFreeAfterQuestions", goalRange))
+        assertEquals(30, validateConfigIntField(JSONObject().put("autoNextSeconds", 30), "autoNextSeconds", 0..30))
+
+        for ((key, badVal, range) in listOf(
+            Triple("dailyFreeAfterQuestions", -1, goalRange),
+            Triple("dailyFreeAfterQuestions", 501, goalRange),
+            Triple("dailyFreeAfterQuestions", 12.5, goalRange),
+            Triple("autoNextSeconds", -1, 0..30),
+            Triple("autoNextSeconds", 31, 0..30),
+            Triple("autoNextSeconds", 2.5, 0..30)
+        )) {
+            var threw = false
+            try {
+                validateConfigIntField(JSONObject().put(key, badVal), key, range)
+            } catch (_: IllegalArgumentException) {
+                threw = true
+            }
+            assertTrue("Expected failure for $key=$badVal", threw)
+        }
+    }
 }

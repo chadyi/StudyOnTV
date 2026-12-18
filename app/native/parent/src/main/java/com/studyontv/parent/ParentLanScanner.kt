@@ -15,8 +15,15 @@ object ParentLanScanner {
         val merged: List<DeviceStore.SavedDevice>,
         val liveIds: Set<String>,
         val udpCount: Int,
-        val mdnsCount: Int
+        val mdnsCount: Int,
+        val subnetCount: Int = 0
     )
+
+    internal fun computeScanPoolSize(probeTargetCount: Int): Int =
+        (2 + probeTargetCount.coerceAtLeast(0)).coerceIn(4, 12)
+
+    internal fun shouldRunSubnetFallback(savedIds: Set<String>, liveIds: Set<String>): Boolean =
+        liveIds.isEmpty() || (savedIds.isNotEmpty() && !liveIds.containsAll(savedIds))
 
     fun scan(
         context: Context,
@@ -25,7 +32,9 @@ object ParentLanScanner {
         val foundLock = Any()
         val foundMap = LinkedHashMap<String, LanNet.DiscoveredDevice>()
         val savedSnapshot = DeviceStore.load(context)
-        val scanPool = Executors.newFixedThreadPool(4)
+        val probeTargets = savedSnapshot.take(10)
+        // 按目标数动态开并发，避免多台离线设备占满固定 4 线程池阻塞 UDP/mDNS 与在线设备探测
+        val scanPool = Executors.newFixedThreadPool(computeScanPoolSize(probeTargets.size))
 
         fun onDeviceStreamed(dev: LanNet.DiscoveredDevice) {
             val liveSnapshot: List<LanNet.DiscoveredDevice>
@@ -42,8 +51,8 @@ object ParentLanScanner {
 
         var udpCount = 0
         var mdnsCount = 0
+        var subnetCount = 0
         try {
-            val probeTargets = savedSnapshot.take(8)
             val latch = CountDownLatch(2 + probeTargets.size)
             scanPool.execute {
                 try {
@@ -72,9 +81,23 @@ object ParentLanScanner {
                     }
                 }
             }
-            latch.await(2600L, TimeUnit.MILLISECONDS)
+            latch.await(2000L, TimeUnit.MILLISECONDS)
         } finally {
             scanPool.shutdownNow()
+        }
+
+        val (liveAfterPrimary, foundIps) = synchronized(foundLock) {
+            foundMap.keys.toSet() to foundMap.values.map { it.ip }.toSet()
+        }
+        val savedLanIds = savedSnapshot.filter { LanNet.isPrivateLanIp(it.ip) }.map { it.id }.toSet()
+        if (shouldRunSubnetFallback(savedLanIds, liveAfterPrimary)) {
+            subnetCount = LanNet.scanStudyOnTvSubnet(
+                port = LanNet.DEFAULT_HTTP_PORT,
+                connectTimeoutMs = 220,
+                maxTotalMs = 1200L,
+                skipIps = foundIps,
+                onFound = ::onDeviceStreamed
+            ).size
         }
 
         val finalFound = synchronized(foundLock) { foundMap.values.toList() }
@@ -87,7 +110,8 @@ object ParentLanScanner {
             merged = merged,
             liveIds = finalFound.map { it.id }.toSet(),
             udpCount = udpCount,
-            mdnsCount = mdnsCount
+            mdnsCount = mdnsCount,
+            subnetCount = subnetCount
         )
     }
 }

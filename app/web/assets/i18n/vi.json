@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "Giải thích: ",
   "feedback.viewResult": "Xem kết quả",
   "feedback.reviewWait": "Xem lại · {seconds} giây",
+  "feedback.autoNextWait": "Tiếp tục · {seconds} giây",
   "feedback.roundEnded": "Kết thúc lượt luyện tập",
   "feedback.roundCompleted": "Hoàn thành lượt luyện tập",
   "feedback.roundFailedDesc": "Các câu làm sai đã được thêm vào danh sách ôn tập. Hãy ôn lại trước để vượt qua lượt sau!",

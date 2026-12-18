@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "Запрещённые приложения",
   "rules.appAccessAllowlistTitle": "Только разрешённые приложения",
   "rules.appAccessBlacklistHint": "Запрещённые приложения блокируются даже при наличии оставшегося времени.",
-  "rules.appAccessAllowlistHint": "Разрешены только приложения из списка, исключения и главный экран; пустой список ничего не блокирует."
+  "rules.appAccessAllowlistHint": "Разрешены только приложения из списка, исключения и главный экран; пустой список ничего не блокирует.",
+  "bank.tplListeningLabel": "Аудирование на английском",
+  "bank.tplListeningTopic": "Повседневные фразы и короткие диалоги",
+  "bank.tplListeningExtra": "Заполните listen английским текстом для озвучки и language:\"en-US\"; текст вопроса оставьте кратким, например \"Прослушайте и выберите правильный ответ\", не показывая текст аудио.",
+  "bank.listenDefaultStem": "Прослушайте и ответьте",
+  "bank.invalidSvg": "Некорректный или пустой файл SVG",
+  "bank.importOutOfScope": "«{p1}» не входит в текущую выборку вопросов",
+  "bank.addToQuizScope": "Добавить в текущую выборку",
+  "bank.addedToQuizScope": "Добавлено в текущую выборку",
+  "rules.dailyFreeAfterQuestions": "Свободный доступ после верных ответов",
+  "rules.autoNextSeconds": "Автопереход при верном ответе",
+  "rules.soundEffects": "Звуки при ответе",
+  "rules.off": "Выкл.",
+  "automation.dailyRefill": "Ежедневное автопополнение"
 }

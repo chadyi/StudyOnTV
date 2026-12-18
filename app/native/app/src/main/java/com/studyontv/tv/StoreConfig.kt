@@ -4,10 +4,26 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
+internal val CONFIG_INT_RANGES = mapOf(
+    "dailyMinutes" to 1..480, "dailyFreeMinutes" to 0..120, "dailyFreeAfterQuestions" to 0..500,
+    "sessionMinutes" to 1..120, "questionsPerRound" to 1..100, "roundsPerDay" to 1..100,
+    "wrongThreshold" to 1..100, "extraQuestions" to 1..100,
+    "bootFreeMinutes" to 0..120, "bootFreeIntervalMinutes" to 0..1440,
+    "restWatchMinutes" to 1..480, "restMinutes" to 1..120,
+    "wrongReviewSeconds" to 0..300, "fontScale" to 75..200, "videoMinutes" to 1..30
+)
+
+internal fun validateConfigIntField(input: JSONObject, key: String, range: IntRange, message: String = "$key 超出范围"): Int {
+    val value = input.getDouble(key)
+    require(value.isFinite() && value == value.toInt().toDouble() && value.toInt() in range) { message }
+    return value.toInt()
+}
+
 internal fun LocalStore.configImpl(child: String): JSONObject {
     // 每次返回全新 JSONObject 副本，防止调用方原地修改返回对象污染缓存
     configCache[child]?.let { return JSONObject(it) }
-    val defaults = JSONObject().put("dailyMinutes", 40).put("dailyFreeMinutes", 0).put("sessionMinutes", 10)
+    val defaults = JSONObject().put("dailyMinutes", 40).put("dailyFreeMinutes", 0)
+        .put("dailyFreeAfterQuestions", 0).put("sessionMinutes", 10)
         .put("questionsPerRound", 5).put("roundsPerDay", 3).put("passRatio", 0.6)
         .put("windowStart", "18:30").put("windowEnd", "20:00").put("allDay", true)
         .put("supervisionEnabled", true)
@@ -22,7 +38,7 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
         .put("difficultyRewardEnabled", false)
         .put("difficultyRewards", JSONObject().put("1", 1).put("2", 2).put("3", 3).put("4", 4).put("5", 5))
         .put("praisePhrases", JSONArray()).put("encouragePhrases", JSONArray())
-        .put("autoNextSeconds", 0).put("scheduleMode", "allow").put("blockSettingsDuringControl", true).put("theme", if (BuildConfig.FLAVOR == "tv") "dark" else "system")
+        .put("autoNextSeconds", 0).put("soundEffects", false).put("scheduleMode", "allow").put("blockSettingsDuringControl", true).put("theme", if (BuildConfig.FLAVOR == "tv") "dark" else "system")
         .put("language", Prefs.language(appContext))
         .put("holidayMode", "sunday")
         .put("bootFreeMinutes", 0).put("bootFreeIntervalMinutes", 0)
@@ -156,18 +172,8 @@ private fun normalizeWindows(raw: JSONArray?, counted: Boolean, label: String): 
 
 internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
     val next = config()
-    val ranges = mapOf("dailyMinutes" to 1..480, "dailyFreeMinutes" to 0..120, "sessionMinutes" to 1..120,
-        "questionsPerRound" to 1..100, "roundsPerDay" to 1..100,
-        "wrongThreshold" to 1..100, "extraQuestions" to 1..100,
-        "bootFreeMinutes" to 0..120, "bootFreeIntervalMinutes" to 0..1440,
-        "restWatchMinutes" to 1..480, "restMinutes" to 1..120,
-        "wrongReviewSeconds" to 0..300, "fontScale" to 75..200, "videoMinutes" to 1..30)
-    ranges.forEach { (key, range) ->
-        if (input.has(key)) {
-            val value = input.getDouble(key)
-            require(value.isFinite() && value == value.toInt().toDouble() && value.toInt() in range) { "$key 超出范围" }
-            next.put(key, value.toInt())
-        }
+    CONFIG_INT_RANGES.forEach { (key, range) ->
+        if (input.has(key)) next.put(key, validateConfigIntField(input, key, range))
     }
     val wantsAllDay = if (input.has("allDay")) input.getBoolean("allDay") else next.optBoolean("allDay")
     listOf("windowStart", "windowEnd").forEach { key ->
@@ -240,7 +246,7 @@ internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
         "difficultyRewardEnabled", "allDay", "spacedRepetitionEnabled", "blockSettingsDuringControl",
         "shuffleOptions", "showCountdown", "dailyLimitEnabled", "roundsLimitEnabled", "restEnabled",
         "childSelectLevel", "trafficAssistEnabled", "backgroundAnchorEnabled", "forceFullscreenGate",
-        "wrongFirst", "wrongAnswerNext", "allowQuizUnlock", "autoRead"
+        "wrongFirst", "wrongAnswerNext", "allowQuizUnlock", "autoRead", "soundEffects"
     ).forEach {
         if (input.has(it)) next.put(it, input.getBoolean(it))
     }
@@ -300,9 +306,7 @@ internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
         Prefs.setLanguage(appContext, normalized)
     }
     if (input.has("autoNextSeconds")) {
-        val value = input.getInt("autoNextSeconds")
-        require(value in 0..30) { "自动下一题需要为 0–30 秒，0 表示手动" }
-        next.put("autoNextSeconds", value)
+        next.put("autoNextSeconds", validateConfigIntField(input, "autoNextSeconds", 0..30, "自动下一题需要为 0–30 秒，0 表示手动"))
     }
     if (input.has("difficultyRewards")) {
         val rewards = input.getJSONObject("difficultyRewards")

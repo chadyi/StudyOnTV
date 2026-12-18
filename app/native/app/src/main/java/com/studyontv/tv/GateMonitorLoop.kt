@@ -394,7 +394,8 @@ internal fun GateService.updateCountdownImpl(status: JSONObject, state: GateTick
     val cfg = DeviceRuntime.store.config()
     val show = cfg.optBoolean("showCountdown", true) && canOverlay && awake &&
         monitoring && !ownForeground && !settingsBlocked && (pkg == null || !exempt(pkg, false)) &&
-        (active || recentlyActive) && !free && status.optString("reason").isEmpty() &&
+        (active || recentlyActive) && !free && !status.optBoolean("dailyGoalDone") &&
+        status.optString("reason").isEmpty() &&
         status.optJSONObject("override") == null && seconds > 0 && !GateService.hasGate()
     if (show) countdown.update(seconds, cfg.optString("countdownPosition", "top-right")) else {
         countdown.hide()

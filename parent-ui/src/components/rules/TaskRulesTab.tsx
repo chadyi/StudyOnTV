@@ -102,6 +102,13 @@ export default function TaskRulesTab({
           if (val !== undefined) change('roundsPerDay', val);
         }}
       />
+
+      <Field id="setting-daily-free-questions" orientation="horizontal" className="items-center justify-between py-3.5">
+        <FieldContent>
+          <FieldTitle>{t('rules.dailyFreeAfterQuestions')}</FieldTitle>
+        </FieldContent>
+        {number('dailyFreeAfterQuestions', 0, 500)}
+      </Field>
     </FieldGroup>
   );
 
@@ -150,6 +157,20 @@ export default function TaskRulesTab({
               <FieldTitle>{t('rules.t042')}</FieldTitle>
             </FieldContent>
             {toggle('shuffleOptions')}
+          </Field>
+
+          <Field id="setting-auto-next" orientation="horizontal" className="items-center justify-between py-3.5">
+            <FieldContent>
+              <FieldTitle>{t('rules.autoNextSeconds')}</FieldTitle>
+            </FieldContent>
+            {number('autoNextSeconds', 0, 30)}
+          </Field>
+
+          <Field id="setting-sound-effects" orientation="horizontal" className="items-center justify-between py-3.5">
+            <FieldContent>
+              <FieldTitle>{t('rules.soundEffects')}</FieldTitle>
+            </FieldContent>
+            {toggle('soundEffects')}
           </Field>
 
           <Field orientation="horizontal" className="items-center justify-between py-3.5">

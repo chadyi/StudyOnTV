@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "Aplikasi yang Diblokir",
   "rules.appAccessAllowlistTitle": "Hanya Aplikasi yang Diizinkan",
   "rules.appAccessBlacklistHint": "Aplikasi terblokir tetap ditahan meski sisa waktu menonton masih ada.",
-  "rules.appAccessAllowlistHint": "Hanya aplikasi di daftar, daftar putih bebas hitung, dan Beranda yang diizinkan; daftar kosong tidak memblokir."
+  "rules.appAccessAllowlistHint": "Hanya aplikasi di daftar, daftar putih bebas hitung, dan Beranda yang diizinkan; daftar kosong tidak memblokir.",
+  "bank.tplListeningLabel": "Menyimak Bahasa Inggris",
+  "bank.tplListeningTopic": "Kalimat sehari-hari dan dialog singkat",
+  "bank.tplListeningExtra": "Isi listen dengan teks bahasa Inggris dan atur language ke \"en-US\"; buat soal singkat seperti \"Dengarkan dan pilih jawaban yang benar\" tanpa menampilkan transkrip.",
+  "bank.listenDefaultStem": "Dengarkan dan jawab",
+  "bank.invalidSvg": "File SVG tidak valid atau kosong",
+  "bank.importOutOfScope": "\"{p1}\" belum masuk cakupan soal saat ini",
+  "bank.addToQuizScope": "Tambahkan ke cakupan soal",
+  "bank.addedToQuizScope": "Ditambahkan ke cakupan soal",
+  "rules.dailyFreeAfterQuestions": "Bebas pakai setelah benar",
+  "rules.autoNextSeconds": "Lanjut otomatis saat benar",
+  "rules.soundEffects": "Suara efek jawaban",
+  "rules.off": "Mati",
+  "automation.dailyRefill": "Isi ulang otomatis harian"
 }

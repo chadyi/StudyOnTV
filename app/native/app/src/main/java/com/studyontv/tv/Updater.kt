@@ -6,11 +6,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 版本检查：只使用蒲公英应用内更新接口（appKey + 当前版本）。
- * 不再访问 GitHub 或第三方镜像；蒲公英失败时由更新页引导用户手动下载。
+ * 版本检查与下载候选：优先蒲公英主域名；遇 DNS 污染或超时自动回退 `api.pgyer.com`、
+ * 自定义源 / 已配置镜像及 GitHub Releases API。EU 仅本地隐私版彻底禁止外联。
  */
 object Updater {
     const val OWNER_REPO = "chadyi/StudyOnTV"
+    const val GITHUB_RELEASES_API = "https://api.github.com/repos/$OWNER_REPO/releases/latest"
     val DEFAULT_MIRRORS = emptyList<String>()
     private const val CACHE_MS = 6L * 60 * 60 * 1000
 
@@ -32,9 +33,48 @@ object Updater {
             .map { if (it.endsWith("/")) it else "$it/" }.distinct()
     }
 
-    /** 可用的 APK 下载地址 */
+    internal fun githubReleaseApkUrl(version: String, flavor: String = BuildConfig.FLAVOR): String {
+        val clean = version.trim().removePrefix("v").removePrefix("V")
+        val prefix = if (flavor == "tv") "StudyOnTV-Android-TV" else "StudyOnTV-Mobile"
+        return "https://github.com/$OWNER_REPO/releases/download/v$clean/$prefix-v$clean.apk"
+    }
+
+    internal fun buildDownloadCandidates(
+        url: String,
+        mirrors: List<String>,
+        flavor: String = BuildConfig.FLAVOR,
+        version: String = ""
+    ): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        val seen = LinkedHashSet<String>()
+        fun add(label: String, candidate: String) {
+            val clean = candidate.trim()
+            if (clean.startsWith("https://") && seen.add(clean)) out.add(label to clean)
+        }
+        val cleanUrl = url.trim()
+        val primaryLabel = when {
+            cleanUrl.startsWith("https://${Pgyer.PRIMARY_HOST}/") -> "蒲公英"
+            cleanUrl.startsWith("https://${Pgyer.FALLBACK_HOST}/") -> "蒲公英备用"
+            cleanUrl.startsWith("https://github.com/") -> "GitHub"
+            else -> "直连"
+        }
+        add(primaryLabel, cleanUrl)
+        Pgyer.alternateHostUrl(cleanUrl)?.let { alt ->
+            add(if (alt.startsWith("https://${Pgyer.FALLBACK_HOST}/")) "蒲公英备用" else "蒲公英", alt)
+        }
+        if (cleanUrl.startsWith("https://github.com/") || cleanUrl.startsWith("https://objects.githubusercontent.com/")) {
+            mirrors.forEach { m -> add("镜像", "$m$cleanUrl") }
+        } else if (version.isNotBlank()) {
+            val ghUrl = githubReleaseApkUrl(version, flavor)
+            mirrors.forEach { m -> add("镜像", "$m$ghUrl") }
+            add("GitHub", ghUrl)
+        }
+        return out
+    }
+
+    /** 可用的 APK 下载候选（含蒲公英备用域名、已配置镜像与 GitHub Release 回退） */
     fun downloadCandidates(ctx: Context, url: String): List<Pair<String, String>> =
-        listOf("蒲公英" to url)
+        buildDownloadCandidates(url, mirrors(ctx), BuildConfig.FLAVOR, cachedInfo(ctx)?.latest.orEmpty())
 
     fun check(ctx: Context, forceRefresh: Boolean = false, onResult: (Info?) -> Unit) {
         if (LocalOnlyGuard.enabled) {
@@ -170,6 +210,68 @@ object Updater {
         Thread { try { checkNow(ctx) } finally { checkingFlag.set(false) } }.apply { isDaemon = true }.start()
     }
 
+    /** 解析 GitHub Releases API 或自定义 update.json 清单响应；非更新版本返回 null。 */
+    internal fun parseReleaseJson(
+        jsonText: String,
+        current: String,
+        flavor: String = BuildConfig.FLAVOR,
+        source: String = "GitHub Release"
+    ): Info? {
+        val obj = JSONObject(jsonText)
+        val manifestAssets = obj.optJSONObject("assets")
+        if (manifestAssets != null) {
+            val latest = obj.optString("version").trim().removePrefix("v").removePrefix("V")
+            if (latest.isEmpty() || !isNewer(latest, current)) return null
+            val item = manifestAssets.optJSONObject(flavor) ?: return null
+            val url = item.optString("url").trim()
+            if (!url.startsWith("https://")) return null
+            val notes = obj.optString("notes").trim().ifEmpty { "Update" }
+            return Info(latest, current, obj.optBoolean("force", false) || notes.contains("[force]", true),
+                notes, url, item.optString("sha256").trim(), source)
+        }
+        val latest = obj.optString("tag_name").trim().removePrefix("v").removePrefix("V")
+        if (latest.isEmpty() || !isNewer(latest, current)) return null
+        val assets = obj.optJSONArray("assets") ?: return null
+        val prefix = if (flavor == "tv") "StudyOnTV-Android-TV-" else "StudyOnTV-Mobile-"
+        var matchedUrl = ""
+        for (i in 0 until assets.length()) {
+            val asset = assets.optJSONObject(i) ?: continue
+            val name = asset.optString("name").trim()
+            if (name.startsWith(prefix, ignoreCase = true) && name.endsWith(".apk", ignoreCase = true) &&
+                !name.contains("LocalOnly", ignoreCase = true) && !name.contains("Parent", ignoreCase = true)
+            ) {
+                val dl = asset.optString("browser_download_url").trim()
+                if (dl.startsWith("https://")) { matchedUrl = dl; break }
+            }
+        }
+        if (matchedUrl.isEmpty()) return null
+        val rawBody = obj.optString("body").trim()
+        val force = rawBody.contains("[force]", ignoreCase = true)
+        val notes = rawBody.substringBefore("\n---").trim().ifEmpty { "Update" }
+        return Info(latest, current, force, notes, matchedUrl, "", source)
+    }
+
+    private fun fetchReleaseFromUrl(url: String, current: String, source: String): Info? {
+        if (LocalOnlyGuard.enabled) return null
+        val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 6000
+            readTimeout = 8000
+            setRequestProperty("User-Agent", Pgyer.USER_AGENT)
+            setRequestProperty("Accept", "application/vnd.github+json, application/json")
+        }
+        try {
+            val code = conn.responseCode
+            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+            require(code in 200..299) { "$source 返回 HTTP $code" }
+            require(text.length < 1_000_000) { "$source 响应过大" }
+            return parseReleaseJson(text, current, BuildConfig.FLAVOR, source)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     /** 同步检查；返回结果和每个来源的尝试记录（给管理面板显示） */
     @Synchronized
     fun checkNow(ctx: Context): Pair<Info?, JSONArray> {
@@ -184,18 +286,38 @@ object Updater {
         }
         UpdateDownload.cleanupObsoleteApk(ctx)
         val current = currentVersion(ctx)
-        val started = System.currentTimeMillis()
+        val currentCode = currentVersionCode(ctx)
         var info: Info? = null
-        try {
-            info = Pgyer.info(ctx, current, currentVersionCode(ctx))
-            log.put(JSONObject().put("source", "蒲公英").put("ok", true).put("ms", System.currentTimeMillis() - started)
-                .put("message", if (info == null) "当前已是最新版本" else "v" + info.latest))
-        } catch (e: Exception) {
-            Diag.error("Update", "Pgyer check failed", e)
-            log.put(JSONObject().put("source", "蒲公英").put("ok", false).put("ms", System.currentTimeMillis() - started)
-                .put("message", e.message?.take(160) ?: e.javaClass.simpleName))
+        var succeeded = false
+        val sources = ArrayList<Pair<String, () -> Info?>>()
+        sources.add("蒲公英" to { Pgyer.info(ctx, current, currentCode, Pgyer.PRIMARY_HOST) })
+        sources.add("蒲公英备用" to { Pgyer.info(ctx, current, currentCode, Pgyer.FALLBACK_HOST) })
+        val customApi = api(ctx).trim()
+        if (customApi.startsWith("https://")) {
+            sources.add("自定义源" to { fetchReleaseFromUrl(customApi, current, "自定义源") })
         }
-        Prefs.setUpdateInfo(ctx, info?.let { toJson(it).toString() } ?: "")
+        mirrors(ctx).forEach { mirror ->
+            sources.add("镜像" to { fetchReleaseFromUrl("$mirror$GITHUB_RELEASES_API", current, "镜像") })
+        }
+        sources.add("GitHub Release" to { fetchReleaseFromUrl(GITHUB_RELEASES_API, current, "GitHub Release") })
+
+        for ((label, fetcher) in sources) {
+            val started = System.currentTimeMillis()
+            try {
+                info = fetcher()
+                succeeded = true
+                log.put(JSONObject().put("source", label).put("ok", true).put("ms", System.currentTimeMillis() - started)
+                    .put("message", if (info == null) "当前已是最新版本" else "v" + info.latest))
+                break
+            } catch (e: Exception) {
+                Diag.warn("Update", "$label check failed: ${e.javaClass.simpleName}: ${e.message}")
+                log.put(JSONObject().put("source", label).put("ok", false).put("ms", System.currentTimeMillis() - started)
+                    .put("message", e.message?.take(160) ?: e.javaClass.simpleName))
+            }
+        }
+        if (succeeded) {
+            Prefs.setUpdateInfo(ctx, info?.let { toJson(it).toString() } ?: "")
+        }
         Prefs.setUpdateCheckedAt(ctx, System.currentTimeMillis())
         Prefs.setUpdateLog(ctx, JSONObject().put("at", System.currentTimeMillis()).put("items", log).toString())
         preDownloadIfNeeded(ctx, info)

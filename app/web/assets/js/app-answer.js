@@ -16,9 +16,55 @@
     return String(pool[Math.floor(Math.random() * pool.length)]);
   }
 
+  var audioCtx = null;
+  function getAudioCtx() {
+    if (audioCtx) return audioCtx;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try { audioCtx = new Ctx(); } catch (e) { return null; }
+    return audioCtx;
+  }
+  function playTone(ctx, freq, startOffset, duration, type, peakGain) {
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    var t0 = ctx.currentTime + startOffset;
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.linearRampToValueAtTime(peakGain || 0.14, t0 + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.02);
+  }
+  function playSound(kind) {
+    if (!state.config || state.config.soundEffects !== true) return;
+    var ctx = getAudioCtx();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        var res = ctx.resume();
+        if (res && typeof res.then === 'function') res.then(null, function () {});
+      }
+      if (kind === 'right') {
+        playTone(ctx, 523.25, 0, 0.12, 'sine', 0.14);
+        playTone(ctx, 659.25, 0.09, 0.18, 'sine', 0.14);
+      } else if (kind === 'wrong') {
+        playTone(ctx, 240, 0, 0.16, 'triangle', 0.12);
+        playTone(ctx, 196, 0.11, 0.2, 'triangle', 0.11);
+      } else if (kind === 'clear') {
+        playTone(ctx, 523.25, 0, 0.16, 'sine', 0.13);
+        playTone(ctx, 659.25, 0.09, 0.16, 'sine', 0.13);
+        playTone(ctx, 783.99, 0.18, 0.22, 'sine', 0.14);
+        playTone(ctx, 1046.5, 0.27, 0.3, 'sine', 0.14);
+      }
+    } catch (e) {}
+  }
+
   function choose(index) {
     // 保护期只丢弃选项选择和提交，朗读、输入等其他操作仍可使用。
-    if (state.busy || !state.round || app.questionInputBlocked()) return;
+    if (state.busy || !state.round || (app.questionInputBlocked && app.questionInputBlocked())) return;
     if (state.round.question.type === 'multiple') {
       var pos = state.selected.indexOf(index);
       if (pos < 0) state.selected.push(index); else state.selected.splice(pos, 1);
@@ -31,7 +77,7 @@
   }
 
   function submit() {
-    if (state.busy || !state.round || app.questionInputBlocked()) return;
+    if (state.busy || !state.round || (app.questionInputBlocked && app.questionInputBlocked())) return;
     var round = state.round, item = round.question, written = $('writtenAnswer');
     // 必听题：一次都没播过不让提交，避免不看听力直接猜
     if (item.listenRequired && item.listen && app.listenLeft(item) === app.listenCap(item)) { app.toast(T('quiz.listenRequiredToast')); return; }
@@ -72,6 +118,7 @@
         else if (state.selected.indexOf(i) >= 0) el.className += ' wrong';
       });
       state.feedback = result;
+      playSound(result.correct ? 'right' : 'wrong');
       showFeedback(result, item, written);
     });
   }
@@ -79,6 +126,7 @@
   // 新作答与重开页面恢复解析共用同一倒计时，不能因刷新丢失自动推进。
   function showFeedback(result, item, written) {
     app.clearNextTimer(); state.feedbackAutoAt = null;
+    state.feedback = result;
     var box = $('qFeedback'), c = state.config, right = !!result.correct;
     var title = right ? phrase(c.praisePhrases, defaultPraise()) : phrase(c.encouragePhrases, defaultEncourage());
     var streakCount = (result.next && result.next.streak) || result.streak || 0;
@@ -116,16 +164,15 @@
     if (fbRead) fbRead.style.display = app.canRead() ? '' : 'none';
     var go = $('fbNext');
     state.feedbackUntil = Date.now() + ((result.status && result.status.feedbackSeconds) || 0) * 1000;
-    go.textContent = result.finished ? T('feedback.viewResult') : T('common.continue');
-    updateFeedbackClock();
+    var auto = +c.autoNextSeconds || 0;
+    if (!right && result.wrongAnswerNext) state.feedbackAutoAt = Date.now();
+    else if (auto > 0 && !result.finished) state.feedbackAutoAt = Date.now() + auto * 1000;
+    updateFeedbackClock(true);
     go.className = 'btn ' + (right ? 'btn-primary' : 'btn-danger') + ' focusable';
     // 选项已经作答，焦点留在“继续”上（反馈层展开时跳过被遮挡的页脚按钮）
     all('#qOptions .focusable').forEach(function (el) { el.classList.remove('focusable'); el.classList.add('answered'); });
     var list = app.focusables(); for (var i = 0; i < list.length; i++) if (list[i] === go) { app.setFocus(i); break; }
     if (!app.isTv()) go.focus();
-    var auto = +c.autoNextSeconds || 0;
-    if (!right && result.wrongAnswerNext) state.feedbackAutoAt = Date.now();
-    else if (auto > 0) state.feedbackAutoAt = Date.now() + auto * 1000 + 200;
     if (state.feedbackAutoAt !== null) {
       rt.nextTimer = window.setTimeout(updateFeedbackClock, Math.max(0, state.feedbackUntil - Date.now(), state.feedbackAutoAt - Date.now()));
     }
@@ -136,12 +183,20 @@
     $('qFeedback').className = 'feedback'; state.feedback = null;
   }
 
-  function updateFeedbackClock() {
+  function updateFeedbackClock(renderOnly) {
     if (!state.feedback) return;
-    var seconds = Math.max(0, Math.ceil(((state.feedbackUntil || 0) - Date.now()) / 1000)), go = $('fbNext');
+    var now = Date.now();
+    var seconds = Math.max(0, Math.ceil(((state.feedbackUntil || 0) - now) / 1000)), go = $('fbNext');
     go.disabled = seconds > 0;
-    go.textContent = seconds > 0 ? T('feedback.reviewWait', { seconds: seconds }) : state.feedback.finished ? T('feedback.viewResult') : T('common.continue');
-    if (seconds === 0 && state.feedbackAutoAt != null && Date.now() >= state.feedbackAutoAt &&
+    if (seconds > 0) {
+      go.textContent = T('feedback.reviewWait', { seconds: seconds });
+    } else if (state.feedback.finished) {
+      go.textContent = T('feedback.viewResult');
+    } else {
+      var autoSeconds = state.feedbackAutoAt != null ? Math.max(0, Math.ceil((state.feedbackAutoAt - now) / 1000)) : 0;
+      go.textContent = autoSeconds > 0 ? T('feedback.autoNextWait', { seconds: autoSeconds }) : T('common.continue');
+    }
+    if (!renderOnly && seconds === 0 && state.feedbackAutoAt != null && now >= state.feedbackAutoAt &&
         state.screen === 'quiz' && !rt.pagePaused && !document.hidden) proceed();
   }
   window.setInterval(updateFeedbackClock, 500);
@@ -149,6 +204,8 @@
   function proceed() {
     var result = state.feedback;
     if (!result || state.continuing || rt.pagePaused || document.hidden || (state.feedbackUntil || 0) > Date.now()) return;
+    app.clearNextTimer();
+    state.feedbackAutoAt = null;
     state.continuing = true;
     app.request('/api/quiz/continue', {}, function (error, response) {
       state.continuing = false;
@@ -168,6 +225,7 @@
     if (result.finished) {
       var prevRound = state.round;
       state.round = null; app.clearRound();
+      if (result.passed !== false) playSound('clear');
       if (app.isPureStudyMode() || (state.learning && state.learning.free && !(result.rewardMinutes > 0))) {
         app.loadState();
         app.show('lock');
@@ -296,7 +354,7 @@
     app.nativeCall('readInLanguage', [spoken, readItem ? readItem.language || '' : '']);
   }
 
-  app.choose = choose; app.submit = submit; app.showFeedback = showFeedback;
+  app.playSound = playSound; app.choose = choose; app.submit = submit; app.showFeedback = showFeedback;
   app.hideFeedback = hideFeedback; app.updateFeedbackClock = updateFeedbackClock;
   app.proceed = proceed; app.proceedReady = proceedReady;
   app.reviewed = reviewed; app.pending = pending;

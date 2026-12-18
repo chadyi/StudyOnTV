@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "禁止使用的應用",
   "rules.appAccessAllowlistTitle": "僅允許開啟的應用",
   "rules.appAccessBlacklistHint": "即使孩子仍有觀看餘額，開啟列表中的應用也會被攔截。",
-  "rules.appAccessAllowlistHint": "除列表內應用、免計時白名單與系統桌面外，開啟其他第三方應用一律攔截；列表為空時不攔截。"
+  "rules.appAccessAllowlistHint": "除列表內應用、免計時白名單與系統桌面外，開啟其他第三方應用一律攔截；列表為空時不攔截。",
+  "bank.tplListeningLabel": "英語聽力",
+  "bank.tplListeningTopic": "日常短句與對話聽力理解",
+  "bank.tplListeningExtra": "每題填寫 listen 英文聽力原文與 language:\"en-US\"，題幹簡寫為「聽錄音，選出正確答案」，螢幕不顯示聽力原文。",
+  "bank.listenDefaultStem": "聽錄音作答",
+  "bank.invalidSvg": "SVG 檔案格式無效或為空",
+  "bank.importOutOfScope": "「{p1}」不在目前出題範圍內",
+  "bank.addToQuizScope": "加入目前出題範圍",
+  "bank.addedToQuizScope": "已加入目前出題範圍",
+  "rules.dailyFreeAfterQuestions": "答對後當天自由使用",
+  "rules.autoNextSeconds": "答對自動下一題",
+  "rules.soundEffects": "答題提示音",
+  "rules.off": "關閉",
+  "automation.dailyRefill": "每日自動補一批"
 }

@@ -92,7 +92,7 @@ export default function QuestionListRows(props: Props) {
                             src={resolveMediaUrl(thumb)}
                             alt=""
                             loading="lazy"
-                            className="size-5 rounded border bg-muted/20 object-cover"
+                            className="size-5 rounded border bg-white object-contain dark:bg-zinc-100"
                           />
                           <ImageIcon className="size-3.5 text-muted-foreground sr-only" aria-label={t('bank.t314')} />
                         </span>
@@ -225,7 +225,7 @@ export default function QuestionListRows(props: Props) {
                     src={resolveMediaUrl(thumb)}
                     alt={t('bank.t317')}
                     loading="lazy"
-                    className="size-11 shrink-0 rounded-lg bg-secondary object-contain"
+                    className="size-11 shrink-0 rounded-lg border bg-white object-contain p-0.5 dark:bg-zinc-100"
                   />
                 )}
               </div>

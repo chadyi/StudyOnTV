@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "Erklärung: ",
   "feedback.viewResult": "Ergebnis ansehen",
   "feedback.reviewWait": "Überprüfen · {seconds}s",
+  "feedback.autoNextWait": "Weiter · {seconds}s",
   "feedback.roundEnded": "Übungsrunde beendet",
   "feedback.roundCompleted": "Runde abgeschlossen",
   "feedback.roundFailedDesc": "Verfehlte Fragen wurden deiner Wiederholungsliste hinzugefügt. Lerne sie zuerst für die nächste Runde!",

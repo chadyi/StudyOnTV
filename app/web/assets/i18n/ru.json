@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "Пояснение: ",
   "feedback.viewResult": "Смотреть результат",
   "feedback.reviewWait": "Разбор · {seconds} с",
+  "feedback.autoNextWait": "Продолжить · {seconds} с",
   "feedback.roundEnded": "Раунд завершён",
   "feedback.roundCompleted": "Раунд пройден",
   "feedback.roundFailedDesc": "Ошибки добавлены в список повторения. Сначала разбери их, чтобы пройти следующий раунд на отлично!",

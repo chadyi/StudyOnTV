@@ -29,7 +29,8 @@ internal fun LanServer.registerDeviceRoutes() {
         val name = ctx.path.removePrefix(MediaStore.PREFIX)
         val mediaEtag = "\"$name\""
         if (MediaStore.isValidName(name) && ctx.headers["if-none-match"] == mediaEtag && File(store.mediaDir, name).isFile) {
-            return@prefixGet reply(ctx.out, 304, null, null, mapOf("ETag" to mediaEtag, "Cache-Control" to "public, max-age=31536000, immutable"), ctx.headers["origin"])
+            val cachedMime = if (name.endsWith(".svg")) "image/svg+xml" else ""
+            return@prefixGet reply(ctx.out, 304, null, null, MediaStore.mediaResponseHeaders(cachedMime, mediaEtag), ctx.headers["origin"])
         }
         val (bytes, mime) = MediaStore.readMedia(store.mediaDir, name)
             ?: return@prefixGet reply(ctx.out, 404, "text/plain; charset=utf-8", "404".toByteArray(), origin = ctx.headers["origin"])
@@ -38,7 +39,7 @@ internal fun LanServer.registerDeviceRoutes() {
             200,
             mime,
             bytes,
-            mapOf("Cache-Control" to "public, max-age=31536000, immutable", "ETag" to mediaEtag),
+            MediaStore.mediaResponseHeaders(mime, mediaEtag),
             ctx.headers["origin"]
         )
     }

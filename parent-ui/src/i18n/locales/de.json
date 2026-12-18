@@ -1824,5 +1824,18 @@
   "rules.appAccessBlacklistTitle": "Gesperrte Apps",
   "rules.appAccessAllowlistTitle": "Nur erlaubte Apps",
   "rules.appAccessBlacklistHint": "Gesperrte Apps werden auch bei verbleibender Zeit blockiert.",
-  "rules.appAccessAllowlistHint": "Nur gelistete Apps, Ausnahmen und Startbildschirm sind erlaubt; leere Liste sperrt nichts."
+  "rules.appAccessAllowlistHint": "Nur gelistete Apps, Ausnahmen und Startbildschirm sind erlaubt; leere Liste sperrt nichts.",
+  "bank.tplListeningLabel": "Englisch Hörverstehen",
+  "bank.tplListeningTopic": "Alltagssätze und kurze Dialoge",
+  "bank.tplListeningExtra": "Setze listen auf den englischen Hörtext und language auf \"en-US\"; formuliere die Frage kurz wie \"Höre zu und wähle die richtige Antwort\", ohne den Text anzuzeigen.",
+  "bank.listenDefaultStem": "Zuhören und antworten",
+  "bank.invalidSvg": "Ungültige oder leere SVG-Datei",
+  "bank.importOutOfScope": "\"{p1}\" liegt außerhalb des aktuellen Fragenumfangs",
+  "bank.addToQuizScope": "Zum Fragenumfang hinzufügen",
+  "bank.addedToQuizScope": "Zum Fragenumfang hinzugefügt",
+  "rules.dailyFreeAfterQuestions": "Freie Nutzung nach richtigen Antworten",
+  "rules.autoNextSeconds": "Automatisch weiter bei richtig",
+  "rules.soundEffects": "Antwort-Töne",
+  "rules.off": "Aus",
+  "automation.dailyRefill": "Täglich automatisch auffüllen"
 }

@@ -156,6 +156,7 @@
   "feedback.tipPrefix": "解説：",
   "feedback.viewResult": "結果を見る",
   "feedback.reviewWait": "解説を確認 · {seconds}秒",
+  "feedback.autoNextWait": "つづける · {seconds}秒",
   "feedback.roundEnded": "このセットは終了しました",
   "feedback.roundCompleted": "セットクリア！",
   "feedback.roundFailedDesc": "まちがえた問題は復習リストに追加されたよ。先に確認してから次へチャレンジしよう！",

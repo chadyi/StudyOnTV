@@ -9,6 +9,7 @@ import {Checkbox} from '@/components/ui/checkbox';
 import {Dialog,DialogContent,DialogFooter,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {Field as UiField,FieldError,FieldGroup,FieldLabel,FieldTitle} from '@/components/ui/field';
 import {Input} from '@/components/ui/input';
+import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
 import {Tabs,TabsList,TabsTrigger} from '@/components/ui/tabs';
 import {Textarea} from '@/components/ui/textarea';
 import {Toolbar,ToolbarGroup} from '@/components/ui/toolbar';
@@ -25,10 +26,13 @@ export type AiGeneratePreset={
  extra?:string;
 };
 
+const NEW_BANK='__new_bank__';
+
 const PROMPT_TEMPLATES:{label:string;subject:string;topic:string;extra:string}[]=[
  {get label() { return t('bank.t001'); },get subject() { return t('bank.t002'); },get topic() { return t('bank.t003'); },get extra() { return t('bank.t004'); }},
  {get label() { return t('bank.t005'); },get subject() { return t('bank.t006'); },get topic() { return t('bank.t007'); },get extra() { return t('bank.t008'); }},
  {get label() { return t('bank.t009'); },get subject() { return t('bank.t010'); },get topic() { return t('bank.t011'); },get extra() { return t('bank.t012'); }},
+ {get label() { return t('bank.tplListeningLabel'); },get subject() { return t('bank.t010'); },get topic() { return t('bank.tplListeningTopic'); },get extra() { return t('bank.tplListeningExtra'); }},
  {get label() { return t('bank.t013'); },get subject() { return t('bank.t006'); },get topic() { return t('bank.t014'); },get extra() { return t('bank.t015'); }},
  {get label() { return t('bank.t016'); },get subject() { return t('bank.t017'); },get topic() { return t('bank.t018'); },get extra() { return t('bank.t019'); }},
  {get label() { return t('bank.t020'); },subject:'',get topic() { return t('bank.t021'); },get extra() { return t('bank.t022'); }},
@@ -68,9 +72,13 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
  const [aiLoading,setAiLoading]=useState(false);
  const [aiItems,setAiItems]=useState<any[]>([]);
  const [aiError,setAiError]=useState('');
+ const [manualBank,setManualBank]=useState(false);
  const grading=useQuery({queryKey:['grading',sessionId],queryFn:()=>api('/api/grading'),enabled:open});
  const metaQuery=useQuery({queryKey:['bank-meta',sessionId],queryFn:()=>api('/api/questions/meta'),enabled:open,staleTime:30000});
  const meta=metaQuery.data||{banks:[],subjects:[],levels:[],wrong:0};
+ const bankOptions=Array.from(new Set([...(meta.banks||[]),aiForm.bank||'默认题库'].filter(Boolean))) as string[];
+ const subjectOptions=(meta.subjects||[]).filter(Boolean) as string[];
+ const levelOptions=(meta.levels||[]).filter(Boolean) as string[];
  const configured=!!(grading.data?.endpoint&&grading.data?.model&&(grading.data?.hasKey||grading.data?.provider==='ollama'||grading.data?.provider==='custom'));
  const aiProvider=(grading.data?.providers||[]).find((p:any)=>p.id===grading.data?.provider)?.name||'AI';
 
@@ -78,6 +86,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
   if(!open)return;
   setAiError('');
   setAiItems([]);
+  setManualBank(false);
   if(initialPreset){
    setAiTab('api');
    setAiForm(prev=>({
@@ -223,18 +232,42 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
       <FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-3">
        <UiField>
         <FieldLabel htmlFor="ai-subject">{aiForm.fromWrongBook?t('bank.t045'):t('bank.t046')}</FieldLabel>
-        <Input id="ai-subject" list="ai-meta-subjects" placeholder={aiForm.fromWrongBook?t('common.t014'):t('bank.t047')} value={aiForm.subject} onChange={e=>setAiForm({...aiForm,subject:e.target.value})}/>
-        <datalist id="ai-meta-subjects">{(meta.subjects||[]).map((v:string)=><option key={v} value={v}/>)}</datalist>
+        <Input id="ai-subject" placeholder={aiForm.fromWrongBook?t('common.t014'):t('bank.t047')} value={aiForm.subject} onChange={e=>setAiForm({...aiForm,subject:e.target.value})}/>
+        {subjectOptions.length>0&&(
+         <div className="flex flex-wrap gap-1 pt-0.5">
+          {subjectOptions.map(v=>(
+           <button key={v} type="button" onClick={()=>setAiForm(f=>({...f,subject:f.subject===v?'':v}))} className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${aiForm.subject===v?'border-primary bg-primary/10 text-primary':'border-border/70 text-muted-foreground hover:text-foreground'}`}>{v}</button>
+          ))}
+         </div>
+        )}
        </UiField>
        <UiField>
         <FieldLabel htmlFor="ai-level">{t('bank.t048')}</FieldLabel>
-        <Input id="ai-level" list="ai-meta-levels" placeholder={t('bank.t049')} value={aiForm.level} onChange={e=>setAiForm({...aiForm,level:e.target.value})}/>
-        <datalist id="ai-meta-levels">{(meta.levels||[]).map((v:string)=><option key={v} value={v}/>)}</datalist>
+        <Input id="ai-level" placeholder={t('bank.t049')} value={aiForm.level} onChange={e=>setAiForm({...aiForm,level:e.target.value})}/>
+        {levelOptions.length>0&&(
+         <div className="flex flex-wrap gap-1 pt-0.5">
+          {levelOptions.map(v=>(
+           <button key={v} type="button" onClick={()=>setAiForm(f=>({...f,level:f.level===v?'':v}))} className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${aiForm.level===v?'border-primary bg-primary/10 text-primary':'border-border/70 text-muted-foreground hover:text-foreground'}`}>{v}</button>
+          ))}
+         </div>
+        )}
        </UiField>
        <UiField>
         <FieldLabel htmlFor="ai-bank">{t('bank.t050')}</FieldLabel>
-        <Input id="ai-bank" list="ai-meta-banks" placeholder="默认题库" value={aiForm.bank} onChange={e=>setAiForm({...aiForm,bank:e.target.value})}/>
-        <datalist id="ai-meta-banks">{(meta.banks||[]).map((v:string)=><option key={v} value={v}/>)}</datalist>
+        {manualBank?(
+         <div className="flex items-center gap-1.5">
+          <Input id="ai-bank" autoFocus placeholder={t('bank.t209')} value={aiForm.bank} onChange={e=>setAiForm({...aiForm,bank:e.target.value})}/>
+          <Button type="button" size="sm" variant="ghost" className="shrink-0 px-2" onClick={()=>{setManualBank(false);if(!aiForm.bank.trim())setAiForm(f=>({...f,bank:meta.banks?.[0]||'默认题库'}));}}>{t('bank.t210')}</Button>
+         </div>
+        ):(
+         <Select value={aiForm.bank||'默认题库'} onValueChange={v=>{if(v===NEW_BANK){setManualBank(true);setAiForm(f=>({...f,bank:''}));}else{setAiForm(f=>({...f,bank:v}));}}}>
+          <SelectTrigger id="ai-bank" aria-label={t('bank.t050')} className="w-full"><SelectValue placeholder={t('bank.t211')}/></SelectTrigger>
+          <SelectContent>
+           {bankOptions.map(bank=><SelectItem key={bank} value={bank}>{bank}</SelectItem>)}
+           <SelectItem value={NEW_BANK}>{t('bank.t212')}</SelectItem>
+          </SelectContent>
+         </Select>
+        )}
        </UiField>
       </FieldGroup>
 
@@ -272,6 +305,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
            </ToolbarGroup>
           </Toolbar>
           <MathText text={q.q} className="whitespace-pre-wrap text-sm font-medium leading-6"/>
+          {q.listen&&<p className="rounded bg-muted/40 px-2 py-1 text-xs text-muted-foreground">{q.listen}</p>}
           {choiceOpts.length>0&&(
            <div className="grid grid-cols-1 gap-1 pt-0.5 sm:grid-cols-2">
             {choiceOpts.map((opt:string,oi:number)=>{

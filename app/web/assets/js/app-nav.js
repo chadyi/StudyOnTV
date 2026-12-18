@@ -102,8 +102,9 @@
   function activate(el) {
     if (!el) el = (app.isPinModalOpen() ? document.querySelector('#pinModal.show .focused') : null) || document.querySelector('.screen.active .focused') || document.querySelector('.focused');
     if (!el) return;
-    if (el.hasAttribute('data-opt')) return app.choose(+el.getAttribute('data-opt'));
     var action = el.getAttribute('data-action');
+    if ((el.hasAttribute('data-opt') || action === 'submit') && app.questionInputBlocked && app.questionInputBlocked()) return;
+    if (el.hasAttribute('data-opt')) return app.choose(+el.getAttribute('data-opt'));
     if (app.handlePinAction(action, el)) return;
     if (action === 'submit') app.submit();
     if (action === 'next') app.proceed();

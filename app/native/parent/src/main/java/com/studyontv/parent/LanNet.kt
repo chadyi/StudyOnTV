@@ -289,7 +289,13 @@ object LanNet {
         return candidates
     }
 
-    /** 主动发送 UDP 18099 广播探测家里已装 StudyOnTV 的电视与平板，支持每收到一台立即流式回调。 */
+    private fun sendBroadcastPulse(sock: DatagramSocket, targets: Set<InetAddress>, payload: ByteArray) {
+        for (target in targets) {
+            try { sock.send(DatagramPacket(payload, payload.size, target, DISCOVERY_PORT)) } catch (_: Exception) { }
+        }
+    }
+
+    /** 主动发送 UDP 18099 广播探测家里已装 StudyOnTV 的电视与平板，400ms 后补发脉冲防 Wi-Fi 丢包。 */
     fun discoverStudyOnTvDevices(
         timeoutMs: Long = 1200L,
         onFound: ((DiscoveredDevice) -> Unit)? = null
@@ -299,38 +305,33 @@ object LanNet {
         val payload = JSONObject().put("magic", MAGIC_DISCOVER).toString().toByteArray(Charsets.UTF_8)
         var sock: DatagramSocket? = null
         try {
-            sock = DatagramSocket().apply {
-                broadcast = true
-                soTimeout = 180
-            }
+            sock = DatagramSocket().apply { broadcast = true; soTimeout = 150 }
             val targets = broadcastTargets()
-            // 发两轮减少 Wi-Fi UDP 丢包
-            for (attempt in 0..1) {
-                for (target in targets) {
-                    try {
-                        sock.send(DatagramPacket(payload, payload.size, target, DISCOVERY_PORT))
-                    } catch (_: Exception) {
-                    }
+            val start = System.currentTimeMillis()
+            val deadline = start + waitMs
+            sendBroadcastPulse(sock, targets, payload)
+            var nextPulseAt = start + 400L
+            var pulsesSent = 1
+            val maxPulses = if (waitMs >= 900L) 3 else 2
+            val buf = ByteArray(MAX_PACKET_BYTES)
+            while (true) {
+                val now = System.currentTimeMillis()
+                if (now >= deadline) break
+                if (pulsesSent < maxPulses && now >= nextPulseAt) {
+                    sendBroadcastPulse(sock, targets, payload)
+                    pulsesSent++
+                    nextPulseAt = now + 400L
                 }
-                val sliceEnd = System.currentTimeMillis() + (waitMs / 2)
-                val buf = ByteArray(MAX_PACKET_BYTES)
-                while (System.currentTimeMillis() < sliceEnd) {
-                    val pkt = DatagramPacket(buf, buf.size)
-                    try {
-                        sock.receive(pkt)
-                        val senderIp = pkt.address?.hostAddress.orEmpty()
-                        val dev = parsePeerPacket(pkt.data, pkt.length, senderIp)
-                        if (dev != null) {
-                            val prev = found.put(dev.id, dev)
-                            if (prev == null || prev.ip != dev.ip || prev.port != dev.port) {
-                                onFound?.invoke(dev)
-                            }
-                        }
-                    } catch (_: SocketTimeoutException) {
-                    } catch (_: Exception) {
-                        break
+                val pkt = DatagramPacket(buf, buf.size)
+                try {
+                    sock.receive(pkt)
+                    val dev = parsePeerPacket(pkt.data, pkt.length, pkt.address?.hostAddress.orEmpty())
+                    if (dev != null) {
+                        val prev = found.put(dev.id, dev)
+                        if (prev == null || prev.ip != dev.ip || prev.port != dev.port) onFound?.invoke(dev)
                     }
-                }
+                } catch (_: SocketTimeoutException) {
+                } catch (_: Exception) { break }
             }
         } catch (_: Exception) {
         } finally {
@@ -382,6 +383,38 @@ object LanNet {
         } finally {
             conn.disconnect()
         }
+    }
+
+    /**
+     * 快速扫描本机所在 `/24` 私有局域网开放 8099 的设备并调 `/api/hello` 识别，
+     * 作为 UDP 广播 / mDNS 被路由器隔离或设备 IP 变动时的兜底发现通道。
+     */
+    fun scanStudyOnTvSubnet(
+        port: Int = DEFAULT_HTTP_PORT,
+        connectTimeoutMs: Int = 220,
+        maxTotalMs: Long = 1200L,
+        skipIps: Set<String> = emptySet(),
+        onFound: ((DiscoveredDevice) -> Unit)? = null
+    ): List<DiscoveredDevice> {
+        val candidates = buildSubnetScanIps(localPrivateIpv4Addresses()).filter { it !in skipIps }
+        if (candidates.isEmpty()) return emptyList()
+        val found = CopyOnWriteArrayList<DiscoveredDevice>()
+        val seenIds = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+        val budget = maxTotalMs.coerceIn(500L, 4000L)
+        val deadline = System.currentTimeMillis() + budget
+        val pool = Executors.newFixedThreadPool(48)
+        try {
+            for (ip in candidates) pool.execute {
+                if (System.currentTimeMillis() >= deadline) return@execute
+                val open = try { Socket().use { it.connect(InetSocketAddress(ip, port), connectTimeoutMs); true } } catch (_: Exception) { false }
+                if (!open || System.currentTimeMillis() >= deadline + 400L) return@execute
+                val dev = probeHello(ip, port, timeoutMs = 600)
+                if (dev != null && seenIds.add(dev.id)) { found.add(dev); onFound?.invoke(dev) }
+            }
+            pool.shutdown()
+            pool.awaitTermination(budget + 400L, TimeUnit.MILLISECONDS)
+        } catch (_: Exception) { } finally { pool.shutdownNow() }
+        return found.sortedBy { ipSortKey(it.ip) }
     }
 
     /**

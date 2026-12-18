@@ -132,4 +132,48 @@ class BankAutomationAndMarketTest {
         OverlayAccess.invalidate()
         assertTrue(OverlayAccess.shouldLogProbeOutcome("ok:true:TYPE_APPLICATION_OVERLAY"))
     }
+
+    @Test
+    fun bankAutomationDailyRefillAndSkipReasonCoverAllModes() {
+        // 常规阈值模式：未低于阈值时返回明确跳过原因
+        val skipThreshold = BankAutomation.decideAiRefill(
+            dailyRefill = false, lastDailyRefillDate = "", todayDate = "2026-12-19",
+            enabledCount = 42, minimum = 30
+        )
+        assertFalse(skipThreshold.shouldGenerate)
+        assertEquals("当前启用题 42 道，未低于阈值 30", skipThreshold.skipReason)
+
+        // 常规阈值模式：低于阈值时触发补题
+        val runThreshold = BankAutomation.decideAiRefill(
+            dailyRefill = false, lastDailyRefillDate = "", todayDate = "2026-12-19",
+            enabledCount = 29, minimum = 30
+        )
+        assertTrue(runThreshold.shouldGenerate)
+        assertEquals("threshold", runThreshold.mode)
+        assertEquals("", runThreshold.skipReason)
+
+        // 每日补题模式：当日首次运行即便题量充足也触发补题
+        val runDaily = BankAutomation.decideAiRefill(
+            dailyRefill = true, lastDailyRefillDate = "2026-12-18", todayDate = "2026-12-19",
+            enabledCount = 120, minimum = 30
+        )
+        assertTrue(runDaily.shouldGenerate)
+        assertEquals("daily", runDaily.mode)
+
+        // 每日补题模式：同日再次运行且题量充足时跳过并给出原因
+        val skipDailyDone = BankAutomation.decideAiRefill(
+            dailyRefill = true, lastDailyRefillDate = "2026-12-19", todayDate = "2026-12-19",
+            enabledCount = 120, minimum = 30
+        )
+        assertFalse(skipDailyDone.shouldGenerate)
+        assertEquals("今日已完成自动补题", skipDailyDone.skipReason)
+
+        // 每日补题模式：同日已补过但题库掉到阈值以下时仍兜底按阈值补题
+        val fallbackThreshold = BankAutomation.decideAiRefill(
+            dailyRefill = true, lastDailyRefillDate = "2026-12-19", todayDate = "2026-12-19",
+            enabledCount = 15, minimum = 30
+        )
+        assertTrue(fallbackThreshold.shouldGenerate)
+        assertEquals("threshold", fallbackThreshold.mode)
+    }
 }
