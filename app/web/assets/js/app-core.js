@@ -12,7 +12,7 @@
 
   var state = {
     screen: '', round: null, config: {}, learning: {}, study: {},
-    busy: false, selected: [], version: 0, awaiting: false, reviewed: false,
+    busy: false, selected: [], awaiting: false, reviewed: false,
     review: null, draft: null, unlockPending: false, unlockPendingAt: 0,
     cardIndex: 0, cardRevealed: false, lastStartOpts: null, loaded: false
   };

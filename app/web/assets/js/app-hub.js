@@ -141,11 +141,6 @@
     app.hideFeedback();
     app.show('hub');
     updateHubStats();
-    var kidsBox = $('hubChildren');
-    if (kidsBox) {
-      kidsBox.innerHTML = '';
-      kidsBox.style.display = 'none';
-    }
     var actionsBox = $('hubActions');
     if (actionsBox) actionsBox.innerHTML = '';
     app.pill();
@@ -258,18 +253,6 @@
     return false;
   }
 
-  function handleHubSwitchChild(el) {
-    if (state.busy) return;
-    var hubKid = el.getAttribute('data-child');
-    if (hubKid === state.activeChild) return;
-    var hubKidObj = app.findChild(hubKid);
-    if (hubKidObj && hubKidObj.hasPin) {
-      openPinModal(hubKidObj, 'hub');
-      return;
-    }
-    performChildSwitch(hubKid, '', 'hub', false);
-  }
-
   function handleStartAsChild(el) {
     if (state.busy) return;
     var kidId = el.getAttribute('data-child');
@@ -292,5 +275,5 @@
   app.performChildSwitch = performChildSwitch; app.updateHubStats = updateHubStats; app.fitHub = fitHub; app.renderHub = renderHub;
   app.appendChildChooser = appendChildChooser; app.chooseChild = chooseChild;
   app.handlePinAction = handlePinAction; app.handlePinKeydown = handlePinKeydown;
-  app.handleHubSwitchChild = handleHubSwitchChild; app.handleStartAsChild = handleStartAsChild;
+  app.handleStartAsChild = handleStartAsChild;
 })();

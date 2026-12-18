@@ -40,7 +40,6 @@ internal class AdbWizardViews(
     private var selectedBrandIdx = 0
     private lateinit var brandTabsRow: LinearLayout
     private lateinit var guideStepsView: TextView
-    private lateinit var guideTipView: TextView
     private lateinit var ipInput: EditText
     private lateinit var scanAdbBtn: TextView
     private lateinit var scanAdbStatus: TextView
@@ -134,9 +133,7 @@ internal class AdbWizardViews(
         guideStepsView = label(sizeSp = 13f, color = p.textPrimary, lineMult = 1.35f).apply {
             setPadding(0, dp(10), 0, dp(4))
         }
-        guideTipView = label(sizeSp = 12f, color = p.textMuted, lineMult = 1.25f)
         guideCard.addView(guideStepsView)
-        guideCard.addView(guideTipView)
         return guideCard
     }
 
@@ -287,8 +284,6 @@ internal class AdbWizardViews(
         }
         val current = BrandGuides.ALL[selectedBrandIdx]
         guideStepsView.text = current.steps.mapIndexed { i, s -> "${i + 1}. $s" }.joinToString("\n")
-        guideTipView.visibility = if (current.tip.isBlank()) View.GONE else View.VISIBLE
-        guideTipView.text = current.tip
     }
 
     fun renderModeAndSource(

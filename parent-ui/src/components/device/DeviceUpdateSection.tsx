@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CloudDownload, Copy, Download, LoaderCircle, RefreshCw } from 'lucide-react';
+import { Check, Copy, Download, LoaderCircle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { copyText } from '@/lib/clipboard';
@@ -177,7 +177,7 @@ export default function DeviceUpdateSection({
   const adbScript = `adb connect ${deviceData?.ip || t('device.t177')}:5555\nadb install -r ${apkName}`;
 
   return (
-    <SettingsCard title={t('device.t178')} icon={CloudDownload}>
+    <SettingsCard title={t('device.t178')}>
       {localOnly ? (
         <SettingItem
           title={t('device.t179')}

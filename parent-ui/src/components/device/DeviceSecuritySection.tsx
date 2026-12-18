@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { KeyRound, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, setToken as setSessionToken } from '@/api';
 import { Button } from '@/components/ui/button';

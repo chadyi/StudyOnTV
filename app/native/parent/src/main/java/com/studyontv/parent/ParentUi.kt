@@ -158,16 +158,6 @@ object ParentUi {
             background = roundedBg(context, p.surface, radiusDp = 16, strokeColor = if (p.isDark) p.border else null)
         }
 
-    fun statusDot(context: Context, color: Int, sizeDp: Int = 8): View =
-        View(context).apply {
-            val sz = dp(context, sizeDp)
-            layoutParams = LinearLayout.LayoutParams(sz, sz)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(color)
-            }
-        }
-
     fun hairline(context: Context, p: Palette, insetStartDp: Int = 0): View =
         View(context).apply {
             setBackgroundColor(p.border)

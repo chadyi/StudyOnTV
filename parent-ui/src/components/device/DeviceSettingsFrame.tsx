@@ -8,7 +8,6 @@ export function SettingsCard({
 }: {
   title?: string;
   description?: string;
-  icon?: any;
   children: ReactNode;
   footer?: ReactNode;
 }) {

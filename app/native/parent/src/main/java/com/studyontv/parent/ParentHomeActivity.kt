@@ -259,7 +259,7 @@ class ParentHomeActivity : Activity() {
     private fun renderDevices() {
         val isScanning = scanning.get()
         val key = "$isScanning|" + devices.joinToString("|") { d ->
-            "${d.id}:${d.name}:${d.host}:${d.version}:${d.questions}:${d.pinned}:${d.id in onlineIds}:${DeviceStore.hasSessionToken(this, d.id)}"
+            "${d.id}:${d.name}:${d.host}:${d.version}:${d.questions}:${d.pinned}:${d.id in onlineIds}"
         }
         if (key == lastRenderKey && deviceListContainer.childCount > 0) return
         lastRenderKey = key

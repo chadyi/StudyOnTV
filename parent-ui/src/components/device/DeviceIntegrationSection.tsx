@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, RadioTower } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { copyText } from '@/lib/clipboard';
@@ -90,7 +90,6 @@ export default function DeviceIntegrationSection({
     <>
       <SettingsCard
         title={t('device.t079')}
-        icon={RadioTower}
       >
         <SettingItem title={t('device.t081')}>
           <Switch

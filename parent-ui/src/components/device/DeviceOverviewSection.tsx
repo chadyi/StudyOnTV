@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, LoaderCircle, MonitorSmartphone } from 'lucide-react';
+import { Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Input } from '@/components/ui/input';
@@ -92,7 +92,6 @@ export default function DeviceOverviewSection({ sessionId, deviceData, onOpenKee
   return (
     <SettingsCard
       title={t('common.t006')}
-      icon={MonitorSmartphone}
       description={
         deviceData
           ? `${deviceData.flavor === 'tv' ? t('common.t020') : t('common.t021')}${deviceData.desktop?.supported ? t('device.t102') : ''} v${deviceData.version} · ${deviceData.ip || t('device.t103')}:${deviceData.port}`

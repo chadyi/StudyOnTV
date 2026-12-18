@@ -148,12 +148,6 @@
     app.focusDefault();
   }
 
-  function renderStars(difficulty) {
-    var raw = Number(difficulty);
-    var count = isFinite(raw) && raw > 0 ? Math.max(1, Math.min(5, Math.round(raw))) : 2;
-    return new Array(count + 1).join('★');
-  }
-
   function renderQuestion() {
     var round = state.round;
     if (round && round.studyPhase === 'memorize') { app.renderStudyCard(); return; }
@@ -349,7 +343,6 @@
   app.buildStartPayload = buildStartPayload;
   app.start = start;
   app.quizEmpty = quizEmpty;
-  app.renderStars = renderStars;
   app.renderQuestion = renderQuestion;
   app.fitQuiz = fitQuiz;
   app.renderMedia = renderMedia;

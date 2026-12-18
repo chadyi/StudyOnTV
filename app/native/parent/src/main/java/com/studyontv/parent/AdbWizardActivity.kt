@@ -242,10 +242,6 @@ class AdbWizardActivity : Activity() {
                         override fun onWaitingForTvApproval(ip: String) {
                             runOnUiThread { views.setApprovalBannerVisible(true, scroll = true) }
                         }
-
-                        override fun onPushProgress(percent: Int) {
-                            // 进度已通过 onStep("push") 推送
-                        }
                     }
                 )
 

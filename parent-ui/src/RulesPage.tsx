@@ -11,10 +11,7 @@ import { api } from './api';
 import { useViewPref } from './lib/view-prefs';
 import MemoryRulesTab from './components/rules/MemoryRulesTab';
 import {
-  Choice,
   NumberStepper,
-  Panel,
-  Row,
   collectErrorMessages,
   fieldLabels,
 } from './components/rules/RulePrimitives';
@@ -22,8 +19,6 @@ import ScopeRulesTab from './components/rules/ScopeRulesTab';
 import TaskRulesTab from './components/rules/TaskRulesTab';
 import TimeRulesTab from './components/rules/TimeRulesTab';
 import { normalizeRules, ruleSchema, type Rules } from './schema';
-
-export { Choice, Panel, Row };
 
 export default function RulesPage({ state, sessionId, switchingChild = false }: { state: any; sessionId: number; switchingChild?: boolean }) {
   const initial = normalizeRules(state?.config);

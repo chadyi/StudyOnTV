@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Send } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -151,7 +151,6 @@ export default function DeviceDailyReportSection({
   return (
     <SettingsCard
       title={t('device.t037')}
-      icon={Bell}
       description={localOnly ? t('device.t038') : undefined}
       footer={
         <>

@@ -40,17 +40,12 @@
     if (r.top < 0) window.scrollBy(0, r.top - 24); else if (r.bottom > h) window.scrollBy(0, r.bottom - h + 24);
   }
 
-  function focusKey(el) {
-    return el.getAttribute('data-opt') !== null ? 'opt' + el.getAttribute('data-opt') : el.getAttribute('data-action') || el.id || '';
-  }
-
   function setFocus(index) {
     var list = focusables();
     all('.focused').forEach(function (el) { el.classList.remove('focused'); });
     if (list[index]) {
       list[index].classList.add('focused');
       reveal(list[index]);
-      state.focusKey = focusKey(list[index]);
       if (list[index].tagName !== 'INPUT' && list[index].tagName !== 'TEXTAREA') {
         try { list[index].focus({ preventScroll: true }); } catch (e) { try { list[index].focus(); } catch (e2) {} }
       }
@@ -118,7 +113,6 @@
       app.start({ focus: el.getAttribute('data-focus') || 'quiz', memorizeFirst: el.getAttribute('data-memorize') === '1' });
       return;
     }
-    if (action === 'hub-switch-child') { app.handleHubSwitchChild(el); return; }
     if (action === 'reveal-card') { app.revealCard(); return; }
     if (action === 'prev-card') { app.prevCard(); return; }
     if (action === 'next-card') { app.nextCard(); return; }
@@ -144,7 +138,6 @@
     if (action === 'open-local-admin') { app.openLocalAdmin(); return; }
     if (action === 'copy-pair-url') { app.copyPairUrl(); return; }
     if (action === 'permissions' || action === 'password') app.nativeCall(action === 'permissions' ? 'openPermissions' : 'changePassword');
-    if (action === 'clear-drawing') { state.draft.drawing = ''; app.renderQuestion(); }
     if (action === 'watch-lesson') app.nativeCall('watchLesson');
     if (action === 'play-audio' && state.round) {
       var audioTarget = state.round.studyPhase === 'memorize' && state.round.studyCards ? state.round.studyCards[state.cardIndex || 0] : state.round.question;
@@ -207,7 +200,6 @@
 
   app.focusables = focusables;
   app.reveal = reveal;
-  app.focusKey = focusKey;
   app.setFocus = setFocus;
   app.focusDefault = focusDefault;
   app.move = move;

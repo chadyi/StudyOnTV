@@ -234,21 +234,6 @@ class UpdateActivity : Activity() {
         }.apply { isDaemon = true }.start()
     }
 
-    private fun label(text: String, size: Float, color: Int, bottomMarginDp: Int,
-                      gravity: Int = Gravity.CENTER_HORIZONTAL): TextView {
-        val v = TextView(this)
-        v.text = text
-        v.setTextColor(color)
-        v.textSize = size
-        v.gravity = gravity
-        val lp = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-        lp.bottomMargin = dp(bottomMarginDp)
-        v.layoutParams = lp
-        return v
-    }
-
-    
     /**
      * 交接给系统安装器之后开始探测（#206）。
      *
@@ -465,12 +450,6 @@ class UpdateActivity : Activity() {
             setColor(color)
             cornerRadius = dp(radiusDp).toFloat()
         }
-
-    private fun gradient(from: Int, to: Int, radiusDp: Int): android.graphics.drawable.Drawable =
-        android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(from, to)
-        ).apply { cornerRadius = dp(radiusDp).toFloat() }
 
     companion object {
         /** 交接后第一次探测的延迟：给系统安装器留出真正开始装的时间 */

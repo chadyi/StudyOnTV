@@ -75,7 +75,6 @@ object TvProvisioner {
     interface Listener {
         fun onStep(update: StepUpdate)
         fun onWaitingForTvApproval(ip: String)
-        fun onPushProgress(percent: Int)
     }
 
     private val SAFE_A11Y_REGEX = Regex("^[A-Za-z0-9._/$-]+$")
@@ -270,7 +269,6 @@ object TvProvisioner {
                 val sizeMb = String.format(Locale.US, "%.1f MB", localApk.length() / (1024.0 * 1024.0))
                 emit(listener, "push", "传送安装包（$sizeMb）", StepState.RUNNING, "0%")
                 client.pushFile(localApk, REMOTE_TMP_APK) { pct ->
-                    listener.onPushProgress(pct)
                     emit(listener, "push", "传送安装包（$sizeMb）", StepState.RUNNING, "$pct%")
                 }
                 uploadedTmpApk = true

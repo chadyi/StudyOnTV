@@ -55,16 +55,15 @@ export const pages: {
   title: string;
   short: string;
   icon: any;
-  description: string;
 }[] = [
-  { id: 'remote', get title() { return t('nav.t001'); }, get short() { return t('nav.t001'); }, icon: House, get description() { return t('nav.t002'); } },
-  { id: 'grading', get title() { return t('nav.t003'); }, get short() { return t('nav.t004'); }, icon: ClipboardCheck, get description() { return t('nav.t005'); } },
-  { id: 'bank', get title() { return t('common.t003'); }, get short() { return t('common.t003'); }, icon: BookOpen, get description() { return t('nav.t006'); } },
-  { id: 'wrong', get title() { return t('nav.t007'); }, get short() { return t('common.t004'); }, icon: BookX, get description() { return t('nav.t008'); } },
-  { id: 'rules', get title() { return t('common.t005'); }, get short() { return t('nav.t009'); }, icon: SlidersHorizontal, get description() { return t('nav.t010'); } },
-  { id: 'records', get title() { return t('nav.t011'); }, get short() { return t('nav.t012'); }, icon: ChartColumn, get description() { return t('nav.t013'); } },
-  { id: 'devices', get title() { return t('nav.t014'); }, get short() { return t('common.t006'); }, icon: MonitorSmartphone, get description() { return t('nav.t015'); } },
-  { id: 'settings', get title() { return t('common.t007'); }, get short() { return t('common.t007'); }, icon: Settings, get description() { return t('nav.t016'); } },
+  { id: 'remote', get title() { return t('nav.t001'); }, get short() { return t('nav.t001'); }, icon: House },
+  { id: 'grading', get title() { return t('nav.t003'); }, get short() { return t('nav.t004'); }, icon: ClipboardCheck },
+  { id: 'bank', get title() { return t('common.t003'); }, get short() { return t('common.t003'); }, icon: BookOpen },
+  { id: 'wrong', get title() { return t('nav.t007'); }, get short() { return t('common.t004'); }, icon: BookX },
+  { id: 'rules', get title() { return t('common.t005'); }, get short() { return t('nav.t009'); }, icon: SlidersHorizontal },
+  { id: 'records', get title() { return t('nav.t011'); }, get short() { return t('nav.t012'); }, icon: ChartColumn },
+  { id: 'devices', get title() { return t('nav.t014'); }, get short() { return t('common.t006'); }, icon: MonitorSmartphone },
+  { id: 'settings', get title() { return t('common.t007'); }, get short() { return t('common.t007'); }, icon: Settings },
 ];
 
 export function AppSidebar({

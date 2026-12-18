@@ -26,7 +26,7 @@ import { api } from './api';
 import { getParentShell } from './DeviceMenu';
 import { buildCheckGuide } from './components/device/keepalive-guides';
 import { copyText } from './lib/clipboard';
-import { Panel } from './RulesPage';
+import { Panel } from './components/rules/RulePrimitives';
 import {
   brandTip,
   debugStatus,

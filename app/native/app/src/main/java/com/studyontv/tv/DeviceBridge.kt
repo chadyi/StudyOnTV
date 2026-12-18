@@ -11,7 +11,7 @@ import android.webkit.JavascriptInterface
 import org.json.JSONObject
 import java.util.Locale
 
-open class DeviceBridge(protected val activity: Activity, private val connectionAllowed: Boolean = false, private val web: android.webkit.WebView? = null) {
+class DeviceBridge(private val activity: Activity, private val connectionAllowed: Boolean = false, private val web: android.webkit.WebView? = null) {
     @JavascriptInterface
     fun answerInput(voice: Boolean) {
         activity.runOnUiThread { web?.let { InputSupport.open(activity, it, voice) } }
