@@ -73,7 +73,7 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
   const total = Number(wrongQuery.data?.total ?? items.length) || 0;
   const extraPool = Number(wrongQuery.data?.extraPool ?? state?.learning?.extraPool ?? 0) || 0;
   const extraQueueSet = useMemo(
-    () => new Set<string>(Array.isArray(wrongQuery.data?.extraQueueIds) ? wrongQuery.data.extraQueueIds : []),
+    () => new Set<string>(Array.isArray(wrongQuery.data?.extraQueueIds) ? wrongQuery.data?.extraQueueIds : []),
     [wrongQuery.data?.extraQueueIds],
   );
 
@@ -194,8 +194,8 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="h-9 min-w-[160px] flex-1 bg-card">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+        <InputGroup className="col-span-2 h-9 min-w-0 bg-card sm:min-w-[180px] sm:flex-1">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
@@ -220,14 +220,22 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
             </InputGroupAddon>
           )}
         </InputGroup>
-        <div className="w-28 shrink-0">
+        <div className="min-w-0 sm:w-28 sm:shrink-0">
           <FilterSelect label={t('wrong.t021')} value={subject} onChange={setSubject} options={subjectOptions} />
         </div>
-        <div className="w-28 shrink-0">
+        <div className="min-w-0 sm:w-28 sm:shrink-0">
           <FilterSelect label={t('wrong.t022')} value={level} onChange={setLevel} options={levelOptions} />
         </div>
         {hasFilter && (
-          <Button type="button" size="sm" variant="ghost" className="h-9 px-2.5 text-xs" onClick={resetFilters}>{t('wrong.t023')}</Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="col-span-2 h-9 justify-self-end px-2.5 text-xs sm:shrink-0"
+            onClick={resetFilters}
+          >
+            {t('wrong.t023')}
+          </Button>
         )}
       </div>
 

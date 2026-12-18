@@ -5,6 +5,7 @@ import math from '../../data/banks/math-100.json';
 let configsByChild:Record<string,any>={'':{...defaults,autoRead:true,readScope:'questionOptions',version:1},c2:{...defaults,autoRead:false,readScope:'question',version:1}};
 const activeConfig=(childId:string)=>{if(!configsByChild[childId])configsByChild[childId]={...defaults,version:1};return configsByChild[childId];};
 let learning:any={usedMinutes:18,remainingSeconds:720,roundsDoneToday:1,extraPool:2,reason:'',free:false,override:null};
+let extraQueueIds:string[]=['preview-0'];
 let questions:any[]=math.items.slice(0,12).map((q,i)=>({...q,id:'preview-'+i,type:'single',subject:i%3===0?'语文':i%3===1?'英语':'数学',level:'二年级',difficulty:1+(i%3),enabled:true,a:q.a.map(String),
  // #136 错题库：每 4 题里有 1 道是答错的，另有一道答对、一道没作答过，方便预览筛选
  stats:{presented:i%3+1,answered:i%3+1,correct:i%4===0?0:i%3+1,lastCorrect:i%4===0?false:i%4===1?true:null}}));
@@ -89,6 +90,34 @@ export async function previewApi(path:string,method:string,body:any){
    {type:'single',q:`【变式练习】${body?.topic||subj}：计算 $15 \\times 4 - 12 = ?$`,a:['46','48','52','60'],k:1,difficulty:2,subject:subj,level:body?.level||'三年级',bank:body?.bank||'默认题库',tip:'先算乘法 $15 \\times 4 = 60$，再算减法 $60 - 12 = 48$。'},
    {type:'boolean',q:`【巩固判断】在混合运算中，没有括号时应先算乘除后算加减。`,a:['正确','错误'],k:0,difficulty:1,subject:subj,level:body?.level||'三年级',bank:body?.bank||'默认题库',tip:'四则运算基本顺序：先乘除、后加减。'}
   ],duplicates:0};
+ }
+ if(route==='/api/wrong-questions'){
+  const query=new URLSearchParams(path.split('?')[1]||'');
+  const kw=(query.get('q')||'').trim().toLowerCase();
+  const items=questions.filter(q=>q.enabled!==false&&q.stats?.lastCorrect===false
+   &&(!query.get('subject')||(q.subject||'')===query.get('subject'))
+   &&(!query.get('level')||(q.level||'')===query.get('level'))
+   &&(!kw||(q.q+' '+(q.tip||'')+' '+(q.a||[]).join(' ')).toLowerCase().includes(kw)))
+   .map((q,idx)=>({id:q.id,q:q.q,type:q.type||'single',subject:q.subject,level:q.level,bank:q.bank||'默认题库',options:q.a,answer:Array.isArray(q.a)?String(q.a[q.k||0]??''):'',explain:q.tip||'',answered:Number(q.stats?.answered||1),correct:Number(q.stats?.correct||0),wrongCount:Math.max(1,Number(q.stats?.answered||1)-Number(q.stats?.correct||0)),lastAt:Date.now()-(idx+1)*3600000,lastCorrect:0}));
+  return structuredClone({items,total:items.length,extraPool:learning.extraPool,extraQueueIds});
+ }
+ if(route==='/api/wrong-questions/extra-pool'&&method==='POST'){
+  const ids:string[]=Array.isArray(body?.ids)?body.ids:[];
+  const fresh=ids.filter(id=>!extraQueueIds.includes(id));
+  extraQueueIds=[...extraQueueIds,...fresh];
+  learning.extraPool+=fresh.length;
+  return structuredClone({ok:true,added:fresh.length,extraPool:learning.extraPool,extraQueueIds,learning});
+ }
+ if(route==='/api/wrong-questions/master'&&method==='POST'){
+  const ids=new Set<string>(Array.isArray(body?.ids)?body.ids:[]);
+  let updated=0;
+  questions=questions.map(q=>{if(!ids.has(q.id))return q;updated++;return {...q,stats:{...q.stats,answered:Number(q.stats?.answered||0)+1,correct:Number(q.stats?.correct||0)+1,lastCorrect:true}};});
+  extraQueueIds=extraQueueIds.filter(id=>!ids.has(id));
+  return structuredClone({ok:true,updated,study:computePreviewStudy()});
+ }
+ if(route==='/api/extra-pool/clear'&&method==='POST'){
+  const cleared=learning.extraPool;learning.extraPool=0;extraQueueIds=[];
+  return structuredClone({ok:true,cleared,learning});
  }
  if(route==='/api/questions'){
   if(method==='POST'){const items=body.items||[body];let added=0;for(const item of items){const index=questions.findIndex(q=>q.id===item.id);if(index>=0){questions[index]={...item};added++;continue;}if(body.skipDuplicates&&questions.some(q=>stemKey(q.q)===stemKey(item.q)))continue;questions.push({...item,id:'preview-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)});added++;}return{ok:true,added,skipped:items.length-added};}

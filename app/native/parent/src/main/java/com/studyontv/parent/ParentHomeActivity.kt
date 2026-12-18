@@ -3,19 +3,7 @@ package com.studyontv.parent
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
-import android.text.InputType
-import android.view.Gravity
-import android.view.KeyEvent
-import android.view.View
-import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -25,26 +13,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 1. 自动扫描并记住家里运行「题了个题」的电视与平板（支持按 deviceId 自动跟进 IP 变化）；
  * 2. 一键打开任意设备的 `/admin/` 家长管理后台；
  * 3. 一键进入「无线 ADB 一键装电视 / 修权限」向导；
- * 4. 支持手动输入局域网 IP 探测与复制电脑管理网址。
+ * 4. 支持底部手动输入局域网 IP 探测与连接。
  */
 class ParentHomeActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private val scanning = AtomicBoolean(false)
 
-    private lateinit var p: ParentUi.Palette
-    private lateinit var scrollView: ScrollView
-    private lateinit var pullRefresh: ParentPullRefreshLayout
-    private lateinit var subtitleView: TextView
-    private lateinit var scanStatusView: TextView
-    private lateinit var updateBannerSlot: LinearLayout
-    private lateinit var deviceListContainer: LinearLayout
-    private lateinit var manualAddToggleBtn: TextView
-    private lateinit var manualAddForm: LinearLayout
-    private lateinit var manualIpInput: EditText
-
+    private lateinit var views: ParentHomeViews
     private var devices: List<DeviceStore.SavedDevice> = emptyList()
     private var onlineIds: Set<String> = emptySet()
-    private var lastRenderKey: String = ""
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(ParentLocale.wrap(newBase))
@@ -53,11 +30,30 @@ class ParentHomeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ParentDiag.init(this)
-        p = ParentUi.palette(this)
-        ParentUi.applySystemBars(this, p)
+        val palette = ParentUi.palette(this)
+        ParentUi.applySystemBars(this, palette)
         devices = DeviceStore.load(this)
-        setContentView(buildContentView())
-        renderDevices()
+        views = ParentHomeViews(
+            activity = this,
+            p = palette,
+            callbacks = object : ParentHomeViews.Callbacks {
+                override fun onOpenMenu() {
+                    ParentDiag.showMenuDialog(
+                        activity = this@ParentHomeActivity,
+                        onChangeLanguage = { showLanguageDialog() },
+                        onUpdateFound = { info -> showUpdateBanner(info) }
+                    )
+                }
+
+                override fun onPullRefresh() = triggerLanScan(fromPull = true)
+                override fun onOpenDevice(dev: DeviceStore.SavedDevice) = openDeviceConsole(dev)
+                override fun onAddDevice() = openAdbWizard(prefillIp = null, fixOnly = false)
+                override fun onSubmitManualHost(raw: String) = submitManualHost(raw)
+            }
+        )
+        setContentView(views.rootView)
+        updateNetworkSubtitle()
+        views.renderDevices(devices, onlineIds, scanning.get())
         triggerLanScan()
         checkAppUpdate()
     }
@@ -66,108 +62,13 @@ class ParentHomeActivity : Activity() {
         super.onResume()
         devices = DeviceStore.load(this)
         updateNetworkSubtitle()
-        renderDevices()
+        views.renderDevices(devices, onlineIds, scanning.get())
         ParentDebugFab.attach(this, { "parent-home" })
     }
 
     override fun onDestroy() {
         io.shutdownNow()
         super.onDestroy()
-    }
-
-    private fun buildContentView(): View {
-        scrollView = ScrollView(this).apply {
-            setBackgroundColor(p.bg)
-            isFillViewport = true
-        }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = ParentUi.dp(this@ParentHomeActivity, 16)
-            setPadding(pad, ParentUi.dp(this@ParentHomeActivity, 16), pad, ParentUi.dp(this@ParentHomeActivity, 28))
-        }
-        scrollView.addView(root)
-
-        // 顶部标题栏：左侧「题了个题 + 版本号」，右侧「添加设备」直达无线安装
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val titleCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val titleRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        titleRow.addView(TextView(this).apply {
-            text = getString(R.string.brand_short)
-            textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(p.textPrimary)
-        })
-        titleRow.addView(ParentUi.spacer(this, 1, 8))
-        titleRow.addView(ParentUi.badge(this, "v${BuildConfig.VERSION_NAME}", p.surfaceAlt, p.textMuted).apply {
-            isClickable = true
-            setOnClickListener {
-                ParentDiag.showMenuDialog(this@ParentHomeActivity) { info -> showUpdateBanner(info) }
-            }
-        })
-        titleCol.addView(titleRow)
-        subtitleView = TextView(this).apply {
-            textSize = 12.5f
-            setTextColor(p.textMuted)
-            setPadding(0, ParentUi.dp(this@ParentHomeActivity, 2), 0, 0)
-        }
-        titleCol.addView(subtitleView)
-        header.addView(titleCol)
-        header.addView(ParentUi.secondaryButton(this, p, getString(R.string.lang_btn)) {
-            showLanguageDialog()
-        })
-        header.addView(ParentUi.spacer(this, 1, 8))
-        header.addView(ParentUi.tintedButton(this, p.accentSoft, p.accentText, getString(R.string.home_add_device)) {
-            openAdbWizard(prefillIp = null, fixOnly = false)
-        })
-        root.addView(header)
-        updateNetworkSubtitle()
-
-        updateBannerSlot = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            setPadding(0, ParentUi.dp(this@ParentHomeActivity, 12), 0, 0)
-        }
-        root.addView(updateBannerSlot)
-
-        // 设备列表标题 & 在线计数
-        val listHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(ParentUi.dp(this@ParentHomeActivity, 2), ParentUi.dp(this@ParentHomeActivity, 18), 0, ParentUi.dp(this@ParentHomeActivity, 8))
-        }
-        listHeader.addView(TextView(this).apply {
-            text = getString(R.string.home_section_devices)
-            textSize = 14f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(p.textPrimary)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        scanStatusView = TextView(this).apply {
-            textSize = 12f
-            setTextColor(p.textMuted)
-        }
-        listHeader.addView(scanStatusView)
-        root.addView(listHeader)
-
-        deviceListContainer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        root.addView(deviceListContainer)
-        root.addView(buildManualAddSection())
-
-        pullRefresh = ParentPullRefreshLayout(this, p, scrollView) {
-            triggerLanScan(fromPull = true)
-        }
-        return pullRefresh
     }
 
     private fun showLanguageDialog() {
@@ -190,13 +91,7 @@ class ParentHomeActivity : Activity() {
 
     private fun updateNetworkSubtitle() {
         val ips = LanNet.localPrivateIpv4Addresses()
-        if (ips.isEmpty()) {
-            subtitleView.text = getString(R.string.home_no_wifi)
-            subtitleView.visibility = View.VISIBLE
-        } else {
-            subtitleView.text = ""
-            subtitleView.visibility = View.GONE
-        }
+        views.setNetworkSubtitle(if (ips.isEmpty()) getString(R.string.home_no_wifi) else "")
     }
 
     private fun checkAppUpdate() {
@@ -208,25 +103,17 @@ class ParentHomeActivity : Activity() {
 
     private fun showUpdateBanner(info: ParentUpdater.UpdateInfo) {
         if (isFinishing || isDestroyed) return
-        updateBannerSlot.removeAllViews()
-        updateBannerSlot.addView(ParentUpdater.buildUpdateCard(this, p, info) {
-            updateBannerSlot.removeAllViews()
-            updateBannerSlot.visibility = View.GONE
-        })
-        updateBannerSlot.visibility = View.VISIBLE
+        views.showUpdateBanner(info)
     }
 
     private fun triggerLanScan(fromPull: Boolean = false) {
         if (!scanning.compareAndSet(false, true)) {
-            if (fromPull) runOnUiThread { pullRefresh.setRefreshing(false) }
+            if (fromPull) runOnUiThread { views.setRefreshing(false) }
             return
         }
         runOnUiThread {
-            scanStatusView.text = getString(R.string.home_scanning)
-            if (devices.isEmpty()) {
-                lastRenderKey = ""
-                renderDevices()
-            }
+            views.setScanStatus(getString(R.string.home_scanning))
+            if (devices.isEmpty()) views.renderDevices(devices, onlineIds, isScanning = true, force = true)
         }
         io.execute {
             try {
@@ -235,8 +122,11 @@ class ParentHomeActivity : Activity() {
                         if (isFinishing || isDestroyed) return@runOnUiThread
                         devices = merged
                         onlineIds = liveIds
-                        scanStatusView.text = if (liveIds.isNotEmpty()) getString(R.string.home_online_count, liveIds.size) else getString(R.string.home_scanning)
-                        renderDevices()
+                        views.setScanStatus(
+                            if (liveIds.isNotEmpty()) getString(R.string.home_online_count, liveIds.size)
+                            else getString(R.string.home_scanning)
+                        )
+                        views.renderDevices(devices, onlineIds, scanning.get())
                     }
                 }
                 ParentDiag.info("LanScan", "udp=${res.udpCount} mdns=${res.mdnsCount} live=${res.liveIds.size} total=${res.merged.size}")
@@ -244,23 +134,23 @@ class ParentHomeActivity : Activity() {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     devices = res.merged
                     onlineIds = res.liveIds
-                    scanStatusView.text = when {
-                        res.liveIds.isNotEmpty() -> getString(R.string.home_online_count, res.liveIds.size)
-                        res.merged.isNotEmpty() -> getString(R.string.home_total_count, res.merged.size)
-                        else -> ""
-                    }
+                    views.setScanStatus(
+                        when {
+                            res.liveIds.isNotEmpty() -> getString(R.string.home_online_count, res.liveIds.size)
+                            res.merged.isNotEmpty() -> getString(R.string.home_total_count, res.merged.size)
+                            else -> ""
+                        }
+                    )
                     updateNetworkSubtitle()
-                    lastRenderKey = ""
-                    renderDevices()
-                    pullRefresh.setRefreshing(false)
+                    views.renderDevices(devices, onlineIds, isScanning = false, force = true)
+                    views.setRefreshing(false)
                 }
             } catch (e: Exception) {
                 ParentDiag.warn("LanScan", "scan failed: ${e.javaClass.simpleName} ${e.message}")
                 runOnUiThread {
-                    scanStatusView.text = ""
-                    lastRenderKey = ""
-                    renderDevices()
-                    pullRefresh.setRefreshing(false)
+                    views.setScanStatus("")
+                    views.renderDevices(devices, onlineIds, isScanning = false, force = true)
+                    views.setRefreshing(false)
                 }
             } finally {
                 scanning.set(false)
@@ -268,168 +158,13 @@ class ParentHomeActivity : Activity() {
         }
     }
 
-    private fun renderDevices() {
-        val isScanning = scanning.get()
-        val key = "$isScanning|" + devices.joinToString("|") { d ->
-            "${d.id}:${d.name}:${d.host}:${d.version}:${d.questions}:${d.pinned}:${d.id in onlineIds}"
-        }
-        if (key == lastRenderKey && deviceListContainer.childCount > 0) return
-        lastRenderKey = key
-        deviceListContainer.removeAllViews()
-        if (devices.isEmpty()) {
-            val emptyCard = ParentUi.card(this, p, paddingDp = 24).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-            }
-            emptyCard.addView(TextView(this).apply {
-                text = getString(if (isScanning) R.string.home_scanning else R.string.home_empty_title)
-                textSize = 15f
-                gravity = Gravity.CENTER
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(if (isScanning) p.textSecondary else p.textPrimary)
-            })
-            deviceListContainer.addView(emptyCard)
-            return
-        }
-
-        val groupCard = ParentUi.groupedContainer(this, p)
-        for ((idx, dev) in devices.withIndex()) {
-            if (idx > 0) groupCard.addView(ParentUi.hairline(this, p, insetStartDp = 16))
-            groupCard.addView(buildDeviceRow(dev))
-        }
-        deviceListContainer.addView(groupCard)
-    }
-
-    private fun buildDeviceRow(dev: DeviceStore.SavedDevice): View {
-        val isOnline = dev.id in onlineIds
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            val ph = ParentUi.dp(this@ParentHomeActivity, 16)
-            val pv = ParentUi.dp(this@ParentHomeActivity, 14)
-            setPadding(ph, pv, ph, pv)
-            background = ParentUi.roundedBg(this@ParentHomeActivity, android.graphics.Color.TRANSPARENT, radiusDp = 12, clickable = true)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { openDeviceConsole(dev) }
-        }
-
-        val titleWrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val nameLine = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        nameLine.addView(TextView(this).apply {
-            text = dev.name
-            textSize = 15.5f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(p.textPrimary)
-        })
-        nameLine.addView(ParentUi.spacer(this, 1, 8))
-        nameLine.addView(
-            ParentUi.badge(
-                this,
-                getString(if (isOnline) R.string.home_badge_online else R.string.home_badge_offline),
-                if (isOnline) p.greenSoft else p.surfaceAlt,
-                if (isOnline) p.green else p.textMuted
-            )
-        )
-        if (dev.pinned) {
-            nameLine.addView(ParentUi.spacer(this, 1, 6))
-            nameLine.addView(ParentUi.badge(this, getString(R.string.home_badge_pinned), p.amberSoft, p.amber))
-        }
-        titleWrap.addView(nameLine)
-
-        val metaParts = ArrayList<String>()
-        metaParts.add(getString(if (dev.isTv) R.string.home_type_tv else R.string.home_type_mobile))
-        if (dev.version.isNotBlank()) metaParts.add("v${dev.version}")
-        if (dev.questions > 0) metaParts.add(getString(R.string.home_questions_count, dev.questions))
-        titleWrap.addView(TextView(this).apply {
-            text = metaParts.joinToString(" · ")
-            textSize = 12.5f
-            setTextColor(p.textMuted)
-            setPadding(0, ParentUi.dp(this@ParentHomeActivity, 4), 0, 0)
-        })
-        row.addView(titleWrap)
-
-        row.addView(TextView(this).apply {
-            text = "›"
-            textSize = 20f
-            setTextColor(p.textMuted)
-            setPadding(ParentUi.dp(this@ParentHomeActivity, 8), 0, 0, 0)
-        })
-
-        return row
-    }
-
-    private fun buildManualAddSection(): LinearLayout {
-        val wrap = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { topMargin = ParentUi.dp(this@ParentHomeActivity, 12) }
-        }
-        manualAddToggleBtn = ParentUi.secondaryButton(this, p, getString(R.string.home_manual_ip_btn)) { setManualAddExpanded(true) }
-        wrap.addView(manualAddToggleBtn)
-
-        manualAddForm = ParentUi.card(this, p, paddingDp = 12).apply { visibility = View.GONE }
-        manualIpInput = EditText(this).apply {
-            hint = getString(if (BuildConfig.LOCAL_ONLY) R.string.home_manual_hint_local else R.string.home_manual_hint_any)
-            isSingleLine = true
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            textSize = 15f
-            setTextColor(p.textPrimary)
-            setHintTextColor(p.textMuted)
-            val ph = ParentUi.dp(this@ParentHomeActivity, 12)
-            val pv = ParentUi.dp(this@ParentHomeActivity, 10)
-            setPadding(ph, pv, ph, pv)
-            background = ParentUi.roundedBg(this@ParentHomeActivity, p.surfaceAlt, radiusDp = 10, strokeColor = p.border)
-            imeOptions = EditorInfo.IME_ACTION_GO
-            setOnEditorActionListener { _, actionId, event ->
-                val submit = actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE ||
-                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
-                if (submit) submitManualHost()
-                submit
-            }
-        }
-        manualAddForm.addView(manualIpInput)
-        manualAddForm.addView(ParentUi.spacer(this, 10))
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(ParentUi.secondaryButton(this, p, getString(R.string.common_cancel)) { setManualAddExpanded(false) }
-            .apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
-        actions.addView(ParentUi.spacer(this, 1, 8))
-        actions.addView(ParentUi.primaryButton(this, p, getString(R.string.home_manual_connect)) { submitManualHost() }
-            .apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f) })
-        manualAddForm.addView(actions)
-        wrap.addView(manualAddForm)
-        return wrap
-    }
-
-    private fun setManualAddExpanded(expanded: Boolean) {
-        manualAddToggleBtn.visibility = if (expanded) View.GONE else View.VISIBLE
-        manualAddForm.visibility = if (expanded) View.VISIBLE else View.GONE
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
-        if (expanded) {
-            manualIpInput.requestFocus()
-            manualIpInput.post {
-                imm?.showSoftInput(manualIpInput, InputMethodManager.SHOW_IMPLICIT)
-                scrollView.fullScroll(View.FOCUS_DOWN)
-            }
-        } else {
-            manualIpInput.setText("")
-            imm?.hideSoftInputFromWindow(manualIpInput.windowToken, 0)
-        }
-    }
-
-    private fun submitManualHost() {
-        val raw = manualIpInput.text?.toString().orEmpty().trim()
-        val parsed = LanNet.parseManualHost(raw, LanNet.DEFAULT_HTTP_PORT)
+    private fun submitManualHost(raw: String) {
+        val parsed = LanNet.parseManualHost(raw.trim(), LanNet.DEFAULT_HTTP_PORT)
         if (parsed == null) {
             val tip = getString(if (BuildConfig.LOCAL_ONLY) R.string.home_manual_err_local else R.string.home_manual_err_any)
             Toast.makeText(this, tip, Toast.LENGTH_SHORT).show()
         } else {
-            setManualAddExpanded(false)
+            views.setManualAddExpanded(false)
             probeSingleHost(parsed.baseUrl, openOnSuccess = true)
         }
     }
@@ -443,7 +178,7 @@ class ParentHomeActivity : Activity() {
                 if (found != null) {
                     devices = DeviceStore.recordDiscovered(this, listOf(found))
                     onlineIds = onlineIds + found.id
-                    renderDevices()
+                    views.renderDevices(devices, onlineIds, scanning.get())
                     Toast.makeText(this, getString(R.string.home_connected, found.name), Toast.LENGTH_SHORT).show()
                     if (openOnSuccess) {
                         devices.firstOrNull { it.id == found.id }?.let { openDeviceConsole(it) }

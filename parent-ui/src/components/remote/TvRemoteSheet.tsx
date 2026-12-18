@@ -277,15 +277,15 @@ export default function TvRemoteSheet({
                     <Trash2 className="size-3.5" />
                   </Button>
                 </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-1.5 text-[11px]" disabled={!connected} onClick={() => void sendKey(187)}>
-                    <LayoutGrid className="size-3.5" />{t('remote.t111')}</Button>
-                  <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-1.5 text-[11px]" disabled={!connected} onClick={() => void runAction('open-settings')}>
-                    <Settings className="size-3.5" />{t('common.t007')}</Button>
-                  <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-1.5 text-[11px]" disabled={!connected} onClick={() => void runAction('open-self')}>
-                    <Tv className="size-3.5" />{t('brand.name')}</Button>
-                  <Button type="button" size="sm" variant="ghost" className="h-8 gap-1 px-1.5 text-[11px]" disabled={!connected} onClick={() => void runAction('sleep', '', t('remote.t112'))}>
-                    <Moon className="size-3.5" />{t('remote.t113')}</Button>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  <Button type="button" size="sm" variant="ghost" className="h-9 min-w-0 gap-1.5 px-2 text-xs sm:h-8 sm:gap-1 sm:px-1.5 sm:text-[11px]" disabled={!connected} onClick={() => void sendKey(187)}>
+                    <LayoutGrid className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t111')}</span></Button>
+                  <Button type="button" size="sm" variant="ghost" className="h-9 min-w-0 gap-1.5 px-2 text-xs sm:h-8 sm:gap-1 sm:px-1.5 sm:text-[11px]" disabled={!connected} onClick={() => void runAction('open-settings')}>
+                    <Settings className="size-3.5 shrink-0" /><span className="truncate">{t('common.t007')}</span></Button>
+                  <Button type="button" size="sm" variant="ghost" className="h-9 min-w-0 gap-1.5 px-2 text-xs sm:h-8 sm:gap-1 sm:px-1.5 sm:text-[11px]" disabled={!connected} onClick={() => void runAction('open-self')}>
+                    <Tv className="size-3.5 shrink-0" /><span className="truncate">{t('brand.name')}</span></Button>
+                  <Button type="button" size="sm" variant="ghost" className="h-9 min-w-0 gap-1.5 px-2 text-xs sm:h-8 sm:gap-1 sm:px-1.5 sm:text-[11px]" disabled={!connected} onClick={() => void runAction('sleep', '', t('remote.t112'))}>
+                    <Moon className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t113')}</span></Button>
                 </div>
               </div>
             </div>

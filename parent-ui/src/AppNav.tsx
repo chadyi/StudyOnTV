@@ -160,9 +160,10 @@ export function Header({
 }) {
   const isMobile = useIsMobile();
   const shell = getParentShell();
+  const hasLeftControl = !!shell?.closeConsole || !isMobile;
   return (
     <header className="app-header sticky top-0 z-30 h-11">
-      <div className="app-header-inner relative flex h-full items-center gap-2 px-3 md:px-5">
+      <div className="app-header-inner relative flex h-full items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3 md:px-5">
         {onBack && (
           <Button
             variant="ghost"
@@ -174,26 +175,28 @@ export function Header({
             <ChevronLeft className="size-[18px]" />
           </Button>
         )}
-        <div className={onBack ? 'hidden items-center gap-2 xl:flex' : 'flex items-center gap-2'}>
-          {shell?.closeConsole ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 shrink-0"
-              aria-label={t('login.backDevices')}
-              onClick={() => shell.closeConsole?.()}
-            >
-              <ArrowLeft className="size-[18px]" />
-            </Button>
-          ) : !isMobile ? (
-            <>
-              <SidebarTrigger variant="ghost" />
-              <Separator orientation="vertical" className="h-5" />
-            </>
-          ) : null}
-        </div>
-        <h2 className="truncate text-[15px] font-semibold">{title}</h2>
-        <div className="ms-auto flex items-center gap-1">{children}</div>
+        {hasLeftControl && (
+          <div className={onBack ? 'hidden items-center gap-2 xl:flex' : 'flex items-center gap-2'}>
+            {shell?.closeConsole ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 shrink-0"
+                aria-label={t('login.backDevices')}
+                onClick={() => shell.closeConsole?.()}
+              >
+                <ArrowLeft className="size-[18px]" />
+              </Button>
+            ) : (
+              <>
+                <SidebarTrigger variant="ghost" />
+                <Separator orientation="vertical" className="h-5" />
+              </>
+            )}
+          </div>
+        )}
+        <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{title}</h2>
+        <div className="ms-auto flex shrink-0 items-center gap-0.5 sm:gap-1">{children}</div>
       </div>
     </header>
   );

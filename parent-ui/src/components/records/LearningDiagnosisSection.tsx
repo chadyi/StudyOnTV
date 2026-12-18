@@ -89,7 +89,7 @@ export default function LearningDiagnosisSection({
                   ) : null,
                 )}
               </div>
-              <div className="grid grid-cols-4 gap-2 text-center">
+              <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4 sm:gap-2">
                 {[
                   { label: t('records.t020'), count: matMature, dot: 'bg-emerald-500' },
                   { label: t('records.t021'), count: matYoung, dot: 'bg-primary' },

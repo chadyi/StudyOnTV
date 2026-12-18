@@ -177,7 +177,7 @@ export default function RulesPage({ state, sessionId, switchingChild = false }: 
       </div>
 
       <Tabs value={tab} onValueChange={value => setTab(value as typeof tab)} className="gap-4">
-        <TabsList className="grid w-full grid-cols-4 rounded-xl bg-secondary p-1">
+        <TabsList className="flex w-full flex-nowrap gap-1 overflow-x-auto no-scrollbar rounded-xl bg-secondary p-1 sm:grid sm:grid-cols-4">
           {(
             [
               ['task', t('rules.t133')],
@@ -190,7 +190,7 @@ export default function RulesPage({ state, sessionId, switchingChild = false }: 
               key={id}
               type="button"
               value={id}
-              className="rounded-lg px-1.5 text-xs data-[state=active]:bg-card data-[state=active]:shadow-xs sm:text-[13px]"
+              className="flex-auto shrink-0 rounded-lg px-2 text-xs data-[state=active]:bg-card data-[state=active]:shadow-xs sm:px-1.5 sm:text-[13px]"
             >
               {label}
             </TabsTrigger>
