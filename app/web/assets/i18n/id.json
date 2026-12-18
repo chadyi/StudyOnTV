@@ -229,6 +229,7 @@
   "practice.allLevels": "Semua Tingkat",
   "practice.targetLabel": "Soal / Ronde",
   "practice.startRound": "Mulai Ronde",
+  "practice.bankTools": "Impor / Ekspor Bank Soal",
   "practice.importJson": "Impor JSON Bank Soal",
   "practice.exportBackup": "Ekspor Cadangan",
   "practice.dropHint": "Atau seret dan lepas file JSON ke sini",

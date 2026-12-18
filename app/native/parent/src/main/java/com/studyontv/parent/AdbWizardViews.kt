@@ -38,6 +38,9 @@ internal class AdbWizardViews(
     val rootView: View
     private lateinit var mainScroll: ScrollView
     private var selectedBrandIdx = 0
+    private var guideExpanded = false
+    private lateinit var guideArrowView: TextView
+    private lateinit var guideBody: LinearLayout
     private lateinit var brandTabsRow: LinearLayout
     private lateinit var guideStepsView: TextView
     private lateinit var ipInput: EditText
@@ -122,18 +125,36 @@ internal class AdbWizardViews(
 
     private fun buildBrandGuideCard(): LinearLayout {
         val guideCard = ParentUi.card(activity, p, paddingDp = 12)
-        guideCard.addView(label(activity.getString(R.string.adb_guide_title), 13.5f, p.textSecondary, bold = true).apply {
-            setPadding(dp(2), dp(2), dp(2), dp(10))
-        })
+        guideArrowView = label("▸", 14f, p.textMuted)
+        val header = row(center = true) {
+            isClickable = true
+            isFocusable = true
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+            background = ParentUi.roundedBg(activity, android.graphics.Color.TRANSPARENT, radiusDp = 8, clickable = true)
+            addView(label(activity.getString(R.string.adb_guide_title), 13.5f, p.textSecondary, bold = true).apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            })
+            addView(guideArrowView)
+            setOnClickListener {
+                guideExpanded = !guideExpanded
+                renderBrandGuide()
+            }
+        }
+        guideCard.addView(header)
+        guideBody = col {
+            visibility = View.GONE
+            setPadding(0, dp(10), 0, 0)
+        }
         brandTabsRow = row()
-        guideCard.addView(HorizontalScrollView(activity).apply {
+        guideBody.addView(HorizontalScrollView(activity).apply {
             isHorizontalScrollBarEnabled = false
             addView(brandTabsRow)
         })
         guideStepsView = label(sizeSp = 13f, color = p.textPrimary, lineMult = 1.35f).apply {
             setPadding(0, dp(10), 0, dp(4))
         }
-        guideCard.addView(guideStepsView)
+        guideBody.addView(guideStepsView)
+        guideCard.addView(guideBody)
         return guideCard
     }
 
@@ -272,6 +293,9 @@ internal class AdbWizardViews(
     fun currentIpInput(): String = ipInput.text?.toString().orEmpty()
 
     fun renderBrandGuide() {
+        guideArrowView.text = if (guideExpanded) "▾" else "▸"
+        guideBody.visibility = if (guideExpanded) View.VISIBLE else View.GONE
+        if (!guideExpanded) return
         brandTabsRow.removeAllViews()
         for ((idx, g) in BrandGuides.ALL.withIndex()) {
             val active = idx == selectedBrandIdx

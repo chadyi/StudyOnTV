@@ -8,17 +8,9 @@ import { copyText } from '@/lib/clipboard';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
+import { InlineConfirm } from '@/components/ui/inline-confirm';
 import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
 import { SettingItem, SettingsCard } from './DeviceSettingsFrame';
 
 export default function DeviceIntegrationSection({
@@ -87,7 +79,6 @@ export default function DeviceIntegrationSection({
   const haYaml = t('device.t078', { p1: integrationBase });
 
   return (
-    <>
       <SettingsCard
         title={t('device.t079')}
       >
@@ -114,15 +105,38 @@ export default function DeviceIntegrationSection({
             {integration.data?.hasToken ? t('bank.t068') : t('device.t087')}
           </Button>
           {integration.data?.hasToken && (
-            <Button
-              variant="ghost"
-              onClick={() => {
-                if (window.confirm(t('device.t088'))) revoke.mutate();
-              }}
-              disabled={revoke.isPending}
-            >{t('device.t089')}</Button>
+            <InlineConfirm
+              pending={revoke.isPending}
+              confirmLabel={t('device.t089')}
+              onConfirm={() => revoke.mutate()}
+              trigger={open => (
+                <Button variant="ghost" onClick={open} disabled={revoke.isPending}>
+                  {t('device.t089')}
+                </Button>
+              )}
+            />
           )}
         </SettingItem>
+        {issued && (
+          <div className="py-3.5">
+            <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-foreground">{t('device.t100')}</span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button size="sm" onClick={() => copy(issued)}>
+                    <Copy />{t('device.t101')}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setIssued('')}>
+                    {t('bank.t094')}
+                  </Button>
+                </div>
+              </div>
+              <code className="block break-all rounded-md bg-background/80 px-2.5 py-2 font-mono text-xs text-foreground select-all">
+                {issued}
+              </code>
+            </div>
+          </div>
+        )}
         <SettingItem title={t('device.t090')}>
           <div className="grid w-full gap-3 sm:w-auto sm:grid-cols-2">
             <Field orientation="horizontal" className="w-auto">
@@ -176,31 +190,5 @@ export default function DeviceIntegrationSection({
           </Accordion>
         </div>
       </SettingsCard>
-
-      <Dialog
-        open={!!issued}
-        onOpenChange={open => {
-          if (!open) setIssued('');
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('device.t099')}</DialogTitle>
-            <DialogDescription>{t('device.t100')}</DialogDescription>
-          </DialogHeader>
-          <Textarea
-            aria-label={t('device.t084')}
-            className="min-h-20 break-all font-mono text-xs"
-            readOnly
-            value={issued}
-          />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIssued('')}>{t('common.t011')}</Button>
-            <Button onClick={() => copy(issued)}>
-              <Copy />{t('device.t101')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }

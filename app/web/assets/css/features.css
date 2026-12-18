@@ -136,8 +136,8 @@ html.tv-device .hub-foot {
 .hub-card.focused {
   background: #2A2A2A;
   -webkit-transform: scale(1.03); transform: scale(1.03);
-  -webkit-box-shadow: inset 0 0 0 .24rem rgba(229,229,229,.78), 0 1.8rem 4rem rgba(0,0,0,.45);
-  box-shadow: inset 0 0 0 .24rem rgba(229,229,229,.78), 0 1.8rem 4rem rgba(0,0,0,.45);
+  -webkit-box-shadow: inset 0 0 0 .24rem rgba(229,229,229,.78);
+  box-shadow: inset 0 0 0 .24rem rgba(229,229,229,.78);
 }
 .hub-card-head {
   display: -webkit-flex; display: flex;
@@ -163,6 +163,7 @@ html:not(.tv-device) .hub-card-icon svg { width: 22px; height: 22px; }
   background: rgba(255,255,255,.1);
   color: #D4D4D8;
 }
+.hub-card-badge:empty { display: none; }
 .hub-badge-warn { background: rgba(244,63,94,.2); color: #FDA4AF; }
 .hub-badge-ok { background: rgba(52,211,153,.2); color: #6EE7B7; }
 .hub-card-title { font-size: 3rem; font-weight: 700; margin-bottom: 0; color: inherit; }
@@ -340,8 +341,7 @@ html:not(.tv-device) .anki-rate-btn .rate-sub { font-size: 12px; margin-top: 2px
   -webkit-box-shadow: 0 2rem 5rem rgba(0, 0, 0, .55);
   box-shadow: 0 2rem 5rem rgba(0, 0, 0, .55);
 }
-.pin-title { margin: 0 0 .6rem; font-size: 3rem; font-weight: 700; text-align: center; }
-.pin-sub { margin: 0 0 1.8rem; font-size: 1.8rem; color: #A1A1AA; text-align: center; }
+.pin-title { margin: 0 0 1.8rem; font-size: 3rem; font-weight: 700; text-align: center; }
 .pin-input {
   display: block;
   width: 100%;
@@ -393,7 +393,6 @@ html.tv-device[data-mode="light"] .pin-dialog {
   color: #1E1E1E;
   border-color: rgba(0, 0, 0, .1);
 }
-html.tv-device[data-mode="light"] .pin-sub { color: #666666; }
 html.tv-device[data-mode="light"] .pin-input {
   background: #F4F4F5;
   color: #1E1E1E;
@@ -410,8 +409,7 @@ html:not(.tv-device) .pin-dialog {
   color: var(--m-text);
   border: 1px solid var(--m-line);
 }
-html:not(.tv-device) .pin-title { font-size: 20px; margin-bottom: 4px; }
-html:not(.tv-device) .pin-sub { font-size: 13px; color: var(--m-text-2); margin-bottom: 14px; }
+html:not(.tv-device) .pin-title { font-size: 20px; margin-bottom: 14px; }
 html:not(.tv-device) .pin-input {
   padding: 10px 12px;
   border-radius: 12px;
@@ -435,12 +433,23 @@ html:not(.tv-device) .pin-actions > * { margin: 0 5px; }
 html:not(.tv-device) .pin-actions > *:first-child { margin-left: 0; }
 html:not(.tv-device) .pin-actions > *:last-child { margin-right: 0; }
 
-/* 电视/键盘焦点框用 box-shadow 贴合圆角（老 WebView 的 outline 为直角，#229） */
-.hub-card.focused,
-.pin-key.focused {
+/* 电视/键盘焦点框用 box-shadow 贴合圆角，与 tv.css 方案 B 中性清晰描边统一（#229） */
+html.tv-device .hub-card.focused,
+html.tv-device .pin-key.focused {
   outline: none;
-  -webkit-box-shadow: inset 0 0 0 3px #FFB020, 0 0 0 4px rgba(255, 176, 32, .32);
-  box-shadow: inset 0 0 0 3px #FFB020, 0 0 0 4px rgba(255, 176, 32, .32);
+  -webkit-box-shadow: inset 0 0 0 .24rem rgba(229, 229, 229, .78);
+  box-shadow: inset 0 0 0 .24rem rgba(229, 229, 229, .78);
+}
+html.tv-device[data-mode="light"] .hub-card.focused,
+html.tv-device[data-mode="light"] .pin-key.focused {
+  outline: none;
+  -webkit-box-shadow: inset 0 0 0 .24rem rgba(30, 30, 30, .55), 0 1.2rem 3rem rgba(0, 0, 0, .08);
+  box-shadow: inset 0 0 0 .24rem rgba(30, 30, 30, .55), 0 1.2rem 3rem rgba(0, 0, 0, .08);
+}
+html:not(.tv-device) .hub-card.focused,
+html:not(.tv-device) .pin-key.focused {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--m-ring);
 }
 
 .top-nav-btn {

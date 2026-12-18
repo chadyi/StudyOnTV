@@ -96,7 +96,7 @@ export default function RemoteSummaryCard({
             </div>
             <div className="px-2">
               <div className="text-xs text-muted-foreground">{t('remote.t033')}</div>
-              <div className="mt-1 flex items-center justify-center gap-1 text-sm font-semibold tabular-nums">
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-1 text-sm font-semibold tabular-nums">
                 <span>{learning.extraPool || 0} {t('common.t009')}</span>
                 {Number(learning.extraPool) > 0 && (
                   <ClearExtraPoolButton

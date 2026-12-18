@@ -229,6 +229,7 @@
   "practice.allLevels": "Tous les niveaux",
   "practice.targetLabel": "Questions / série",
   "practice.startRound": "Démarrer la série",
+  "practice.bankTools": "Importer / Exporter la banque",
   "practice.importJson": "Importer une banque JSON",
   "practice.exportBackup": "Exporter la sauvegarde",
   "practice.dropHint": "Ou glissez-déposez un fichier JSON ici",

@@ -229,6 +229,7 @@
   "practice.allLevels": "All Grades",
   "practice.targetLabel": "Questions / Round",
   "practice.startRound": "Start Round",
+  "practice.bankTools": "Import / Export Bank",
   "practice.importJson": "Import Bank JSON",
   "practice.exportBackup": "Export Backup",
   "practice.dropHint": "Or drag and drop a JSON file here",

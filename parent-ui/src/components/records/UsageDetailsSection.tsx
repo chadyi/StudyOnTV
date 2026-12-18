@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { ChartColumn, Clock3, History, ListChecks } from 'lucide-react';
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FieldDescription } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -11,7 +11,6 @@ import {
   clampPercent,
   eventLabel,
   eventTone,
-  formatDuration,
   formatEventTime,
   toNumber,
   type EventItem,
@@ -60,7 +59,6 @@ export default function UsageDetailsSection({
     'answers',
     (v): v is 'answers' | 'activity' => v === 'answers' || v === 'activity',
   );
-  const duration = formatDuration(totalWatch);
   const averageWatch = days.length ? totalWatch / days.length : 0;
   const chartDays = days
     .slice()
@@ -81,7 +79,6 @@ export default function UsageDetailsSection({
         <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
           <CardTitle className="flex items-center gap-2 text-sm">
             <Clock3 className="size-4 text-muted-foreground" />{t('records.t080')}</CardTitle>
-          <CardDescription className="col-span-full text-xs">{t('records.t081')} {duration.value} {duration.unit}{t('records.t082')}</CardDescription>
           <CardAction>
             {pending ? (
               <Skeleton className="h-5 w-24" />

@@ -80,12 +80,13 @@ h2#stem { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.5; -webki
   border: 1px solid #E2E5EC; border-radius: 10px;
   background: #FAFBFC; color: #161922; font: inherit; font-size: 15px;
 }
-.divider { height: 1px; background: #ECEEF2; margin: 16px 0; }
+.bank-tools { margin-top: 14px; padding-top: 10px; border-top: 1px solid #ECEEF2; }
+.bank-tools summary { font-size: 13px; color: #667085; cursor: pointer; min-height: 44px; line-height: 44px; }
+.bank-tools[open] summary { margin-bottom: 8px; }
 .file-row { display: -webkit-flex; display: flex; gap: 10px; }
 .file-row > .file-picker, .file-row > #exportBank { -webkit-flex: 1; flex: 1; min-width: 0; }
 #bankFile { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 .paste-box { margin-top: 12px; }
-.paste-box summary { font-size: 13px; color: #667085; cursor: pointer; padding: 4px 0; }
 .paste-box textarea {
   display: block; width: 100%; margin: 10px 0 8px; padding: 10px 12px;
   border: 1px solid #E2E5EC; border-radius: 10px;
@@ -109,7 +110,7 @@ h2#stem { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.5; -webki
     background: #131720; color: #F1F5F9; border-color: rgba(255, 255, 255, 0.12);
   }
   #options button.selected { border-color: #60A5FA; background: rgba(96, 165, 250, 0.14); color: #93C5FD; }
-  .divider { background: rgba(255, 255, 255, 0.08); }
-  .progress-badge, .note, .field-inline span, .paste-box summary, #feedback { color: #94A3B8; }
+  .bank-tools { border-top-color: rgba(255, 255, 255, 0.08); }
+  .progress-badge, .note, .field-inline span, .bank-tools summary, #feedback { color: #94A3B8; }
   #error { color: #F87171; }
 }

@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { useEffect, useState } from 'react';
 import { ChevronRight, Copy, Image as ImageIcon, Pencil, Play, Trash2 } from 'lucide-react';
 import { resolveMediaUrl } from '@/api';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +13,7 @@ type Props = {
   selected: string[];
   allSelected: boolean;
   togglePending?: boolean;
+  deletePending?: boolean;
   onToggle: (id: string) => void;
   onToggleEnabled: (id: string, enabled: boolean) => void;
   onSelectAll: (checked: boolean) => void;
@@ -34,6 +36,10 @@ function firstPreviewMedia(q: any): string {
 
 export default function QuestionListRows(props: Props) {
   const { items, selected, allSelected } = props;
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  useEffect(() => {
+    setConfirmDeleteId(null);
+  }, [items]);
   return (
     <>
       <div className="hidden md:block">
@@ -111,43 +117,72 @@ export default function QuestionListRows(props: Props) {
                   </TableCell>
                   <TableCell className="px-3" onClick={e => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
-                      {q.enabled === false && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-8 px-2 text-xs"
-                          disabled={props.togglePending}
-                          onClick={() => props.onToggleEnabled(q.id, true)}
-                        >
-                          <Play className="size-3.5" />{t('bank.t175')}</Button>
+                      {confirmDeleteId === q.id ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="h-7 px-2 text-xs"
+                            disabled={props.deletePending}
+                            onClick={() => {
+                              setConfirmDeleteId(null);
+                              props.onRemove(q);
+                            }}
+                          >
+                            {t('bank.t179')}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            disabled={props.deletePending}
+                            onClick={() => setConfirmDeleteId(null)}
+                          >
+                            {t('common.t001')}
+                          </Button>
+                        </>
+                      ) : (
+                        <>
+                          {q.enabled === false && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 px-2 text-xs"
+                              disabled={props.togglePending}
+                              onClick={() => props.onToggleEnabled(q.id, true)}
+                            >
+                              <Play className="size-3.5" />{t('bank.t175')}</Button>
+                          )}
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label={t('bank.t199')}
+                            onClick={() => props.onEdit(q)}
+                          >
+                            <Pencil />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label={t('bank.t315')}
+                            onClick={() => props.onEdit(q, true)}
+                          >
+                            <Copy />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label={t('bank.t316')}
+                            disabled={props.deletePending}
+                            onClick={() => setConfirmDeleteId(q.id)}
+                          >
+                            <Trash2 className="text-destructive/60" />
+                          </Button>
+                        </>
                       )}
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-8"
-                        aria-label={t('bank.t199')}
-                        onClick={() => props.onEdit(q)}
-                      >
-                        <Pencil />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-8"
-                        aria-label={t('bank.t315')}
-                        onClick={() => props.onEdit(q, true)}
-                      >
-                        <Copy />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-8"
-                        aria-label={t('bank.t316')}
-                        onClick={() => props.onRemove(q)}
-                      >
-                        <Trash2 className="text-destructive/60" />
-                      </Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -202,25 +237,53 @@ export default function QuestionListRows(props: Props) {
                   {' · ' + (q.bank || '默认题库')}
                 </span>
                 <div className="flex shrink-0 items-center gap-0.5">
-                  {q.enabled === false && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-xs"
-                      disabled={props.togglePending}
-                      onClick={() => props.onToggleEnabled(q.id, true)}
-                    >
-                      <Play className="size-3.5" />{t('bank.t175')}</Button>
+                  {confirmDeleteId === q.id ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        className="h-7 px-2 text-xs"
+                        disabled={props.deletePending}
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          props.onRemove(q);
+                        }}
+                      >
+                        {t('bank.t179')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        disabled={props.deletePending}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        {t('common.t001')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      {q.enabled === false && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs"
+                          disabled={props.togglePending}
+                          onClick={() => props.onToggleEnabled(q.id, true)}
+                        >
+                          <Play className="size-3.5" />{t('bank.t175')}</Button>
+                      )}
+                      <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label={t('bank.t199')} onClick={() => props.onEdit(q)}>
+                        <Pencil className="size-3.5" />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label={t('bank.t319')} onClick={() => props.onEdit(q, true)}>
+                        <Copy className="size-3.5" />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="size-7 text-destructive/80" aria-label={t('bank.t316')} disabled={props.deletePending} onClick={() => setConfirmDeleteId(q.id)}>
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </>
                   )}
-                  <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label={t('bank.t199')} onClick={() => props.onEdit(q)}>
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label={t('bank.t319')} onClick={() => props.onEdit(q, true)}>
-                    <Copy className="size-3.5" />
-                  </Button>
-                  <Button size="icon" variant="ghost" className="size-7 text-destructive/80" aria-label={t('bank.t316')} onClick={() => props.onRemove(q)}>
-                    <Trash2 className="size-3.5" />
-                  </Button>
                 </div>
               </div>
             </div>

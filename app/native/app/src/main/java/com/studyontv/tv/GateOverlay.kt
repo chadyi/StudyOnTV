@@ -367,7 +367,7 @@ class GateOverlay(
             handler.post {
                 val allowed = try { DeviceRuntime.store.config().optBoolean("allowQuizUnlock", false) } catch (_: Throwable) { false }
                 if (!allowed) return@post
-                val prompt = "输入家长密码，验证后可临时解锁 ${DeviceBridge.QUIZ_UNLOCK_MINUTES} 分钟"
+                val prompt = context.getString(R.string.bridge_prompt_quiz_unlock, DeviceBridge.QUIZ_UNLOCK_MINUTES)
                 if (DeviceBridge.isTv(context) && attached) {
                     showInlineInput("", prompt, passwordMode = true)
                 } else {
@@ -394,7 +394,7 @@ class GateOverlay(
         }
         @JavascriptInterface fun askSettingsPassword() {
             handler.post {
-                val prompt = "输入管理密码，验证后可临时进入系统设置 2 分钟"
+                val prompt = context.getString(R.string.bridge_prompt_settings_unlock)
                 if (DeviceBridge.isTv(context) && attached) {
                     showInlineInput("", prompt, passwordMode = true)
                 } else {

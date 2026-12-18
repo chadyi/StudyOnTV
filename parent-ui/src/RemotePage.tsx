@@ -18,14 +18,6 @@ import RemoteSummaryCard from './components/remote/RemoteSummaryCard';
 import { defaults } from './schema';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { FieldDescription } from '@/components/ui/field';
 
 const fmt = (seconds: number) => {
@@ -323,6 +315,29 @@ export default function RemotePage({
                 <span className="min-w-0 flex-1 text-[15px] font-medium">{t('remote.t146')}</span>
                 <ChevronRight className="size-4 shrink-0 opacity-60" />
               </button>
+              ) : confirmOpen ? (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="text-sm font-medium text-destructive">{t('remote.t151')}</div>
+                  <div className="text-xs text-muted-foreground">{t('remote.t152')}</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <Button size="sm" variant="ghost" disabled={run.isPending} onClick={() => setConfirmOpen(false)}>
+                    {t('common.t001')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={run.isPending}
+                    onClick={() => {
+                      go('indefinite', 0, t('remote.t134'));
+                      setConfirmOpen(false);
+                    }}
+                  >
+                    {t('remote.t153')}
+                  </Button>
+                </div>
+              </div>
             ) : (
               <button
                 type="button"
@@ -357,26 +372,6 @@ export default function RemotePage({
           )}
         </div>
       </section>
-
-      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('remote.t151')}</DialogTitle>
-            <DialogDescription>{t('remote.t152')}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmOpen(false)}>{t('common.t001')}</Button>
-            <Button
-              variant="destructive"
-              disabled={run.isPending}
-              onClick={() => {
-                go('indefinite', 0, t('remote.t134'));
-                setConfirmOpen(false);
-              }}
-            >{t('remote.t153')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <RemoteActionDialog
         custom={custom}

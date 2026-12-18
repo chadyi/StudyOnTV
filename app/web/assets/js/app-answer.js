@@ -173,10 +173,8 @@
         app.show('lock');
         app.icon($('lockIcon'), 'check');
         $('lockTitle').textContent = result.passed === false ? T('feedback.roundEnded') : T('feedback.roundCompleted');
-        $('lockDesc').textContent = result.passed === false
-          ? T('feedback.roundFailedDesc')
-          : (prevRound && prevRound.focus === 'wrong' ? T('feedback.wrongClearedDesc') : T('feedback.roundPassedDesc'));
-        $('lockNote').textContent = '';
+        $('lockDesc').textContent = ''; $('lockDesc').style.display = 'none';
+        $('lockNote').textContent = ''; $('lockNote').style.display = 'none';
         var againFocus = (prevRound && prevRound.focus) || 'quiz';
         var againMem = prevRound && prevRound.focus === 'wrong' ? ' data-memorize="1"' : '';
         $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="back-hub">' + T('common.backHub') + '</button>' +

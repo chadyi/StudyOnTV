@@ -229,6 +229,7 @@
   "practice.allLevels": "전체 학년",
   "practice.targetLabel": "라운드당 문제 수",
   "practice.startRound": "라운드 시작",
+  "practice.bankTools": "문제 은행 가져오기 / 내보내기",
   "practice.importJson": "문제 은행 JSON 가져오기",
   "practice.exportBackup": "백업 내보내기",
   "practice.dropHint": "또는 여기에 JSON 파일을 끌어다 놓으세요",

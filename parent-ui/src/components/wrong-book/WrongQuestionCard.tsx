@@ -56,6 +56,15 @@ export default function WrongQuestionCard({
   onAddExtra,
   onMarkMastered,
 }: Props) {
+  const metaText = [
+    labels[item.type] || item.type || t('bank.t311'),
+    item.subject,
+    item.level,
+    item.bank && item.bank !== '默认题库' ? item.bank : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <Card
       className={`gap-0 py-0 shadow-xs transition-colors ${
@@ -71,25 +80,8 @@ export default function WrongQuestionCard({
             aria-label={t('wrong.t001', { p1: item.id })}
           />
           <div className="min-w-0 flex-1 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="outline" className="text-[11px]">
-                {labels[item.type] || item.type || t('bank.t311')}
-              </Badge>
-              {item.subject && (
-                <Badge variant="secondary" className="text-[11px]">
-                  {item.subject}
-                </Badge>
-              )}
-              {item.level && (
-                <Badge variant="secondary" className="text-[11px]">
-                  {item.level}
-                </Badge>
-              )}
-              {item.bank && item.bank !== '默认题库' && (
-                <Badge variant="outline" className="text-[11px] text-muted-foreground">
-                  {item.bank}
-                </Badge>
-              )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">{metaText}</span>
               {inQueue && (
                 <Badge className="bg-primary/15 text-primary hover:bg-primary/20 text-[11px]">
                   <Sparkles className="me-1 size-3" />{t('wrong.t002')}</Badge>

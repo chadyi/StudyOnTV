@@ -3,12 +3,11 @@ import {useEffect,useState} from 'react';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {BookOpen,ChevronRight,ClipboardCopy,Copy,ExternalLink,FileJson,Sparkles,Target} from 'lucide-react';
 import {toast} from 'sonner';
-import {Alert,AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
 import {Checkbox} from '@/components/ui/checkbox';
 import {Dialog,DialogContent,DialogFooter,DialogHeader,DialogTitle} from '@/components/ui/dialog';
-import {Field as UiField,FieldDescription,FieldError,FieldGroup,FieldLabel,FieldTitle} from '@/components/ui/field';
+import {Field as UiField,FieldError,FieldGroup,FieldLabel,FieldTitle} from '@/components/ui/field';
 import {Input} from '@/components/ui/input';
 import {Tabs,TabsList,TabsTrigger} from '@/components/ui/tabs';
 import {Textarea} from '@/components/ui/textarea';
@@ -294,18 +293,12 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
     </>:<FieldGroup className="gap-5">
      <UiField>
       <FieldTitle className="flex items-center gap-2"><ClipboardCopy className="size-4 text-primary"/>{t('bank.t071')}</FieldTitle>
-      <FieldDescription>{t('bank.t072')}</FieldDescription>
-      <div className="flex flex-wrap gap-1.5">{['WorkBuddy','Codex',t('bank.t073'),t('bank.t074'),'Kimi',t('bank.t075'),t('bank.t076'),t('bank.t077')].map(name=><Badge key={name} variant="outline">{name}</Badge>)}</div>
-      <Alert><AlertDescription>{t('bank.t078')}</AlertDescription></Alert>
-      <ol className="list-decimal space-y-1 ps-4 text-sm leading-6 text-muted-foreground"><li>{t('bank.t079')}{base}{t('bank.t080')}</li><li>{t('bank.t081')}</li><li>{t('bank.t082')}</li></ol>
       <Toolbar className="flex-wrap"><ToolbarGroup><Button size="sm" onClick={()=>copy(jsonPrompt)}><Copy/>{t('bank.t083')}</Button><Button size="sm" variant="outline" onClick={()=>copy('https://github.com/chadyi/StudyOnTV/blob/main/docs/ai-api.md')}><ExternalLink/>{t('bank.t084')}</Button></ToolbarGroup></Toolbar>
      </UiField>
      <UiField>
       <FieldTitle className="flex items-center gap-2"><FileJson className="size-4 text-primary"/>{t('bank.t085')}</FieldTitle>
-      <FieldDescription>{t('bank.t086')}</FieldDescription>
       <Toolbar className="flex-wrap"><ToolbarGroup><Button size="sm" variant="outline" onClick={()=>copy(agentPrompt)}><Copy/>{t('bank.t087')}</Button>{onOpenImport&&<Button size="sm" variant="outline" onClick={()=>{onOpenChange(false);onOpenImport();}}>{t('bank.t088')}</Button>}</ToolbarGroup></Toolbar>
      </UiField>
-     <Alert><AlertDescription>{t('bank.t089')}</AlertDescription></Alert>
     </FieldGroup>}
    </div>
    <DialogFooter className="border-t px-5 py-3">

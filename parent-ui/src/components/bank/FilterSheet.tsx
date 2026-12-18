@@ -3,7 +3,7 @@ import { useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import type { Filter } from './filters';
@@ -71,7 +71,6 @@ export function FilterSheet({
       <SheetContent side="right" data-question-filter-sheet className="w-full gap-0">
         <SheetHeader className="shrink-0 border-b px-5 py-4 pe-12">
           <SheetTitle>{t('bank.t129')}</SheetTitle>
-          <SheetDescription>{t('bank.t130')}</SheetDescription>
         </SheetHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">

@@ -342,7 +342,7 @@ export default function TaskRulesTab({
 
               {supervisionEnabled && (
                 <>
-                  <Field orientation="horizontal" className="items-center justify-between py-3.5">
+                  <Field id="setting-countdown" orientation="horizontal" className="items-center justify-between py-3.5">
                     <FieldContent>
                       <FieldTitle>{t('rules.t043')}</FieldTitle>
                     </FieldContent>

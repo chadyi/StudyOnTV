@@ -229,6 +229,7 @@
   "practice.allLevels": "すべての学年",
   "practice.targetLabel": "1セットの問題数",
   "practice.startRound": "セット開始",
+  "practice.bankTools": "問題集の読み込み / 書き出し",
   "practice.importJson": "問題集 JSON を読み込む",
   "practice.exportBackup": "バックアップを書き出す",
   "practice.dropHint": "または JSON ファイルをここにドラッグ＆ドロップ",

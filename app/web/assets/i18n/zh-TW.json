@@ -229,6 +229,7 @@
   "practice.allLevels": "全部年級",
   "practice.targetLabel": "每組題數",
   "practice.startRound": "開始一組",
+  "practice.bankTools": "匯入 / 匯出題庫",
   "practice.importJson": "匯入題庫 JSON",
   "practice.exportBackup": "匯出備份",
   "practice.dropHint": "也可直接將 JSON 檔案拖曳到此處",

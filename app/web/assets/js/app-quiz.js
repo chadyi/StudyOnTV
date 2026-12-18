@@ -66,14 +66,16 @@
         state.lockReason = state.learning.reason; state.wasFree = !!state.learning.free;
         app.show('lock'); app.icon($('lockIcon'), 'pencil'); $('lockTitle').textContent = T('quiz.videoTitle');
         $('lockDesc').textContent = T('quiz.videoDesc', { minutes: Math.ceil(result.videoLesson.remainingSeconds / 60) });
-        $('lockNote').textContent = T('quiz.videoNote');
+        $('lockNote').textContent = ''; $('lockNote').style.display = 'none';
         $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="watch-lesson">' + T('quiz.videoStart') + '</button>';
         app.focusDefault(); return;
       }
       if (result.chooseLevel) {
         state.lockReason = state.learning.reason; state.wasFree = !!state.learning.free;
         app.show('lock'); app.icon($('lockIcon'), 'pencil'); $('lockTitle').textContent = T('quiz.chooseLevelTitle');
-        $('lockDesc').textContent = T('quiz.chooseLevelDesc'); $('lockNote').textContent = ''; $('lockActions').innerHTML = '';
+        $('lockDesc').textContent = ''; $('lockDesc').style.display = 'none';
+        $('lockNote').textContent = ''; $('lockNote').style.display = 'none';
+        $('lockActions').innerHTML = '';
         result.chooseLevel.forEach(function (value) {
           var button = document.createElement('button');
           button.className = 'btn btn-primary focusable';

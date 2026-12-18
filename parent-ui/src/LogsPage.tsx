@@ -5,6 +5,7 @@ import { Download, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { InlineConfirm } from '@/components/ui/inline-confirm';
 import { Input } from '@/components/ui/input';
 import { SectionHeading } from '@/components/ui/section-heading';
 import { Switch } from '@/components/ui/switch';
@@ -46,7 +47,6 @@ export default function LogsPage({ sessionId }: { sessionId: number }) {
   const localOnly = !!device.data?.localOnly;
 
   async function clear() {
-    if (!window.confirm(t('logs.t001'))) return;
     try {
       await api('/api/logs', 'DELETE');
       client.invalidateQueries({ queryKey: ['logs', sessionId] });
@@ -81,9 +81,9 @@ export default function LogsPage({ sessionId }: { sessionId: number }) {
         />
         <Card className="gap-0 overflow-hidden py-0 shadow-xs">
           <CardContent className="px-4 sm:px-5">
-            <div className="flex items-center gap-2 border-b border-border/60 py-3">
+            <div className="flex flex-wrap items-center gap-2 border-b border-border/60 py-3">
               <Input
-                className="h-9 min-w-0 flex-1"
+                className="h-9 min-w-[140px] flex-1"
                 aria-label={t('logs.t009')}
                 placeholder={t('logs.t010')}
                 value={query}
@@ -92,9 +92,15 @@ export default function LogsPage({ sessionId }: { sessionId: number }) {
               <Button size="sm" variant="outline" className="shrink-0" onClick={exportLogs} disabled={busy}>
                 <Download />{t('logs.t008')}
               </Button>
-              <Button size="sm" variant="ghost" className="shrink-0 text-destructive" onClick={clear}>
-                <Trash2 />{t('common.t019')}
-              </Button>
+              <InlineConfirm
+                confirmLabel={t('extra.t009')}
+                onConfirm={clear}
+                trigger={open => (
+                  <Button size="sm" variant="ghost" className="shrink-0 text-destructive" onClick={open}>
+                    <Trash2 />{t('common.t019')}
+                  </Button>
+                )}
+              />
             </div>
             <pre className="my-4 max-h-[55svh] overflow-auto rounded-lg bg-muted/45 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
               {logs.isLoading ? t('logs.t011') : shown.length ? shown.join('\n') : t('logs.t012')}

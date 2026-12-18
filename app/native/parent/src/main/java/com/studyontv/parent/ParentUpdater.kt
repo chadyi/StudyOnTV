@@ -1,17 +1,15 @@
 package com.studyontv.parent
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
-import android.view.Gravity
+import android.text.TextUtils
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -327,47 +325,35 @@ object ParentUpdater {
         ParentUi.copyToClipboard(activity, "StudyOnTV Parent Update", copyUrl, activity.getString(R.string.updater_no_browser_copied))
     }
 
-    fun showUpdateDialog(activity: Activity, info: UpdateInfo) {
-        val cleanNotes = info.notes.lineSequence()
-            .filter { !it.contains("[force]", true) && it.isNotBlank() }
-            .joinToString("\n")
-            .ifBlank { activity.getString(R.string.updater_default_notes) }
-        val actionLabel = activity.getString(if (info.isPgyerPage) R.string.updater_btn_download_pgyer else R.string.updater_btn_download)
-        AlertDialog.Builder(activity)
-            .setTitle(activity.getString(R.string.updater_new_version, info.version))
-            .setMessage(activity.getString(R.string.updater_current_and_notes, BuildConfig.VERSION_NAME, cleanNotes))
-            .setPositiveButton(actionLabel) { _, _ -> openDownloadPage(activity, info) }
-            .setNegativeButton(activity.getString(R.string.updater_btn_later), null)
-            .show()
-    }
-
     fun buildUpdateCard(activity: Activity, p: ParentUi.Palette, info: UpdateInfo, onDismiss: () -> Unit): View {
         val card = ParentUi.card(activity, p, paddingDp = 14)
-        val top = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        top.addView(TextView(activity).apply {
+        card.addView(TextView(activity).apply {
             text = activity.getString(R.string.updater_new_version, info.version)
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        top.addView(ParentUi.badge(activity, info.source.ifBlank { activity.getString(R.string.updater_badge_available) }, p.accentSoft, p.accentText))
-        card.addView(top)
 
-        val firstLine = info.notes.lineSequence()
+        val cleanNotes = info.notes.lineSequence()
+            .filter { !it.contains("[force]", true) && it.isNotBlank() }
+            .joinToString("\n")
+        val summaryLine = info.notes.lineSequence()
             .map { it.trim().removePrefix("-").removePrefix("•").trim() }
             .firstOrNull { it.isNotBlank() && !it.startsWith("#") && !it.equals("v${info.version}", true) }
-            ?: activity.getString(R.string.updater_keep_devices)
-        card.addView(TextView(activity).apply {
-            text = firstLine
+            .orEmpty()
+        val collapsedText = summaryLine.ifBlank { cleanNotes.ifBlank { activity.getString(R.string.updater_default_notes) } }
+        var expanded = false
+
+        val notesView = TextView(activity).apply {
+            text = collapsedText
             textSize = 12.5f
             maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setLineSpacing(0f, 1.25f)
             setTextColor(p.textMuted)
             setPadding(0, ParentUi.dp(activity, 5), 0, ParentUi.dp(activity, 10))
-        })
+        }
+        card.addView(notesView)
 
         val actions = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(ParentUi.primaryButton(activity, p, activity.getString(R.string.updater_btn_download)) {
@@ -375,10 +361,28 @@ object ParentUpdater {
         }.apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f)
         })
-        actions.addView(ParentUi.spacer(activity, 1, 8))
-        actions.addView(ParentUi.secondaryButton(activity, p, activity.getString(R.string.updater_btn_details)) {
-            showUpdateDialog(activity, info)
-        })
+        if (cleanNotes.contains('\n') || cleanNotes.length > 40) {
+            actions.addView(ParentUi.spacer(activity, 1, 8))
+            val baseDetails = activity.getString(R.string.updater_btn_details)
+            lateinit var detailsBtn: TextView
+            detailsBtn = ParentUi.secondaryButton(activity, p, "$baseDetails ▸") {
+                expanded = !expanded
+                if (expanded) {
+                    notesView.maxLines = Int.MAX_VALUE
+                    notesView.ellipsize = null
+                    notesView.text = cleanNotes
+                    notesView.setTextColor(p.textSecondary)
+                    detailsBtn.text = "$baseDetails ▾"
+                } else {
+                    notesView.maxLines = 2
+                    notesView.ellipsize = TextUtils.TruncateAt.END
+                    notesView.text = collapsedText
+                    notesView.setTextColor(p.textMuted)
+                    detailsBtn.text = "$baseDetails ▸"
+                }
+            }
+            actions.addView(detailsBtn)
+        }
         actions.addView(ParentUi.spacer(activity, 1, 8))
         actions.addView(ParentUi.secondaryButton(activity, p, activity.getString(R.string.updater_btn_dismiss)) {
             dismiss(activity, info.version)

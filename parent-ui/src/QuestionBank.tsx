@@ -2,15 +2,7 @@ import { t } from '@/i18n';
 import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { InlineConfirmBar } from '@/components/ui/inline-confirm';
 import { api } from './api';
 import { consumeOpenBankMarket } from './components/remote/HomeActionNotices';
 import { loadViewPref, saveViewPref, useViewPref } from './lib/view-prefs';
@@ -66,7 +58,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const [importing, setImporting] = useState(false);
   const [marketOpen, setMarketOpen] = useState(() => consumeOpenBankMarket());
   const [aiOpen, setAiOpen] = useState(false);
-  const [remove, setRemove] = useState<any>(null);
+  const [confirmClearBank, setConfirmClearBank] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -116,13 +108,13 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
       setPage(0);
       setSelected([]);
       setDrawer(null);
-      setRemove(null);
+      setConfirmClearBank(false);
     }
   }, [responseChild, childChanged]);
 
   useEffect(() => {
     setSelected([]);
-    setRemove(null);
+    setConfirmClearBank(false);
   }, [activeChild, statusRevision]);
 
   const metaQuery = useQuery({
@@ -217,7 +209,6 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const deleting = useMutation({
     mutationFn: (id: string) => api('/api/questions/' + encodeURIComponent(id) + mutationScope, 'DELETE'),
     onSuccess: () => {
-      setRemove(null);
       setDrawer(null);
       invalidate();
       toast.success(t('children.t015'));
@@ -239,6 +230,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const clearBank = useMutation({
     mutationFn: () => api('/api/questions/clear', 'POST', { confirm: true }),
     onSuccess: (r: any) => {
+      setConfirmClearBank(false);
       setSelected([]);
       setDrawer(null);
       invalidate();
@@ -303,10 +295,21 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
             onExport={exportBank}
             onPauseSelected={() => bulkPause.mutate({ ids: selected, enabled: false })}
             onDeleteSelected={() => bulkDelete.mutate(selected)}
-            onClearBank={() => clearBank.mutate()}
+            onClearBank={() => setConfirmClearBank(true)}
           />
         }
       />
+
+      {confirmClearBank && (
+        <InlineConfirmBar
+          className="mt-3"
+          message={t('bank.t106')}
+          confirmLabel={t('extra.t009')}
+          pending={clearBank.isPending}
+          onConfirm={() => clearBank.mutate()}
+          onCancel={() => setConfirmClearBank(false)}
+        />
+      )}
 
       <BankAutomationPanel sessionId={sessionId} />
 
@@ -323,6 +326,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
         bankFilter={filter.bank}
         banks={meta.banks}
         bulkPending={bulkDelete.isPending || bulkPause.isPending}
+        deletePending={deleting.isPending}
         deleteBankPending={deleteBank.isPending}
         onPage={setPage}
         onToggle={toggle}
@@ -340,7 +344,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
         onClearSelection={() => setSelected([])}
         onOpen={setDrawer}
         onEdit={startEdit}
-        onRemove={setRemove}
+        onRemove={q => deleting.mutate(q.id)}
         onDeleteBank={bank => deleteBank.mutate(bank)}
         onBulkPause={enabled => bulkPause.mutate({ ids: selected, enabled })}
         onBulkDelete={() => bulkDelete.mutate(selected)}
@@ -355,12 +359,13 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
         current={current}
         items={items}
         togglePending={bulkPause.isPending}
+        deletePending={deleting.isPending}
         onNavigate={setDrawer}
         onClose={() => setDrawer(null)}
         onEdit={startEdit}
         onCopy={q => startEdit(q, true)}
         onToggleEnabled={q => bulkPause.mutate({ ids: [q.id], enabled: q.enabled === false })}
-        onRemove={setRemove}
+        onRemove={q => deleting.mutate(q.id)}
       />
 
       {form && (
@@ -400,24 +405,6 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
           />
         </Suspense>
       )}
-
-      <Dialog
-        open={!!remove && !!pageData && !childChanged}
-        onOpenChange={v => {
-          if (!v) setRemove(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('bank.t378')}</DialogTitle>
-            <DialogDescription>{remove?.q}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRemove(null)}>{t('common.t001')}</Button>
-            <Button variant="destructive" disabled={deleting.isPending} onClick={() => deleting.mutate(remove.id)}>{t('bank.t179')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

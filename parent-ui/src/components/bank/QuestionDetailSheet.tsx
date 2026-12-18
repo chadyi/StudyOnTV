@@ -5,14 +5,16 @@ import {Button} from '@/components/ui/button';
 import {Badge} from '@/components/ui/badge';
 import {Field as UiField,FieldDescription,FieldGroup,FieldTitle} from '@/components/ui/field';
 import {Sheet,SheetContent,SheetDescription,SheetFooter,SheetHeader,SheetTitle} from '@/components/ui/sheet';
+import {InlineConfirm} from '@/components/ui/inline-confirm';
 import {Toolbar,ToolbarGroup} from '@/components/ui/toolbar';
 import {MathText,Stars,answerOf,labels,questionImages} from './shared';
 
 /** 题目详情抽屉：上一题 / 下一题只在当前这一页里翻。 */
-export default function QuestionDetailSheet({current,items,togglePending,onNavigate,onClose,onEdit,onCopy,onToggleEnabled,onRemove}:{
+export default function QuestionDetailSheet({current,items,togglePending,deletePending,onNavigate,onClose,onEdit,onCopy,onToggleEnabled,onRemove}:{
  current:any;
  items:any[];
  togglePending?:boolean;
+ deletePending?:boolean;
  onNavigate:(id:string|null)=>void;
  onClose:()=>void;
  onEdit:(q:any,copy?:boolean)=>void;
@@ -39,7 +41,7 @@ export default function QuestionDetailSheet({current,items,togglePending,onNavig
    <SheetFooter className="gap-0 border-t p-3">
     <Toolbar className="flex-wrap gap-2">
      <ToolbarGroup><Button size="sm" variant="outline" disabled={index<=0} onClick={()=>onNavigate(items[index-1]?.id||null)}><ChevronLeft/>{t('bank.t173')}</Button><Button size="sm" variant="outline" disabled={index<0||index>=items.length-1} onClick={()=>onNavigate(items[index+1]?.id||null)}>{t('bank.t174')}<ChevronRight/></Button></ToolbarGroup>
-     <ToolbarGroup className="ms-auto">{onToggleEnabled&&<Button size="sm" variant={current.enabled===false?'outline':'ghost'} disabled={togglePending} onClick={()=>onToggleEnabled(current)}>{current.enabled===false?<><Play/>{t('bank.t175')}</>:<><Pause/>{t('bank.t176')}</>}</Button>}<Button size="sm" variant="ghost" onClick={()=>onCopy(current)}><Copy/>{t('bank.t177')}</Button><Button size="sm" onClick={()=>onEdit(current)}><Pencil/>{t('bank.t178')}</Button><Button size="sm" variant="ghost" className="text-destructive" onClick={()=>onRemove(current)}><Trash2/>{t('bank.t179')}</Button></ToolbarGroup>
+     <ToolbarGroup className="ms-auto">{onToggleEnabled&&<Button size="sm" variant={current.enabled===false?'outline':'ghost'} disabled={togglePending} onClick={()=>onToggleEnabled(current)}>{current.enabled===false?<><Play/>{t('bank.t175')}</>:<><Pause/>{t('bank.t176')}</>}</Button>}<Button size="sm" variant="ghost" onClick={()=>onCopy(current)}><Copy/>{t('bank.t177')}</Button><Button size="sm" onClick={()=>onEdit(current)}><Pencil/>{t('bank.t178')}</Button><InlineConfirm resetKey={current.id} pending={deletePending} confirmLabel={t('bank.t179')} onConfirm={()=>onRemove(current)} trigger={open=><Button size="sm" variant="ghost" className="text-destructive" disabled={deletePending} onClick={open}><Trash2/>{t('bank.t179')}</Button>}/></ToolbarGroup>
     </Toolbar>
    </SheetFooter>
    </>}

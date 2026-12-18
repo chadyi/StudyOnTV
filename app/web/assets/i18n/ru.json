@@ -229,6 +229,7 @@
   "practice.allLevels": "Все классы",
   "practice.targetLabel": "Вопросов / раунд",
   "practice.startRound": "Начать раунд",
+  "practice.bankTools": "Импорт / экспорт базы",
   "practice.importJson": "Импорт базы JSON",
   "practice.exportBackup": "Экспорт копии",
   "practice.dropHint": "Или перетащите JSON-файл сюда",

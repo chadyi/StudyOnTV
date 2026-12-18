@@ -229,6 +229,7 @@
   "practice.allLevels": "Tất cả các lớp",
   "practice.targetLabel": "Số câu / Lượt",
   "practice.startRound": "Bắt đầu lượt",
+  "practice.bankTools": "Nhập / Xuất ngân hàng câu hỏi",
   "practice.importJson": "Nhập JSON ngân hàng câu hỏi",
   "practice.exportBackup": "Xuất bản sao lưu",
   "practice.dropHint": "Hoặc kéo thả tệp JSON vào đây",

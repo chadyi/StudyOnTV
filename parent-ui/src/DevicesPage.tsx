@@ -9,8 +9,9 @@ import {
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { FieldError } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { api, getHost } from './api';
-import AddPeerDialog from './components/devices/AddPeerDialog';
 import BatchSyncSection from './components/devices/BatchSyncSection';
 import CurrentHostCard from './components/devices/CurrentHostCard';
 import PeerDeviceCard from './components/devices/PeerDeviceCard';
@@ -259,10 +260,59 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
         onRescan={() => rescanMutation.mutate()}
         onOpenAdd={() => {
           setAddError('');
-          setAddHostInput('');
-          setAddOpen(true);
+          setAddOpen(open => !open);
         }}
       />
+
+      {addOpen && (
+        <form
+          onSubmit={e => {
+            e.preventDefault();
+            setAddError('');
+            probeAddMutation.mutate(addHostInput);
+          }}
+          className="space-y-2 rounded-2xl bg-card p-3.5 dark:border dark:border-border"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              id="manual-peer-host"
+              className="min-w-[180px] flex-1"
+              aria-label={t('devices.t003')}
+              autoFocus
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder={t('devices.t004')}
+              value={addHostInput}
+              onChange={e => {
+                setAddHostInput(e.target.value);
+                if (addError) setAddError('');
+              }}
+            />
+            <Button type="submit" size="sm" disabled={probeAddMutation.isPending || !addHostInput.trim()}>
+              {probeAddMutation.isPending ? (
+                <>
+                  <LoaderCircle className="size-4 animate-spin" />{t('devices.t006')}
+                </>
+              ) : (
+                t('devices.t007')
+              )}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setAddOpen(false);
+                setAddError('');
+              }}
+            >
+              {t('common.t001')}
+            </Button>
+          </div>
+          {addError && <FieldError>{addError}</FieldError>}
+        </form>
+      )}
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-1">
@@ -330,22 +380,6 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
         onFillHostPassword={host => {
           if (!selectedHosts.includes(host)) setSelectedHosts(prev => [...prev, host]);
           setExpandedPasswordHosts(prev => ({ ...prev, [host]: true }));
-        }}
-      />
-
-      <AddPeerDialog
-        open={addOpen}
-        hostInput={addHostInput}
-        error={addError}
-        pending={probeAddMutation.isPending}
-        onOpenChange={setAddOpen}
-        onHostChange={value => {
-          setAddHostInput(value);
-          if (addError) setAddError('');
-        }}
-        onSubmit={() => {
-          setAddError('');
-          probeAddMutation.mutate(addHostInput);
         }}
       />
     </div>

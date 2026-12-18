@@ -7,8 +7,11 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -29,11 +32,15 @@ class ParentHomeActivity : Activity() {
     private val scanning = AtomicBoolean(false)
 
     private lateinit var p: ParentUi.Palette
+    private lateinit var scrollView: ScrollView
     private lateinit var pullRefresh: ParentPullRefreshLayout
     private lateinit var subtitleView: TextView
     private lateinit var scanStatusView: TextView
     private lateinit var updateBannerSlot: LinearLayout
     private lateinit var deviceListContainer: LinearLayout
+    private lateinit var manualAddToggleBtn: TextView
+    private lateinit var manualAddForm: LinearLayout
+    private lateinit var manualIpInput: EditText
 
     private var devices: List<DeviceStore.SavedDevice> = emptyList()
     private var onlineIds: Set<String> = emptySet()
@@ -69,7 +76,7 @@ class ParentHomeActivity : Activity() {
     }
 
     private fun buildContentView(): View {
-        val scroll = ScrollView(this).apply {
+        scrollView = ScrollView(this).apply {
             setBackgroundColor(p.bg)
             isFillViewport = true
         }
@@ -78,7 +85,7 @@ class ParentHomeActivity : Activity() {
             val pad = ParentUi.dp(this@ParentHomeActivity, 16)
             setPadding(pad, ParentUi.dp(this@ParentHomeActivity, 16), pad, ParentUi.dp(this@ParentHomeActivity, 28))
         }
-        scroll.addView(root)
+        scrollView.addView(root)
 
         // 顶部标题栏：左侧「题了个题 + 版本号」，右侧「添加设备」直达无线安装
         val header = LinearLayout(this).apply {
@@ -102,7 +109,9 @@ class ParentHomeActivity : Activity() {
         titleRow.addView(ParentUi.spacer(this, 1, 8))
         titleRow.addView(ParentUi.badge(this, "v${BuildConfig.VERSION_NAME}", p.surfaceAlt, p.textMuted).apply {
             isClickable = true
-            setOnClickListener { ParentDiag.showMenuDialog(this@ParentHomeActivity) }
+            setOnClickListener {
+                ParentDiag.showMenuDialog(this@ParentHomeActivity) { info -> showUpdateBanner(info) }
+            }
         })
         titleCol.addView(titleRow)
         subtitleView = TextView(this).apply {
@@ -153,8 +162,9 @@ class ParentHomeActivity : Activity() {
             orientation = LinearLayout.VERTICAL
         }
         root.addView(deviceListContainer)
+        root.addView(buildManualAddSection())
 
-        pullRefresh = ParentPullRefreshLayout(this, p, scroll) {
+        pullRefresh = ParentPullRefreshLayout(this, p, scrollView) {
             triggerLanScan(fromPull = true)
         }
         return pullRefresh
@@ -192,16 +202,18 @@ class ParentHomeActivity : Activity() {
     private fun checkAppUpdate() {
         ParentUpdater.check(this, forceRefresh = false) { info, _ ->
             if (info == null || ParentUpdater.isDismissed(this, info.version)) return@check
-            runOnUiThread {
-                if (isFinishing) return@runOnUiThread
-                updateBannerSlot.removeAllViews()
-                updateBannerSlot.addView(ParentUpdater.buildUpdateCard(this, p, info) {
-                    updateBannerSlot.removeAllViews()
-                    updateBannerSlot.visibility = View.GONE
-                })
-                updateBannerSlot.visibility = View.VISIBLE
-            }
+            runOnUiThread { showUpdateBanner(info) }
         }
+    }
+
+    private fun showUpdateBanner(info: ParentUpdater.UpdateInfo) {
+        if (isFinishing || isDestroyed) return
+        updateBannerSlot.removeAllViews()
+        updateBannerSlot.addView(ParentUpdater.buildUpdateCard(this, p, info) {
+            updateBannerSlot.removeAllViews()
+            updateBannerSlot.visibility = View.GONE
+        })
+        updateBannerSlot.visibility = View.VISIBLE
     }
 
     private fun triggerLanScan(fromPull: Boolean = false) {
@@ -275,12 +287,6 @@ class ParentHomeActivity : Activity() {
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(if (isScanning) p.textSecondary else p.textPrimary)
             })
-            if (!isScanning) {
-                emptyCard.addView(ParentUi.spacer(this, 12))
-                emptyCard.addView(ParentUi.tintedButton(this, p.surfaceAlt, p.textSecondary, getString(R.string.home_manual_ip_btn)) {
-                    showManualAddDialog()
-                })
-            }
             deviceListContainer.addView(emptyCard)
             return
         }
@@ -358,34 +364,74 @@ class ParentHomeActivity : Activity() {
         return row
     }
 
-    private fun showManualAddDialog() {
-        val container = LinearLayout(this).apply {
+    private fun buildManualAddSection(): LinearLayout {
+        val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val pad = ParentUi.dp(this@ParentHomeActivity, 20)
-            setPadding(pad, ParentUi.dp(this@ParentHomeActivity, 10), pad, 0)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = ParentUi.dp(this@ParentHomeActivity, 12) }
         }
-        val input = EditText(this).apply {
-            hint = getString(if (BuildConfig.LOCAL_ONLY) R.string.home_manual_hint_local else R.string.home_manual_hint_any)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            isSingleLine = true
-        }
-        container.addView(input)
+        manualAddToggleBtn = ParentUi.secondaryButton(this, p, getString(R.string.home_manual_ip_btn)) { setManualAddExpanded(true) }
+        wrap.addView(manualAddToggleBtn)
 
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.home_manual_dialog_title))
-            .setView(container)
-            .setNegativeButton(getString(R.string.common_cancel), null)
-            .setPositiveButton(getString(R.string.home_manual_connect)) { _, _ ->
-                val raw = input.text?.toString().orEmpty().trim()
-                val parsed = LanNet.parseManualHost(raw, LanNet.DEFAULT_HTTP_PORT)
-                if (parsed == null) {
-                    val tip = getString(if (BuildConfig.LOCAL_ONLY) R.string.home_manual_err_local else R.string.home_manual_err_any)
-                    Toast.makeText(this, tip, Toast.LENGTH_SHORT).show()
-                } else {
-                    probeSingleHost(parsed.baseUrl, openOnSuccess = true)
-                }
+        manualAddForm = ParentUi.card(this, p, paddingDp = 12).apply { visibility = View.GONE }
+        manualIpInput = EditText(this).apply {
+            hint = getString(if (BuildConfig.LOCAL_ONLY) R.string.home_manual_hint_local else R.string.home_manual_hint_any)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            textSize = 15f
+            setTextColor(p.textPrimary)
+            setHintTextColor(p.textMuted)
+            val ph = ParentUi.dp(this@ParentHomeActivity, 12)
+            val pv = ParentUi.dp(this@ParentHomeActivity, 10)
+            setPadding(ph, pv, ph, pv)
+            background = ParentUi.roundedBg(this@ParentHomeActivity, p.surfaceAlt, radiusDp = 10, strokeColor = p.border)
+            imeOptions = EditorInfo.IME_ACTION_GO
+            setOnEditorActionListener { _, actionId, event ->
+                val submit = actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE ||
+                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+                if (submit) submitManualHost()
+                submit
             }
-            .show()
+        }
+        manualAddForm.addView(manualIpInput)
+        manualAddForm.addView(ParentUi.spacer(this, 10))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(ParentUi.secondaryButton(this, p, getString(R.string.common_cancel)) { setManualAddExpanded(false) }
+            .apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f) })
+        actions.addView(ParentUi.spacer(this, 1, 8))
+        actions.addView(ParentUi.primaryButton(this, p, getString(R.string.home_manual_connect)) { submitManualHost() }
+            .apply { layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f) })
+        manualAddForm.addView(actions)
+        wrap.addView(manualAddForm)
+        return wrap
+    }
+
+    private fun setManualAddExpanded(expanded: Boolean) {
+        manualAddToggleBtn.visibility = if (expanded) View.GONE else View.VISIBLE
+        manualAddForm.visibility = if (expanded) View.VISIBLE else View.GONE
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+        if (expanded) {
+            manualIpInput.requestFocus()
+            manualIpInput.post {
+                imm?.showSoftInput(manualIpInput, InputMethodManager.SHOW_IMPLICIT)
+                scrollView.fullScroll(View.FOCUS_DOWN)
+            }
+        } else {
+            manualIpInput.setText("")
+            imm?.hideSoftInputFromWindow(manualIpInput.windowToken, 0)
+        }
+    }
+
+    private fun submitManualHost() {
+        val raw = manualIpInput.text?.toString().orEmpty().trim()
+        val parsed = LanNet.parseManualHost(raw, LanNet.DEFAULT_HTTP_PORT)
+        if (parsed == null) {
+            val tip = getString(if (BuildConfig.LOCAL_ONLY) R.string.home_manual_err_local else R.string.home_manual_err_any)
+            Toast.makeText(this, tip, Toast.LENGTH_SHORT).show()
+        } else {
+            setManualAddExpanded(false)
+            probeSingleHost(parsed.baseUrl, openOnSuccess = true)
+        }
     }
 
     private fun probeSingleHost(rawHost: String, openOnSuccess: Boolean) {

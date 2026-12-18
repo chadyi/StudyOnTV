@@ -68,11 +68,7 @@ export default function BankActionsBar(props: Props) {
           <DropdownMenuItem
             variant="destructive"
             disabled={props.loading || props.clearBankPending || !props.totalCount}
-            onSelect={() => {
-              if (window.confirm(t('bank.t106'))) {
-                props.onClearBank();
-              }
-            }}
+            onSelect={props.onClearBank}
           >
             <Trash2 />{t('bank.t107')}</DropdownMenuItem>
         </DropdownMenuContent>

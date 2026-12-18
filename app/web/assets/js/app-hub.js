@@ -90,7 +90,11 @@
       $('hubWrongBadge').textContent = wrong > 0 ? T('hub.wrongBadge', { count: wrong }) : T('hub.wrongCleared');
       $('hubWrongBadge').className = 'hub-card-badge ' + (wrong > 0 ? 'hub-badge-warn' : 'hub-badge-ok');
     }
-    if ($('hubCardBadge')) $('hubCardBadge').textContent = totalQ > 0 ? T('hub.cardCount', { count: totalQ }) : T('hub.cardFlashBadge');
+    var cardBadge = $('hubCardBadge');
+    if (cardBadge) {
+      cardBadge.textContent = totalQ > 0 ? T('hub.cardCount', { count: totalQ }) : '';
+      cardBadge.style.display = totalQ > 0 ? '' : 'none';
+    }
     if ($('hubTitle')) {
       var ov = state.learning && state.learning.override;
       $('hubTitle').textContent = app.isPureStudyMode() ? T('hub.title') : (ov && ov.mode === 'unlock' ? T('hub.titleUnlocked') : T('hub.titleFree'));

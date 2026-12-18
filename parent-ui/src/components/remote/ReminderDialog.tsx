@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -70,7 +69,6 @@ export default function ReminderDialog({ open, onOpenChange }: Props) {
             <BellRing className="size-4 text-primary" />
             <span>{t('reminder.dialogTitle')}</span>
           </DialogTitle>
-          <DialogDescription>{t('reminder.dialogDesc')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">

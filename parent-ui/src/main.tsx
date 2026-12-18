@@ -4,18 +4,16 @@ import {QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
 import {AlertCircle,ArrowLeft,ArrowRight,Eye,EyeOff,Gamepad2,LoaderCircle,LockKeyhole,Monitor,MoreHorizontal,RefreshCw,Search,X} from 'lucide-react';
 import {Toaster,toast} from 'sonner';
 import {Button} from '@/components/ui/button';
-import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
+import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {Card,CardHeader,CardTitle,CardContent,CardFooter} from '@/components/ui/card';
 import {Checkbox} from '@/components/ui/checkbox';
 import {Field,FieldContent,FieldError,FieldGroup,FieldLabel} from '@/components/ui/field';
-import {Badge} from '@/components/ui/badge';
 import {Alert,AlertDescription} from '@/components/ui/alert';
 import {InputGroup,InputGroupAddon,InputGroupButton,InputGroupInput} from '@/components/ui/input-group';
 import {SidebarInset,SidebarProvider} from '@/components/ui/sidebar';
 import {api,getHost,setHost,setToken,enablePreview} from './api';
 import {forgetHostSession,getRememberPreference,getSavedTokenForHost,restoreInitialSession,saveHostSession,setRememberPreference} from './session-storage';
 import RemotePage from './RemotePage';
-import InstallPrompt from './InstallPrompt';
 import {AppSidebar,BottomNav,DeviceMenu,Header,pages,useUnifiedParentTopBar,type PageId} from './AppNav';
 import {SettingsPage,sections,type SectionId} from './SettingsPage';
 import {useIsMobile} from './hooks/use-mobile';
@@ -89,7 +87,8 @@ const searchEntries:SearchEntry[]=[
  {id:'home-unlock',page:'remote',get where() { return t('app.t046'); },get title() { return t('app.t047'); },get keywords() { return t('app.t048'); }},
  {id:'home-history',page:'remote',get where() { return t('app.t049'); },get title() { return t('app.t050'); },get keywords() { return t('app.t051'); }},
  {id:'rules',page:'rules',get where() { return t('common.t005'); },get title() { return t('app.t052'); },get keywords() { return t('app.t053'); }},
- {id:'rules-task',page:'rules',get where() { return t('app.t054'); },get title() { return t('app.t055'); },get keywords() { return t('app.t056'); }},
+ {id:'rules-task',page:'rules',get where() { return t('app.t054'); },get title() { return t('app.t055'); },get keywords() { return t('app.t056')+' 倒计时 countdown'; }},
+ {id:'rules-countdown',page:'rules',get where() { return t('app.t054'); },get title() { return `${t('rules.t043')} / ${t('rules.t109')}`; },get keywords() { return `${t('rules.t043')} ${t('rules.t044')} ${t('rules.t109')} ${t('app.t056')} 倒计时 countdown`; },anchor:'setting-countdown'},
  {id:'rules-time',page:'rules',get where() { return t('app.t057'); },get title() { return t('app.t058'); },get keywords() { return t('app.t059'); }},
  {id:'rules-scope',page:'rules',get where() { return t('app.t060'); },get title() { return t('app.t061'); },get keywords() { return t('app.t062'); }},
  {id:'rules-more',page:'rules',get where() { return t('app.t063'); },get title() { return t('app.t064'); },get keywords() { return t('app.t065'); }},
@@ -139,28 +138,19 @@ function useTheme(){const[theme]=useState<Theme>(readTheme);useEffect(()=>{const
 function parseHash():{page:PageId,section:SectionId|null}{const [p,s]=location.hash.replace(/^#\/?/,'').split('/');return{page:(pages.some(x=>x.id===p)?p:'remote') as PageId,section:(sections.some(x=>x.id===s)?s:null) as SectionId|null};}
 function useRoute(){const[route,set]=useState(parseHash);useEffect(()=>{const on=()=>{set(parseHash());window.scrollTo({top:0});};window.addEventListener('hashchange',on);return()=>window.removeEventListener('hashchange',on);},[]);return{...route,go:(page:PageId,section?:SectionId)=>{location.hash='/'+page+(section?'/'+section:'');}};}
 
-function App(){const[session,setSession]=useState(()=>restoreSession()?1:0),[next,setNext]=useState(2);const theme=useTheme();function logout(remote=true){if(remote)api('/api/logout','POST',{}).catch(()=>{});forgetHostSession(getHost());setToken('',false);setSession(0);client.clear();}function switchHost(targetHost:string,name?:string){try{setHost(targetHost);const saved=getSavedTokenForHost(getHost());client.clear();if(saved){setToken(saved,false);setSession(next);setNext(n=>n+1);toast.success(t('children.t010', { p1: name||targetHost }));}else{setToken('',false);setSession(0);toast.message(t('app.t090', { p1: name||targetHost }));}}catch(e:any){toast.error(e?.message||t('app.t091'));}}useEffect(()=>{const handler=()=>{logout(false);toast.error(t('app.t092'));};window.addEventListener('session-expired',handler);return()=>window.removeEventListener('session-expired',handler);},[]);return <><Toaster position="bottom-center" theme={theme.theme} offset={{bottom:72}} mobileOffset={{bottom:72}} toastOptions={{classNames:{toast:'!w-auto !max-w-[calc(100vw-2rem)] !rounded-full !border !border-border !bg-card !px-4 !py-2.5 !text-[13px] !font-medium !text-foreground !shadow-md',title:'!text-foreground',description:'!text-muted-foreground',icon:'!text-primary'}}}/><InstallPrompt enabled={session!==0}/>{session?<Dashboard sessionId={session} logout={logout} onSwitchHost={switchHost}/>:<Login onLogin={()=>{setSession(next);setNext(n=>n+1);}}/>}</>}
+function App(){const[session,setSession]=useState(()=>restoreSession()?1:0),[next,setNext]=useState(2);const theme=useTheme();function logout(remote=true){if(remote)api('/api/logout','POST',{}).catch(()=>{});forgetHostSession(getHost());setToken('',false);setSession(0);client.clear();}function switchHost(targetHost:string,name?:string){try{setHost(targetHost);const saved=getSavedTokenForHost(getHost());client.clear();if(saved){setToken(saved,false);setSession(next);setNext(n=>n+1);toast.success(t('children.t010', { p1: name||targetHost }));}else{setToken('',false);setSession(0);toast.message(t('app.t090', { p1: name||targetHost }));}}catch(e:any){toast.error(e?.message||t('app.t091'));}}useEffect(()=>{const handler=()=>{logout(false);toast.error(t('app.t092'));};window.addEventListener('session-expired',handler);return()=>window.removeEventListener('session-expired',handler);},[]);return <><Toaster position="bottom-center" theme={theme.theme} offset={{bottom:72}} mobileOffset={{bottom:72}} toastOptions={{classNames:{toast:'!w-auto !max-w-[calc(100vw-2rem)] !rounded-full !border !border-border !bg-card !px-4 !py-2.5 !text-[13px] !font-medium !text-foreground !shadow-md',title:'!text-foreground',description:'!text-muted-foreground',icon:'!text-primary'}}}/>{session?<Dashboard sessionId={session} logout={logout} onSwitchHost={switchHost}/>:<Login onLogin={()=>{setSession(next);setNext(n=>n+1);}}/>}</>}
 
 function Login({onLogin}:{onLogin:()=>void}){
  const parentShell=useUnifiedParentTopBar();
  const[host,updateHost]=useState(getHost()),[secret,setSecret]=useState(''),[remember,setRemember]=useState(()=>getRememberPreference()),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const[visible,setVisible]=useState(false),[accepted,setAccepted]=useState(true),[crashReports,setCrashReports]=useState(true),[crashTouched,setCrashTouched]=useState(false),[docType,setDocType]=useState<'terms'|'privacy'|null>(null);
- async function submit(e:any){e.preventDefault();if(busy)return;setError('');if(!accepted)return setError(t('app.t093'));if(!secret)return setError(t('app.t094'));if(secret.length<6)return setError(t('app.t095'));setBusy(true);try{setHost(host);setRememberPreference(remember);const result=await api('/api/auth','POST',{passphrase:secret,remember});setToken(result.token,false);saveHostSession(getHost(),result.token,remember);if(crashTouched&&!result?.localOnly){const deviceInfo=await api('/api/device').catch(()=>null);if(!deviceInfo?.localOnly){await api('/api/device/crash','PUT',{consent:crashReports}).catch(()=>{});}}setSecret('');onLogin();}catch(e:any){setError(e.message==='Failed to fetch'?t('app.t096'):e.message);}finally{setBusy(false);}}
- return <main className="relative min-h-svh overflow-hidden bg-background">
-  <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_oklab,var(--border)_45%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklab,var(--border)_45%,transparent)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:linear-gradient(to_bottom,black,transparent_78%)]"/>
-  <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6"><div className="flex items-center gap-2 text-sm font-semibold">{parentShell?.closeConsole&&<Button type="button" variant="ghost" size="icon" className="size-8" aria-label={t('login.backDevices')} onClick={()=>parentShell.closeConsole?.()}><ArrowLeft className="size-[18px]"/></Button>}<span>{t('brand.name')}</span></div><LanguageSelect compact/></header>
-  <div className="relative z-10 mx-auto grid min-h-[calc(100svh-4rem)] w-full max-w-6xl items-center gap-8 px-4 pb-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12 lg:px-6">
-   <section className="hidden max-w-xl lg:block">
-    <Badge variant="outline" className="bg-background px-3 py-1 text-xs font-normal text-muted-foreground">{t('app.t097')}</Badge>
-    <h1 className="mt-4 text-3xl font-semibold leading-[1.2] tracking-[-0.02em]">{t('app.t098')}<span className="block text-muted-foreground">{t('app.t099')}</span></h1>
-    <div className="mt-6 grid max-w-md grid-cols-3 gap-2 text-xs text-muted-foreground">
-     {[t('app.t100'),t('bank.t042'),t('app.t101')].map(item=><div key={item} className="rounded-lg border border-border bg-card px-3 py-3">{item}</div>)}
-    </div>
-   </section>
+ const[visible,setVisible]=useState(false),[crashReports,setCrashReports]=useState(true),[crashTouched,setCrashTouched]=useState(false);
+ async function submit(e:any){e.preventDefault();if(busy)return;setError('');if(!secret)return setError(t('app.t094'));if(secret.length<6)return setError(t('app.t095'));setBusy(true);try{setHost(host);setRememberPreference(remember);const result=await api('/api/auth','POST',{passphrase:secret,remember});setToken(result.token,false);saveHostSession(getHost(),result.token,remember);if(crashTouched&&!result?.localOnly){const deviceInfo=await api('/api/device').catch(()=>null);if(!deviceInfo?.localOnly){await api('/api/device/crash','PUT',{consent:crashReports}).catch(()=>{});}}setSecret('');onLogin();}catch(e:any){setError(e.message==='Failed to fetch'?t('app.t096'):e.message);}finally{setBusy(false);}}
+ return <main className="min-h-svh bg-background">
+  <header className="mx-auto flex h-16 w-full max-w-md items-center justify-between px-4"><div className="flex items-center gap-2 text-sm font-semibold">{parentShell?.closeConsole&&<Button type="button" variant="ghost" size="icon" className="size-8" aria-label={t('login.backDevices')} onClick={()=>parentShell.closeConsole?.()}><ArrowLeft className="size-[18px]"/></Button>}<span>{t('brand.name')}</span></div><LanguageSelect compact/></header>
+  <div className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-md items-center px-4 pb-12">
    <Card className="w-full border-border bg-card shadow-sm" aria-labelledby="login-title">
-    <CardHeader className="gap-1.5 px-5 pb-4 pt-5">
+    <CardHeader className="px-5 pb-4 pt-5">
      <CardTitle id="login-title" className="text-2xl tracking-tight">{t('app.t102')}</CardTitle>
-     <p className="text-xs leading-5 text-muted-foreground">{t('app.t103')}</p>
     </CardHeader>
     <CardContent className="px-5 pb-5">
      <form onSubmit={submit} className="flex flex-col gap-4">
@@ -186,48 +176,18 @@ function Login({onLogin}:{onLogin:()=>void}){
          <FieldContent><FieldLabel htmlFor="login-remember" className="font-normal">{t('app.t105')}</FieldLabel></FieldContent>
         </Field>
         <Field orientation="horizontal" className="items-start gap-3">
-         <Checkbox id="login-accepted" className="mt-0.5" checked={accepted} onCheckedChange={value=>setAccepted(value===true)}/>
-         <FieldContent>
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-sm"><FieldLabel htmlFor="login-accepted" className="font-normal">{t('app.t106')}</FieldLabel><Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={()=>setDocType('terms')}>{t('app.t107')}</Button><span className="text-muted-foreground">{t('app.t108')}</span><Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={()=>setDocType('privacy')}>{t('app.t109')}</Button></div>
-         </FieldContent>
-        </Field>
-        <Field orientation="horizontal" className="items-start gap-3">
          <Checkbox id="crash-reports" className="mt-0.5" checked={crashReports} onCheckedChange={value=>{setCrashReports(value===true);setCrashTouched(true);}}/>
          <FieldContent><FieldLabel htmlFor="crash-reports" className="font-normal text-muted-foreground">{t('device.t104')}</FieldLabel></FieldContent>
         </Field>
        </FieldGroup>
       </FieldGroup>
       <FieldError>{error}</FieldError>
-      <Button className="w-full" type="submit" disabled={busy||!accepted}>{busy?t('app.t110'):t('app.t111')}<ArrowRight className="size-4"/></Button>
+      <Button className="w-full" type="submit" disabled={busy}>{busy?t('app.t110'):t('app.t111')}<ArrowRight className="size-4"/></Button>
      </form>
     </CardContent>
     {import.meta.env.DEV&&<CardFooter className="border-t px-5 py-3"><Button type="button" variant="ghost" className="w-full text-xs text-muted-foreground" onClick={()=>{enablePreview();client.clear();onLogin();}}>{t('app.t112')}</Button></CardFooter>}
    </Card>
   </div>
-  <Dialog open={docType!==null} onOpenChange={open=>{if(!open)setDocType(null);}}>
-   <DialogContent className="max-w-lg">
-    <DialogHeader>
-     <DialogTitle>{docType==='terms'?t('app.t113'):t('app.t114')}</DialogTitle>
-     <DialogDescription asChild>
-      <div className="space-y-2.5 pt-2 text-xs leading-6 text-muted-foreground">
-       {docType==='terms'?(
-        <>
-         <p>1. <strong>{t('app.t115')}</strong>{t('app.t116')}</p>
-         <p>2. <strong>{t('app.t117')}</strong>{t('app.t118')}</p>
-         <p>3. <strong>{t('app.t119')}</strong>{t('app.t120')}</p>
-        </>
-       ):(
-        <>
-         <p>1. <strong>{t('app.t121')}</strong>{t('app.t122')}</p>
-         <p>2. <strong>{t('app.t123')}</strong>{t('app.t124')}</p>
-         <p>3. <strong>{t('app.t125')}</strong>{t('app.t126')}</p>
-        </>
-       )}
-      </div>
-     </DialogDescription>
-    </DialogHeader>
-   </DialogContent>
-  </Dialog>
  </main>;
 }
 

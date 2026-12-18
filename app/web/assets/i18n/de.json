@@ -229,6 +229,7 @@
   "practice.allLevels": "Alle Klassenstufen",
   "practice.targetLabel": "Fragen / Runde",
   "practice.startRound": "Runde starten",
+  "practice.bankTools": "Fragenbank importieren / exportieren",
   "practice.importJson": "Fragenbank-JSON importieren",
   "practice.exportBackup": "Backup exportieren",
   "practice.dropHint": "Oder JSON-Datei hierher ziehen",

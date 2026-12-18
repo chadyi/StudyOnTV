@@ -11,6 +11,7 @@ import {Field,FieldDescription,FieldError,FieldGroup,FieldLabel} from '@/compone
 import {Input} from '@/components/ui/input';
 import {Item,ItemActions,ItemContent,ItemDescription,ItemGroup,ItemTitle} from '@/components/ui/item';
 import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
+import {InlineConfirm} from '@/components/ui/inline-confirm';
 
 // deepseek：DeepSeek 语音合成。老电视（华为智慧屏、TCL 等）常常没有内置朗读引擎，选这个才有声音
 const modes=['system','edge','auto','deepseek','azure','aliyun'];
@@ -269,7 +270,13 @@ export default function SpeechSettings({sessionId}:{sessionId:number}){
     </div>}
    </ItemGroup>
    <div className="flex justify-end gap-2 border-t border-border/60 py-3">
-    <Button type="button" variant="outline" size="sm" disabled={busy||!query.data} onClick={()=>{if(confirm(t('speech.t089')))clearKeys.mutate();}}>{clearKeys.isPending?t('speech.t090'):t('speech.t091')}</Button>
+    <InlineConfirm
+     pending={clearKeys.isPending}
+     disabled={busy||!query.data}
+     confirmLabel={t('speech.t091')}
+     onConfirm={()=>clearKeys.mutate()}
+     trigger={open=><Button type="button" variant="outline" size="sm" disabled={busy||!query.data} onClick={open}>{clearKeys.isPending?t('speech.t090'):t('speech.t091')}</Button>}
+    />
    </div>
   </div>
  </div>

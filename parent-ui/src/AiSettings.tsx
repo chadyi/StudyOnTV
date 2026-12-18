@@ -1,61 +1,271 @@
 import { t } from '@/i18n';
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Check, PlugZap, RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { api } from './api';
-import { builtinProviders } from './ai-providers';
-import AiConfig from './AiConfig';
+import { builtinProviders, type Provider } from './ai-providers';
 
 export default function AiSettings({ sessionId }: { sessionId: number }) {
-  const [open, setOpen] = useState(false);
+  const client = useQueryClient();
   const settings = useQuery({ queryKey: ['grading', sessionId], queryFn: () => api('/api/grading') });
+  const [form, setForm] = useState({
+    provider: 'deepseek',
+    endpoint: '',
+    model: '',
+    apiKey: '',
+    hasKey: false,
+    vision: false,
+    temperature: 0,
+  });
+  const [dirty, setDirty] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const providers: Provider[] = settings.data?.providers?.length ? settings.data.providers : builtinProviders;
+  const provider = providers.find(p => p.id === form.provider);
+
   const data = settings.data;
   const ready = !!(
     data?.endpoint &&
     data?.model &&
     (data?.hasKey || data?.provider === 'ollama' || data?.provider === 'custom')
   );
-  const providerName =
-    builtinProviders.find(p => p.id === data?.provider)?.name || data?.provider || t('ai.t037');
+
+  useEffect(() => {
+    if (settings.data) {
+      setForm(f => ({
+        ...f,
+        hasKey: !!settings.data.hasKey,
+        ...(!dirty
+          ? {
+              provider: settings.data.provider || 'deepseek',
+              endpoint: settings.data.endpoint || '',
+              model: settings.data.model || '',
+              vision: !!settings.data.vision,
+              temperature: Number(settings.data.temperature ?? 0),
+            }
+          : {}),
+      }));
+    }
+  }, [settings.data, dirty]);
+
+  function pick(id: string) {
+    setDirty(true);
+    const p = providers.find(x => x.id === id);
+    setResult(null);
+    setForm(f => ({
+      ...f,
+      provider: id,
+      ...(p && p.id !== 'custom'
+        ? {
+            endpoint: p.baseUrl,
+            model: f.vision && p.visionModel ? p.visionModel : p.model,
+          }
+        : {}),
+    }));
+  }
+
+  function toggleVision(checked: boolean) {
+    setDirty(true);
+    setResult(null);
+    setForm(f => {
+      let nextModel = f.model;
+      if (checked && provider?.visionModel && (!f.model || f.model === provider.model)) {
+        nextModel = provider.visionModel;
+      }
+      return { ...f, vision: checked, model: nextModel };
+    });
+  }
+
+  const test = useMutation({
+    mutationFn: () =>
+      api('/api/grading/test', 'POST', {
+        endpoint: form.endpoint,
+        model: form.model,
+        apiKey: form.apiKey,
+        vision: form.vision,
+        temperature: form.temperature,
+      }),
+    onSuccess: (r: any) =>
+      setResult({
+        ok: r.ok,
+        message: r.message + (r.ms ? t('ai.t012', { p1: (r.ms / 1000).toFixed(1) }) : ''),
+      }),
+    onError: (e: any) => setResult({ ok: false, message: e.message }),
+  });
+
+  const save = useMutation({
+    mutationFn: () =>
+      api('/api/grading', 'PUT', {
+        ...settings.data,
+        mode: settings.data?.mode || 'manual',
+        provider: form.provider,
+        endpoint: form.endpoint.trim(),
+        model: form.model.trim(),
+        apiKey: form.apiKey,
+        vision: form.vision,
+        temperature: form.temperature,
+        passScore: settings.data?.passScore || 60,
+      }),
+    onSuccess: () => {
+      setDirty(false);
+      setForm(f => ({ ...f, apiKey: '', hasKey: f.apiKey ? true : f.hasKey }));
+      client.invalidateQueries({ queryKey: ['grading', sessionId] });
+      toast.success(t('ai.t013'));
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  function submit() {
+    if (form.endpoint.trim()) {
+      try {
+        const url = new URL(form.endpoint.trim());
+        if (!/^https?:$/.test(url.protocol)) throw 0;
+      } catch {
+        return toast.error(t('ai.t014'));
+      }
+    }
+    if (!Number.isFinite(form.temperature) || form.temperature < 0 || form.temperature > 2) {
+      return toast.error(t('ai.t015'));
+    }
+    save.mutate();
+  }
 
   return (
-    <>
-      <section className="space-y-2">
-        <p className="px-1 text-xs font-medium text-muted-foreground">{t('ai.t016')}</p>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border sm:px-5">
-          <div className="divide-y divide-border/60">
-            <div className="flex items-center justify-between gap-3 py-3.5">
-              <span className="text-sm font-medium text-foreground">{t('ai.t038')}</span>
-              <span className="text-sm text-muted-foreground">
-                {ready
-                  ? data?.hasKey
-                    ? t('ai.t039')
-                    : t('ai.t040')
-                  : t('ai.t041')}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-opacity active:opacity-70"
-            >
-              <div className="min-w-0">
-                <div className="text-sm font-medium text-foreground">{t('ai.t042')}</div>
-                {data?.vision && (
-                  <div className="mt-0.5 text-xs text-muted-foreground">{t('ai.t043')}</div>
+    <section className="space-y-2">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <span className="text-xs font-medium text-muted-foreground">{t('ai.t016')}</span>
+        <span className="text-xs text-muted-foreground">
+          {ready ? (data?.hasKey ? t('ai.t039') : t('ai.t040')) : t('ai.t041')}
+        </span>
+      </div>
+      <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
+        <div className="px-4 py-4 sm:px-5">
+          <FieldGroup className="gap-4">
+            <Field>
+              <FieldLabel htmlFor="ai-provider">{t('ai.t018')}</FieldLabel>
+              <Select value={form.provider} onValueChange={pick}>
+                <SelectTrigger id="ai-provider" aria-label={t('ai.t018')} className="w-full">
+                  <SelectValue>{providers.find(p => p.id === form.provider)?.name || t('ai.t019')}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {providers.map(p => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {provider?.note && <FieldDescription>{provider.note}</FieldDescription>}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="ai-endpoint">{t('ai.t020')}</FieldLabel>
+              <Input
+                id="ai-endpoint"
+                value={form.endpoint}
+                onChange={e => {
+                  setDirty(true);
+                  setForm({ ...form, endpoint: e.target.value });
+                }}
+                placeholder="https://api.deepseek.com/v1"
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="ai-key">API Key</FieldLabel>
+              <div className="relative">
+                <Input
+                  id="ai-key"
+                  type="password"
+                  autoComplete="off"
+                  className={provider?.keyUrl ? 'pr-14' : ''}
+                  value={form.apiKey}
+                  onChange={e => {
+                    setDirty(true);
+                    setForm({ ...form, apiKey: e.target.value });
+                  }}
+                  placeholder={form.hasKey ? t('ai.t021') : t('ai.t022')}
+                />
+                {provider?.keyUrl && (
+                  <a
+                    href={provider.keyUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="absolute right-2 top-2 text-xs text-primary underline underline-offset-4"
+                  >
+                    {t('ai.t023')}
+                  </a>
                 )}
               </div>
-              <span className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-                <span className="truncate">
-                  {data?.model ? `${providerName} · ${data.model}` : t('ai.t044')}
-                </span>
-                <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
-              </span>
-            </button>
-          </div>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="ai-model">{t('ai.t024')}</FieldLabel>
+              <Input
+                id="ai-model"
+                value={form.model}
+                onChange={e => {
+                  setDirty(true);
+                  setForm({ ...form, model: e.target.value });
+                }}
+                placeholder={provider?.model || t('ai.t025')}
+              />
+            </Field>
+            <Field
+              orientation="horizontal"
+              className="items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-3"
+            >
+              <FieldContent>
+                <FieldTitle>{t('ai.t026')}</FieldTitle>
+              </FieldContent>
+              <Switch aria-label={t('ai.t026')} checked={form.vision} onCheckedChange={toggleVision} />
+            </Field>
+            <details className="rounded-lg border border-border/60 bg-muted/20 p-3">
+              <summary className="cursor-pointer text-sm font-medium">{t('ai.t028')}</summary>
+              <div className="mt-4">
+                <Field>
+                  <FieldLabel htmlFor="ai-temperature">{t('ai.t029')}</FieldLabel>
+                  <Input
+                    id="ai-temperature"
+                    type="number"
+                    min="0"
+                    max="2"
+                    step="0.1"
+                    value={form.temperature}
+                    onChange={e => {
+                      setDirty(true);
+                      setForm({ ...form, temperature: e.target.value === '' ? 0 : Number(e.target.value) });
+                    }}
+                  />
+                  <FieldDescription>{t('ai.t030')}</FieldDescription>
+                </Field>
+              </div>
+            </details>
+            {result && (
+              <div>
+                <Badge
+                  variant={result.ok ? 'secondary' : 'destructive'}
+                  role="status"
+                  className="max-w-full whitespace-normal py-1 text-left"
+                >
+                  {result.ok ? t('ai.t034') : t('ai.t035')} · {result.message}
+                </Badge>
+              </div>
+            )}
+          </FieldGroup>
         </div>
-      </section>
-      {open && <AiConfig sessionId={sessionId} onClose={() => setOpen(false)} />}
-    </>
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 px-4 py-3 sm:px-5">
+          <Button type="button" variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
+            {test.isPending ? <RefreshCw className="animate-spin" /> : <PlugZap />}
+            {test.isPending ? t('ai.t032') : t('ai.t033')}
+          </Button>
+          <Button type="button" disabled={save.isPending} onClick={submit}>
+            <Check />
+            {save.isPending ? t('common.t002') : t('ai.t036')}
+          </Button>
+        </div>
+      </div>
+    </section>
   );
 }

@@ -229,6 +229,7 @@
   "practice.allLevels": "ทุกระดับชั้น",
   "practice.targetLabel": "จำนวนข้อ / รอบ",
   "practice.startRound": "เริ่มรอบฝึก",
+  "practice.bankTools": "นำเข้า / ส่งออกคลังข้อสอบ",
   "practice.importJson": "นำเข้าคลังข้อสอบ JSON",
   "practice.exportBackup": "ส่งออกข้อมูลสำรอง",
   "practice.dropHint": "หรือลากไฟล์ JSON มาวางที่นี่",

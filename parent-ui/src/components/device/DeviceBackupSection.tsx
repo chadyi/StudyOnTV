@@ -8,14 +8,6 @@ import { readFileText } from '@/document-import';
 import { browserFileDropAvailable, singleFileDrop } from '@/file-drop';
 import { download } from '@/components/bank/shared';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { SettingItem, SettingsCard } from './DeviceSettingsFrame';
 
 export default function DeviceBackupSection() {
@@ -24,7 +16,6 @@ export default function DeviceBackupSection() {
   const [readingBackup, setReadingBackup] = useState(false);
   const backupFileRef = useRef<HTMLInputElement>(null);
   const [pendingBackup, setPendingBackup] = useState<{ fileName: string; data: any } | null>(null);
-  const [restoreMode, setRestoreMode] = useState<'replace' | 'merge'>('replace');
 
   async function handleExportBackup() {
     if (exportingBackup) return;
@@ -51,7 +42,6 @@ export default function DeviceBackupSection() {
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         throw new Error(t('device.t003'));
       }
-      setRestoreMode('replace');
       setPendingBackup({ fileName: file.name, data: parsed });
     } catch (error: any) {
       toast.error(error?.message ? t('device.t004', { p1: error.message }) : t('device.t005'));
@@ -91,99 +81,84 @@ export default function DeviceBackupSection() {
   });
   const backupBusy = readingBackup || !!pendingBackup || restoreBackup.isPending;
   const canDrop = browserFileDropAvailable();
+  const activeMode = restoreBackup.isPending ? restoreBackup.variables?.mode : undefined;
 
   return (
-    <>
-      <SettingsCard title={t('device.t008')}>
-        <SettingItem title={t('device.t009')}>
-          <Button size="sm" variant="outline" disabled={exportingBackup} onClick={handleExportBackup}>
-            {exportingBackup ? <LoaderCircle className="animate-spin" /> : <Download />}
-            {exportingBackup ? t('device.t010') : t('device.t009')}
-          </Button>
-        </SettingItem>
-        <SettingItem title={t('device.t011')}>
-          <div
-            className="flex items-center justify-end gap-2 rounded-md data-[file-drag]:bg-accent"
-            {...(canDrop ? singleFileDrop(readBackupFile, backupBusy) : {})}
+    <SettingsCard title={t('device.t008')}>
+      <SettingItem title={t('device.t009')}>
+        <Button size="sm" variant="outline" disabled={exportingBackup} onClick={handleExportBackup}>
+          {exportingBackup ? <LoaderCircle className="animate-spin" /> : <Download />}
+          {exportingBackup ? t('device.t010') : t('device.t009')}
+        </Button>
+      </SettingItem>
+      <SettingItem title={t('device.t011')}>
+        <div
+          className="flex items-center justify-end gap-2 rounded-md data-[file-drag]:bg-accent"
+          {...(canDrop ? singleFileDrop(readBackupFile, backupBusy) : {})}
+        >
+          <input
+            ref={backupFileRef}
+            type="file"
+            accept=".json,application/json,text/plain"
+            tabIndex={-1}
+            className="sr-only"
+            onChange={event => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void readBackupFile(file);
+            }}
+          />
+          {canDrop && <span className="hidden text-xs text-muted-foreground can-hover:inline">{t('device.t012')}</span>}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={backupBusy}
+            onClick={() => backupFileRef.current?.click()}
           >
-            <input
-              ref={backupFileRef}
-              type="file"
-              accept=".json,application/json,text/plain"
-              tabIndex={-1}
-              className="sr-only"
-              onChange={event => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = '';
-                if (file) void readBackupFile(file);
-              }}
-            />
-            {canDrop && <span className="hidden text-xs text-muted-foreground can-hover:inline">{t('device.t012')}</span>}
+            {readingBackup ? <LoaderCircle className="animate-spin" /> : <Upload />}
+            {readingBackup ? t('device.t013') : t('device.t014')}
+          </Button>
+        </div>
+      </SettingItem>
+      {pendingBackup && (
+        <div role="alert" className="space-y-2.5 py-3.5">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <ArchiveRestore className="size-3.5 shrink-0 text-primary" />
+            <span className="min-w-0 truncate font-mono text-foreground">{pendingBackup.fileName}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              disabled={restoreBackup.isPending}
+              onClick={() => restoreBackup.mutate({ data: pendingBackup.data, mode: 'replace' })}
+            >
+              {activeMode === 'replace' ? <LoaderCircle className="animate-spin" /> : null}
+              {activeMode === 'replace' ? t('device.t022') : t('device.t018')}
+            </Button>
+            <Button
+              type="button"
               size="sm"
               variant="outline"
-              disabled={backupBusy}
-              onClick={() => backupFileRef.current?.click()}
+              disabled={restoreBackup.isPending}
+              onClick={() => restoreBackup.mutate({ data: pendingBackup.data, mode: 'merge' })}
             >
-              {readingBackup ? <LoaderCircle className="animate-spin" /> : <Upload />}
-              {readingBackup ? t('device.t013') : t('device.t014')}
+              {activeMode === 'merge' ? <LoaderCircle className="animate-spin" /> : null}
+              {activeMode === 'merge' ? t('device.t022') : t('device.t020')}
             </Button>
-          </div>
-        </SettingItem>
-      </SettingsCard>
-
-      <Dialog
-        open={!!pendingBackup}
-        onOpenChange={open => {
-          if (!open && !restoreBackup.isPending) setPendingBackup(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ArchiveRestore className="size-4 text-primary" />{t('device.t015')}</DialogTitle>
-            <DialogDescription>{t('device.t016')} <span className="font-mono text-foreground">{pendingBackup?.fileName}</span>{t('device.t017')}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2.5 py-2">
-            <button
-              type="button"
-              onClick={() => setRestoreMode('replace')}
-              className={`flex w-full flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors ${
-                restoreMode === 'replace'
-                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                  : 'border-border/70 hover:bg-muted/40'
-              }`}
-            >
-              <span className="text-sm font-medium">{t('device.t018')}</span>
-              <span className="text-xs text-muted-foreground">{t('device.t019')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setRestoreMode('merge')}
-              className={`flex w-full flex-col items-start gap-1 rounded-lg border p-3 text-left transition-colors ${
-                restoreMode === 'merge'
-                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                  : 'border-border/70 hover:bg-muted/40'
-              }`}
-            >
-              <span className="text-sm font-medium">{t('device.t020')}</span>
-              <span className="text-xs text-muted-foreground">{t('device.t021')}</span>
-            </button>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" disabled={restoreBackup.isPending} onClick={() => setPendingBackup(null)}>{t('common.t001')}</Button>
             <Button
-              disabled={restoreBackup.isPending || !pendingBackup}
-              onClick={() =>
-                pendingBackup && restoreBackup.mutate({ data: pendingBackup.data, mode: restoreMode })
-              }
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={restoreBackup.isPending}
+              onClick={() => setPendingBackup(null)}
             >
-              {restoreBackup.isPending ? <LoaderCircle className="animate-spin" /> : null}
-              {restoreBackup.isPending ? t('device.t022') : t('device.t023')}
+              {t('common.t001')}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+          </div>
+        </div>
+      )}
+    </SettingsCard>
   );
 }

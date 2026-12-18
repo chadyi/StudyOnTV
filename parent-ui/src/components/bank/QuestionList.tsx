@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import type { ComponentType, ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import {
   BookOpen,
   CheckSquare,
@@ -22,6 +22,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FieldDescription } from '@/components/ui/field';
+import { InlineConfirm, InlineConfirmBar } from '@/components/ui/inline-confirm';
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from '@/components/ui/toolbar';
 import QuestionListRows from './QuestionListRows';
 import { Count } from './shared';
@@ -39,6 +40,7 @@ type Props = {
   bankFilter: string;
   banks: string[];
   bulkPending: boolean;
+  deletePending?: boolean;
   deleteBankPending: boolean;
   onPage: (page: number) => void;
   onToggle: (id: string) => void;
@@ -101,8 +103,13 @@ export default function QuestionList(props: Props) {
     showAll,
     bankFilter,
     bulkPending,
+    deletePending,
     deleteBankPending,
   } = props;
+  const [confirmDeleteBank, setConfirmDeleteBank] = useState(false);
+  useEffect(() => {
+    setConfirmDeleteBank(false);
+  }, [bankFilter]);
   const allSelected = items.length > 0 && items.every((q: any) => selected.includes(q.id));
   return (
     <Card className="mt-4 gap-0 overflow-hidden py-0 shadow-none">
@@ -118,17 +125,22 @@ export default function QuestionList(props: Props) {
             <ToolbarGroup className="ms-auto">
               <Button size="sm" variant="ghost" disabled={bulkPending} onClick={() => props.onBulkPause(false)}>{t('bank.t176')}</Button>
               <Button size="sm" variant="ghost" disabled={bulkPending} onClick={() => props.onBulkPause(true)}>{t('bank.t175')}</Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                disabled={bulkPending}
-                onClick={() => {
-                  if (window.confirm(t('bank.t287', { p1: selected.length }))) {
-                    props.onBulkDelete();
-                  }
-                }}
-              >
-                <Trash2 />{t('bank.t179')}</Button>
+              <InlineConfirm
+                resetKey={selected.length}
+                pending={bulkPending}
+                confirmLabel={t('bank.t179')}
+                onConfirm={props.onBulkDelete}
+                trigger={open => (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={bulkPending}
+                    onClick={open}
+                  >
+                    <Trash2 />{t('bank.t179')}
+                  </Button>
+                )}
+              />
             </ToolbarGroup>
           </>
         ) : (
@@ -187,11 +199,7 @@ export default function QuestionList(props: Props) {
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={deleteBankPending}
-                      onSelect={() => {
-                        if (confirm(t('bank.t293', { p1: bankFilter }))) {
-                          props.onDeleteBank(bankFilter);
-                        }
-                      }}
+                      onSelect={() => setConfirmDeleteBank(true)}
                     >
                       <Trash2 className="size-4" />{t('bank.t294')}</DropdownMenuItem>
                   )}
@@ -202,11 +210,26 @@ export default function QuestionList(props: Props) {
         )}
       </Toolbar>
 
+      {confirmDeleteBank && bankFilter !== 'all' && (
+        <InlineConfirmBar
+          className="rounded-none border-x-0 border-t-0 border-b px-3 sm:px-4"
+          message={t('bank.t293', { p1: bankFilter })}
+          confirmLabel={t('bank.t294')}
+          pending={deleteBankPending}
+          onConfirm={() => {
+            setConfirmDeleteBank(false);
+            props.onDeleteBank(bankFilter);
+          }}
+          onCancel={() => setConfirmDeleteBank(false)}
+        />
+      )}
+
       <QuestionListRows
         items={items}
         selected={selected}
         allSelected={allSelected}
         togglePending={bulkPending}
+        deletePending={deletePending}
         onToggle={props.onToggle}
         onToggleEnabled={props.onToggleEnabled}
         onSelectAll={props.onSelectAll}

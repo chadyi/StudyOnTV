@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
+import { InlineConfirmBar } from '@/components/ui/inline-confirm';
 import { Input } from '@/components/ui/input';
 import { api } from './api';
 import { invalidateChildScopedQueries } from './components/ChildSwitcherBar';
@@ -32,6 +33,7 @@ export default function ChildrenPanel({ sessionId }: { sessionId: number }) {
   const client = useQueryClient();
   const query = useQuery({ queryKey: ['children', sessionId], queryFn: () => api('/api/children') });
   const [draft, setDraft] = useState<ChildDraft | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
   const items: any[] = query.data?.items || [];
 
@@ -100,72 +102,79 @@ export default function ChildrenPanel({ sessionId }: { sessionId: number }) {
             <div className="divide-y divide-border/60">
               {items.map((child: any) => {
                 return (
-                  <div key={child.id} className="flex items-center gap-3 py-3.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-sm font-medium text-foreground">{child.name}</span>
-                        {child.active && (
-                          <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal">{t('children.t008')}</Badge>
-                        )}
-                        {child.hasPin && (
-                          <Badge variant="outline" className="h-5 gap-1 px-1.5 text-[11px] font-normal">
-                            <Lock className="size-2.5" />{t('children.t009')}</Badge>
-                        )}
+                  <div key={child.id} className="py-3.5">
+                    <div className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-foreground">{child.name}</span>
+                          {child.active && (
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[11px] font-normal">{t('children.t008')}</Badge>
+                          )}
+                          {child.hasPin && (
+                            <Badge variant="outline" className="h-5 gap-1 px-1.5 text-[11px] font-normal">
+                              <Lock className="size-2.5" />{t('children.t009')}</Badge>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      {!child.active && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-8 px-2.5 text-xs"
-                          disabled={busy === 'switch'}
-                          onClick={() =>
-                            run('switch', '/api/children/switch', 'POST', { id: child.id }, t('children.t010', { p1: child.name }))
-                          }
-                        >{t('children.t011')}</Button>
-                      )}
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-8 text-muted-foreground"
-                        aria-label={t('children.t012', { p1: child.name })}
-                        onClick={() =>
-                          setDraft({
-                            mode: 'edit',
-                            id: child.id,
-                            name: child.name,
-                            pin: '',
-                            hasPin: !!child.hasPin,
-                          })
-                        }
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      {child.id !== '' && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        {!child.active && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 px-2.5 text-xs"
+                            disabled={busy === 'switch'}
+                            onClick={() =>
+                              run('switch', '/api/children/switch', 'POST', { id: child.id }, t('children.t010', { p1: child.name }))
+                            }
+                          >{t('children.t011')}</Button>
+                        )}
                         <Button
                           type="button"
                           size="icon"
                           variant="ghost"
-                          className="size-8 text-muted-foreground hover:text-destructive"
-                          aria-label={t('children.t013', { p1: child.name })}
-                          disabled={busy === 'delete'}
-                          onClick={() => {
-                            if (
-                              confirm(
-                                t('children.t014', { p1: child.name }),
-                              )
-                            ) {
-                              void run('delete', '/api/children/delete', 'POST', { id: child.id }, t('children.t015'));
-                            }
-                          }}
+                          className="size-8 text-muted-foreground"
+                          aria-label={t('children.t012', { p1: child.name })}
+                          onClick={() =>
+                            setDraft({
+                              mode: 'edit',
+                              id: child.id,
+                              name: child.name,
+                              pin: '',
+                              hasPin: !!child.hasPin,
+                            })
+                          }
                         >
-                          <Trash2 className="size-4" />
+                          <Pencil className="size-4" />
                         </Button>
-                      )}
+                        {child.id !== '' && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="size-8 text-muted-foreground hover:text-destructive"
+                            aria-label={t('children.t013', { p1: child.name })}
+                            disabled={busy === 'delete'}
+                            onClick={() => setConfirmDeleteId(child.id)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
+                    {confirmDeleteId === child.id && (
+                      <InlineConfirmBar
+                        className="mt-2.5"
+                        message={t('children.t014', { p1: child.name })}
+                        confirmLabel={t('bank.t179')}
+                        pending={busy === 'delete'}
+                        onConfirm={async () => {
+                          setConfirmDeleteId(null);
+                          await run('delete', '/api/children/delete', 'POST', { id: child.id }, t('children.t015'));
+                        }}
+                        onCancel={() => setConfirmDeleteId(null)}
+                      />
+                    )}
                   </div>
                 );
               })}

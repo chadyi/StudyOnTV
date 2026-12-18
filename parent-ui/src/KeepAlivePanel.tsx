@@ -339,7 +339,6 @@ export default function KeepAlivePanel({ sessionId }: { sessionId: number }) {
             <>
               <DialogHeader>
                 <DialogTitle>{t('keepalive.t028')}</DialogTitle>
-                <DialogDescription>{t('keepalive.t029')}</DialogDescription>
               </DialogHeader>
               <dl className="space-y-2.5 text-sm">
                 <div className="flex justify-between gap-3">
@@ -392,7 +391,6 @@ export default function KeepAlivePanel({ sessionId }: { sessionId: number }) {
                 <DialogTitle>{t('keepalive.t043')}</DialogTitle>
                 <DialogDescription className="leading-6">{brandTip(data)}</DialogDescription>
               </DialogHeader>
-              <p className="text-xs leading-5 text-muted-foreground">{t('keepalive.t044')}</p>
             </>
           )}
           {infoModal === 'lastError' && (

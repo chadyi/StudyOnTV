@@ -15,9 +15,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { InlineConfirmBar } from '@/components/ui/inline-confirm';
 import { Switch } from '@/components/ui/switch';
 import { debugStatus, keepAliveSummary } from '@/keepalive';
 import { SettingItem } from './DeviceSettingsFrame';
+
+type PendingConfirm = 'hide-launcher' | 'enable-desktop' | 'disable-desktop' | null;
 
 function autostartWarning(status: any): string | undefined {
   if (status.ok || status.pending) return undefined;
@@ -34,6 +37,8 @@ type Props = {
 export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAlive }: Props) {
   const client = useQueryClient();
   const [guardOpen, setGuardOpen] = useState(false);
+  const [confirmDisableGuard, setConfirmDisableGuard] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm>(null);
   const keepalive = deviceData?.keepalive ? keepAliveSummary(deviceData) : null;
   const debug = debugStatus(deviceData);
   const shell = getParentShell();
@@ -180,39 +185,73 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
           checked={!!deviceData?.launcherHidden}
           disabled={launcher.isPending || !deviceData}
           onCheckedChange={hidden => {
-            if (hidden && !confirm(t('device.t153'))) return;
-            launcher.mutate(hidden);
+            if (hidden) {
+              setPendingConfirm('hide-launcher');
+              return;
+            }
+            setPendingConfirm(null);
+            launcher.mutate(false);
           }}
           aria-label={t('device.t152')}
         />
       </SettingItem>
+      {pendingConfirm === 'hide-launcher' && (
+        <div className="py-2.5">
+          <InlineConfirmBar
+            message={t('device.t153')}
+            confirmLabel={t('remote.t067')}
+            pending={launcher.isPending}
+            onConfirm={() => {
+              setPendingConfirm(null);
+              launcher.mutate(true);
+            }}
+            onCancel={() => setPendingConfirm(null)}
+          />
+        </div>
+      )}
       {deviceData?.desktop?.supported === true && (
-        <SettingItem
-          title={t('device.t154')}
-          description={
-            deviceData.desktop.enabled && !deviceData.desktop.isDefault
-              ? t('device.desktopStillDefault', { p1: deviceData.desktop.homeLabel || t('device.t155') })
-              : undefined
-          }
-        >
-          <div className="flex items-center gap-2">
-            {deviceData.desktop.enabled && !deviceData.desktop.isDefault && (
-              <Button size="sm" variant="outline" disabled={chooseDesktop.isPending} onClick={() => chooseDesktop.mutate()}>
-                {t('device.t156')}
-              </Button>
-            )}
-            <Switch
-              checked={!!deviceData.desktop.enabled}
-              disabled={desktop.isPending || !deviceData}
-              onCheckedChange={enabled => {
-                if (enabled && !confirm(t('device.t157'))) return;
-                if (!enabled && !confirm(t('device.t158'))) return;
-                desktop.mutate(enabled);
-              }}
-              aria-label={t('device.t154')}
-            />
-          </div>
-        </SettingItem>
+        <>
+          <SettingItem
+            title={t('device.t154')}
+            description={
+              deviceData.desktop.enabled && !deviceData.desktop.isDefault
+                ? t('device.desktopStillDefault', { p1: deviceData.desktop.homeLabel || t('device.t155') })
+                : undefined
+            }
+          >
+            <div className="flex items-center gap-2">
+              {deviceData.desktop.enabled && !deviceData.desktop.isDefault && (
+                <Button size="sm" variant="outline" disabled={chooseDesktop.isPending} onClick={() => chooseDesktop.mutate()}>
+                  {t('device.t156')}
+                </Button>
+              )}
+              <Switch
+                checked={!!deviceData.desktop.enabled}
+                disabled={desktop.isPending || !deviceData}
+                onCheckedChange={enabled => {
+                  setPendingConfirm(enabled ? 'enable-desktop' : 'disable-desktop');
+                }}
+                aria-label={t('device.t154')}
+              />
+            </div>
+          </SettingItem>
+          {(pendingConfirm === 'enable-desktop' || pendingConfirm === 'disable-desktop') && (
+            <div className="py-2.5">
+              <InlineConfirmBar
+                message={pendingConfirm === 'enable-desktop' ? t('device.t157') : t('device.t158')}
+                confirmLabel={t('remote.t067')}
+                confirmVariant={pendingConfirm === 'enable-desktop' ? 'default' : 'destructive'}
+                pending={desktop.isPending}
+                onConfirm={() => {
+                  const nextEnabled = pendingConfirm === 'enable-desktop';
+                  setPendingConfirm(null);
+                  desktop.mutate(nextEnabled);
+                }}
+                onCancel={() => setPendingConfirm(null)}
+              />
+            </div>
+          )}
+        </>
       )}
       <SettingItem title={t('device.t159')}>
         <Button variant="link" className="h-auto p-0 text-sm" asChild>
@@ -226,7 +265,13 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
         </Button>
       </SettingItem>
 
-      <Dialog open={guardOpen} onOpenChange={setGuardOpen}>
+      <Dialog
+        open={guardOpen}
+        onOpenChange={open => {
+          setGuardOpen(open);
+          if (!open) setConfirmDisableGuard(false);
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('device.t147')}</DialogTitle>
@@ -251,43 +296,54 @@ export default function DeviceStatusItems({ sessionId, deviceData, onOpenKeepAli
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:justify-end">
-            {deviceData?.uninstallProtected ? (
-              <Button
-                variant="outline"
-                className="border-destructive/40 text-destructive hover:bg-destructive/10"
-                disabled={disableGuard.isPending}
-                onClick={() => {
-                  if (confirm(t('device.t148'))) disableGuard.mutate();
-                }}
-              >
-                {t('device.t149')}
-              </Button>
-            ) : deviceData?.deviceOwner ? (
-              <Button disabled={enableGuard.isPending} onClick={() => enableGuard.mutate()}>
-                <ShieldCheck />
-                {t('device.t150')}
-              </Button>
-            ) : (
-              <>
-                <Button variant="outline" onClick={copyAdbCmd}>
-                  <Copy />
-                  {t('device.guardCopyCmd')}
+          {deviceData?.uninstallProtected && confirmDisableGuard ? (
+            <InlineConfirmBar
+              message={t('device.t148')}
+              confirmLabel={t('device.t149')}
+              pending={disableGuard.isPending}
+              onConfirm={() => {
+                setConfirmDisableGuard(false);
+                disableGuard.mutate();
+              }}
+              onCancel={() => setConfirmDisableGuard(false)}
+            />
+          ) : (
+            <DialogFooter className="gap-2 sm:justify-end">
+              {deviceData?.uninstallProtected ? (
+                <Button
+                  variant="outline"
+                  className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                  disabled={disableGuard.isPending}
+                  onClick={() => setConfirmDisableGuard(true)}
+                >
+                  {t('device.t149')}
                 </Button>
-                {hasAdbBridge && (
-                  <Button
-                    onClick={() => {
-                      setGuardOpen(false);
-                      shell?.openAdbFix?.();
-                    }}
-                  >
-                    <ShieldCheck />
-                    {t('device.guardAdbEnableBtn')}
+              ) : deviceData?.deviceOwner ? (
+                <Button disabled={enableGuard.isPending} onClick={() => enableGuard.mutate()}>
+                  <ShieldCheck />
+                  {t('device.t150')}
+                </Button>
+              ) : (
+                <>
+                  <Button variant="outline" onClick={copyAdbCmd}>
+                    <Copy />
+                    {t('device.guardCopyCmd')}
                   </Button>
-                )}
-              </>
-            )}
-          </DialogFooter>
+                  {hasAdbBridge && (
+                    <Button
+                      onClick={() => {
+                        setGuardOpen(false);
+                        shell?.openAdbFix?.();
+                      }}
+                    >
+                      <ShieldCheck />
+                      {t('device.guardAdbEnableBtn')}
+                    </Button>
+                  )}
+                </>
+              )}
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </>
