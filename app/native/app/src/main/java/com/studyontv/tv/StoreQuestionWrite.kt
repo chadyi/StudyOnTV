@@ -93,6 +93,7 @@ internal fun LocalStore.upsertQuestionImpl(item: JSONObject): String {
         put("details", details.toString())
         put("bank", bank); put("type", type)
     }, SQLiteDatabase.CONFLICT_REPLACE)
+    if (!writableDatabase.inTransaction()) MdnsDiscovery.refreshRegistration()
     return id
 }
 
@@ -146,6 +147,7 @@ internal fun LocalStore.importQuestionsImpl(items: JSONArray, skipDuplicates: Bo
         }
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
+    if (!db.inTransaction()) MdnsDiscovery.refreshRegistration()
     return JSONObject().put("added", added).put("skipped", items.length() - added)
 }
 
@@ -159,7 +161,10 @@ internal fun LocalStore.clearQuestionsImpl(): Int {
         db.delete("question_stats", null, null)
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
-    if (!db.inTransaction()) pruneMedia()
+    if (!db.inTransaction()) {
+        pruneMedia()
+        MdnsDiscovery.refreshRegistration()
+    }
     return deleted
 }
 
@@ -176,7 +181,10 @@ internal fun LocalStore.deleteQuestionsImpl(ids: List<String>): Int {
         }
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
-    if (!db.inTransaction()) pruneMedia()
+    if (!db.inTransaction()) {
+        pruneMedia()
+        MdnsDiscovery.refreshRegistration()
+    }
     return count
 }
 
@@ -189,6 +197,7 @@ internal fun LocalStore.setEnabledImpl(ids: List<String>, enabled: Boolean): Int
         }
         db.setTransactionSuccessful()
     } finally { db.endTransaction() }
+    if (count > 0 && !db.inTransaction()) MdnsDiscovery.refreshRegistration()
     return count
 }
 

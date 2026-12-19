@@ -230,6 +230,7 @@ internal fun LanServer.registerDeviceRoutes() {
         val name = JSONObject(ctx.body).optString("name").trim()
         require(name.length in 1..32) { "设备名称需要 1–32 个字" }
         Prefs.setDeviceName(context, name)
+        MdnsDiscovery.refreshRegistration()
         json(ctx, 200, JSONObject().put("ok", true).put("name", name))
     }
 }

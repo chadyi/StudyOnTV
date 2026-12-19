@@ -22,6 +22,7 @@ class ParentHomeActivity : Activity() {
     private lateinit var views: ParentHomeViews
     private var devices: List<DeviceStore.SavedDevice> = emptyList()
     private var onlineIds: Set<String> = emptySet()
+    private var pendingRefreshDevice: DeviceStore.SavedDevice? = null
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(ParentLocale.wrap(newBase))
@@ -64,6 +65,24 @@ class ParentHomeActivity : Activity() {
         updateNetworkSubtitle()
         views.renderDevices(devices, onlineIds, scanning.get())
         ParentDebugFab.attach(this, { "parent-home" })
+        val returning = pendingRefreshDevice
+        pendingRefreshDevice = null
+        if (returning != null && !scanning.get()) {
+            refreshSingleDeviceSilently(returning)
+        }
+    }
+
+    private fun refreshSingleDeviceSilently(dev: DeviceStore.SavedDevice) {
+        io.execute {
+            val found = LanNet.probeHello(dev.ip, dev.port, timeoutMs = 1500, scheme = dev.scheme) ?: return@execute
+            val merged = DeviceStore.recordDiscovered(this, listOf(found))
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                devices = merged
+                onlineIds = onlineIds + found.id
+                views.renderDevices(devices, onlineIds, scanning.get())
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -195,6 +214,7 @@ class ParentHomeActivity : Activity() {
     }
 
     private fun openDeviceConsole(dev: DeviceStore.SavedDevice) {
+        pendingRefreshDevice = dev
         startActivity(
             Intent(this, DeviceConsoleActivity::class.java)
                 .putExtra(DeviceConsoleActivity.EXTRA_DEVICE_ID, dev.id)

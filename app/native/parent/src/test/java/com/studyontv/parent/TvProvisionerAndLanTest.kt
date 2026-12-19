@@ -87,6 +87,40 @@ class TvProvisionerAndLanTest {
     }
 
     @Test
+    fun lanScannerPrefersLiveChannelsOverStaleMdnsAndDetectsQuestionChanges() {
+        val staleMdns = ParentLanScanner.Candidate(
+            LanNet.DiscoveredDevice("pad-1", "大宝", "192.168.1.20", 8099, "0.6.9", false, 600, 100L),
+            ParentLanScanner.SOURCE_MDNS
+        )
+        val liveUdp = ParentLanScanner.Candidate(
+            LanNet.DiscoveredDevice("pad-1", "大宝", "192.168.1.20", 8099, "0.6.9", false, 1280, 120L),
+            ParentLanScanner.SOURCE_UDP
+        )
+        val liveHello = ParentLanScanner.Candidate(
+            LanNet.DiscoveredDevice("pad-1", "大宝", "192.168.1.20", 8099, "0.6.9", false, 1280, 130L),
+            ParentLanScanner.SOURCE_HELLO
+        )
+
+        // mDNS 后到不得覆盖 UDP 或 /api/hello 的实时题数
+        assertTrue(ParentLanScanner.shouldAcceptCandidate(null, staleMdns))
+        assertTrue(ParentLanScanner.shouldAcceptCandidate(staleMdns, liveUdp))
+        assertTrue(ParentLanScanner.shouldAcceptCandidate(liveUdp, liveHello))
+        assertFalse(ParentLanScanner.shouldAcceptCandidate(liveUdp, staleMdns))
+        assertFalse(ParentLanScanner.shouldAcceptCandidate(liveHello, staleMdns))
+        assertFalse(ParentLanScanner.shouldAcceptCandidate(liveHello, liveUdp))
+
+        // 仅收到 mDNS 时不得跳过 /api/hello 直连探测
+        assertFalse(ParentLanScanner.shouldSkipHelloProbe(null))
+        assertFalse(ParentLanScanner.shouldSkipHelloProbe(staleMdns))
+        assertTrue(ParentLanScanner.shouldSkipHelloProbe(liveUdp))
+        assertTrue(ParentLanScanner.shouldSkipHelloProbe(liveHello))
+
+        // 仅题数或版本变化也必须触发列表流式刷新
+        assertTrue(ParentLanScanner.hasDisplayChange(staleMdns.device, liveUdp.device))
+        assertFalse(ParentLanScanner.hasDisplayChange(liveUdp.device, liveHello.device))
+    }
+
+    @Test
     fun lanInterfaceFilterExcludesVpnCellularAndPrioritizesWifiAndEthernet() {
         assertTrue(LanNet.isLanInterfaceCandidate("wlan0", isUp = true, isLoopback = false, isPointToPoint = false))
         assertTrue(LanNet.isLanInterfaceCandidate("eth0", isUp = true, isLoopback = false, isPointToPoint = false))

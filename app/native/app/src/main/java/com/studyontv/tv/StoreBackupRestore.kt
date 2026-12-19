@@ -183,7 +183,7 @@ internal fun LocalStore.applyScopedSyncImpl(payload: JSONObject, scopes: Set<Str
         }
     }
     if (strippedMedia > 0) Diag.warn("Store", "scoped sync sanitized $strippedMedia invalid media ref(s)")
-    if ("questions" in validScopes && !db.inTransaction()) pruneMedia()
+    if ("questions" in validScopes && !db.inTransaction()) { pruneMedia(); MdnsDiscovery.refreshRegistration() }
     val totalQ = readableDatabase.rawQuery("SELECT COUNT(*) FROM questions", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
     return JSONObject()
         .put("ok", true)
@@ -427,7 +427,7 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
         }
     }
     if (strippedMedia > 0) Diag.warn("Store", "backup restore sanitized $strippedMedia invalid media ref(s)")
-    if (!db.inTransaction()) pruneMedia()
+    if (!db.inTransaction()) { pruneMedia(); MdnsDiscovery.refreshRegistration() }
     val totalQ = readableDatabase.rawQuery("SELECT COUNT(*) FROM questions", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
     val totalEv = readableDatabase.rawQuery("SELECT COUNT(*) FROM events", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
     val totalRev = readableDatabase.rawQuery("SELECT COUNT(*) FROM reviews", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
