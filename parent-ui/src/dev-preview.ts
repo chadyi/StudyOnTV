@@ -2,11 +2,12 @@ import {defaults} from './schema';
 import {builtinProviders} from './ai-providers';
 import math from '../../data/banks/math-100.json';
 
-let configsByChild:Record<string,any>={'':{...defaults,autoRead:true,readScope:'questionOptions',version:1},c2:{...defaults,autoRead:false,readScope:'question',version:1}};
+let configsByChild:Record<string,any>={'':{...defaults,autoRead:true,readScope:'questionOptions',quizBanks:['二年级数学','语文古诗'],version:1},c2:{...defaults,autoRead:false,readScope:'question',quizBanks:['英语词汇'],version:1}};
 const activeConfig=(childId:string)=>{if(!configsByChild[childId])configsByChild[childId]={...defaults,version:1};return configsByChild[childId];};
 let learning:any={usedMinutes:18,remainingSeconds:720,roundsDoneToday:1,extraPool:2,reason:'',free:false,override:null};
 let extraQueueIds:string[]=['preview-0'];
-let questions:any[]=math.items.slice(0,12).map((q,i)=>({...q,id:'preview-'+i,type:'single',subject:i%3===0?'语文':i%3===1?'英语':'数学',level:'二年级',difficulty:1+(i%3),enabled:true,a:q.a.map(String),
+const previewBanks=['语文古诗','英语词汇','二年级数学'],previewSubjects=['语文','英语','数学'];
+let questions:any[]=math.items.slice(0,12).map((q,i)=>({...q,id:'preview-'+i,type:'single',bank:previewBanks[i%3],subject:previewSubjects[i%3],level:i%3===1?'三年级':'二年级',difficulty:1+(i%3),enabled:true,a:q.a.map(String),
  // #136 错题库：每 4 题里有 1 道是答错的，另有一道答对、一道没作答过，方便预览筛选
  stats:{presented:i%3+1,answered:i%3+1,correct:i%4===0?0:i%3+1,lastCorrect:i%4===0?false:i%4===1?true:null}}));
 let device:any={name:'客厅电视 · 开发预览',flavor:'tv',version:'0.3.10',ip:'127.0.0.1',port:5173,
@@ -144,13 +145,26 @@ export async function previewApi(path:string,method:string,body:any){
   return structuredClone({items:list.slice(offset,offset+limit),total:list.length,offset,limit,activeChild});
  }
  if(route==='/api/questions/meta'){
-  const banks=[...new Set(questions.map((q:any)=>q.bank||'默认题库'))].sort();
-  const subjects=[...new Set(questions.map((q:any)=>q.subject).filter(Boolean))].sort();
-  const levels=[...new Set(questions.map((q:any)=>q.level).filter(Boolean))].sort();
-  return {banks,subjects,levels,total:questions.length,
-   enabled:questions.filter((q:any)=>q.enabled!==false).length,
-   paused:questions.filter((q:any)=>q.enabled===false).length,
-   wrong:questions.filter((q:any)=>q.stats?.lastCorrect===false).length};
+  const childQuestions=activeChild===''?questions:questions.map(q=>({...q,stats:undefined}));
+  const banks=[...new Set(childQuestions.map((q:any)=>q.bank||'默认题库'))].sort();
+  const subjects=[...new Set(childQuestions.map((q:any)=>q.subject).filter(Boolean))].sort();
+  const levels=[...new Set(childQuestions.map((q:any)=>q.level).filter(Boolean))].sort();
+  const bankStats:Record<string,{total:number;enabled:number;wrong:number}>={};
+  for(const q of childQuestions){
+   const b=q.bank||'默认题库',s=bankStats[b]||(bankStats[b]={total:0,enabled:0,wrong:0});
+   s.total++;if(q.enabled!==false)s.enabled++;if(q.stats?.lastCorrect===false)s.wrong++;
+  }
+  const rawBanks:string[]=Array.isArray(config.quizBanks)?config.quizBanks:[];
+  const effBanks=rawBanks.some(b=>banks.includes(b))?rawBanks:[];
+  const gs=config.gradeSubjects&&typeof config.gradeSubjects==='object'?config.gradeSubjects:{};
+  const gsKeys=Object.keys(gs),cfgSub:string[]=Array.isArray(config.quizSubjects)?config.quizSubjects:[],cfgLvl:string[]=Array.isArray(config.quizLevels)?config.quizLevels:[];
+  const activeScopeCount=childQuestions.filter((q:any)=>{
+   if(q.enabled===false)return false;
+   if(effBanks.length&&!effBanks.includes(q.bank||'默认题库'))return false;
+   if(gsKeys.length){const a=gs[q.level||''];return Array.isArray(a)&&(a.length===0||a.includes(q.subject||''));}
+   return (!cfgSub.length||cfgSub.includes(q.subject||''))&&(!cfgLvl.length||cfgLvl.includes(q.level||''));
+  }).length;
+  return {banks,subjects,levels,total:childQuestions.length,enabled:childQuestions.filter((q:any)=>q.enabled!==false).length,paused:childQuestions.filter((q:any)=>q.enabled===false).length,wrong:childQuestions.filter((q:any)=>q.stats?.lastCorrect===false).length,bankStats,activeScopeCount};
  }
  if(route==='/api/analytics'){
   const daily=Array.from({length:14},(_,i)=>{

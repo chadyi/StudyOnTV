@@ -15,6 +15,7 @@ import {Textarea} from '@/components/ui/textarea';
 import {Toolbar,ToolbarGroup} from '@/components/ui/toolbar';
 import {api,getHost} from '@/api';
 import {copyText} from '@/lib/clipboard';
+import {handleBanksAddedWithToast} from '@/components/study/bank-scope';
 import {ChoiceSelect,MathText,Stars,answerOf,labels} from './shared';
 
 export type AiGeneratePreset={
@@ -47,12 +48,13 @@ function resolveAgentBaseUrl():string{
 }
 
 /** AI 出题：支持「错题举一反三」与「按考点模板出题」，也可交给外部 Agent；生成结果先预览再入库 */
-export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImport,initialPreset}:{
+export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImport,initialPreset,onSaved}:{
  open:boolean;
  onOpenChange:(open:boolean)=>void;
  sessionId:number;
  onOpenImport?:()=>void;
  initialPreset?:AiGeneratePreset|null;
+ onSaved?:(message:string,savedBanks:string[])=>void;
 }){
  const client=useQueryClient();
  const [aiTab,setAiTab]=useState<'api'|'agent'>(initialPreset?'api':'api');
@@ -103,12 +105,16 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
 
  const saveGenerated=useMutation({
   mutationFn:(items:any[])=>api('/api/questions','POST',{items}),
-  onSuccess:(r:any)=>{
+  onSuccess:(r:any,items:any[])=>{
+   const prevBanks=Array.isArray(meta.banks)?meta.banks:[];
+   const savedBanks=Array.from(new Set(items.map((q:any)=>String(q?.bank||'').trim()||'默认题库')));
+   const message=t('bank.t024', { p1: r.added });
    client.invalidateQueries({queryKey:['bank']});
    client.invalidateQueries({queryKey:['bank-meta']});
    client.invalidateQueries({queryKey:['analytics']});
-   toast.success(t('bank.t024', { p1: r.added }));
    setAiItems([]);onOpenChange(false);
+   if(onSaved)onSaved(message,savedBanks);
+   else void handleBanksAddedWithToast(client,sessionId,message,savedBanks,prevBanks);
   },
   onError:(e:any)=>toast.error(e.message),
  });

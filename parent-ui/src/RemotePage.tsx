@@ -182,16 +182,17 @@ export default function RemotePage({
             ? t('remote.t028')
             : reasonText[learning.reason] || t('remote.t121');
 
+  const goalQuestions = Number(state.config?.dailyFreeAfterQuestions || 0);
   const planSummary = !supervisionEnabled
-    ? state.config?.memorizeFirst
-      ? t('rules.t025')
-      : t('remote.t137', { p1: state.config?.questionsPerRound || 0 })
-    : t('remote.planSummary', {
-        p1: state.config?.questionsPerRound || 0,
-        p2: state.config?.difficultyRewardEnabled
-          ? t('remote.t138')
-          : t('remote.t139', { p1: state.config?.sessionMinutes || 0 }),
-      });
+    ? t('v4.todayRuleSummaryStudyOnly', { p1: state.config?.questionsPerRound || 0 })
+    : goalQuestions > 0
+      ? t('v4.todayRuleSummaryGoal', { p1: goalQuestions })
+      : t('remote.planSummary', {
+          p1: state.config?.questionsPerRound || 0,
+          p2: state.config?.difficultyRewardEnabled
+            ? t('remote.t138')
+            : t('remote.t139', { p1: state.config?.sessionMinutes || 0 }),
+        });
 
   return (
     <div className="space-y-4 pb-6">
@@ -202,37 +203,6 @@ export default function RemotePage({
         update={update}
         localOnly={localOnly}
       />
-
-      <div className="grid grid-cols-2 rounded-xl bg-secondary p-1" role="tablist" aria-label={t('remote.t140')}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!supervisionEnabled}
-          disabled={switchMode.isPending}
-          onClick={() => {
-            if (supervisionEnabled) switchMode.mutate({ supervisionEnabled: false });
-          }}
-          className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
-            !supervisionEnabled
-              ? 'bg-card font-semibold text-foreground shadow-xs'
-              : 'font-normal text-muted-foreground hover:text-foreground'
-          }`}
-        >{t('remote.t141')}</button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={supervisionEnabled}
-          disabled={switchMode.isPending}
-          onClick={() => {
-            if (!supervisionEnabled) switchMode.mutate({ supervisionEnabled: true });
-          }}
-          className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
-            supervisionEnabled
-              ? 'bg-card font-semibold text-foreground shadow-xs'
-              : 'font-normal text-muted-foreground hover:text-foreground'
-          }`}
-        >{t('remote.t142')}</button>
-      </div>
 
       <RemoteSummaryCard
         sessionId={sessionId}
@@ -356,20 +326,31 @@ export default function RemotePage({
 
       <section className="space-y-2">
         <p className="px-1 text-xs font-medium text-muted-foreground">{t('remote.t148')}</p>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border">
-          {days.length ? (
-            <div className="divide-y divide-border/60 text-sm">
-              {days.map((day: any) => (
-                <div key={day.label} className="flex items-center justify-between py-3 tabular-nums">
-                  <span className="font-medium text-foreground">{day.label}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {day.answered} {t('remote.t149')} {day.accuracy}% · {Number(day.watch).toFixed(0)} {t('common.t024')}</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="py-6 text-center text-xs text-muted-foreground">{t('remote.t150')}</p>
-          )}
+        <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
+          <div className="px-4 py-1">
+            {days.length ? (
+              <div className="divide-y divide-border/60 text-sm">
+                {days.map((day: any) => (
+                  <div key={day.label} className="flex items-center justify-between py-3 tabular-nums">
+                    <span className="font-medium text-foreground">{day.label}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {day.answered} {t('remote.t149')} {day.accuracy}% · {Number(day.watch).toFixed(0)} {t('common.t024')}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="py-6 text-center text-xs text-muted-foreground">{t('remote.t150')}</p>
+            )}
+          </div>
+          <div className="h-px bg-border/80" />
+          <button
+            type="button"
+            onClick={() => (location.hash = '/records')}
+            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-medium text-primary transition-colors active:bg-accent"
+          >
+            <span className="truncate">{t('v4.todayViewRecords')}</span>
+            <ChevronRight className="size-4 shrink-0 opacity-70" />
+          </button>
         </div>
       </section>
 

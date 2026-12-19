@@ -1,86 +1,42 @@
 import { t } from '@/i18n';
-import { useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import {
   Bot,
   ChevronRight,
-  CloudDownload,
-  FileText,
-  KeyRound,
-  Palette,
-  RadioTower,
-  ShieldCheck,
+  LoaderCircle,
   Tv,
   Users,
   Volume2,
+  Wrench,
 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { PageId } from './AppNav';
-import DevicePanel from './DevicePanel';
-import SpeechSettings from './SpeechSettings';
-import KeepAlivePanel from './KeepAlivePanel';
-import LogsPage from './LogsPage';
-import AiSettings from './AiSettings';
 import ChildrenPanel from './ChildrenPanel';
-import FeedbackPanel from './FeedbackPanel';
+import AudioDisplaySettings from './components/settings/AudioDisplaySettings';
+import AiHubSettings from './components/settings/AiHubSettings';
+import DeviceCoreSettings from './components/settings/DeviceCoreSettings';
 
-export type SectionId =
-  | 'device'
-  | 'children'
-  | 'keepalive'
-  | 'display'
-  | 'update'
-  | 'security'
-  | 'integration'
-  | 'logs'
-  | 'ai'
-  | 'speech';
+const AdvancedSettingsPage = lazy(() => import('./components/settings/AdvancedSettingsPage'));
+
+export type SectionId = 'children' | 'audio-display' | 'ai' | 'device' | 'advanced';
 
 export const sections: {
   id: SectionId;
   title: string;
   icon: any;
-  group: 'daily' | 'system' | 'advanced';
+  group: 'daily' | 'advanced';
 }[] = [
-  { id: 'device', get title() { return t('common.t006'); }, icon: Tv, group: 'daily' },
   { id: 'children', get title() { return t('children.t023'); }, icon: Users, group: 'daily' },
-  { id: 'speech', get title() { return t('settings.t001'); }, icon: Volume2, group: 'daily' },
-  { id: 'display', get title() { return t('settings.t002'); }, icon: Palette, group: 'daily' },
-  { id: 'keepalive', get title() { return t('device.t140'); }, icon: ShieldCheck, group: 'system' },
-  { id: 'security', get title() { return t('app.t032'); }, icon: KeyRound, group: 'system' },
-  { id: 'update', get title() { return t('device.t178'); }, icon: CloudDownload, group: 'system' },
-  { id: 'ai', get title() { return t('ai.t016'); }, icon: Bot, group: 'advanced' },
-  { id: 'integration', get title() { return t('settings.t003'); }, icon: RadioTower, group: 'advanced' },
-  { id: 'logs', get title() { return t('common.t025'); }, icon: FileText, group: 'advanced' },
+  { id: 'audio-display', get title() { return t('v4.settingsAudioDisplay'); }, icon: Volume2, group: 'daily' },
+  { id: 'ai', get title() { return t('v4.settingsAiHub'); }, icon: Bot, group: 'daily' },
+  { id: 'device', get title() { return t('v4.settingsDeviceCore'); }, icon: Tv, group: 'daily' },
+  { id: 'advanced', get title() { return t('v4.settingsAdvanced'); }, icon: Wrench, group: 'advanced' },
 ];
 
-const GROUP_ORDER: Array<{ key: 'daily' | 'system' | 'advanced'; label: string }> = [
-  { key: 'daily', get label() { return t('settings.t004'); } },
-  { key: 'system', get label() { return t('settings.t005'); } },
-  { key: 'advanced', get label() { return t('settings.t006'); } },
+const GROUP_ORDER: Array<{ key: 'daily' | 'advanced'; label: string }> = [
+  { key: 'daily', get label() { return t('v4.settingsGroupDaily'); } },
+  { key: 'advanced', get label() { return t('v4.settingsGroupAdvanced'); } },
 ];
-
-function renderSectionBody(
-  activeSection: SectionId,
-  sessionId: number,
-  state: any,
-  logout: () => void,
-  go: (p: PageId, s?: SectionId) => void,
-) {
-  if (activeSection === 'children') return <ChildrenPanel sessionId={sessionId} />;
-  if (activeSection === 'speech') return <SpeechSettings key={`${sessionId}-${state?.activeChild ?? ''}`} sessionId={sessionId} />;
-  if (activeSection === 'keepalive') return <KeepAlivePanel sessionId={sessionId} />;
-  if (activeSection === 'display') return <FeedbackPanel state={state} sessionId={sessionId} />;
-  if (activeSection === 'logs') return <LogsPage sessionId={sessionId} />;
-  if (activeSection === 'ai') return <AiSettings sessionId={sessionId} />;
-  return (
-    <DevicePanel
-      sessionId={sessionId}
-      only={activeSection}
-      onPasswordChanged={logout}
-      onOpenKeepAlive={() => go('settings', 'keepalive')}
-    />
-  );
-}
 
 const DESKTOP_SETTINGS_QUERY = '(min-width: 1280px)';
 
@@ -96,32 +52,132 @@ function useIsDesktopSettings() {
   );
 }
 
+type SettingsBodyProps = {
+  activeSection: SectionId;
+  sessionId: number;
+  state: any;
+  device?: any;
+  switchingChild?: boolean;
+  logout: () => void;
+  localOnly: boolean;
+  onSwitchHost: (host: string, name?: string) => void;
+  focusAnchor?: string;
+  focusSeq?: number;
+  onAnchorFocused?: () => void;
+};
+
+function renderSectionBody({
+  activeSection,
+  sessionId,
+  state,
+  device,
+  switchingChild,
+  logout,
+  localOnly,
+  onSwitchHost,
+  focusAnchor,
+  focusSeq,
+  onAnchorFocused,
+}: SettingsBodyProps) {
+  const childKey = `${sessionId}-${state?.activeChild ?? ''}`;
+  if (activeSection === 'children') return <ChildrenPanel sessionId={sessionId} />;
+  if (activeSection === 'audio-display') {
+    return <AudioDisplaySettings key={childKey} sessionId={sessionId} state={state} />;
+  }
+  if (activeSection === 'ai') return <AiHubSettings sessionId={sessionId} />;
+  if (activeSection === 'device') {
+    return (
+      <DeviceCoreSettings
+        sessionId={sessionId}
+        device={device}
+        localOnly={localOnly}
+        onPasswordChanged={logout}
+      />
+    );
+  }
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" />
+          {t('app.t144')}
+        </div>
+      }
+    >
+      <AdvancedSettingsPage
+        key={childKey}
+        state={state}
+        sessionId={sessionId}
+        device={device}
+        switchingChild={switchingChild}
+        localOnly={localOnly}
+        onSwitchHost={onSwitchHost}
+        focusAnchor={focusAnchor}
+        focusSeq={focusSeq}
+        onAnchorFocused={onAnchorFocused}
+      />
+    </Suspense>
+  );
+}
+
 export function SettingsPage({
   section,
   go,
   sessionId,
   state,
   device,
+  switchingChild,
   logout,
   localOnly,
+  onSwitchHost,
+  focusAnchor,
+  focusSeq,
+  onAnchorFocused,
 }: {
   section: SectionId | null;
   go: (p: PageId, s?: SectionId) => void;
   sessionId: number;
   state: any;
   device?: any;
+  switchingChild?: boolean;
   logout: () => void;
   localOnly: boolean;
+  onSwitchHost: (host: string, name?: string) => void;
+  focusAnchor?: string;
+  focusSeq?: number;
+  onAnchorFocused?: () => void;
 }) {
   const isDesktop = useIsDesktopSettings();
-  const visibleSections = localOnly ? sections.filter((s) => s.id !== 'update') : sections;
-  const resolvedSection: SectionId =
-    section && !(localOnly && section === 'update') ? section : 'device';
+  const resolvedSection: SectionId = section ?? 'children';
+
+  // 非高级设置子页（如设备保活/更新、声音与画面角标）命中锚点时自动平滑滚动定位
+  useEffect(() => {
+    if (!focusAnchor || resolvedSection === 'advanced') return;
+    if (!isDesktop && section === null) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(focusAnchor)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      onAnchorFocused?.();
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [focusAnchor, focusSeq, resolvedSection, isDesktop, section, onAnchorFocused]);
 
   const previewText = (id: SectionId): string => {
     if (id === 'device') return device?.name || '';
-    if (id === 'update') return device?.version ? `v${device.version}` : '';
     return '';
+  };
+
+  const bodyProps: SettingsBodyProps = {
+    activeSection: resolvedSection,
+    sessionId,
+    state,
+    device,
+    switchingChild,
+    logout,
+    localOnly,
+    onSwitchHost,
+    focusAnchor,
+    focusSeq,
+    onAnchorFocused,
   };
 
   if (isDesktop) {
@@ -138,7 +194,7 @@ export function SettingsPage({
           className="sticky top-14 block h-auto w-full space-y-4 bg-transparent p-0"
         >
           {GROUP_ORDER.map(({ key, label }) => {
-            const items = visibleSections.filter((s) => s.group === key);
+            const items = sections.filter((s) => s.group === key);
             if (!items.length) return null;
             return (
               <div key={key} className="space-y-0.5">
@@ -160,54 +216,55 @@ export function SettingsPage({
           })}
         </TabsList>
         <TabsContent value={resolvedSection} className="m-0 w-full min-w-0 max-w-3xl">
-          {renderSectionBody(resolvedSection, sessionId, state, logout, go)}
+          {renderSectionBody(bodyProps)}
         </TabsContent>
       </Tabs>
     );
   }
 
   return (
-    /* 移动端与平板：采用分组纯白大圆角列表，点选进入对应二级设置页 */
+    /* 移动端与平板：采用分组圆角列表，点选进入对应二级设置页 */
     <div>
       {section === null ? (
         <div className="space-y-4">
-          {GROUP_ORDER.map(({ key }) => {
-            const items = visibleSections.filter((s) => s.group === key);
+          {GROUP_ORDER.map(({ key, label }) => {
+            const items = sections.filter((s) => s.group === key);
             if (!items.length) return null;
             return (
-              <div key={key} className="overflow-hidden rounded-2xl bg-card">
-                {items.map((s, idx) => {
-                  const meta = previewText(s.id);
-                  return (
-                    <div key={s.id}>
-                      {idx > 0 && <div className="ms-13 h-px bg-border/80" />}
-                      <button
-                        type="button"
-                        onClick={() => go('settings', s.id)}
-                        className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
-                      >
-                        <s.icon className="size-[19px] shrink-0 stroke-[1.75] text-foreground/75" />
-                        <span className="min-w-0 flex-1 truncate text-[15px] font-normal text-foreground">
-                          {s.title}
-                        </span>
-                        {meta && (
-                          <span className="max-w-[40%] truncate text-sm text-muted-foreground">
-                            {meta}
+              <div key={key} className="space-y-1.5">
+                <p className="px-1 text-xs font-medium text-muted-foreground">{label}</p>
+                <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
+                  {items.map((s, idx) => {
+                    const meta = previewText(s.id);
+                    return (
+                      <div key={s.id}>
+                        {idx > 0 && <div className="ms-13 h-px bg-border/80" />}
+                        <button
+                          type="button"
+                          onClick={() => go('settings', s.id)}
+                          className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
+                        >
+                          <s.icon className="size-[19px] shrink-0 stroke-[1.75] text-foreground/75" />
+                          <span className="min-w-0 flex-1 truncate text-[15px] font-normal text-foreground">
+                            {s.title}
                           </span>
-                        )}
-                        <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
-                      </button>
-                    </div>
-                  );
-                })}
+                          {meta && (
+                            <span className="max-w-[40%] truncate text-sm text-muted-foreground">
+                              {meta}
+                            </span>
+                          )}
+                          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
         </div>
       ) : (
-        <div className="min-w-0">
-          {renderSectionBody(resolvedSection, sessionId, state, logout, go)}
-        </div>
+        <div className="min-w-0">{renderSectionBody(bodyProps)}</div>
       )}
     </div>
   );

@@ -1,16 +1,12 @@
 import { t } from '@/i18n';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   ArrowLeft,
   BookOpen,
-  BookX,
   ChartColumn,
   ChevronLeft,
   ChevronsUpDown,
-  ClipboardCheck,
   House,
-  LayoutGrid,
-  MonitorSmartphone,
   Settings,
   SlidersHorizontal,
   Tv,
@@ -18,13 +14,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -40,15 +34,9 @@ import { useIsMobile } from './hooks/use-mobile';
 
 export { DeviceMenu, getParentShell, useUnifiedParentTopBar };
 
-export type PageId =
-  | 'remote'
-  | 'rules'
-  | 'bank'
-  | 'wrong'
-  | 'grading'
-  | 'records'
-  | 'devices'
-  | 'settings';
+export type PageId = 'remote' | 'bank' | 'rules' | 'settings' | 'records';
+
+const PRIMARY_PAGES: PageId[] = ['remote', 'bank', 'rules', 'settings'];
 
 export const pages: {
   id: PageId;
@@ -56,14 +44,11 @@ export const pages: {
   short: string;
   icon: any;
 }[] = [
-  { id: 'remote', get title() { return t('nav.t001'); }, get short() { return t('nav.t001'); }, icon: House },
-  { id: 'grading', get title() { return t('nav.t003'); }, get short() { return t('nav.t004'); }, icon: ClipboardCheck },
-  { id: 'bank', get title() { return t('common.t003'); }, get short() { return t('common.t003'); }, icon: BookOpen },
-  { id: 'wrong', get title() { return t('nav.t007'); }, get short() { return t('common.t004'); }, icon: BookX },
-  { id: 'rules', get title() { return t('common.t005'); }, get short() { return t('nav.t009'); }, icon: SlidersHorizontal },
+  { id: 'remote', get title() { return t('v4.navToday'); }, get short() { return t('v4.navToday'); }, icon: House },
+  { id: 'bank', get title() { return t('v4.navStudy'); }, get short() { return t('v4.navStudy'); }, icon: BookOpen },
+  { id: 'rules', get title() { return t('v4.navRules'); }, get short() { return t('v4.navRules'); }, icon: SlidersHorizontal },
+  { id: 'settings', get title() { return t('v4.navSettings'); }, get short() { return t('v4.navSettings'); }, icon: Settings },
   { id: 'records', get title() { return t('nav.t011'); }, get short() { return t('nav.t012'); }, icon: ChartColumn },
-  { id: 'devices', get title() { return t('nav.t014'); }, get short() { return t('common.t006'); }, icon: MonitorSmartphone },
-  { id: 'settings', get title() { return t('common.t007'); }, get short() { return t('common.t007'); }, icon: Settings },
 ];
 
 export function AppSidebar({
@@ -79,11 +64,8 @@ export function AppSidebar({
   device: any;
   logout: () => void;
 }) {
-  const groups: [string, PageId[]][] = [
-    [t('nav.t017'), ['remote', 'rules', 'bank', 'wrong', 'grading', 'records']],
-    [t('nav.t018'), ['devices', 'settings']],
-  ];
   const { isMobile, setOpenMobile } = useSidebar();
+  const navPage: PageId = page === 'records' ? 'remote' : page;
   const navigate = (p: PageId) => {
     go(p);
     if (isMobile) setOpenMobile(false);
@@ -103,25 +85,24 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {groups.map(([label, ids]) => (
-          <SidebarGroup key={label}>
-            <SidebarGroupLabel>{label}</SidebarGroupLabel>
-            <SidebarMenu>
-              {ids.map((id) => {
-                const p = pages.find((x) => x.id === id)!;
-                return (
-                  <SidebarMenuItem key={id}>
-                    <SidebarMenuButton isActive={page === id} tooltip={p.title} onClick={() => navigate(id)}>
-                      <p.icon />
-                      <span>{p.title}</span>
-                    </SidebarMenuButton>
-                    {id === 'grading' && pending > 0 && <SidebarMenuBadge>{pending}</SidebarMenuBadge>}
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroup>
-        ))}
+        <SidebarGroup>
+          <SidebarMenu>
+            {PRIMARY_PAGES.map((id) => {
+              const p = pages.find((x) => x.id === id)!;
+              return (
+                <SidebarMenuItem key={id}>
+                  <SidebarMenuButton isActive={navPage === id} tooltip={p.title} onClick={() => navigate(id)}>
+                    <p.icon />
+                    <span>{p.title}</span>
+                  </SidebarMenuButton>
+                  {id === 'bank' && pending > 0 && (
+                    <SidebarMenuBadge>{pending > 99 ? '99+' : pending}</SidebarMenuBadge>
+                  )}
+                </SidebarMenuItem>
+              );
+            })}
+          </SidebarMenu>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
@@ -152,10 +133,12 @@ export function AppSidebar({
 export function Header({
   title,
   onBack,
+  showBackOnDesktop = false,
   children,
 }: {
   title: string;
   onBack?: () => void;
+  showBackOnDesktop?: boolean;
   children: ReactNode;
 }) {
   const isMobile = useIsMobile();
@@ -164,17 +147,6 @@ export function Header({
   return (
     <header className="app-header sticky top-0 z-30 h-11">
       <div className="app-header-inner relative flex h-full items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3 md:px-5">
-        {onBack && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8 shrink-0 rounded-full bg-secondary/80 xl:hidden"
-            aria-label={t('nav.t021')}
-            onClick={onBack}
-          >
-            <ChevronLeft className="size-[18px]" />
-          </Button>
-        )}
         {hasLeftControl && (
           <div className={onBack ? 'hidden items-center gap-2 xl:flex' : 'flex items-center gap-2'}>
             {shell?.closeConsole ? (
@@ -195,15 +167,23 @@ export function Header({
             )}
           </div>
         )}
+        {onBack && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className={`size-8 shrink-0 rounded-full bg-secondary/80${showBackOnDesktop ? '' : ' xl:hidden'}`}
+            aria-label={t('nav.t021')}
+            onClick={onBack}
+          >
+            <ChevronLeft className="size-[18px]" />
+          </Button>
+        )}
         <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{title}</h2>
         <div className="ms-auto flex shrink-0 items-center gap-0.5 sm:gap-1">{children}</div>
       </div>
     </header>
   );
 }
-
-const MOBILE_PRIMARY_PAGES: PageId[] = ['remote', 'bank', 'rules', 'records'];
-const MOBILE_MORE_PAGES: PageId[] = ['grading', 'wrong', 'devices', 'settings'];
 
 export function BottomNav({
   page,
@@ -214,75 +194,29 @@ export function BottomNav({
   go: (p: PageId) => void;
   pending: number;
 }) {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreActive = MOBILE_MORE_PAGES.includes(page);
+  const navPage: PageId = page === 'records' ? 'remote' : page;
   return (
-    <>
-      <nav className="bottom-nav" aria-label={t('nav.t022')}>
-        {MOBILE_PRIMARY_PAGES.map((id) => {
-          const p = pages.find((x) => x.id === id)!;
-          return (
-            <Button
-              key={p.id}
-              type="button"
-              variant="ghost"
-              aria-current={page === p.id ? 'page' : undefined}
-              onClick={() => go(p.id)}
-            >
-              <p.icon />
-              <span>{p.short}</span>
-            </Button>
-          );
-        })}
-        <Button
-          type="button"
-          variant="ghost"
-          aria-current={moreActive ? 'page' : undefined}
-          onClick={() => setMoreOpen(true)}
-        >
-          <LayoutGrid />
-          <span>{t('nav.t023')}</span>
-          {pending > 0 && (
-            <Badge className="badge" variant="destructive">
-              {pending > 99 ? '99+' : pending}
-            </Badge>
-          )}
-        </Button>
-      </nav>
-      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent side="bottom" className="rounded-t-2xl px-4 pb-6 pt-4">
-          <SheetHeader className="pb-3 text-left">
-            <SheetTitle className="text-base">{t('nav.t024')}</SheetTitle>
-          </SheetHeader>
-          <div className="grid grid-cols-2 gap-2.5">
-            {MOBILE_MORE_PAGES.map((id) => {
-              const p = pages.find((x) => x.id === id)!;
-              const active = page === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    go(id);
-                  }}
-                  className={`flex items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors ${
-                    active ? 'bg-primary/10 text-primary' : 'bg-muted/50 text-foreground active:bg-muted'
-                  }`}
-                >
-                  <p.icon className="size-[18px] shrink-0" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.title}</span>
-                  {id === 'grading' && pending > 0 && (
-                    <Badge variant="destructive" className="h-5 min-w-5 px-1.5 text-[11px]">
-                      {pending > 99 ? '99+' : pending}
-                    </Badge>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </SheetContent>
-      </Sheet>
-    </>
+    <nav className="bottom-nav" aria-label={t('nav.t022')}>
+      {PRIMARY_PAGES.map((id) => {
+        const p = pages.find((x) => x.id === id)!;
+        return (
+          <Button
+            key={p.id}
+            type="button"
+            variant="ghost"
+            aria-current={navPage === p.id ? 'page' : undefined}
+            onClick={() => go(p.id)}
+          >
+            <p.icon />
+            <span>{p.short}</span>
+            {p.id === 'bank' && pending > 0 && (
+              <Badge className="badge" variant="destructive">
+                {pending > 99 ? '99+' : pending}
+              </Badge>
+            )}
+          </Button>
+        );
+      })}
+    </nav>
   );
 }

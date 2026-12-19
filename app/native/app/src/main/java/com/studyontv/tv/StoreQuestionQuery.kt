@@ -338,14 +338,66 @@ internal fun LocalStore.questionPageImpl(
     return JSONObject().put("items", items).put("total", total).put("offset", start).put("limit", page)
 }
 
-/** 题库页的筛选项和计数：题库名 / 科目 / 年级 + 总题数、启用、暂停、当前孩子的错题数。 */
-internal fun LocalStore.questionMetaImpl(child: String): JSONObject {
+/** 单次扫描聚合 `/api/questions/meta` 字段，供题库总览与单测共用。 */
+internal class QuestionMetaAccumulator {
     val banks = sortedSetOf<String>()
-    val subjects = sortedSetOf<String>()
-    val levels = sortedSetOf<String>()
+    private val subjects = sortedSetOf<String>()
+    private val levels = sortedSetOf<String>()
+    private val bankStats = LinkedHashMap<String, IntArray>()
     var total = 0
+        private set
     var enabled = 0
-    var wrong = 0
+        private set
+    private var wrong = 0
+
+    fun add(rawBank: String?, rawSubject: String?, rawLevel: String?, isEnabled: Boolean, isWrong: Boolean) {
+        total++
+        val bank = (rawBank ?: "").ifBlank { "默认题库" }
+        banks.add(bank)
+        (rawSubject ?: "").takeIf { it.isNotBlank() }?.let { subjects.add(it) }
+        (rawLevel ?: "").takeIf { it.isNotBlank() }?.let { levels.add(it) }
+        if (isEnabled) enabled++
+        if (isWrong) wrong++
+        val stat = bankStats.getOrPut(bank) { intArrayOf(0, 0, 0) }
+        stat[0]++
+        if (isEnabled) stat[1]++
+        if (isWrong) stat[2]++
+    }
+
+    fun toJson(activeScopeCount: Int): JSONObject {
+        val statsJson = JSONObject()
+        for (bank in banks) {
+            val s = bankStats[bank] ?: continue
+            statsJson.put(bank, JSONObject().put("total", s[0]).put("enabled", s[1]).put("wrong", s[2]))
+        }
+        return JSONObject()
+            .put("banks", JSONArray(banks.toList()))
+            .put("subjects", JSONArray(subjects.toList()))
+            .put("levels", JSONArray(levels.toList()))
+            .put("total", total).put("enabled", enabled).put("paused", total - enabled).put("wrong", wrong)
+            .put("bankStats", statsJson)
+            .put("activeScopeCount", activeScopeCount)
+    }
+}
+
+/** 与 pickDeck / effectiveBanks 同口径构建当前孩子的生效出题范围 SQL 条件。 */
+internal fun buildQuestionMetaScopeFilter(
+    config: JSONObject,
+    existingBanks: Set<String>
+): LocalStore.Companion.SqlFilter {
+    val selectedBanks = scopeValues(config, "quizBanks")
+    val effectiveBanks = if (selectedBanks.any { it in existingBanks }) selectedBanks else emptyList()
+    return LocalStore.buildScopeFilter(
+        subjects = scopeValues(config, "quizSubjects"),
+        levels = scopeValues(config, "quizLevels"),
+        banks = effectiveBanks,
+        gradeSubjects = LocalStore.parseGradeSubjects(config.optJSONObject("gradeSubjects"))
+    )
+}
+
+/** 题库页的筛选项和计数：题库名 / 科目 / 年级 + 总题数、启用、暂停、当前孩子的错题数、分库统计与命中范围题数。 */
+internal fun LocalStore.questionMetaImpl(child: String): JSONObject {
+    val acc = QuestionMetaAccumulator()
     readableDatabase.rawQuery(
         "SELECT questions.bank,questions.subject,questions.level,questions.enabled," +
             "CASE WHEN stats.last_correct=0 THEN 1 ELSE 0 END AS wrong " +
@@ -353,19 +405,19 @@ internal fun LocalStore.questionMetaImpl(child: String): JSONObject {
         arrayOf(child)
     ).use { c ->
         while (c.moveToNext()) {
-            total++
-            (c.getString(0) ?: "").ifBlank { "默认题库" }.let { banks.add(it) }
-            (c.getString(1) ?: "").takeIf { it.isNotBlank() }?.let { subjects.add(it) }
-            (c.getString(2) ?: "").takeIf { it.isNotBlank() }?.let { levels.add(it) }
-            if (c.getInt(3) != 0) enabled++
-            if (c.getInt(4) == 1) wrong++
+            acc.add(c.getString(0), c.getString(1), c.getString(2), c.getInt(3) != 0, c.getInt(4) == 1)
         }
     }
-    return JSONObject()
-        .put("banks", JSONArray(banks.toList()))
-        .put("subjects", JSONArray(subjects.toList()))
-        .put("levels", JSONArray(levels.toList()))
-        .put("total", total).put("enabled", enabled).put("paused", total - enabled).put("wrong", wrong)
+    val scopeFilter = buildQuestionMetaScopeFilter(config(child), acc.banks)
+    val activeScopeCount = when {
+        acc.enabled == 0 -> 0
+        scopeFilter.clause.isEmpty() -> acc.enabled
+        else -> readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM questions WHERE questions.enabled=1${scopeFilter.clause}",
+            scopeFilter.args.toTypedArray()
+        ).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+    }
+    return acc.toJson(activeScopeCount)
 }
 
 internal fun LocalStore.countQuestionsImpl(): Int =

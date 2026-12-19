@@ -7,6 +7,7 @@ import type { Rules } from '@/schema';
 import { Choice, FIELD_GROUP_CLASS, Panel } from './RulePrimitives';
 
 type Props = {
+  id?: string;
   form: UseFormReturn<Rules>;
   c: Rules;
   state: any;
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export default function MemoryRulesTab({
+  id,
   form,
   c,
   state,
@@ -25,7 +27,7 @@ export default function MemoryRulesTab({
 }: Props) {
   return (
     <>
-      <Panel title={t('rules.t001')}>
+      <Panel id={id} title={t('rules.t001')}>
         <FieldSet className="gap-0">
           <FieldGroup className={FIELD_GROUP_CLASS}>
             <Field orientation="horizontal" className="items-center justify-between py-3.5">

@@ -1,164 +1,184 @@
 import { t } from '@/i18n';
-import { useEffect, useRef, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
-import { FieldError } from '@/components/ui/field';
-import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Field, FieldContent, FieldError, FieldGroup, FieldSet, FieldTitle } from '@/components/ui/field';
 import { api } from './api';
-import { useViewPref } from './lib/view-prefs';
-import MemoryRulesTab from './components/rules/MemoryRulesTab';
+import QuotaLimitRow from './components/rules/QuotaLimitRow';
 import {
-  NumberStepper,
-  collectErrorMessages,
-  fieldLabels,
+  FIELD_GROUP_CLASS,
+  NumberValueButton,
+  Panel,
+  createRuleControls,
 } from './components/rules/RulePrimitives';
-import ScopeRulesTab from './components/rules/ScopeRulesTab';
-import TaskRulesTab from './components/rules/TaskRulesTab';
-import TimeRulesTab from './components/rules/TimeRulesTab';
-import { normalizeRules, ruleSchema, type Rules } from './schema';
+import { RulesEverydayCard, RulesGuardCard } from './components/rules/RulesEverydaySection';
+import { useRulesForm } from './components/rules/useRulesForm';
+import { normalizeRules, type Rules } from './schema';
 
 export type RulesTab = 'task' | 'time' | 'scope' | 'more';
 export type RulesJumpTarget = { tab?: RulesTab; anchor?: string; seq: number };
 
+type RulesMode = 'earn' | 'goal' | 'study';
+type GoalPace = 'batch' | 'once';
+
+function inferGoalPace(rules: Rules): GoalPace {
+  const target = Number(rules.dailyFreeAfterQuestions) || 0;
+  if (target <= 0) return 'batch';
+  return Number(rules.questionsPerRound) >= Math.min(100, target) ? 'once' : 'batch';
+}
+
+function collectActiveAdvancedRules(c: Rules): string[] {
+  const list: string[] = [];
+  if (c.playMode && c.playMode !== 'round') list.push(t('rules.t085'));
+  if (c.difficultyRewardEnabled) list.push(t('rules.t052'));
+  if (c.spacedRepetitionEnabled) list.push(t('rules.t002'));
+  if (c.allDay === false) list.push(c.scheduleMode === 'allow' ? t('schedule.t014') : t('schedule.t013'));
+  if (c.forceFullscreenGate) list.push(t('rules.t128'));
+  if (c.appAccessMode && c.appAccessMode !== 'none') list.push(t('rules.appAccessLabel'));
+  if ((c.watchWhitelist?.length || 0) > 0) list.push(t('rules.t057'));
+  if (c.learningContent && c.learningContent !== 'quiz') list.push(t('rules.t095'));
+  if (c.memorizeFirst) list.push(t('rules.t025'));
+  if (Number(c.dailyFreeMinutes) > 0) list.push(t('rules.t102'));
+  if (Number(c.bootFreeMinutes) > 0) list.push(t('rules.t103'));
+  if ((c.timePoints?.length || 0) > 0) list.push(t('rules.t055'));
+  if ((c.exemptWindows?.length || 0) > 0) list.push(t('rules.t056'));
+  return list;
+}
+
 export default function RulesPage({
   state,
   sessionId,
+  device,
   switchingChild = false,
   jumpTarget,
   onJumpHandled,
+  onOpenAdvanced,
 }: {
   state: any;
   sessionId: number;
+  device?: any;
   switchingChild?: boolean;
   jumpTarget?: RulesJumpTarget | null;
   onJumpHandled?: () => void;
+  onOpenAdvanced?: (anchor?: string) => void;
 }) {
-  const initial = normalizeRules(state?.config);
-  const form = useForm<Rules>({ resolver: zodResolver(ruleSchema), defaultValues: initial });
-  const c = form.watch();
-  const client = useQueryClient();
-  const [tab, setTab] = useViewPref<RulesTab>(
-    'rules.tab',
-    'task',
-    (v): v is RulesTab =>
-      v === 'task' || v === 'time' || v === 'scope' || v === 'more',
-  );
+  const [goalPace, setGoalPace] = useState<GoalPace>(() => inferGoalPace(normalizeRules(state?.config)));
+  const { form, c, change, save, errors } = useRulesForm({
+    state,
+    sessionId,
+    switchingChild,
+    onRemoteReset: normalized => setGoalPace(inferGoalPace(normalized)),
+  });
+
+  const deviceQuery = useQuery({
+    queryKey: ['device', sessionId],
+    queryFn: () => api('/api/device'),
+    enabled: !device,
+  });
+  const deviceData = device ?? deviceQuery.data;
+
   useEffect(() => {
     if (!jumpTarget) return;
-    const nextTab = jumpTarget.tab || (jumpTarget.anchor ? 'task' : undefined);
-    if (nextTab && tab !== nextTab) setTab(nextTab);
-    if (!jumpTarget.anchor) onJumpHandled?.();
-  }, [jumpTarget?.seq]);
-  const [gradeSubjectMode, setGradeSubjectMode] = useState(
-    () => Object.keys(initial.gradeSubjects || {}).length > 0,
-  );
-  const bankMeta = useQuery({
-    queryKey: ['bank-meta', sessionId],
-    queryFn: () => api('/api/questions/meta'),
-  });
-  const device = useQuery({ queryKey: ['device', sessionId], queryFn: () => api('/api/device') });
-  const scopeSubjects: string[] = bankMeta.data?.subjects || [];
-  const scopeLevels: string[] = bankMeta.data?.levels || [];
-  const scopeBanks: string[] = bankMeta.data?.banks || [];
-  const change = (key: any, value: any) =>
-    form.setValue(key, value, { shouldDirty: true, shouldValidate: true });
-
-  const configSnapshot = state?.config ? JSON.stringify(state.config) : '';
-  const activeChildId = state?.activeChild ?? state?.child?.id ?? '';
-  const lastChildId = useRef(activeChildId);
-  useEffect(() => {
-    if (state?.config && !form.formState.isDirty) {
-      const normalized = normalizeRules(state.config);
-      form.reset(normalized);
-      const hasRemote = Object.keys(normalized.gradeSubjects || {}).length > 0;
-      if (lastChildId.current !== activeChildId) {
-        lastChildId.current = activeChildId;
-        setGradeSubjectMode(hasRemote);
-      } else if (hasRemote) {
-        setGradeSubjectMode(true);
-      }
+    if (!jumpTarget.anchor) {
+      onJumpHandled?.();
+      return;
     }
-  }, [activeChildId, configSnapshot]);
-
-  // 失败后记住失败时的值，避免 isPending 变化触发同一个值反复自动重试（网络断开时每 0.8 秒弹一次错误）。
-  const failedSignature = useRef('');
-  const validationToast = useRef('');
-  const save = useMutation({
-    mutationFn: (value: Rules) => api('/api/config', 'PUT', value),
-    onSuccess: (r, body) => {
-      failedSignature.current = '';
-      if (JSON.stringify(form.getValues()) === JSON.stringify(body)) {
-        form.reset(normalizeRules(r.config));
-      }
-      client.invalidateQueries({ queryKey: ['state', sessionId] });
-      client.invalidateQueries({ queryKey: ['speech', sessionId] });
-      toast.success(t('common.t011'));
-    },
-    onError: (e: any, body) => {
-      failedSignature.current = JSON.stringify(body);
-      toast.error(e.message);
-    },
-  });
-
-  useEffect(() => {
-    if (!form.formState.isDirty || save.isPending || switchingChild) return;
-    const signature = JSON.stringify(c);
-    if (failedSignature.current === signature) return;
-    const timer = window.setTimeout(async () => {
-      if (await form.trigger()) {
-        validationToast.current = '';
-        save.mutate(form.getValues());
-      } else {
-        const parsed = ruleSchema.safeParse(form.getValues());
-        const text =
-          (!parsed.success ? parsed.error.issues[0]?.message : undefined) ||
-          collectErrorMessages(form.formState.errors)[0]?.text;
-        if (text && validationToast.current !== text) {
-          validationToast.current = text;
-          toast.error(t('rules.t131') + text);
-        }
-      }
-    }, 800);
+    const timer = window.setTimeout(() => {
+      document.getElementById(jumpTarget.anchor!)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      onJumpHandled?.();
+    }, 120);
     return () => window.clearTimeout(timer);
-  }, [JSON.stringify(c), form.formState.isDirty, save.isPending, switchingChild]);
+  }, [jumpTarget?.seq]);
 
-  const toggle = (key: any) => (
-    <Controller
-      name={key}
-      control={form.control}
-      render={({ field }) => (
-        <Switch
-          aria-label={fieldLabels[key] || key}
-          className="w-8! shrink-0"
-          checked={!!field.value}
-          onCheckedChange={field.onChange}
-        />
+  const { toggle, number } = createRuleControls(form, c, change);
+  const openAdvanced = (anchor?: string) => {
+    if (onOpenAdvanced) onOpenAdvanced(anchor);
+    else location.hash = '/settings/advanced';
+  };
+
+  const supervisionEnabled = c.supervisionEnabled !== false;
+  const mode: RulesMode = !supervisionEnabled
+    ? 'study'
+    : Number(c.dailyFreeAfterQuestions) > 0
+      ? 'goal'
+      : 'earn';
+
+  const selectMode = (next: RulesMode) => {
+    if (next === 'study') {
+      change('supervisionEnabled', false);
+      return;
+    }
+    if (next === 'earn') {
+      change('supervisionEnabled', true);
+      change('dailyFreeAfterQuestions', 0);
+      return;
+    }
+    change('supervisionEnabled', true);
+    if (!(Number(c.dailyFreeAfterQuestions) > 0)) {
+      change('dailyFreeAfterQuestions', 20);
+      setGoalPace(Number(c.questionsPerRound) >= 20 ? 'once' : 'batch');
+    } else {
+      setGoalPace(inferGoalPace(c));
+    }
+  };
+
+  const selectGoalPace = (next: GoalPace) => {
+    setGoalPace(next);
+    const target = Math.max(1, Number(c.dailyFreeAfterQuestions) || 20);
+    if (next === 'once') {
+      const synced = Math.min(100, target);
+      if (Number(c.questionsPerRound) !== synced) change('questionsPerRound', synced);
+    } else if (Number(c.questionsPerRound) >= target && target > 1) {
+      change('questionsPerRound', Math.min(5, target - 1));
+    }
+  };
+
+  const roundLabel =
+    c.playMode === 'streak'
+      ? t('rules.t090')
+      : c.playMode === 'count'
+        ? t('rules.t091')
+        : t('rules.t092');
+
+  const rewardRow = (
+    <Field orientation="horizontal" className="items-center justify-between py-3.5">
+      <FieldContent>
+        <FieldTitle>{t('rules.t081')}</FieldTitle>
+      </FieldContent>
+      {c.difficultyRewardEnabled ? (
+        <button
+          type="button"
+          onClick={() => openAdvanced('setting-adv-quiz')}
+          className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <span>{t('v4.rulesDifficultyManaged')}</span>
+          <span className="font-medium text-primary">{t('v4.rulesAdvancedLink')}</span>
+          <ChevronRight className="size-3.5 text-muted-foreground/70" />
+        </button>
+      ) : (
+        number('sessionMinutes', 1, 120)
       )}
+    </Field>
+  );
+
+  const dailyLimitRow = (
+    <QuotaLimitRow
+      title={t('rules.t082')}
+      enabled={!!c.dailyLimitEnabled}
+      value={Number.isFinite(Number(c.dailyMinutes)) ? Number(c.dailyMinutes) : 40}
+      unit={t('common.t024')}
+      min={1}
+      max={480}
+      presets={[20, 30, 40, 60, 90]}
+      onChange={(enabled, val) => {
+        change('dailyLimitEnabled', enabled);
+        if (val !== undefined) change('dailyMinutes', val);
+      }}
     />
   );
 
-  const number = (key: any, min: number, max: number) => {
-    const current = Number((c as any)[key]);
-    return (
-      <NumberStepper
-        key={key}
-        fieldKey={key}
-        value={Number.isFinite(current) ? current : min}
-        min={min}
-        max={max}
-        label={fieldLabels[key] || key}
-        onChange={value => change(key, value)}
-      />
-    );
-  };
-
-  const errorMessages = collectErrorMessages(form.formState.errors).map(item => (
-    <FieldError key={item.key}>{item.text}</FieldError>
-  ));
-  const supervisionEnabled = c.supervisionEnabled !== false;
+  const activeAdvanced = collectActiveAdvancedRules(c);
 
   return (
     <form
@@ -166,110 +186,191 @@ export default function RulesPage({
         v => save.mutate(v),
         () => toast.error(t('rules.t132')),
       )}
-      className="rules-form space-y-4"
+      className="rules-form space-y-5"
     >
       <div
-        className="grid grid-cols-2 rounded-xl bg-secondary p-1"
+        className="grid grid-cols-3 rounded-xl bg-secondary p-1"
         role="tablist"
         aria-label={t('remote.t140')}
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!supervisionEnabled}
-          onClick={() => change('supervisionEnabled', false)}
-          className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
-            !supervisionEnabled
-              ? 'bg-card font-semibold text-foreground shadow-xs'
-              : 'font-normal text-muted-foreground hover:text-foreground'
-          }`}
-        >{t('remote.t141')}</button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={supervisionEnabled}
-          onClick={() => change('supervisionEnabled', true)}
-          className={`rounded-lg px-3 py-2 text-[13px] transition-colors ${
-            supervisionEnabled
-              ? 'bg-card font-semibold text-foreground shadow-xs'
-              : 'font-normal text-muted-foreground hover:text-foreground'
-          }`}
-        >{t('remote.t142')}</button>
+        {(
+          [
+            ['earn', t('v4.rulesModeEarn')],
+            ['goal', t('v4.rulesModeGoal')],
+            ['study', t('v4.rulesModeStudyOnly')],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={mode === id}
+            onClick={() => selectMode(id)}
+            className={`min-w-0 truncate rounded-lg px-2 py-2 text-xs transition-colors sm:text-[13px] ${
+              mode === id
+                ? 'bg-card font-semibold text-foreground shadow-xs'
+                : 'font-normal text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      <Tabs value={tab} onValueChange={value => setTab(value as typeof tab)} className="gap-4">
-        <TabsList className="flex w-full flex-nowrap gap-1 overflow-x-auto no-scrollbar rounded-xl bg-secondary p-1 sm:grid sm:grid-cols-4">
-          {(
-            [
-              ['task', t('rules.t133')],
-              ['scope', t('rules.t134')],
-              ['more', t('rules.t135')],
-              ['time', supervisionEnabled ? t('rules.t136') : t('rules.t137')],
-            ] as const
-          ).map(([id, label]) => (
-            <TabsTrigger
-              key={id}
-              type="button"
-              value={id}
-              className="flex-auto shrink-0 rounded-lg px-2 text-xs data-[state=active]:bg-card data-[state=active]:shadow-xs sm:px-1.5 sm:text-[13px]"
-            >
-              {label}
-            </TabsTrigger>
+      {mode === 'earn' && (
+        <Panel title={t('rules.t084')}>
+          <FieldSet className="gap-0">
+            <FieldGroup className={FIELD_GROUP_CLASS}>
+              <Field orientation="horizontal" className="items-center justify-between py-3.5">
+                <FieldContent>
+                  <FieldTitle>{roundLabel}</FieldTitle>
+                </FieldContent>
+                {number('questionsPerRound', 1, 100)}
+              </Field>
+              {rewardRow}
+              {dailyLimitRow}
+              <QuotaLimitRow
+                title={t('rules.t083')}
+                enabled={!!c.roundsLimitEnabled}
+                value={Number.isFinite(Number(c.roundsPerDay)) ? Number(c.roundsPerDay) : 3}
+                unit={t('common.t010')}
+                min={1}
+                max={100}
+                presets={[1, 2, 3, 5, 8]}
+                onChange={(enabled, val) => {
+                  change('roundsLimitEnabled', enabled);
+                  if (val !== undefined) change('roundsPerDay', val);
+                }}
+              />
+            </FieldGroup>
+          </FieldSet>
+        </Panel>
+      )}
+
+      {mode === 'goal' && (
+        <Panel title={t('v4.rulesModeGoal')}>
+          <FieldSet className="gap-0">
+            <FieldGroup className={FIELD_GROUP_CLASS}>
+              <Field
+                id="setting-daily-free-questions"
+                orientation="horizontal"
+                className="scroll-mt-20 items-center justify-between py-3.5"
+              >
+                <FieldContent>
+                  <FieldTitle>{t('rules.dailyFreeAfterQuestions')}</FieldTitle>
+                </FieldContent>
+                <NumberValueButton
+                  label={t('rules.dailyFreeAfterQuestions')}
+                  value={Math.max(1, Number(c.dailyFreeAfterQuestions) || 20)}
+                  min={1}
+                  max={500}
+                  unit={t('common.t009')}
+                  presets={[10, 15, 20, 30, 50]}
+                  onChange={v => {
+                    change('dailyFreeAfterQuestions', v);
+                    if (goalPace === 'once') {
+                      change('questionsPerRound', Math.min(100, Math.max(1, v)));
+                    }
+                  }}
+                />
+              </Field>
+
+              <Field
+                orientation="horizontal"
+                className="flex-wrap items-center justify-between gap-2 py-3.5"
+              >
+                <FieldContent>
+                  <FieldTitle>{t('v4.rulesGoalPaceLabel')}</FieldTitle>
+                </FieldContent>
+                <div
+                  className="inline-flex shrink-0 rounded-lg bg-secondary p-0.5"
+                  role="radiogroup"
+                  aria-label={t('v4.rulesGoalPaceLabel')}
+                >
+                  {(
+                    [
+                      ['batch', t('v4.rulesGoalPaceBatch')],
+                      ['once', t('v4.rulesGoalPaceOnce')],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={goalPace === id}
+                      onClick={() => selectGoalPace(id)}
+                      className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
+                        goalPace === id
+                          ? 'bg-card font-medium text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+
+              {goalPace === 'batch' && (
+                <>
+                  <Field orientation="horizontal" className="items-center justify-between py-3.5">
+                    <FieldContent>
+                      <FieldTitle>{roundLabel}</FieldTitle>
+                    </FieldContent>
+                    {number('questionsPerRound', 1, 100)}
+                  </Field>
+                  {rewardRow}
+                </>
+              )}
+
+              {dailyLimitRow}
+            </FieldGroup>
+          </FieldSet>
+        </Panel>
+      )}
+
+      <RulesEverydayCard
+        c={c}
+        studyOnly={mode === 'study'}
+        roundLabel={roundLabel}
+        change={change}
+        toggle={toggle}
+        number={number}
+      />
+
+      {mode !== 'study' && (
+        <RulesGuardCard
+          form={form}
+          c={c}
+          deviceData={deviceData}
+          toggle={toggle}
+          number={number}
+        />
+      )}
+
+      <button
+        type="button"
+        onClick={() => openAdvanced()}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3.5 text-left transition-colors hover:bg-accent/40 active:bg-accent sm:px-5 dark:border dark:border-border"
+      >
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+          {activeAdvanced.length > 0
+            ? t('v4.rulesAdvancedActive', { p1: activeAdvanced.join('、') })
+            : t('v4.rulesAdvancedHint')}
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-foreground">
+          <span>{t('v4.rulesAdvancedLink')}</span>
+          <ChevronRight className="size-4 text-muted-foreground/70" />
+        </span>
+      </button>
+
+      {errors.length > 0 && (
+        <div className="space-y-2">
+          {errors.map(item => (
+            <FieldError key={item.key}>{item.text}</FieldError>
           ))}
-        </TabsList>
-
-        <TabsContent value="task" className="mt-0">
-          <TaskRulesTab
-            form={form}
-            c={c}
-            supervisionEnabled={supervisionEnabled}
-            change={change}
-            toggle={toggle}
-            number={number}
-            focusAnchor={jumpTarget?.anchor}
-            focusSeq={jumpTarget?.seq}
-            onAnchorFocused={onJumpHandled}
-          />
-        </TabsContent>
-
-        <TabsContent value="scope" className="mt-0">
-          <ScopeRulesTab
-            c={c}
-            scopeSubjects={scopeSubjects}
-            scopeLevels={scopeLevels}
-            scopeBanks={scopeBanks}
-            gradeSubjectMode={gradeSubjectMode}
-            setGradeSubjectMode={setGradeSubjectMode}
-            change={change}
-            toggle={toggle}
-          />
-        </TabsContent>
-
-        <TabsContent value="time" className="mt-0 space-y-5">
-          <TimeRulesTab
-            form={form}
-            c={c}
-            supervisionEnabled={supervisionEnabled}
-            deviceData={device.data}
-            change={change}
-            toggle={toggle}
-            number={number}
-          />
-        </TabsContent>
-
-        {/* forceMount：保持子组件状态稳定，按 data-state 隐藏非激活页签 */}
-        <TabsContent value="more" forceMount className="mt-0 space-y-5 data-[state=inactive]:hidden">
-          <MemoryRulesTab
-            form={form}
-            c={c}
-            state={state}
-            sessionId={sessionId}
-            toggle={toggle}
-            number={number}
-          />
-        </TabsContent>
-      </Tabs>
-      {errorMessages.length > 0 && <div className="space-y-2">{errorMessages}</div>}
+        </div>
+      )}
     </form>
   );
 }

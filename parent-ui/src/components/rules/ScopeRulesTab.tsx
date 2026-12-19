@@ -16,10 +16,11 @@ import {
 } from './question-order';
 
 type Props = {
+  id?: string;
+  title?: string;
   c: Rules;
   scopeSubjects: string[];
   scopeLevels: string[];
-  scopeBanks: string[];
   gradeSubjectMode: boolean;
   setGradeSubjectMode: (value: boolean) => void;
   change: (key: any, value: any) => void;
@@ -27,40 +28,16 @@ type Props = {
 };
 
 export default function ScopeRulesTab({
+  id,
+  title,
   c,
   scopeSubjects,
   scopeLevels,
-  scopeBanks,
   gradeSubjectMode,
   setGradeSubjectMode,
   change,
   toggle,
 }: Props) {
-  const inScope = (key: 'quizBanks' | 'quizSubjects' | 'quizLevels', value: string) => {
-    const list: string[] = Array.isArray((c as any)[key]) ? (c as any)[key] : [];
-    return list.length === 0 || list.includes(value);
-  };
-  const toggleScope = (
-    key: 'quizBanks' | 'quizSubjects' | 'quizLevels',
-    value: string,
-    allItems: string[],
-  ) => {
-    const list: string[] = Array.isArray((c as any)[key]) ? (c as any)[key] : [];
-    const current = list.length === 0 ? [...allItems] : list;
-    let next: string[];
-    if (current.includes(value)) {
-      next = current.filter(v => v !== value);
-      if (next.length === 0) {
-        toast.message(t('rules.t066'));
-        return;
-      }
-    } else {
-      next = [...current, value];
-    }
-    const isAll = allItems.length > 0 && allItems.every(item => next.includes(item));
-    change(key, isAll ? [] : next);
-  };
-
   const gradeSubjects = (c.gradeSubjects || {}) as Record<string, string[]>;
   const gradeSubjectEntries = Object.entries(gradeSubjects);
   const allScopeLevels = Array.from(new Set([...scopeLevels, ...Object.keys(gradeSubjects)]));
@@ -122,7 +99,7 @@ export default function ScopeRulesTab({
   };
 
   return (
-    <Panel title={t('rules.t071')}>
+    <Panel id={id} title={title || t('v4.advancedOrderScope')}>
       <FieldSet className="gap-0">
         <FieldGroup className={FIELD_GROUP_CLASS}>
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
@@ -142,29 +119,6 @@ export default function ScopeRulesTab({
             </FieldContent>
             {toggle('childSelectLevel')}
           </Field>
-          <Field orientation="responsive" className="py-3.5">
-            <FieldContent>
-              <FieldTitle>{t('bank.t211')}</FieldTitle>
-            </FieldContent>
-            <div className="flex min-w-0 flex-wrap gap-2">
-              {scopeBanks.length ? (
-                scopeBanks.map(v => (
-                  <FieldLabel
-                    key={v}
-                    className="cursor-pointer rounded-lg border border-border/70 px-3 py-2 font-normal transition-colors hover:bg-muted/40 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-primary/5"
-                  >
-                    <Checkbox
-                      checked={inScope('quizBanks', v)}
-                      onCheckedChange={() => toggleScope('quizBanks', v, scopeBanks)}
-                    />
-                    <span>{v}</span>
-                  </FieldLabel>
-                ))
-              ) : (
-                <FieldDescription className="text-xs">{t('rules.t073')}</FieldDescription>
-              )}
-            </div>
-          </Field>
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>
               <FieldTitle>{t('rules.t074')}</FieldTitle>
@@ -181,7 +135,7 @@ export default function ScopeRulesTab({
               }}
             />
           </Field>
-          {gradeSubjectMode ? (
+          {gradeSubjectMode && (
             <Field className="py-3.5">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/35 px-3 py-2">
@@ -193,7 +147,9 @@ export default function ScopeRulesTab({
                       variant="outline"
                       className="h-7 px-2 text-xs"
                       onClick={importFromFlatScope}
-                    >{t('rules.t075')}</Button>
+                    >
+                      {t('rules.t075')}
+                    </Button>
                   )}
                 </div>
                 {allScopeLevels.length ? (
@@ -251,55 +207,6 @@ export default function ScopeRulesTab({
                 )}
               </div>
             </Field>
-          ) : (
-            <>
-              <Field orientation="responsive" className="py-3.5">
-                <FieldContent>
-                  <FieldTitle>{t('bank.t046')}</FieldTitle>
-                </FieldContent>
-                <div className="flex min-w-0 flex-wrap gap-2">
-                  {scopeSubjects.length ? (
-                    scopeSubjects.map(v => (
-                      <FieldLabel
-                        key={v}
-                        className="cursor-pointer rounded-lg border border-border/70 px-3 py-2 font-normal transition-colors hover:bg-muted/40 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-primary/5"
-                      >
-                        <Checkbox
-                          checked={inScope('quizSubjects', v)}
-                          onCheckedChange={() => toggleScope('quizSubjects', v, scopeSubjects)}
-                        />
-                        <span>{v}</span>
-                      </FieldLabel>
-                    ))
-                  ) : (
-                    <FieldDescription className="text-xs">{t('rules.t077')}</FieldDescription>
-                  )}
-                </div>
-              </Field>
-              <Field orientation="responsive" className="py-3.5">
-                <FieldContent>
-                  <FieldTitle>{t('bank.t048')}</FieldTitle>
-                </FieldContent>
-                <div className="flex min-w-0 flex-wrap gap-2">
-                  {scopeLevels.length ? (
-                    scopeLevels.map(v => (
-                      <FieldLabel
-                        key={v}
-                        className="cursor-pointer rounded-lg border border-border/70 px-3 py-2 font-normal transition-colors hover:bg-muted/40 has-data-[state=checked]:border-primary/40 has-data-[state=checked]:bg-primary/5"
-                      >
-                        <Checkbox
-                          checked={inScope('quizLevels', v)}
-                          onCheckedChange={() => toggleScope('quizLevels', v, scopeLevels)}
-                        />
-                        <span>{v}</span>
-                      </FieldLabel>
-                    ))
-                  ) : (
-                    <FieldDescription className="text-xs">{t('rules.t078')}</FieldDescription>
-                  )}
-                </div>
-              </Field>
-            </>
           )}
         </FieldGroup>
       </FieldSet>

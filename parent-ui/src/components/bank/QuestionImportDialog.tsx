@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import {useEffect,useRef,useState} from 'react';
 import {useMutation,useQueryClient} from '@tanstack/react-query';
-import {CheckCircle2,LoaderCircle,Upload,X} from 'lucide-react';
+import {Upload} from 'lucide-react';
 import {toast} from 'sonner';
 import {Button} from '@/components/ui/button';
 import {Dialog,DialogContent,DialogFooter,DialogHeader,DialogTitle} from '@/components/ui/dialog';
@@ -16,57 +16,16 @@ import {normalizeBank,parseBankJson} from '@/question-import';
 import {Field} from './shared';
 import type {BankMeta} from './QuestionFilters';
 
-export type ImportScopeNoticeData={message:string;missingBanks:string[]};
-
-/** 导入新题库不在当前「出题范围」内时的行内轻提示条，点一下直接写入 quizBanks */
-export function ImportScopeNotice({sessionId,notice,onDismiss}:{
- sessionId:number;
- notice:ImportScopeNoticeData|null;
- onDismiss:()=>void;
-}){
- const client=useQueryClient();
- const addToScope=useMutation({
-  mutationFn:async(banks:string[])=>{
-   const stateData=await api('/api/state');
-   const existing=Array.isArray(stateData?.config?.quizBanks)?stateData.config.quizBanks:[];
-   const nextBanks=existing.length?Array.from(new Set([...existing,...banks])):[];
-   return api('/api/config','PUT',{quizBanks:nextBanks});
-  },
-  onSuccess:(r:any)=>{
-   client.setQueryData(['state',sessionId],(old:any)=>old?{...old,config:r.config}:old);
-   client.invalidateQueries({queryKey:['state',sessionId]});
-   toast.success(t('bank.addedToQuizScope'));
-   onDismiss();
-  },
-  onError:(e:any)=>toast.error(e?.message||t('common.t008')),
- });
- if(!notice)return null;
- return <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs">
-  <div className="flex min-w-0 flex-1 items-center gap-2 text-foreground">
-   <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"/>
-   <span className="min-w-0 leading-5">{notice.message} · {t('bank.importOutOfScope',{p1:notice.missingBanks.join('、')})}</span>
-  </div>
-  <div className="flex shrink-0 items-center gap-1.5">
-   <Button type="button" size="sm" variant="outline" disabled={addToScope.isPending} onClick={()=>addToScope.mutate(notice.missingBanks)}>
-    {addToScope.isPending&&<LoaderCircle className="animate-spin"/>}
-    {t('bank.addToQuizScope')}
-   </Button>
-   <Button type="button" size="icon" variant="ghost" className="size-7" aria-label={t('bank.t094')} onClick={onDismiss}>
-    <X className="size-3.5"/>
-   </Button>
-  </div>
- </div>;
-}
-
 /** 导入题库：JSON / Word / PDF / 纯文本，导入成功后刷新题库页 */
-export default function QuestionImportDialog({open,onOpenChange,meta,onImported}:{
+export default function QuestionImportDialog({open,onOpenChange,meta,defaultBank,onImported}:{
  open:boolean;
  onOpenChange:(open:boolean)=>void;
  meta:BankMeta;
+ defaultBank?:string;
  onImported:(message:string,importedBanks?:string[])=>void;
 }){
  const client=useQueryClient();
- const [importBank,setImportBank]=useState('默认题库');
+ const [importBank,setImportBank]=useState(defaultBank||'默认题库');
  const [importSubject,setImportSubject]=useState('');
  const [importLevel,setImportLevel]=useState('');
  const [text,setText]=useState('');
@@ -75,7 +34,7 @@ export default function QuestionImportDialog({open,onOpenChange,meta,onImported}
  const [parsedCount,setParsedCount]=useState<number|null>(null);
  const file=useRef<HTMLInputElement>(null);
  // 每次打开都从空白开始，避免上次粘的 JSON 被重复导入
- useEffect(()=>{if(open){setText('');setFileName('');setParsedCount(null);}},[open]);
+ useEffect(()=>{if(open){setImportBank(defaultBank||'默认题库');setText('');setFileName('');setParsedCount(null);}},[open,defaultBank]);
  const trimmed=text.replace(/^\uFEFF/,'').trim();
  const isJson=trimmed.startsWith('{')||trimmed.startsWith('[');
  const needsParse=!!trimmed&&!isJson;
