@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/api';
@@ -38,6 +38,7 @@ export default function AudioDisplaySettings({
   const client = useQueryClient();
   const [prefs, setPrefs] = useState<ScreenPrefs>(() => extractScreenPrefs(state?.config));
   const [saved, setSaved] = useState(false);
+  const inFlight = useRef(0);
 
   const snapshot = state?.config
     ? JSON.stringify(extractScreenPrefs(state.config))
@@ -45,20 +46,27 @@ export default function AudioDisplaySettings({
 
   const save = useMutation({
     mutationFn: (patch: Partial<ScreenPrefs>) => api('/api/config', 'PUT', patch),
-    onMutate: () => setSaved(false),
+    onMutate: () => {
+      inFlight.current += 1;
+      setSaved(false);
+    },
     onSuccess: (res: any) => {
-      if (res?.config) setPrefs(extractScreenPrefs(res.config));
-      setSaved(true);
+      inFlight.current = Math.max(0, inFlight.current - 1);
+      if (inFlight.current === 0) {
+        if (res?.config) setPrefs(extractScreenPrefs(res.config));
+        setSaved(true);
+      }
       client.invalidateQueries({ queryKey: ['state', sessionId] });
     },
     onError: (err: any) => {
-      setPrefs(extractScreenPrefs(state?.config));
+      inFlight.current = Math.max(0, inFlight.current - 1);
+      if (inFlight.current === 0) setPrefs(extractScreenPrefs(state?.config));
       toast.error(err?.message || t('common.t008'));
     },
   });
 
   useEffect(() => {
-    if (state?.config && !save.isPending) {
+    if (state?.config && inFlight.current === 0 && !save.isPending) {
       setPrefs(extractScreenPrefs(state.config));
     }
   }, [snapshot]);

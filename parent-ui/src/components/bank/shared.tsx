@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import {cloneElement,isValidElement,useEffect,useId,useRef} from 'react';
+import {Children,cloneElement,isValidElement,useEffect,useId,useRef} from 'react';
 import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
 import {Field as UiField,FieldLabel} from '@/components/ui/field';
@@ -95,6 +95,6 @@ export function Field({label,children}:{label:string,children:any}){
   }
   return child;
  };
- const content=Array.isArray(children)?children.map(link):link(children);
+ const content=Children.map(children,link);
  return <UiField><FieldLabel htmlFor={target}>{label}</FieldLabel>{content}</UiField>;
 }
