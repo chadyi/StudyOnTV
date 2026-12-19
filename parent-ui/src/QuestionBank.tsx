@@ -58,7 +58,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const [importing, setImporting] = useState(false);
   const [marketOpen, setMarketOpen] = useState(() => consumeOpenBankMarket());
   const [aiOpen, setAiOpen] = useState(false);
-  const [confirmClearBank, setConfirmClearBank] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'clear' | 'bulkDelete' | null>(null);
   const [scopeNotice, setScopeNotice] = useState<ImportScopeNoticeData | null>(null);
   const [exporting, setExporting] = useState(false);
 
@@ -109,14 +109,14 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
       setPage(0);
       setSelected([]);
       setDrawer(null);
-      setConfirmClearBank(false);
+      setConfirmAction(null);
       setScopeNotice(null);
     }
   }, [responseChild, childChanged]);
 
   useEffect(() => {
     setSelected([]);
-    setConfirmClearBank(false);
+    setConfirmAction(null);
     setScopeNotice(null);
   }, [activeChild, statusRevision]);
 
@@ -133,7 +133,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
 
   // 删到最后一页空了（或者筛选后页数变少）要退回上一页，别停在空白页
   useEffect(() => {
-    if (pageData && !query.isPlaceholderData && !childChanged && page >= pages) setPage(pages - 1);
+    if (pageData && !query.isPlaceholderData && !childChanged && page >= pages) goPage(pages - 1);
   }, [page, pages, pageData, query.isPlaceholderData, childChanged]);
   // 题目被删掉 / 当前页刷新后不在列表里，详情抽屉要自己关掉
   useEffect(() => {
@@ -144,16 +144,9 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
     client.invalidateQueries({ queryKey: ['bank'] });
     client.invalidateQueries({ queryKey: ['bank-meta'] });
   }
-  function change(key: keyof Filter, value: string | boolean) {
-    dispatch({ type: 'set', key, value });
-    setPage(0);
-    if (key === 'answerStatus') setSelected([]);
-  }
-  function reset() {
-    dispatch({ type: 'reset' });
-    setPage(0);
-    setSelected([]);
-  }
+  function goPage(next: number) { setPage(next); setSelected([]); setConfirmAction(null); }
+  function change(key: keyof Filter, value: string | boolean) { dispatch({ type: 'set', key, value }); goPage(0); }
+  function reset() { dispatch({ type: 'reset' }); goPage(0); }
   function startEdit(q?: any, copy = false) {
     setDrawer(null);
     setForm(
@@ -193,6 +186,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const bulkDelete = useMutation({
     mutationFn: (ids: string[]) => api('/api/questions/delete' + mutationScope, 'POST', { ids }),
     onSuccess: (r: any) => {
+      setConfirmAction(null);
       setSelected([]);
       invalidate();
       toast.success(t('bank.t372', { p1: r.deleted }));
@@ -211,7 +205,8 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   });
   const deleting = useMutation({
     mutationFn: (id: string) => api('/api/questions/' + encodeURIComponent(id) + mutationScope, 'DELETE'),
-    onSuccess: () => {
+    onSuccess: (_r, id) => {
+      setSelected(list => list.filter(x => x !== id));
       setDrawer(null);
       invalidate();
       toast.success(t('children.t015'));
@@ -221,6 +216,7 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const deleteBank = useMutation({
     mutationFn: (bank: string) => api('/api/questions/bank', 'DELETE', { bank, confirm: true }),
     onSuccess: (r: any) => {
+      setConfirmAction(null);
       setSelected([]);
       setDrawer(null);
       dispatch({ type: 'set', key: 'bank', value: 'all' });
@@ -233,9 +229,10 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
   const clearBank = useMutation({
     mutationFn: () => api('/api/questions/clear', 'POST', { confirm: true }),
     onSuccess: (r: any) => {
-      setConfirmClearBank(false);
-      setSelected([]);
+      reset();
       setDrawer(null);
+      setSearch('');
+      lastSearchInput.current = '';
       invalidate();
       toast.success(t('bank.t376', { p1: r.deleted }));
     },
@@ -297,20 +294,20 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
             onOpenAi={() => setAiOpen(true)}
             onExport={exportBank}
             onPauseSelected={() => bulkPause.mutate({ ids: selected, enabled: false })}
-            onDeleteSelected={() => bulkDelete.mutate(selected)}
-            onClearBank={() => setConfirmClearBank(true)}
+            onDeleteSelected={() => setConfirmAction('bulkDelete')}
+            onClearBank={() => setConfirmAction('clear')}
           />
         }
       />
 
-      {confirmClearBank && (
+      {(confirmAction === 'clear' || (confirmAction === 'bulkDelete' && selected.length > 0)) && (
         <InlineConfirmBar
           className="mt-3"
-          message={t('bank.t106')}
-          confirmLabel={t('extra.t009')}
-          pending={clearBank.isPending}
-          onConfirm={() => clearBank.mutate()}
-          onCancel={() => setConfirmClearBank(false)}
+          message={confirmAction === 'clear' ? t('bank.t106') : t('bank.t287', { p1: selected.length })}
+          confirmLabel={confirmAction === 'clear' ? t('extra.t009') : t('bank.t179')}
+          pending={confirmAction === 'clear' ? clearBank.isPending : bulkDelete.isPending}
+          onConfirm={() => (confirmAction === 'clear' ? clearBank.mutate() : bulkDelete.mutate(selected))}
+          onCancel={() => setConfirmAction(null)}
         />
       )}
 
@@ -337,19 +334,13 @@ export default function QuestionBank({ sessionId, activeChild, answerRevision }:
         bulkPending={bulkDelete.isPending || bulkPause.isPending}
         deletePending={deleting.isPending}
         deleteBankPending={deleteBank.isPending}
-        onPage={setPage}
+        onPage={goPage}
         onToggle={toggle}
         onToggleShowAll={() => change('showAll', !filter.showAll)}
         onBank={bank => change('bank', bank)}
         onToggleEnabled={(id, enabled) => bulkPause.mutate({ ids: [id], enabled })}
-        onSelectPage={() => setSelected(list => [...new Set([...list, ...items.map((q: any) => q.id)])])}
-        onSelectAll={checked =>
-          setSelected(list =>
-            checked
-              ? [...new Set([...list, ...items.map((q: any) => q.id)])]
-              : list.filter(id => !items.some((q: any) => q.id === id)),
-          )
-        }
+        onSelectPage={() => setSelected(items.map((q: any) => q.id))}
+        onSelectAll={checked => setSelected(checked ? items.map((q: any) => q.id) : [])}
         onClearSelection={() => setSelected([])}
         onOpen={setDrawer}
         onEdit={startEdit}

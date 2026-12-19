@@ -15,7 +15,7 @@
     screen: '', round: null, config: {}, learning: {}, study: {},
     busy: false, selected: [], awaiting: false, reviewed: false,
     review: null, draft: null, unlockPending: false, unlockPendingAt: 0,
-    cardIndex: 0, cardRevealed: false, lastStartOpts: null, loaded: false
+    cardIndex: 0, cardRevealed: false, lastStartOpts: null, loaded: false, chosen: false, choosingChild: false
   };
   var rt = {
     pagePaused: false, pollGeneration: 0, stateLoads: 0, pendingPosts: 0,
@@ -32,7 +32,12 @@
   }
   function questionInputKey() {
     var r = state.round;
-    return !r ? '' : (r.nonce || (r.id + ':' + (r.answered || 0) + ':' + (r.question && r.question.id || '')));
+    if (!r) return '';
+    if (r.studyPhase === 'memorize') {
+      var idx = state.cardIndex || 0, card = Array.isArray(r.studyCards) ? r.studyCards[idx] : null;
+      return 'card:' + (r.id || '') + ':' + idx + ':' + (card && card.id || '') + ':' + (state.cardRevealed ? 1 : 0);
+    }
+    return r.nonce || (r.id + ':' + (r.answered || 0) + ':' + (r.question && r.question.id || ''));
   }
   function questionInputBlocked() {
     var key = questionInputKey();
@@ -256,7 +261,7 @@
     }
   }
   function show(screen) {
-    clearResumeTimer();
+    clearResumeTimer(); state.choosingChild = false;
     setTopNav('', '');
     if (screen === 'quiz' && isHubAvailable()) {
       setTopNav(T('common.backHub'), 'back-hub');

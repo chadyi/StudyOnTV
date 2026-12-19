@@ -107,6 +107,20 @@ object GatePresentation {
     fun presenting(attached: Boolean, verifiedVisible: Boolean, attachedForMs: Long): Boolean =
         attached && (verifiedVisible || attachedForMs < VISIBILITY_GRACE_MS)
 
+    /** 满足白名单、大人豁免、每日免费额度或每日达标自由使用时，自动收起普通锁屏原因的全屏 GateActivity。 */
+    fun shouldAutoDismissGateActivity(
+        awake: Boolean,
+        gateExpected: Boolean,
+        underlyingWhitelisted: Boolean,
+        free: Boolean,
+        canExit: Boolean,
+        freeQuotaSeconds: Long,
+        dailyGoalDone: Boolean,
+        launchReason: String?
+    ): Boolean = awake && !gateExpected &&
+        (underlyingWhitelisted || free || (canExit && (freeQuotaSeconds > 0L || dailyGoalDone))) &&
+        !launchReason.isNullOrEmpty() && launchReason != "settings" && launchReason != "app_restricted"
+
     /** Gate 是否真的呈现在屏幕上（悬浮层 / 无障碍覆盖层 / 全屏学习页 / 刚拉起的兜底 Activity） */
     fun gateVisible(
         accessibilityGate: Boolean,

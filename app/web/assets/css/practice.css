@@ -46,8 +46,8 @@ h2#stem { margin: 0; font-size: 19px; font-weight: 600; line-height: 1.5; -webki
 
 #media { margin-top: 12px; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; gap: 10px; }
 #media:empty { display: none; }
-#media img { max-width: 100%; max-height: 240px; border-radius: 10px; display: block; background: #F5F6F8; padding: 8px; }
-#media img.is-svg { background: #FFFFFF; min-width: 96px; }
+#media img { max-width: 100%; max-height: 240px; object-fit: contain; border-radius: 10px; display: block; background: #F5F6F8; padding: 8px; }
+#media img.is-svg { background: #FFFFFF; width: 320px; width: min(100%, 320px); height: auto; min-width: 96px; }
 #media audio { max-width: 100%; }
 
 #options { margin-top: 14px; }

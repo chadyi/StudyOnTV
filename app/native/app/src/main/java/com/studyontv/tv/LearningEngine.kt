@@ -46,6 +46,25 @@ class LearningEngine(
             val deckSize: Int
         )
 
+        internal enum class StartAction { PROCEED, BLOCKED, FREE, REVIEWED, WATCHING }
+
+        internal data class StartDecision(val action: StartAction, val voluntary: Boolean = false)
+
+        internal fun planStartDecision(
+            supervision: Boolean,
+            playMode: String,
+            explicitStudy: Boolean,
+            free: Boolean,
+            reason: String,
+            remainingSeconds: Long,
+            freeQuotaSeconds: Long,
+            dailyGoalDone: Boolean,
+            hasGradedReviewFeedback: Boolean
+        ): StartDecision = planStartDecisionImpl(
+            supervision, playMode, explicitStudy, free, reason,
+            remainingSeconds, freeQuotaSeconds, dailyGoalDone, hasGradedReviewFeedback
+        )
+
         internal fun planFlashcardRate(round: JSONObject?, roundId: String, qid: String, quality: Int): FlashcardRatePlan =
             planFlashcardRateImpl(round, roundId, qid, quality)
 

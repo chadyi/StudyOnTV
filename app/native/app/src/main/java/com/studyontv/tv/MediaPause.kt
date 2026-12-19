@@ -9,10 +9,29 @@ import android.view.KeyEvent
 /** Pause cooperative players first; keep a reversible music-stream mute for players that ignore pause. */
 object MediaPause {
     private const val PAUSE_WAIT_MS = 1500L
-    private val listener = AudioManager.OnAudioFocusChangeListener { change ->
-        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-            holding = false
+    internal fun nextHoldingAfterFocusChange(currentHolding: Boolean, focusChange: Int): Boolean = when (focusChange) {
+        AudioManager.AUDIOFOCUS_GAIN -> true
+        AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> false
+        else -> currentHolding
+    }
+
+    internal fun <T : Any> requestFocusSlot(
+        existing: T?,
+        create: () -> T,
+        request: (T) -> Boolean,
+        abandon: (T) -> Unit = {}
+    ): Pair<T?, Boolean> {
+        val candidate = existing ?: create()
+        val granted = request(candidate)
+        if (granted) {
+            if (existing != null && existing !== candidate) abandon(existing)
+            return candidate to true
         }
+        return existing to false
+    }
+
+    private val listener = AudioManager.OnAudioFocusChangeListener { change ->
+        holding = nextHoldingAfterFocusChange(holding, change)
     }
     // 用 Any? 持有 API 26+ AudioFocusRequest，避免 Android 5/6 类校验触发 NoClassDefFoundError
     private var focusRequest: Any? = null
@@ -49,10 +68,10 @@ object MediaPause {
         val max = try { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) } catch (_: Exception) { 0 }
         if (max <= 0) return null
         val p = prefs(context)
-        val desired = if (p.getBoolean("media_user_touched", false)) {
+        val desired = if (p?.getBoolean("media_user_touched", false) == true) {
             p.getInt("media_user_volume", originalVolume)
         } else {
-            originalVolume.takeIf { it > 0 } ?: p.getInt("media_original_volume", 0)
+            originalVolume.takeIf { it > 0 } ?: (p?.getInt("media_original_volume", 0) ?: 0)
         }
         if (desired <= 0) return null
         return (desired.toFloat() / max.toFloat()).coerceIn(0f, 1f)
@@ -69,7 +88,12 @@ object MediaPause {
         private set
 
     private fun audio(context: Context) = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-    private fun prefs(context: Context) = context.getSharedPreferences("sotv", Context.MODE_PRIVATE)
+    private fun prefs(context: Context): android.content.SharedPreferences? = try {
+        context.getSharedPreferences("sotv", Context.MODE_PRIVATE)
+    } catch (e: Throwable) {
+        android.util.Log.w("StudyOnTV", "SharedPreferences unavailable", e)
+        null
+    }
     private fun sendPause(audio: AudioManager, includeStop: Boolean = false) {
         val now = SystemClock.uptimeMillis()
         audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE, 0))
@@ -84,22 +108,29 @@ object MediaPause {
     @Suppress("DEPRECATION")
     private fun requestFocus(audio: AudioManager): Boolean = try {
         if (Build.VERSION.SDK_INT >= 26) {
-            val attrs = android.media.AudioAttributes.Builder()
-                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
-                .build()
-            val req = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(attrs)
-                .setAcceptsDelayedFocusGain(false)
-                .setOnAudioFocusChangeListener(listener)
-                .build()
-            focusRequest = req
-            audio.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+            val (nextReq, granted) = requestFocusSlot(
+                existing = focusRequest as? android.media.AudioFocusRequest,
+                create = {
+                    val attrs = android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE)
+                        .build()
+                    android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                        .setAudioAttributes(attrs)
+                        .setAcceptsDelayedFocusGain(false)
+                        .setOnAudioFocusChangeListener(listener)
+                        .build()
+                },
+                request = { req -> audio.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED },
+                abandon = { old -> try { audio.abandonAudioFocusRequest(old) } catch (_: Exception) { } }
+            )
+            focusRequest = nextReq
+            granted
         } else {
             audio.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) ==
                 AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         }
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         false
     }
 
@@ -152,8 +183,10 @@ object MediaPause {
     }
 
     private fun clearMuteRecord(context: Context) {
-        prefs(context).edit().remove("media_muted").remove("media_original_volume").remove("media_original_muted")
-            .remove("media_user_touched").remove("media_user_volume").remove("media_restore_attempts").commit()
+        try {
+            prefs(context)?.edit()?.remove("media_muted")?.remove("media_original_volume")?.remove("media_original_muted")
+                ?.remove("media_user_touched")?.remove("media_user_volume")?.remove("media_restore_attempts")?.commit()
+        } catch (_: Throwable) { }
     }
 
     private fun markMuteDenied(context: Context, where: String, error: SecurityException) {
@@ -227,8 +260,8 @@ object MediaPause {
                     // 解锁时以它为准，不能再用静音前的旧值覆盖（音量卡在 17，用户反馈）。
                     val p = prefs(context)
                     val nowVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    if (!p.getBoolean("media_user_touched", false) || p.getInt("media_user_volume", -1) != nowVolume) {
-                        p.edit().putBoolean("media_user_touched", true).putInt("media_user_volume", nowVolume).apply()
+                    if (p != null && (!p.getBoolean("media_user_touched", false) || p.getInt("media_user_volume", -1) != nowVolume)) {
+                        try { p.edit().putBoolean("media_user_touched", true).putInt("media_user_volume", nowVolume).apply() } catch (_: Throwable) { }
                     }
                     setMuted(audio, true)
                 }
@@ -244,7 +277,8 @@ object MediaPause {
             }
             if (attempts < 2) { sendPause(audio, includeStop = true); attempts++; return }
             // Commit the recovery record before changing global audio state.
-            if (!prefs(context).edit().putBoolean("media_muted", true)
+            val p = prefs(context) ?: return
+            if (!p.edit().putBoolean("media_muted", true)
                     .putInt("media_original_volume", originalVolume)
                     .putBoolean("media_original_muted", originalMuted)
                     .putBoolean("media_user_touched", false)
@@ -255,13 +289,14 @@ object MediaPause {
             Diag.warn("Audio", "enforce: player ignored pause, muted music stream (original volume=$originalVolume, originally muted=$originalMuted)")
         } catch (e: SecurityException) {
             markMuteDenied(context, "enforce", e)
-        } catch (e: Exception) { android.util.Log.w("StudyOnTV", "Enforce pause failed", e) }
+        } catch (e: Throwable) { android.util.Log.w("StudyOnTV", "Enforce pause failed", e) }
     }
 
     @Suppress("DEPRECATION")
     private fun restore(context: Context): Boolean {
-        val state = prefs(context)
-        if (!state.getBoolean("media_muted", false)) {
+        val state = prefs(context) ?: return false
+        val wasMediaMuted = try { state.getBoolean("media_muted", false) } catch (_: Throwable) { return false }
+        if (!wasMediaMuted) {
             muted = false
             return true
         }
@@ -332,7 +367,7 @@ object MediaPause {
         } catch (e: SecurityException) {
             markMuteDenied(context, "restore", e)
             true
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             android.util.Log.w("StudyOnTV", "Restore media volume failed", e)
             Diag.error("Audio", "restore failed", e)
             false
@@ -341,7 +376,7 @@ object MediaPause {
 
     /** Also used on startup after process death; never undo another currently visible gate's mute. */
     @Synchronized
-    fun recover(context: Context) { if (!active) restore(context) }
+    fun recover(context: Context) { if (!active) try { restore(context) } catch (_: Throwable) { } }
 
     @Synchronized
     fun releaseAll(context: Context) {
@@ -356,7 +391,7 @@ object MediaPause {
         if (active) return
         lastReleaseAt = SystemClock.elapsedRealtime()
         if (removed) Diag.info("Audio", "release owner, active=false muted=$muted")
-        if (restore(context)) muted = false
+        if (try { restore(context) } catch (_: Throwable) { false }) muted = false
         if (holding || focusRequest != null) audio(context)?.let(::abandonFocus)
         focusRequest = null
         holding = false

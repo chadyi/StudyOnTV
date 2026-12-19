@@ -325,12 +325,31 @@ class SpeechReaderTest {
 
     @Test
     fun shouldRebuildOnStartTimeoutOnlyTriggersOnceForActiveUnstartedGeneration() {
-        assertTrue(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = false))
+        assertEquals(4500L, SpeechReader.START_TIMEOUT_MS)
+        assertTrue(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = false, engineSpeaking = false))
+        // 引擎本身已在播报（部分电视 TTS 不回调 onStart 但 isSpeaking=true）时绝不误杀重建或清零 speaking
+        assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = false, engineSpeaking = true))
+        assertEquals(
+            SpeechReader.StartTimeoutAction.IGNORE,
+            SpeechReader.evaluateStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = false, engineSpeaking = true)
+        )
+        assertEquals(
+            SpeechReader.StartTimeoutAction.IGNORE,
+            SpeechReader.evaluateStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = true, engineSpeaking = true)
+        )
         // 已开始播放（收到 onStart/onDone）后不再触发重建
         assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = true, alreadyRetried = false))
-        // 已经重建重试过一次则不再死循环重建
+        // 已经重建重试过一次且仍未在播报时进入 FAIL，不再死循环重建
         assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = true))
+        assertEquals(
+            SpeechReader.StartTimeoutAction.FAIL,
+            SpeechReader.evaluateStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = true, engineSpeaking = false)
+        )
         // 过期的旧请求代际不能误重建当前朗读引擎
         assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 4, currentGen = 5, started = false, alreadyRetried = false))
+        assertEquals(
+            SpeechReader.StartTimeoutAction.IGNORE,
+            SpeechReader.evaluateStartTimeout(requestGen = 4, currentGen = 5, started = false, alreadyRetried = true, engineSpeaking = false)
+        )
     }
 }

@@ -103,7 +103,8 @@
     if (!el) el = (app.isPinModalOpen() ? document.querySelector('#pinModal.show .focused') : null) || document.querySelector('.screen.active .focused') || document.querySelector('.focused');
     if (!el) return;
     var action = el.getAttribute('data-action');
-    if ((el.hasAttribute('data-opt') || action === 'submit') && app.questionInputBlocked && app.questionInputBlocked()) return;
+    var guardedAction = action === 'submit' || action === 'reveal-card' || action === 'rate-card' || action === 'next-card' || action === 'finish-memorize';
+    if ((el.hasAttribute('data-opt') || guardedAction) && app.questionInputBlocked && app.questionInputBlocked()) return;
     if (el.hasAttribute('data-opt')) return app.choose(+el.getAttribute('data-opt'));
     if (app.handlePinAction(action, el)) return;
     if (action === 'submit') app.submit();

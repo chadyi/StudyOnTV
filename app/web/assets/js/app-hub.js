@@ -64,6 +64,7 @@
       state.children = result.items || [];
       state.activeChild = result.active || '';
       state.chosen = true;
+      state.choosingChild = false;
       app.pill();
       if (afterMode === 'hub') {
         app.loadState(function () { renderHub(); });
@@ -142,13 +143,17 @@
 
   function renderHub() {
     app.nativeCall('stopReading');
+    if (app.clearNextTimer) app.clearNextTimer();
+    if (app.hideFeedback) app.hideFeedback();
+    state.busy = false;
+    state.feedback = null;
+    state.choosingChild = false;
     state.round = null;
     state.awaiting = false;
     state.reviewed = false;
     state.lockReason = '';
     state.wasFree = !!(state.learning && state.learning.free);
     app.clearRound();
-    app.hideFeedback();
     app.show('hub');
     updateHubStats();
     var actionsBox = $('hubActions');
@@ -182,9 +187,18 @@
   }
 
   function chooseChild() {
-    state.lockReason = state.learning.reason || 'timeup'; // 让 2 秒轮询不要把它冲掉
-    state.wasFree = !!state.learning.free;
+    app.nativeCall('stopReading');
+    if (app.clearNextTimer) app.clearNextTimer();
+    if (app.hideFeedback) app.hideFeedback();
+    state.busy = false;
+    state.feedback = null;
+    state.round = null;
+    state.awaiting = false;
+    state.reviewed = false;
+    state.lockReason = (state.learning && state.learning.reason) || '';
+    state.wasFree = !!(state.learning && state.learning.free);
     app.show('lock');
+    state.choosingChild = true;
     app.setTopPill('');
     if (app.isPureStudyMode() || (state.learning && (state.learning.canExit || state.learning.free))) {
       app.setTopNav(T('common.exitHome'), 'home');
@@ -267,7 +281,7 @@
     if (state.busy) return;
     var kidId = el.getAttribute('data-child');
     var kidObj = app.findChild(kidId);
-    var wantStart = !state.chosen || state.lockReason === 'timeup';
+    var wantStart = !state.chosen || state.choosingChild || state.lockReason === 'timeup';
     var afterMode = wantStart ? 'start' : 'route';
     // 选人页点带密码孩子时即使仍是当前 activeChild 也必须重新验密，防止重开页面绕过密码
     if (kidObj && kidObj.hasPin) {

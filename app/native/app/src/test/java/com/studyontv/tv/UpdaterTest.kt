@@ -443,10 +443,42 @@ class UpdaterTest {
         val ghUrl = "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Mobile-v0.6.10.apk"
         val ghCandidates = Updater.buildDownloadCandidates(
             url = ghUrl,
-            mirrors = listOf("https://ghproxy.example.com/"),
+            mirrors = listOf(
+                "https://ghproxy.example.com",
+                "https://ghproxy.example.com/",
+                "https://proxy.example.com/fetch?url="
+            ),
             flavor = "mobile",
             version = "0.6.10"
         )
-        assertEquals(listOf(ghUrl, "https://ghproxy.example.com/$ghUrl"), ghCandidates.map { it.second })
+        assertEquals(
+            listOf(
+                ghUrl,
+                "https://ghproxy.example.com/$ghUrl",
+                "https://proxy.example.com/fetch?url=$ghUrl"
+            ),
+            ghCandidates.map { it.second }
+        )
+    }
+
+    @Test
+    fun planCheckSourcesPrioritizesCustomApiAndFormatsQueryMirrors() {
+        val withCustom = Updater.planCheckSources(
+            customApi = "https://updates.myhome.example/update.json",
+            mirrors = listOf("https://ghproxy.example.com", "https://proxy.example.com/get?url=")
+        )
+        assertEquals(
+            listOf("自定义源", "蒲公英", "蒲公英备用", "镜像", "镜像", "GitHub Release"),
+            withCustom.map { it.label }
+        )
+        assertEquals("https://updates.myhome.example/update.json", withCustom[0].target)
+        assertEquals("https://ghproxy.example.com/${Updater.GITHUB_RELEASES_API}", withCustom[3].target)
+        assertEquals("https://proxy.example.com/get?url=${Updater.GITHUB_RELEASES_API}", withCustom[4].target)
+
+        // 未配置或非 https 自定义源时，蒲公英仍居首位
+        val defaultOrder = Updater.planCheckSources(customApi = "", mirrors = emptyList())
+        assertEquals(listOf("蒲公英", "蒲公英备用", "GitHub Release"), defaultOrder.map { it.label })
+        val httpIgnored = Updater.planCheckSources(customApi = "http://insecure.example/update.json", mirrors = emptyList())
+        assertEquals(listOf("蒲公英", "蒲公英备用", "GitHub Release"), httpIgnored.map { it.label })
     }
 }

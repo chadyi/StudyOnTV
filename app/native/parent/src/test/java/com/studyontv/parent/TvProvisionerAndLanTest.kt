@@ -87,6 +87,28 @@ class TvProvisionerAndLanTest {
     }
 
     @Test
+    fun lanInterfaceFilterExcludesVpnCellularAndPrioritizesWifiAndEthernet() {
+        assertTrue(LanNet.isLanInterfaceCandidate("wlan0", isUp = true, isLoopback = false, isPointToPoint = false))
+        assertTrue(LanNet.isLanInterfaceCandidate("eth0", isUp = true, isLoopback = false, isPointToPoint = false))
+        assertTrue(LanNet.isLanInterfaceCandidate("ap0", isUp = true, isLoopback = false, isPointToPoint = false))
+
+        assertFalse(LanNet.isLanInterfaceCandidate("wlan0", isUp = false, isLoopback = false, isPointToPoint = false))
+        assertFalse(LanNet.isLanInterfaceCandidate("lo", isUp = true, isLoopback = true, isPointToPoint = false))
+        assertFalse(LanNet.isLanInterfaceCandidate("wlan0", isUp = true, isLoopback = false, isPointToPoint = true))
+        for (excluded in listOf("tun0", "TUN1", "tap0", "wg0", "ppp0", "rmnet_data0", "ccmni0", "pdp0", "wwan0", "clat4", "v4-rmnet0", "")) {
+            assertFalse(
+                "Expected excluded interface: $excluded",
+                LanNet.isLanInterfaceCandidate(excluded, isUp = true, isLoopback = false, isPointToPoint = false)
+            )
+        }
+
+        assertEquals(0, LanNet.lanInterfacePriority("wlan0"))
+        assertEquals(0, LanNet.lanInterfacePriority("eth0"))
+        assertEquals(1, LanNet.lanInterfacePriority("ap0"))
+        assertTrue(LanNet.lanInterfacePriority("wlan0") < LanNet.lanInterfacePriority("br0"))
+    }
+
+    @Test
     fun deviceStoreMergeTracksIpChangeAndPreservesPin() {
         val existing = listOf(
             DeviceStore.SavedDevice(

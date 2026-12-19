@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { useSyncExternalStore } from 'react';
 import {
   Bot,
   ChevronRight,
@@ -81,6 +82,20 @@ function renderSectionBody(
   );
 }
 
+const DESKTOP_SETTINGS_QUERY = '(min-width: 1280px)';
+
+function useIsDesktopSettings() {
+  return useSyncExternalStore(
+    (callback) => {
+      const mql = window.matchMedia(DESKTOP_SETTINGS_QUERY);
+      mql.addEventListener('change', callback);
+      return () => mql.removeEventListener('change', callback);
+    },
+    () => window.matchMedia(DESKTOP_SETTINGS_QUERY).matches,
+    () => false,
+  );
+}
+
 export function SettingsPage({
   section,
   go,
@@ -98,6 +113,7 @@ export function SettingsPage({
   logout: () => void;
   localOnly: boolean;
 }) {
+  const isDesktop = useIsDesktopSettings();
   const visibleSections = localOnly ? sections.filter((s) => s.id !== 'update') : sections;
   const resolvedSection: SectionId =
     section && !(localOnly && section === 'update') ? section : 'device';
@@ -108,58 +124,14 @@ export function SettingsPage({
     return '';
   };
 
-  return (
-    <>
-      {/* 移动端与平板：采用分组纯白大圆角列表，点选进入对应二级设置页 */}
-      <div className="xl:hidden">
-        {section === null ? (
-          <div className="space-y-4">
-            {GROUP_ORDER.map(({ key }) => {
-              const items = visibleSections.filter((s) => s.group === key);
-              if (!items.length) return null;
-              return (
-                <div key={key} className="overflow-hidden rounded-2xl bg-card">
-                  {items.map((s, idx) => {
-                    const meta = previewText(s.id);
-                    return (
-                      <div key={s.id}>
-                        {idx > 0 && <div className="ms-13 h-px bg-border/80" />}
-                        <button
-                          type="button"
-                          onClick={() => go('settings', s.id)}
-                          className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
-                        >
-                          <s.icon className="size-[19px] shrink-0 stroke-[1.75] text-foreground/75" />
-                          <span className="min-w-0 flex-1 truncate text-[15px] font-normal text-foreground">
-                            {s.title}
-                          </span>
-                          {meta && (
-                            <span className="max-w-[40%] truncate text-sm text-muted-foreground">
-                              {meta}
-                            </span>
-                          )}
-                          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="min-w-0">
-            {renderSectionBody(resolvedSection, sessionId, state, logout, go)}
-          </div>
-        )}
-      </div>
-
-      {/* 宽屏桌面端：左侧分组导航 + 右侧限宽内容区 */}
+  if (isDesktop) {
+    return (
+      /* 宽屏桌面端：左侧分组导航 + 右侧限宽内容区（按断点单份渲染，避免同 ID DOM 冲突） */
       <Tabs
         value={resolvedSection}
         orientation="vertical"
         onValueChange={(value) => go('settings', value as SectionId)}
-        className="hidden xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:items-start xl:gap-8"
+        className="grid grid-cols-[13.5rem_minmax(0,1fr)] items-start gap-8"
       >
         <TabsList
           aria-label={t('settings.t007')}
@@ -191,6 +163,52 @@ export function SettingsPage({
           {renderSectionBody(resolvedSection, sessionId, state, logout, go)}
         </TabsContent>
       </Tabs>
-    </>
+    );
+  }
+
+  return (
+    /* 移动端与平板：采用分组纯白大圆角列表，点选进入对应二级设置页 */
+    <div>
+      {section === null ? (
+        <div className="space-y-4">
+          {GROUP_ORDER.map(({ key }) => {
+            const items = visibleSections.filter((s) => s.group === key);
+            if (!items.length) return null;
+            return (
+              <div key={key} className="overflow-hidden rounded-2xl bg-card">
+                {items.map((s, idx) => {
+                  const meta = previewText(s.id);
+                  return (
+                    <div key={s.id}>
+                      {idx > 0 && <div className="ms-13 h-px bg-border/80" />}
+                      <button
+                        type="button"
+                        onClick={() => go('settings', s.id)}
+                        className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
+                      >
+                        <s.icon className="size-[19px] shrink-0 stroke-[1.75] text-foreground/75" />
+                        <span className="min-w-0 flex-1 truncate text-[15px] font-normal text-foreground">
+                          {s.title}
+                        </span>
+                        {meta && (
+                          <span className="max-w-[40%] truncate text-sm text-muted-foreground">
+                            {meta}
+                          </span>
+                        )}
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="min-w-0">
+          {renderSectionBody(resolvedSection, sessionId, state, logout, go)}
+        </div>
+      )}
+    </div>
   );
 }

@@ -8,6 +8,8 @@
   function lock(reason) {
     app.nativeCall('stopReading');
     if (app.isPureStudyMode() && reason !== 'settings' && reason !== 'app_restricted') { app.renderHub(); return; }
+    if (app.hideFeedback) app.hideFeedback();
+    state.busy = false;
     state.lockReason = reason;
     app.show('lock'); state.round = null; app.clearRound();
     if (reason === 'feedback') { app.start(); return; }
@@ -65,6 +67,8 @@
     $('lockNote').textContent = state.config.allDay ? '' : (app.scheduleText() ? T('lock.scheduleNote', { schedule: app.scheduleText() }) : '');
     if (reason === 'timeup' && (state.children || []).length > 1) {
       // 多个孩子时用「开始学习 · 名字」代替「开始答题」：谁开始就记在谁头上
+      state.choosingChild = true;
+      state.chosen = false;
       $('lockActions').innerHTML = '';
       app.appendChildChooser(true);
       $('lockNote').textContent = T('lock.chooseChildNote');
@@ -176,6 +180,7 @@
       if (reply && reply.ok) {
         if (reply.status) state.learning = reply.status;
         state.lockReason = '';
+        state.choosingChild = false;
         app.toast(T('lock.unlocked30m'));
         app.nativeCall('resumePrevious');
         app.route();

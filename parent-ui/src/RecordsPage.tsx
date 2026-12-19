@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const AiGenerateDialog = lazy(() => import('./components/bank/AiGenerateDialog'));
 
-export default function RecordsPage({ sessionId }: { sessionId: number }) {
+export default function RecordsPage({ sessionId, activeChild }: { sessionId: number; activeChild?: string }) {
   const [aiPreset, setAiPreset] = useState<AiGeneratePreset | null>(null);
   const [tab, setTab] = useViewPref<'learning' | 'usage'>(
     'records.tab',
@@ -75,7 +75,8 @@ export default function RecordsPage({ sessionId }: { sessionId: number }) {
       return Math.round(toNumber(overview.accuracyDelta));
     }
     const hasPrevAnswers = daily14.length >= 8 && daily14.slice(0, daily14.length - 7).some(d => d.answered > 0);
-    if (hasPrevAnswers && overview.recent7dAccuracy != null && overview.prev7dAccuracy != null) {
+    const hasRecentAnswers = daily14.length >= 8 && daily14.slice(-7).some(d => d.answered > 0);
+    if (hasPrevAnswers && hasRecentAnswers && overview.recent7dAccuracy != null && overview.prev7dAccuracy != null) {
       return Math.round(toNumber(overview.recent7dAccuracy) - toNumber(overview.prev7dAccuracy));
     }
     if (daily14.length >= 8) {
@@ -153,6 +154,8 @@ export default function RecordsPage({ sessionId }: { sessionId: number }) {
 
         <TabsContent value="learning" className="m-0 space-y-4">
           <LearningDiagnosisSection
+            sessionId={sessionId}
+            activeChild={activeChild}
             maturity={maturityStats}
             bySubject={bySubject}
             hardQuestions={hardQuestions}

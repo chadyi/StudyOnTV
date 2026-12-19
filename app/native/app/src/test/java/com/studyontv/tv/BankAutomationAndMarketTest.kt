@@ -176,4 +176,51 @@ class BankAutomationAndMarketTest {
         assertTrue(fallbackThreshold.shouldGenerate)
         assertEquals("threshold", fallbackThreshold.mode)
     }
+
+    @Test
+    fun bankAutomationRejects1970ColdStartAndEnforcesMonotonicDailyRollover() {
+        assertFalse(BankAutomation.isValidRefillDateKey("1970-01-01"))
+        assertFalse(BankAutomation.isValidRefillDateKey("2023-12-31"))
+        assertTrue(BankAutomation.isValidRefillDateKey("2024-01-01"))
+        assertTrue(BankAutomation.isValidRefillDateKey("2026-12-19"))
+
+        // 1970 冷启动未校时：题量充足时不触发每日补题，题量不足时仅走阈值模式
+        val coldSkip = BankAutomation.decideAiRefill(
+            dailyRefill = true, lastDailyRefillDate = "2026-12-19", todayDate = "1970-01-01",
+            enabledCount = 80, minimum = 30
+        )
+        assertFalse(coldSkip.shouldGenerate)
+        assertTrue(coldSkip.skipReason.contains("未校准"))
+
+        val coldThreshold = BankAutomation.decideAiRefill(
+            dailyRefill = true, lastDailyRefillDate = "2026-12-19", todayDate = "1970-01-01",
+            enabledCount = 10, minimum = 30
+        )
+        assertTrue(coldThreshold.shouldGenerate)
+        assertEquals("threshold", coldThreshold.mode)
+
+        // 时钟回拨（today < last）：绝不因 != 重复触发每日补题
+        val rollbackSkip = BankAutomation.decideAiRefill(
+            dailyRefill = true, lastDailyRefillDate = "2026-12-19", todayDate = "2026-12-18",
+            enabledCount = 80, minimum = 30
+        )
+        assertFalse(rollbackSkip.shouldGenerate)
+        assertEquals("今日已完成自动补题", rollbackSkip.skipReason)
+
+        // 严格递增跨日（today > last）才触发每日补题
+        val nextDay = BankAutomation.decideAiRefill(
+            dailyRefill = true, lastDailyRefillDate = "2026-12-19", todayDate = "2026-12-20",
+            enabledCount = 80, minimum = 30
+        )
+        assertTrue(nextDay.shouldGenerate)
+        assertEquals("daily", nextDay.mode)
+
+        // 历史损坏日期（如 1970-01-01）在当前时钟已校准后可正常恢复触发每日补题
+        val recoverCorrupt = BankAutomation.decideAiRefill(
+            dailyRefill = true, lastDailyRefillDate = "1970-01-01", todayDate = "2026-12-19",
+            enabledCount = 80, minimum = 30
+        )
+        assertTrue(recoverCorrupt.shouldGenerate)
+        assertEquals("daily", recoverCorrupt.mode)
+    }
 }

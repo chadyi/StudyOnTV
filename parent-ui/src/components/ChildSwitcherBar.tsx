@@ -20,6 +20,7 @@ const CHILD_SCOPED_QUERY_KEYS = [
   'events',
   'coverage',
   'analytics',
+  'subject-detail-questions',
   'reviews',
   'reviews-graded',
   'wrong-questions',

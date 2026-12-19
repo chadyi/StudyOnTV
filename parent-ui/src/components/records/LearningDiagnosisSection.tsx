@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, LoaderCircle, Sparkles } from 'lucide-react';
 import { api } from '@/api';
@@ -28,13 +28,32 @@ type SubjectSummary = {
 };
 
 type Props = {
+  sessionId: number;
+  activeChild?: string;
   maturity: { unseen: number; learning: number; young: number; mature: number; total: number };
   bySubject: any[];
   hardQuestions: any[];
   onSelectAiPreset: (preset: AiGeneratePreset) => void;
 };
 
+const isUncategorizedSubject = (subject?: string) => {
+  const s = String(subject || '').trim();
+  return !s || s === '未分类' || s === t('bank.t318');
+};
+
+const hasHardQuestionAnswer = (q: any) =>
+  q?.type === 'subjective'
+    ? typeof q.modelAnswer === 'string' && q.modelAnswer.trim() !== ''
+    : Boolean(
+        (Array.isArray(q?.a) && q.a.length > 0) ||
+          (Array.isArray(q?.answers) && q.answers.length > 0) ||
+          (Array.isArray(q?.correctIndices) && q.correctIndices.length > 0) ||
+          typeof q?.k === 'number',
+      );
+
 export default function LearningDiagnosisSection({
+  sessionId,
+  activeChild,
   maturity,
   bySubject,
   hardQuestions,
@@ -42,16 +61,34 @@ export default function LearningDiagnosisSection({
 }: Props) {
   const { unseen: matUnseen, learning: matLearning, young: matYoung, mature: matMature, total: matTotal } = maturity;
   const [detailSubject, setDetailSubject] = useState<SubjectSummary | null>(null);
+  useEffect(() => {
+    setDetailSubject(null);
+  }, [activeChild]);
   const subjectQuestions = useQuery({
-    queryKey: ['subject-detail-questions', detailSubject?.subject],
-    queryFn: () =>
-      api(
-        `/api/questions?limit=30&offset=0${
-          detailSubject && detailSubject.subject !== '未分类'
-            ? `&subject=${encodeURIComponent(detailSubject.subject)}`
-            : ''
-        }`,
-      ),
+    queryKey: ['subject-detail-questions', sessionId, activeChild, detailSubject?.subject],
+    queryFn: async () => {
+      if (!detailSubject) return { items: [] };
+      if (!isUncategorizedSubject(detailSubject.subject)) {
+        return api(`/api/questions?limit=30&offset=0&subject=${encodeURIComponent(detailSubject.subject)}`);
+      }
+      // 后端 /api/questions 不支持空 subject 筛选，按页只收集空学科/未分类题，避免混入其它学科
+      const matched: any[] = [];
+      const batchSize = 200;
+      let offset = 0;
+      for (let page = 0; page < 25 && matched.length < 30; page++) {
+        const res = await api(`/api/questions?limit=${batchSize}&offset=${offset}`);
+        const batch: any[] = Array.isArray(res?.items) ? res.items : [];
+        for (const q of batch) {
+          if (isUncategorizedSubject(q?.subject)) {
+            matched.push(q);
+            if (matched.length >= 30) break;
+          }
+        }
+        offset += batch.length;
+        if (batch.length < batchSize || (typeof res?.total === 'number' && offset >= res.total)) break;
+      }
+      return { items: matched };
+    },
     enabled: !!detailSubject,
   });
   const detailItems: any[] = subjectQuestions.data?.items || [];
@@ -194,7 +231,7 @@ export default function LearningDiagnosisSection({
               const acc = clampPercent(
                 q.accuracy ?? (attempts > 0 ? ((attempts - wrongTimes) * 100) / attempts : 0),
               );
-              const ansText = q.answerDisplay || answerOf(q);
+              const ansText = q.answerDisplay || (hasHardQuestionAnswer(q) ? answerOf(q) : '');
               return (
                 <div key={q.id || idx} className="py-3.5">
                   <div className="text-sm font-medium leading-6">
@@ -321,7 +358,7 @@ export default function LearningDiagnosisSection({
                   setDetailSubject(null);
                   onSelectAiPreset({
                     fromWrongBook: target.wrong > 0,
-                    subject: target.subject === '未分类' ? '' : target.subject,
+                    subject: isUncategorizedSubject(target.subject) ? '' : target.subject,
                     topic: target.wrong > 0 ? '' : t('records.t047', { p1: target.subject }),
                     bank: target.wrong > 0 ? t('records.t048', { p1: target.subject }) : '默认题库',
                   });

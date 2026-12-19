@@ -332,8 +332,8 @@ class WatchAccessibilityService : AccessibilityService() {
             isExcluded: (String) -> Boolean
         ): String? {
             val svc = instance ?: return null
-            if (!connected) return null
-            val rawWindows = try { svc.windows } catch (_: Exception) { null } ?: return null
+            if (!connected || android.os.Build.VERSION.SDK_INT < 21) return null
+            val rawWindows = try { svc.windows } catch (_: Throwable) { null } ?: return null
             val snapshots = ArrayList<WindowSnapshot>(rawWindows.size)
             val rect = android.graphics.Rect()
             for (win in rawWindows) {
@@ -393,16 +393,18 @@ class WatchAccessibilityService : AccessibilityService() {
             var windowType: Int? = null
             try {
                 pkg = root.packageName?.toString()
-                windowType = try {
-                    val win = root.window
-                    if (win != null) {
-                        val type = win.type
-                        if (android.os.Build.VERSION.SDK_INT < 34) {
-                            try { win.recycle() } catch (_: Exception) { }
-                        }
-                        type
-                    } else null
-                } catch (_: Exception) { null }
+                windowType = if (android.os.Build.VERSION.SDK_INT >= 21) {
+                    try {
+                        val win = root.window
+                        if (win != null) {
+                            val type = win.type
+                            if (android.os.Build.VERSION.SDK_INT < 34) {
+                                try { win.recycle() } catch (_: Throwable) { }
+                            }
+                            type
+                        } else null
+                    } catch (_: Throwable) { null }
+                } else null
             } finally {
                 if (android.os.Build.VERSION.SDK_INT < 34) {
                     try { root.recycle() } catch (_: Exception) { }

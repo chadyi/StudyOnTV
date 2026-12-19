@@ -169,13 +169,22 @@ internal fun GateService.checkForegroundImpl() {
     wasUsing = active && !free && !appRestricted && reason.isEmpty() && !feedbackVisible
     beatWatchImpl(wasUsing)
     if (!awake || !monitoring || mobileHome || (!settingsBlocked && !appRestricted && (ownForeground || whitelistedNow || (reason.isEmpty() && !feedbackVisible) || exemptNonSettings))) hideAllImpl()
-    // 白名单即时生效 / 大人豁免 / 新一天免费额度到账时，主动收起先前弹出的全屏学习页（解决「应用豁免不及时」）。
+    // 白名单即时生效 / 大人豁免 / 新一天免费额度到账 / 每日达标自由使用时，主动收起先前弹出的全屏学习页。
     val rememberedPkg = GateService.rememberedActive()
     val underlyingWhitelisted = rememberedPkg != null && whitelistNow.contains(rememberedPkg)
-    if (awake && !gateExpectedNow && (underlyingWhitelisted || free || (status.optBoolean("canExit") && status.optLong("freeQuotaSeconds") > 0))) {
-        val gateActivity = Foreground.learningActivity() as? GateActivity
-        val launchReason = gateActivity?.intent?.getStringExtra("reason")
-        if (!launchReason.isNullOrEmpty() && launchReason != "settings" && launchReason != "app_restricted") gateActivity?.finish()
+    val gateActivity = Foreground.learningActivity() as? GateActivity
+    if (gateActivity != null && GatePresentation.shouldAutoDismissGateActivity(
+            awake = awake,
+            gateExpected = gateExpectedNow,
+            underlyingWhitelisted = underlyingWhitelisted,
+            free = free,
+            canExit = status.optBoolean("canExit"),
+            freeQuotaSeconds = status.optLong("freeQuotaSeconds"),
+            dailyGoalDone = status.optBoolean("dailyGoalDone"),
+            launchReason = gateActivity.intent?.getStringExtra("reason")
+        )
+    ) {
+        gateActivity.finish()
     }
     // #162：无障碍按键过滤只在学习页真的要拦 Home / 任务键时打开，避免影响厂商系统音量条
     try { WatchAccessibilityService.setHomeFilter(LearningNavigation.shouldBlockHome()) } catch (_: Exception) { }

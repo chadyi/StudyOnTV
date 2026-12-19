@@ -27,10 +27,20 @@ object Updater {
 
     fun api(ctx: Context): String = Prefs.updateApi(ctx)
 
+    internal fun normalizeMirrorPrefix(raw: String): String {
+        val clean = raw.trim()
+        if (!clean.startsWith("https://")) return ""
+        return if (clean.contains('?') || clean.endsWith("/")) clean else "$clean/"
+    }
+
+    internal fun applyMirror(mirror: String, targetUrl: String): String {
+        val prefix = normalizeMirrorPrefix(mirror)
+        return if (prefix.isEmpty()) "" else "$prefix$targetUrl"
+    }
+
     fun mirrors(ctx: Context): List<String> {
         val saved = Prefs.updateMirrors(ctx) ?: return DEFAULT_MIRRORS
-        return saved.split('\n', ',', ' ').map { it.trim() }.filter { it.startsWith("https://") }
-            .map { if (it.endsWith("/")) it else "$it/" }.distinct()
+        return saved.split('\n', ',', ' ').map { normalizeMirrorPrefix(it) }.filter { it.isNotEmpty() }.distinct()
     }
 
     internal fun githubReleaseApkUrl(version: String, flavor: String = BuildConfig.FLAVOR): String {
@@ -63,10 +73,10 @@ object Updater {
             add(if (alt.startsWith("https://${Pgyer.FALLBACK_HOST}/")) "蒲公英备用" else "蒲公英", alt)
         }
         if (cleanUrl.startsWith("https://github.com/") || cleanUrl.startsWith("https://objects.githubusercontent.com/")) {
-            mirrors.forEach { m -> add("镜像", "$m$cleanUrl") }
+            mirrors.forEach { m -> add("镜像", applyMirror(m, cleanUrl)) }
         } else if (version.isNotBlank()) {
             val ghUrl = githubReleaseApkUrl(version, flavor)
-            mirrors.forEach { m -> add("镜像", "$m$ghUrl") }
+            mirrors.forEach { m -> add("镜像", applyMirror(m, ghUrl)) }
             add("GitHub", ghUrl)
         }
         return out
@@ -272,6 +282,25 @@ object Updater {
         }
     }
 
+    internal data class CheckSource(val label: String, val kind: String, val target: String)
+
+    /** 构造更新检查来源顺序：家长显式配置的自定义源优先，失败或未配时按蒲公英 -> 备用 -> 镜像 -> GitHub 回退。 */
+    internal fun planCheckSources(customApi: String, mirrors: List<String>): List<CheckSource> {
+        val out = ArrayList<CheckSource>()
+        val cleanCustom = customApi.trim()
+        if (cleanCustom.startsWith("https://")) {
+            out.add(CheckSource("自定义源", "custom", cleanCustom))
+        }
+        out.add(CheckSource("蒲公英", "pgyer", Pgyer.PRIMARY_HOST))
+        out.add(CheckSource("蒲公英备用", "pgyer", Pgyer.FALLBACK_HOST))
+        mirrors.forEach { mirror ->
+            val url = applyMirror(mirror, GITHUB_RELEASES_API)
+            if (url.isNotEmpty()) out.add(CheckSource("镜像", "mirror", url))
+        }
+        out.add(CheckSource("GitHub Release", "github", GITHUB_RELEASES_API))
+        return out
+    }
+
     /** 同步检查；返回结果和每个来源的尝试记录（给管理面板显示） */
     @Synchronized
     fun checkNow(ctx: Context): Pair<Info?, JSONArray> {
@@ -289,17 +318,13 @@ object Updater {
         val currentCode = currentVersionCode(ctx)
         var info: Info? = null
         var succeeded = false
-        val sources = ArrayList<Pair<String, () -> Info?>>()
-        sources.add("蒲公英" to { Pgyer.info(ctx, current, currentCode, Pgyer.PRIMARY_HOST) })
-        sources.add("蒲公英备用" to { Pgyer.info(ctx, current, currentCode, Pgyer.FALLBACK_HOST) })
-        val customApi = api(ctx).trim()
-        if (customApi.startsWith("https://")) {
-            sources.add("自定义源" to { fetchReleaseFromUrl(customApi, current, "自定义源") })
+        val sources = planCheckSources(api(ctx), mirrors(ctx)).map { src ->
+            val fetcher: () -> Info? = when (src.kind) {
+                "pgyer" -> ({ Pgyer.info(ctx, current, currentCode, src.target) })
+                else -> ({ fetchReleaseFromUrl(src.target, current, src.label) })
+            }
+            src.label to fetcher
         }
-        mirrors(ctx).forEach { mirror ->
-            sources.add("镜像" to { fetchReleaseFromUrl("$mirror$GITHUB_RELEASES_API", current, "镜像") })
-        }
-        sources.add("GitHub Release" to { fetchReleaseFromUrl(GITHUB_RELEASES_API, current, "GitHub Release") })
 
         for ((label, fetcher) in sources) {
             val started = System.currentTimeMillis()

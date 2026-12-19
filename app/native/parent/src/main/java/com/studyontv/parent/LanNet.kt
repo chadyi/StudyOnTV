@@ -250,23 +250,33 @@ object LanNet {
         }
     }
 
-    /** 列出本机活跃的私有局域网 IPv4 地址（排除回环与断开接口）。 */
+    private val EXCLUDED_IFACE_PREFIXES = listOf("tun", "tap", "wg", "ppp", "rmnet", "ccmni", "pdp", "wwan", "clat", "v4-")
+
+    internal fun isLanInterfaceCandidate(name: String?, isUp: Boolean, isLoopback: Boolean, isPointToPoint: Boolean): Boolean {
+        if (!isUp || isLoopback || isPointToPoint) return false
+        val lower = name.orEmpty().lowercase(Locale.US)
+        return lower.isNotEmpty() && EXCLUDED_IFACE_PREFIXES.none { lower.startsWith(it) }
+    }
+
+    internal fun lanInterfacePriority(name: String?): Int {
+        val lower = name.orEmpty().lowercase(Locale.US)
+        return if (lower.startsWith("wlan") || lower.startsWith("eth")) 0 else 1
+    }
+
+    private fun activeLanInterfaces(): List<NetworkInterface> = try {
+        NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+            .filter { isLanInterfaceCandidate(it.name, it.isUp, it.isLoopback, it.isPointToPoint) }
+            .sortedBy { lanInterfacePriority(it.name) }
+    } catch (_: Exception) { emptyList() }
+
+    /** 列出本机活跃的私有局域网 IPv4 地址（排除回环、VPN/蜂窝与断开接口，Wi-Fi/以太网优先）。 */
     fun localPrivateIpv4Addresses(): List<String> {
         val out = LinkedHashSet<String>()
-        try {
-            val ifaces = NetworkInterface.getNetworkInterfaces()
-            while (ifaces != null && ifaces.hasMoreElements()) {
-                val iface = ifaces.nextElement()
-                if (!iface.isUp || iface.isLoopback) continue
-                for (ia in iface.interfaceAddresses) {
-                    val addr = ia.address
-                    if (addr is Inet4Address) {
-                        val ip = addr.hostAddress.orEmpty()
-                        if (isPrivateLanIp(ip)) out.add(ip)
-                    }
-                }
+        for (iface in activeLanInterfaces()) {
+            for (ia in iface.interfaceAddresses) {
+                val ip = (ia.address as? Inet4Address)?.hostAddress.orEmpty()
+                if (isPrivateLanIp(ip)) out.add(ip)
             }
-        } catch (_: Exception) {
         }
         return out.toList()
     }
@@ -392,7 +402,7 @@ object LanNet {
     fun scanStudyOnTvSubnet(
         port: Int = DEFAULT_HTTP_PORT,
         connectTimeoutMs: Int = 220,
-        maxTotalMs: Long = 1200L,
+        maxTotalMs: Long = 1800L,
         skipIps: Set<String> = emptySet(),
         onFound: ((DiscoveredDevice) -> Unit)? = null
     ): List<DiscoveredDevice> {
@@ -470,24 +480,13 @@ object LanNet {
 
     private fun broadcastTargets(): Set<InetAddress> {
         val targets = LinkedHashSet<InetAddress>()
-        try {
-            val ifaces = NetworkInterface.getNetworkInterfaces()
-            while (ifaces != null && ifaces.hasMoreElements()) {
-                val iface = ifaces.nextElement()
-                if (!iface.isUp || iface.isLoopback) continue
-                for (ia in iface.interfaceAddresses) {
-                    val addr = ia.address
-                    if (addr is Inet4Address && isPrivateLanIp(addr.hostAddress.orEmpty())) {
-                        ia.broadcast?.let { targets.add(it) }
-                    }
-                }
+        for (iface in activeLanInterfaces()) {
+            for (ia in iface.interfaceAddresses) {
+                val ip = (ia.address as? Inet4Address)?.hostAddress.orEmpty()
+                if (isPrivateLanIp(ip)) ia.broadcast?.let { targets.add(it) }
             }
-        } catch (_: Exception) {
         }
-        try {
-            targets.add(InetAddress.getByName("255.255.255.255"))
-        } catch (_: Exception) {
-        }
+        try { targets.add(InetAddress.getByName("255.255.255.255")) } catch (_: Exception) { }
         return targets
     }
 }

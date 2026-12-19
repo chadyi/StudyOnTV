@@ -20,17 +20,38 @@ import TaskRulesTab from './components/rules/TaskRulesTab';
 import TimeRulesTab from './components/rules/TimeRulesTab';
 import { normalizeRules, ruleSchema, type Rules } from './schema';
 
-export default function RulesPage({ state, sessionId, switchingChild = false }: { state: any; sessionId: number; switchingChild?: boolean }) {
+export type RulesTab = 'task' | 'time' | 'scope' | 'more';
+export type RulesJumpTarget = { tab?: RulesTab; anchor?: string; seq: number };
+
+export default function RulesPage({
+  state,
+  sessionId,
+  switchingChild = false,
+  jumpTarget,
+  onJumpHandled,
+}: {
+  state: any;
+  sessionId: number;
+  switchingChild?: boolean;
+  jumpTarget?: RulesJumpTarget | null;
+  onJumpHandled?: () => void;
+}) {
   const initial = normalizeRules(state?.config);
   const form = useForm<Rules>({ resolver: zodResolver(ruleSchema), defaultValues: initial });
   const c = form.watch();
   const client = useQueryClient();
-  const [tab, setTab] = useViewPref<'task' | 'time' | 'scope' | 'more'>(
+  const [tab, setTab] = useViewPref<RulesTab>(
     'rules.tab',
     'task',
-    (v): v is 'task' | 'time' | 'scope' | 'more' =>
+    (v): v is RulesTab =>
       v === 'task' || v === 'time' || v === 'scope' || v === 'more',
   );
+  useEffect(() => {
+    if (!jumpTarget) return;
+    const nextTab = jumpTarget.tab || (jumpTarget.anchor ? 'task' : undefined);
+    if (nextTab && tab !== nextTab) setTab(nextTab);
+    if (!jumpTarget.anchor) onJumpHandled?.();
+  }, [jumpTarget?.seq]);
   const [gradeSubjectMode, setGradeSubjectMode] = useState(
     () => Object.keys(initial.gradeSubjects || {}).length > 0,
   );
@@ -205,6 +226,9 @@ export default function RulesPage({ state, sessionId, switchingChild = false }: 
             change={change}
             toggle={toggle}
             number={number}
+            focusAnchor={jumpTarget?.anchor}
+            focusSeq={jumpTarget?.seq}
+            onAnchorFocused={onJumpHandled}
           />
         </TabsContent>
 

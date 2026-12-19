@@ -13,7 +13,6 @@ import {api} from '@/api';
 import {extractDocument,parseQuestionText} from '@/document-import';
 import {browserFileDropAvailable,singleFileDrop} from '@/file-drop';
 import {normalizeBank,parseBankJson} from '@/question-import';
-import {normalizeRules} from '@/schema';
 import {Field} from './shared';
 import type {BankMeta} from './QuestionFilters';
 
@@ -28,11 +27,10 @@ export function ImportScopeNotice({sessionId,notice,onDismiss}:{
  const client=useQueryClient();
  const addToScope=useMutation({
   mutationFn:async(banks:string[])=>{
-   const stateData=client.getQueryData<any>(['state',sessionId])||await api('/api/state');
-   const current=normalizeRules(stateData?.config);
-   const existing=Array.isArray(current.quizBanks)?current.quizBanks:[];
+   const stateData=await api('/api/state');
+   const existing=Array.isArray(stateData?.config?.quizBanks)?stateData.config.quizBanks:[];
    const nextBanks=existing.length?Array.from(new Set([...existing,...banks])):[];
-   return api('/api/config','PUT',{...current,quizBanks:nextBanks});
+   return api('/api/config','PUT',{quizBanks:nextBanks});
   },
   onSuccess:(r:any)=>{
    client.setQueryData(['state',sessionId],(old:any)=>old?{...old,config:r.config}:old);

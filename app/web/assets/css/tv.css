@@ -801,4 +801,3 @@ html:not(.tv-device) .feedback .fb-read-btn, html:not(.tv-device) .feedback.is-w
 .question-media-image, .opt-image { background: #F5F6F8; padding: 8px; box-sizing: border-box; }
 .opt-image { padding: 6px; }
 .question-media-image.is-svg, .opt-image.is-svg { background: #FFFFFF; }
-.question-media-image.is-svg { min-width: 96px; }

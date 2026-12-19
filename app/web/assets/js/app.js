@@ -6,8 +6,11 @@
   var rt = app.rt;
   var T = function (k, p) { return window.SOTV_T ? window.SOTV_T(k, p) : k; };
 
-  function route() {
-    app.clearNextTimer(); app.clearResumeTimer(); state.busy = false; app.hideFeedback();
+  function route(reentry) {
+    var fromReentry = !!reentry;
+    var prevFree = !!state.wasFree || !!(state.learning && state.learning.free);
+    var hasActiveRound = !!(state.round && state.screen === 'quiz');
+    app.clearNextTimer(); app.clearResumeTimer(); state.busy = false; state.choosingChild = false; app.hideFeedback();
     var hash = location.hash || '#/quiz';
     var fromGate = hash.indexOf('?reason=') >= 0;
     state.settingsGate = hash.indexOf('reason=settings') >= 0;
@@ -23,6 +26,16 @@
         if (state.restrictedApp) { app.lock('app_restricted'); return; }
         state.restrictedGate = false;
       }
+      // WebView 复用进入新一轮锁屏 / 计时结束且无活跃未完成轮次时，多孩家庭强制重新选人验密
+      var reenterTimeup = fromReentry && !state.learning.free && !app.isPureStudyMode() &&
+        (hash.indexOf('reason=timeup') >= 0 || state.learning.reason === 'timeup' ||
+          ((state.learning.remainingSeconds || 0) <= 0 && (state.learning.freeQuotaSeconds || 0) <= 0));
+      if ((state.children || []).length > 1 && !hasActiveRound && !state.learning.activeRoundId &&
+          !state.learning.awaitingReview && !state.learning.autoFeedbackPending &&
+          ((prevFree && !state.learning.free) || reenterTimeup)) {
+        state.chosen = false;
+      }
+      state.wasFree = !!(state.learning && state.learning.free);
       if (!state.settingsGate && hash.indexOf('#/lock') !== 0 && !state.learning.awaitingReview && !state.learning.autoFeedbackPending &&
           (state.children || []).length > 1 && !state.chosen) {
         app.chooseChild();
@@ -48,7 +61,7 @@
         }
       }
       if (hash.indexOf('#/lock') === 0 && !state.learning.free && !state.learning.autoFeedbackPending && !app.isPureStudyMode()) app.lock(state.learning.reason || 'timeup');
-      else if ((state.children || []).length > 1 && !state.chosen) app.chooseChild();
+      else if ((state.children || []).length > 1 && !state.chosen && !state.learning.awaitingReview && !state.learning.autoFeedbackPending) app.chooseChild();
       else app.start(null, fromGate);
     });
   }
@@ -56,11 +69,11 @@
   function resumeSync() {
     var hash = location.hash || '#/quiz';
     if (hash.indexOf('#/pair') === 0 || ((state.settingsGate || hash.indexOf('reason=settings') >= 0) && app.isSettingsLockActive())) {
-      route();
+      route(true);
       return;
     }
     if (state.screen !== 'quiz' || !state.round) {
-      route();
+      route(true);
       return;
     }
     var prevQuizGen = state.learning.quizGeneration || 0;
@@ -94,7 +107,8 @@
       if (invalidated) {
         app.clearNextTimer(); state.busy = false; state.awaiting = false; state.reviewed = false;
         state.round = null; app.clearRound(); app.hideFeedback();
-        route();
+        if (prevFree && !state.learning.free && (state.children || []).length > 1 && !state.learning.activeRoundId) state.chosen = false;
+        route(true);
       }
     });
   }
@@ -102,6 +116,7 @@
   function resetToHubOrStart() {
     app.clearNextTimer(); state.busy = false; state.awaiting = false; state.reviewed = false;
     state.round = null; app.hideFeedback();
+    if ((state.children || []).length > 1 && !state.chosen) { app.chooseChild(); return; }
     if (app.isHubAvailable()) app.renderHub(); else app.start();
   }
 
@@ -114,8 +129,17 @@
     var wasFree = !!state.learning.free, wasPure = app.isPureStudyMode(), prevOvKey = app.overrideKey(state.learning);
     app.loadState(function (error) {
       if (error) return;
+      if (state.choosingChild) {
+        state.wasFree = !!state.learning.free;
+        if (app.setTopPill) app.setTopPill('');
+        return;
+      }
       if (quizGeneration !== (state.learning.quizGeneration || 0)) { resetToHubOrStart(); return; }
-      if (wasPure !== app.isPureStudyMode()) { resetToHubOrStart(); return; }
+      if (wasPure !== app.isPureStudyMode()) {
+        if (wasPure && !app.isPureStudyMode() && !state.learning.free && (state.children || []).length > 1 && !state.round && !state.learning.activeRoundId) state.chosen = false;
+        resetToHubOrStart();
+        return;
+      }
       if (state.settingsGate) {
         if (app.isSettingsLockActive()) return;
         state.settingsGate = false;
@@ -129,6 +153,7 @@
         return;
       }
       if (wasFree !== !!state.learning.free && !app.isPureStudyMode() && state.config.playMode !== 'practice') {
+        if (wasFree && !state.learning.free && (state.children || []).length > 1 && !state.round && !state.learning.activeRoundId) state.chosen = false;
         resetToHubOrStart();
         return;
       }
@@ -138,7 +163,10 @@
       }
       if (state.screen === 'hub') {
         if (!app.isHubAvailable()) {
-          if (state.learning.reason) app.lock(state.learning.reason); else app.start();
+          if (wasFree && (state.children || []).length > 1 && !state.round && !state.learning.activeRoundId) state.chosen = false;
+          if (state.learning.reason) app.lock(state.learning.reason);
+          else if ((state.children || []).length > 1 && !state.chosen) app.chooseChild();
+          else app.start();
         } else {
           app.updateHubStats();
         }
@@ -149,9 +177,12 @@
       if (state.reviewed || state.feedback) return;
       if (state.awaiting) { if (!state.learning.awaitingReview) { if (app.isHubAvailable() && !state.learning.autoFeedbackPending) app.renderHub(); else app.start(); } return; }
       if (state.round && state.round.studyPhase === 'memorize') return;
-      if (state.screen === 'lock' && (state.lockReason !== state.learning.reason || state.wasFree !== !!state.learning.free)) {
+      if (!state.choosingChild && state.screen === 'lock' && (state.lockReason !== state.learning.reason || state.wasFree !== !!state.learning.free)) {
+        var lostFree = state.wasFree && !state.learning.free;
         state.wasFree = !!state.learning.free;
-        if (app.isHubAvailable()) app.renderHub();
+        if (lostFree && (state.children || []).length > 1 && !state.round && !state.learning.activeRoundId) state.chosen = false;
+        if ((state.children || []).length > 1 && !state.chosen && (app.isHubAvailable() || !state.learning.reason)) app.chooseChild();
+        else if (app.isHubAvailable()) app.renderHub();
         else if (!state.learning.reason) app.start(null, true);
         else app.lock(state.learning.reason);
         return;
@@ -228,7 +259,7 @@
     back: function () {
       if (app.isPinModalOpen()) { app.closePinModal(); return; }
       if (state.screen === 'pair') { app.nativeCall('backToQuiz'); return; }
-      if ((state.screen === 'quiz' || (state.screen === 'lock' && state.lockReason !== 'settings')) && app.isHubAvailable()) {
+      if (!state.choosingChild && (state.screen === 'quiz' || (state.screen === 'lock' && state.lockReason !== 'settings')) && app.isHubAvailable()) {
         app.renderHub();
         return;
       }

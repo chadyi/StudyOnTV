@@ -259,7 +259,9 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
         scanning={rescanMutation.isPending || peersQuery.isFetching}
         onRescan={() => rescanMutation.mutate()}
         onOpenAdd={() => {
+          if (addOpen && probeAddMutation.isPending) return;
           setAddError('');
+          if (addOpen) setAddHostInput('');
           setAddOpen(open => !open);
         }}
       />
@@ -268,6 +270,7 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
         <form
           onSubmit={e => {
             e.preventDefault();
+            if (probeAddMutation.isPending) return;
             setAddError('');
             probeAddMutation.mutate(addHostInput);
           }}
@@ -282,6 +285,7 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}
+              disabled={probeAddMutation.isPending}
               placeholder={t('devices.t004')}
               value={addHostInput}
               onChange={e => {
@@ -302,8 +306,10 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
               type="button"
               size="sm"
               variant="ghost"
+              disabled={probeAddMutation.isPending}
               onClick={() => {
                 setAddOpen(false);
+                setAddHostInput('');
                 setAddError('');
               }}
             >

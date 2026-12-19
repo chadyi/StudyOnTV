@@ -22,22 +22,30 @@ type Props = {
   change: (key: any, value: any) => void;
   toggle: (key: any) => ReactNode;
   number: (key: any, min: number, max: number) => ReactNode;
+  focusAnchor?: string;
+  focusSeq?: number;
+  onAnchorFocused?: () => void;
 };
 
-export default function TaskRulesTab({
-  form,
-  c,
-  supervisionEnabled,
-  change,
-  toggle,
-  number,
-}: Props) {
+export default function TaskRulesTab({ form, c, supervisionEnabled, change, toggle, number, focusAnchor, focusSeq, onAnchorFocused }: Props) {
   const [videoText, setVideoText] = useState(() => (c.educationalVideos || []).join('\n'));
   const [videoFocused, setVideoFocused] = useState(false);
+  const [quotaOpen, setQuotaOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const videosKey = (c.educationalVideos || []).join('\n');
   useEffect(() => {
     if (!videoFocused) setVideoText(videosKey);
   }, [videosKey, videoFocused]);
+  useEffect(() => {
+    if (!focusAnchor) return;
+    if (focusAnchor === 'setting-daily-free-questions' && !supervisionEnabled && !quotaOpen) { setQuotaOpen(true); return; }
+    if (focusAnchor === 'setting-countdown' && !advancedOpen) { setAdvancedOpen(true); return; }
+    const timer = window.setTimeout(() => {
+      document.getElementById(focusAnchor)?.scrollIntoView({ block: 'center' });
+      onAnchorFocused?.();
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [focusAnchor, focusSeq, supervisionEnabled, quotaOpen, advancedOpen]);
 
   const rewardAndQuotaFields = (
     <FieldGroup className={FIELD_GROUP_CLASS}>
@@ -217,7 +225,7 @@ export default function TaskRulesTab({
       </FieldSet>
 
       {!supervisionEnabled && (
-        <Collapsible className="border-t border-border/60">
+        <Collapsible open={quotaOpen} onOpenChange={setQuotaOpen} className="border-t border-border/60">
           <CollapsibleTrigger
             type="button"
             className="group flex items-center gap-1.5 py-3.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
@@ -227,7 +235,7 @@ export default function TaskRulesTab({
         </Collapsible>
       )}
 
-      <Collapsible className="border-t border-border/60">
+      <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="border-t border-border/60">
         <CollapsibleTrigger
           type="button"
           className="group flex items-center gap-1.5 py-3.5 text-xs text-muted-foreground transition-colors hover:text-foreground"

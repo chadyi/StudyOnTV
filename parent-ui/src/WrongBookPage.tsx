@@ -64,10 +64,16 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
     return qs ? `?${qs}` : '';
   }, [subject, level, debouncedKeyword]);
 
+  const activeChild: string | undefined = state?.activeChild;
   const wrongQuery = useQuery<WrongQuestionsResponse>({
-    queryKey: ['wrong-questions', sessionId, subject, level, debouncedKeyword],
+    queryKey: ['wrong-questions', sessionId, activeChild, subject, level, debouncedKeyword],
     queryFn: () => api(`/api/wrong-questions${queryString}`),
   });
+
+  // 切孩子时立刻清空勾选，避免跨孩把同名题 ID 误提交给新孩子
+  useEffect(() => {
+    setSelected([]);
+  }, [activeChild]);
 
   const items: WrongQuestionItem[] = wrongQuery.data?.items || [];
   const total = Number(wrongQuery.data?.total ?? items.length) || 0;

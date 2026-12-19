@@ -375,7 +375,7 @@ export default function RemotePage({
 
       <RemoteActionDialog
         custom={custom}
-        isTv={state?.device?.flavor === 'tv'}
+        isTv={device?.flavor === 'tv'}
         adjustSign={adjustSign}
         balanceMinutes={Math.ceil(((learning.remainingSeconds || 0) + (learning.freeQuotaSeconds || 0)) / 60)}
         pending={run.isPending}

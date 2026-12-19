@@ -84,6 +84,7 @@
     if (written ? (!written.value.trim() && !state.draft.drawing) : !state.selected.length) { app.toast(T('quiz.fillRequiredToast')); return; }
     state.busy = true;
     app.request('/api/quiz/answer', { roundId: round.id, nonce: round.nonce, selections: state.selected, text: written ? written.value : '', drawing: state.draft ? state.draft.drawing : '' }, function (error, result) {
+      if (state.screen !== 'quiz' || !state.round || state.round.id !== round.id || state.round.nonce !== round.nonce) return;
       if (error) {
         state.busy = false;
         if (String(error).indexOf('题目已更新') >= 0 || String(error).indexOf('round_missing') >= 0) {
@@ -125,7 +126,7 @@
 
   // 新作答与重开页面恢复解析共用同一倒计时，不能因刷新丢失自动推进。
   function showFeedback(result, item, written) {
-    app.clearNextTimer(); state.feedbackAutoAt = null;
+    app.clearNextTimer(); state.feedbackAutoAt = null; state.continuing = false;
     state.feedback = result;
     var box = $('qFeedback'), c = state.config, right = !!result.correct;
     var title = right ? phrase(c.praisePhrases, defaultPraise()) : phrase(c.encouragePhrases, defaultEncourage());
@@ -179,7 +180,7 @@
   }
 
   function hideFeedback() {
-    app.clearNextTimer(); state.feedbackAutoAt = null;
+    app.clearNextTimer(); state.feedbackAutoAt = null; state.continuing = false;
     $('qFeedback').className = 'feedback'; state.feedback = null;
   }
 
@@ -208,6 +209,10 @@
     state.feedbackAutoAt = null;
     state.continuing = true;
     app.request('/api/quiz/continue', {}, function (error, response) {
+      if (state.screen !== 'quiz' || state.feedback !== result) {
+        if (state.feedback === result) state.continuing = false;
+        return;
+      }
       state.continuing = false;
       if (error) { state.feedbackAutoAt = null; app.clearNextTimer(); app.toast(error); return; }
       result.status = response.status; state.learning = response.status || state.learning;

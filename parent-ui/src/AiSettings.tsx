@@ -112,9 +112,16 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
         temperature: form.temperature,
         passScore: settings.data?.passScore || 60,
       }),
-    onSuccess: () => {
+    onSuccess: (data: any) => {
+      client.setQueryData(['grading', sessionId], (old: any) =>
+        data && typeof data === 'object' ? { ...(old || {}), ...data } : old,
+      );
       setDirty(false);
-      setForm(f => ({ ...f, apiKey: '', hasKey: f.apiKey ? true : f.hasKey }));
+      setForm(f => ({
+        ...f,
+        apiKey: '',
+        hasKey: typeof data?.hasKey === 'boolean' ? data.hasKey : f.apiKey ? true : f.hasKey,
+      }));
       client.invalidateQueries({ queryKey: ['grading', sessionId] });
       toast.success(t('ai.t013'));
     },
@@ -122,6 +129,7 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
   });
 
   function submit() {
+    if (!settings.data) return;
     if (form.endpoint.trim()) {
       try {
         const url = new URL(form.endpoint.trim());
@@ -260,7 +268,7 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
             {test.isPending ? <RefreshCw className="animate-spin" /> : <PlugZap />}
             {test.isPending ? t('ai.t032') : t('ai.t033')}
           </Button>
-          <Button type="button" disabled={save.isPending} onClick={submit}>
+          <Button type="button" disabled={save.isPending || !settings.data} onClick={submit}>
             <Check />
             {save.isPending ? t('common.t002') : t('ai.t036')}
           </Button>

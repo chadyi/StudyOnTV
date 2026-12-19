@@ -21,6 +21,7 @@ export default function LogsPage({ sessionId }: { sessionId: number }) {
     (v): v is string => typeof v === 'string',
   );
   const [busy, setBusy] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const logs = useQuery({
     queryKey: ['logs', sessionId],
     queryFn: () => api('/api/logs?limit=1200'),
@@ -47,12 +48,16 @@ export default function LogsPage({ sessionId }: { sessionId: number }) {
   const localOnly = !!device.data?.localOnly;
 
   async function clear() {
+    if (clearing) return;
+    setClearing(true);
     try {
       await api('/api/logs', 'DELETE');
       client.invalidateQueries({ queryKey: ['logs', sessionId] });
       toast.success(t('logs.t002'));
     } catch (error: any) {
       toast.error(error.message);
+    } finally {
+      setClearing(false);
     }
   }
 
@@ -94,9 +99,11 @@ export default function LogsPage({ sessionId }: { sessionId: number }) {
               </Button>
               <InlineConfirm
                 confirmLabel={t('extra.t009')}
+                pending={clearing}
+                disabled={clearing}
                 onConfirm={clear}
                 trigger={open => (
-                  <Button size="sm" variant="ghost" className="shrink-0 text-destructive" onClick={open}>
+                  <Button size="sm" variant="ghost" className="shrink-0 text-destructive" disabled={clearing} onClick={open}>
                     <Trash2 />{t('common.t019')}
                   </Button>
                 )}

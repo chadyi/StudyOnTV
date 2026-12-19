@@ -47,6 +47,23 @@ internal fun LearningEngine.skipPendingImpl(): JSONObject {
     return publicRound(round)
 }
 
+/** 主观题批改失败在自动切题或错题倒计时场景下统一补充 reviewId 与批改评语，防止 continueFeedback 漏清 review_feedback。 */
+internal fun applyGradedHeldFeedback(
+    result: JSONObject,
+    reviewId: String,
+    score: Double,
+    feedback: String,
+    hasFeedbackDeadline: Boolean
+): Boolean {
+    val wrongAnswerNext = result.optBoolean("wrongAnswerNext")
+    val heldWrongReview = !result.optBoolean("correct") && hasFeedbackDeadline
+    if (!wrongAnswerNext && !heldWrongReview) return false
+    result.put("reviewId", reviewId).put("tip", listOf(
+        result.optString("tip"), "批改得分：$score 分", feedback.take(5000)
+    ).filter { it.isNotBlank() }.joinToString("\n"))
+    return true
+}
+
 internal fun LearningEngine.gradeImpl(reviewId: String, score: Double, feedback: String, source: String): JSONObject {
     require(score.isFinite() && score in 0.0..100.0) { "分数需要在 0–100 之间" }
     val review = store.review(reviewId) ?: throw IllegalArgumentException("待批题目不存在")
@@ -66,11 +83,8 @@ internal fun LearningEngine.gradeImpl(reviewId: String, score: Double, feedback:
             val quality = when { score < threshold -> 1; score >= 90 -> 5; score >= 75 -> 4; else -> 3 }
             val result = answer(review.getJSONObject("input"), score >= threshold, quality)
             require(!result.has("error") && !result.has("blocked")) { "当前任务暂不可结算，请在可用时段重试" }
-            if (result.optBoolean("wrongAnswerNext")) {
-                result.put("reviewId", reviewId).put("tip", listOf(
-                    result.optString("tip"), "批改得分：$score 分", feedback.take(5000)
-                ).filter { it.isNotBlank() }.joinToString("\n"))
-                // 零秒也保留批改反馈，页面重建后共用自动推进并确认通知，避免再次弹出旧批改。
+            if (applyGradedHeldFeedback(result, reviewId, score, feedback, time.left("feedback_deadline") > 0L)) {
+                // 零秒自动切题或错题倒计时均保留批改反馈并带 reviewId，避免倒计时结束后漏清 review_feedback 重弹旧批改。
                 saveHeldFeedback(result, review.getJSONObject("question"))
             }
             review.put("state", "graded").put("score", score).put("feedback", feedback.take(5000))
@@ -118,14 +132,10 @@ internal fun LearningEngine.answerImpl(input: JSONObject, verdict: Boolean?, qua
     if (verdict == null && (type == "subjective" || input.optString("drawing").isNotEmpty())) {
         val rawDrawing = input.optString("drawing").trim()
         require(input.optString("text").isNotBlank() || rawDrawing.isNotEmpty()) { "请先作答" }
-        require(
-            rawDrawing.isEmpty() ||
-                MediaStore.isMediaPath(rawDrawing) ||
-                (rawDrawing.startsWith("data:image/png;base64,", ignoreCase = true) && rawDrawing.length <= 2_000_000)
-        ) { "手写图片格式不正确或过大" }
+        require(MediaStore.isAllowedDrawingRef(rawDrawing, 2_000_000)) { "手写图片格式不正确或过大" }
         val savedDrawing = when {
             rawDrawing.isEmpty() -> ""
-            MediaStore.isMediaPath(rawDrawing) -> rawDrawing
+            MediaStore.isRasterMediaPath(rawDrawing) -> rawDrawing
             else -> MediaStore.saveDataUrl(store.mediaDir, rawDrawing, 2_000_000)
         }
         val cleanInput = JSONObject(input.toString()).apply {

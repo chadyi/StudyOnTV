@@ -21,6 +21,7 @@ import {I18nProvider,useI18n,t} from './i18n';
 import {LanguageSelect} from './components/LanguageSelect';
 import ChildSwitcherBar from './components/ChildSwitcherBar';
 import TvRemoteSheet from './components/remote/TvRemoteSheet';
+import type {RulesJumpTarget,RulesTab} from './RulesPage';
 const CHILD_SCOPED_PAGES=new Set<PageId>(['remote','rules','wrong','records']);
 const RulesPage=lazy(()=>import('./RulesPage'));
 const QuestionBank=lazy(()=>import('./QuestionBank'));
@@ -62,7 +63,7 @@ class ErrorBoundary extends Component<{resetKey?:string;children:ReactNode},{err
 }
 
 // 全局面板搜索：一个输入框查设置分区、其它页面和常用功能，选中后直接跳过去
-type SearchEntry={id:string,page:PageId,section?:SectionId,where:string,title:string,keywords:string,anchor?:string};
+type SearchEntry={id:string,page:PageId,section?:SectionId,rulesTab?:RulesTab,where:string,title:string,keywords:string,anchor?:string};
 const searchEntries:SearchEntry[]=[
  // 设置各分区
  {id:'set-device',page:'settings',section:'device',get where() { return t('app.t005'); },get title() { return t('app.t006'); },get keywords() { return t('app.t007'); }},
@@ -87,15 +88,15 @@ const searchEntries:SearchEntry[]=[
  {id:'home-unlock',page:'remote',get where() { return t('app.t046'); },get title() { return t('app.t047'); },get keywords() { return t('app.t048'); }},
  {id:'home-history',page:'remote',get where() { return t('app.t049'); },get title() { return t('app.t050'); },get keywords() { return t('app.t051'); }},
  {id:'rules',page:'rules',get where() { return t('common.t005'); },get title() { return t('app.t052'); },get keywords() { return t('app.t053'); }},
- {id:'rules-task',page:'rules',get where() { return t('app.t054'); },get title() { return t('app.t055'); },get keywords() { return t('app.t056')+' 倒计时 countdown'; }},
- {id:'rules-countdown',page:'rules',get where() { return t('app.t054'); },get title() { return `${t('rules.t043')} / ${t('rules.t109')}`; },get keywords() { return `${t('rules.t043')} ${t('rules.t044')} ${t('rules.t109')} ${t('app.t056')} 倒计时 countdown`; },anchor:'setting-countdown'},
- {id:'rules-daily-free-questions',page:'rules',get where() { return t('app.t054'); },get title() { return t('rules.dailyFreeAfterQuestions'); },get keywords() { return `${t('rules.dailyFreeAfterQuestions')} 自由使用 答对 免答题 免锁屏 free`; },anchor:'setting-daily-free-questions'},
- {id:'rules-auto-next',page:'rules',get where() { return t('app.t054'); },get title() { return t('rules.autoNextSeconds'); },get keywords() { return `${t('rules.autoNextSeconds')} 自动下一题 下一题 切题 auto next`; },anchor:'setting-auto-next'},
- {id:'rules-sound-effects',page:'rules',get where() { return t('app.t054'); },get title() { return t('rules.soundEffects'); },get keywords() { return `${t('rules.soundEffects')} 提示音 音效 声音 sound`; },anchor:'setting-sound-effects'},
- {id:'rules-time',page:'rules',get where() { return t('app.t057'); },get title() { return t('app.t058'); },get keywords() { return t('app.t059'); }},
- {id:'rules-scope',page:'rules',get where() { return t('app.t060'); },get title() { return t('app.t061'); },get keywords() { return t('app.t062'); }},
- {id:'rules-more',page:'rules',get where() { return t('app.t063'); },get title() { return t('app.t064'); },get keywords() { return t('app.t065'); }},
- {id:'rules-guard-settings',page:'rules',get where() { return t('app.t066'); },get title() { return t('app.t067'); },get keywords() { return t('app.t068'); }},
+ {id:'rules-task',page:'rules',rulesTab:'task',get where() { return t('app.t054'); },get title() { return t('app.t055'); },get keywords() { return t('app.t056')+' 倒计时 countdown'; }},
+ {id:'rules-countdown',page:'rules',rulesTab:'task',get where() { return t('app.t054'); },get title() { return `${t('rules.t043')} / ${t('rules.t109')}`; },get keywords() { return `${t('rules.t043')} ${t('rules.t044')} ${t('rules.t109')} ${t('app.t056')} 倒计时 countdown`; },anchor:'setting-countdown'},
+ {id:'rules-daily-free-questions',page:'rules',rulesTab:'task',get where() { return t('app.t054'); },get title() { return t('rules.dailyFreeAfterQuestions'); },get keywords() { return `${t('rules.dailyFreeAfterQuestions')} 自由使用 答对 免答题 免锁屏 free`; },anchor:'setting-daily-free-questions'},
+ {id:'rules-auto-next',page:'rules',rulesTab:'task',get where() { return t('app.t054'); },get title() { return t('rules.autoNextSeconds'); },get keywords() { return `${t('rules.autoNextSeconds')} 自动下一题 下一题 切题 auto next`; },anchor:'setting-auto-next'},
+ {id:'rules-sound-effects',page:'rules',rulesTab:'task',get where() { return t('app.t054'); },get title() { return t('rules.soundEffects'); },get keywords() { return `${t('rules.soundEffects')} 提示音 音效 声音 sound`; },anchor:'setting-sound-effects'},
+ {id:'rules-time',page:'rules',rulesTab:'time',get where() { return t('app.t057'); },get title() { return t('app.t058'); },get keywords() { return t('app.t059'); }},
+ {id:'rules-scope',page:'rules',rulesTab:'scope',get where() { return t('app.t060'); },get title() { return t('app.t061'); },get keywords() { return t('app.t062'); }},
+ {id:'rules-more',page:'rules',rulesTab:'more',get where() { return t('app.t063'); },get title() { return t('app.t064'); },get keywords() { return t('app.t065'); }},
+ {id:'rules-guard-settings',page:'rules',rulesTab:'time',get where() { return t('app.t066'); },get title() { return t('app.t067'); },get keywords() { return t('app.t068'); }},
  {id:'bank',page:'bank',get where() { return t('common.t003'); },get title() { return t('app.t069'); },get keywords() { return t('app.t070'); }},
  {id:'bank-import',page:'bank',get where() { return t('app.t071'); },get title() { return t('app.t072'); },get keywords() { return t('app.t073'); }},
  {id:'bank-ai',page:'bank',get where() { return t('app.t074'); },get title() { return t('app.t075'); },get keywords() { return t('app.t076'); }},
@@ -195,18 +196,22 @@ function Login({onLogin}:{onLogin:()=>void}){
 }
 
 /** 面板全局搜索：设置分区、其它页面和常用功能都在里面，选中后跳过去并按需滚动到具体设置项 */
-function GlobalSearch({go,localOnly}:{go:(p:PageId,s?:SectionId)=>void,localOnly:boolean}){
+function GlobalSearch({onJump,localOnly}:{onJump:(entry:SearchEntry)=>void,localOnly:boolean}){
  const[open,setOpen]=useState(false),[query,setQuery]=useState('');
+ const jumpingRef=useRef(false);
  const hits=searchHits(query,localOnly);
  const jump=(entry:SearchEntry)=>{
+  jumpingRef.current=true;
   setOpen(false);setQuery('');
-  go(entry.page,entry.section);
-  if(entry.anchor)window.setTimeout(()=>document.getElementById(entry.anchor!)?.scrollIntoView({block:'center'}),150);
+  onJump(entry);
  };
  return <>
   <Button variant="ghost" size="icon" aria-label={t('app.t127')} onClick={()=>setOpen(true)}><Search className="size-[18px]"/></Button>
   <Dialog open={open} onOpenChange={setOpen}>
-   <DialogContent className="top-20 bottom-auto my-0 max-h-[70vh] gap-3 sm:max-w-lg">
+   <DialogContent
+    className="top-20 bottom-auto my-0 max-h-[70vh] gap-3 sm:max-w-lg"
+    onCloseAutoFocus={e=>{if(jumpingRef.current){e.preventDefault();jumpingRef.current=false;}}}
+   >
     <DialogHeader><DialogTitle>{t('app.t128')}</DialogTitle></DialogHeader>
     <InputGroup className="h-10">
      <InputGroupAddon><Search/></InputGroupAddon>
@@ -230,6 +235,17 @@ function Dashboard({sessionId,logout,onSwitchHost}:{sessionId:number,logout:()=>
  const{page,section,go}=useRoute();
  const[remoteOpen,setRemoteOpen]=useState(false);
  const[switchingChild,setSwitchingChild]=useState(false);
+ const[rulesJump,setRulesJump]=useState<RulesJumpTarget|null>(null);
+ const jumpSeq=useRef(0);
+ useEffect(()=>{if(page!=='rules')setRulesJump(null);},[page]);
+ const handleSearchJump=(entry:SearchEntry)=>{
+  go(entry.page,entry.section);
+  if(entry.page==='rules'&&(entry.rulesTab||entry.anchor)){
+   setRulesJump({tab:entry.rulesTab||(entry.anchor?'task':undefined),anchor:entry.anchor,seq:++jumpSeq.current});
+  }else if(entry.anchor){
+   window.setTimeout(()=>document.getElementById(entry.anchor!)?.scrollIntoView({block:'center'}),150);
+  }
+ };
  const state=useQuery({queryKey:['state',sessionId],queryFn:()=>api('/api/state'),refetchInterval:5000});
  useEffect(()=>{if(state.data?.config?.language)syncFromDevice(state.data.config.language);},[state.data?.config?.language,syncFromDevice]);
  const today=state.data?.today;
@@ -281,7 +297,7 @@ function Dashboard({sessionId,logout,onSwitchHost}:{sessionId:number,logout:()=>
      <span className={`size-2 rounded-full ${connected?'bg-emerald-500':'bg-amber-500'}`}/>
      {connected?t('devices.t035'):reconnecting?t('app.t137'):t('app.t138')}
     </span>
-    <GlobalSearch go={go} localOnly={localOnly}/>
+    <GlobalSearch onJump={handleSearchJump} localOnly={localOnly}/>
     <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 rounded-full px-2.5 text-xs font-medium" onClick={()=>setRemoteOpen(true)}>
      <Gamepad2 className="size-4"/>
      <span>{t('app.t139')}</span>
@@ -296,11 +312,11 @@ function Dashboard({sessionId,logout,onSwitchHost}:{sessionId:number,logout:()=>
     <ErrorBoundary resetKey={`${page}-${section??''}`}>
      {page==='remote'&&<RemotePage state={state.data} sessionId={sessionId} device={device.data} update={updateSnapshot.data} localOnly={localOnly}/>}
      <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin"/>{t('app.t144')}</div>}>
-      {page==='rules'&&<RulesPage key={`${sessionId}-${state.data?.activeChild??''}`} state={state.data} sessionId={sessionId} switchingChild={switchingChild}/>}
+      {page==='rules'&&<RulesPage key={`${sessionId}-${state.data?.activeChild??''}`} state={state.data} sessionId={sessionId} switchingChild={switchingChild} jumpTarget={rulesJump} onJumpHandled={()=>setRulesJump(null)}/>}
       {page==='bank'&&<QuestionBank key={sessionId} sessionId={sessionId} activeChild={state.data?.activeChild} answerRevision={answerRevision}/>}
       {page==='wrong'&&<WrongBookPage sessionId={sessionId} state={state.data}/>}
       {page==='grading'&&<GradingPage sessionId={sessionId}/>}
-      {page==='records'&&<RecordsPage sessionId={sessionId}/>}
+      {page==='records'&&<RecordsPage sessionId={sessionId} activeChild={state.data?.activeChild}/>}
       {page==='devices'&&<DevicesPage sessionId={sessionId} device={device.data} questionCount={state.data?.questions} onSwitchHost={onSwitchHost}/>}
      </Suspense>
      {page==='settings'&&<SettingsPage section={section} go={go} sessionId={sessionId} state={state.data} device={device.data} logout={logout} localOnly={localOnly}/>}

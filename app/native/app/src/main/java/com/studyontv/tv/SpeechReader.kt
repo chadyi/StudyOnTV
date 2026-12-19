@@ -51,8 +51,8 @@ object SpeechReader {
     @Volatile private var retriedDefault = false
     @Volatile private var retriedSpeakError = false
     @Volatile private var utteranceStarted = false
-    private var startWatchdog: Runnable? = null
-    private const val START_TIMEOUT_MS = 2500L
+    @Volatile private var startWatchdog: Runnable? = null
+    internal const val START_TIMEOUT_MS = 4500L
 
     /** 需要直接弹在电视屏幕上的失败：老电视上「点了朗读没声音」最常见的几类 */
     private val TOAST_REASONS = setOf("engine-unavailable", "language-unavailable", "language-check-failed", "utterance-error", "cloud-unavailable")
@@ -209,14 +209,8 @@ object SpeechReader {
     }
 
     internal fun notify(
-        ok: Boolean,
-        mode: String,
-        reason: String,
-        requested: String,
-        language: String,
-        degraded: Boolean,
-        message: String,
-        request: Int? = null
+        ok: Boolean, mode: String, reason: String, requested: String, language: String,
+        degraded: Boolean, message: String, request: Int? = null
     ) {
         if (request != null && request != generation) return
         val payload = failureNotice(mode, reason, requested, language, degraded, message).put("ok", ok)
@@ -249,12 +243,24 @@ object SpeechReader {
         try { Toast.makeText(context, "音频无法播放，请检查网络或改用朗读", Toast.LENGTH_SHORT).show() } catch (_: Exception) { }
     }
 
-    internal fun shouldRebuildOnStartTimeout(requestGen: Int, currentGen: Int, started: Boolean, alreadyRetried: Boolean): Boolean =
-        requestGen == currentGen && !started && !alreadyRetried
+    internal enum class StartTimeoutAction { IGNORE, REBUILD, FAIL }
+
+    internal fun evaluateStartTimeout(
+        requestGen: Int, currentGen: Int, started: Boolean, alreadyRetried: Boolean, engineSpeaking: Boolean
+    ): StartTimeoutAction = when {
+        requestGen != currentGen || started || engineSpeaking -> StartTimeoutAction.IGNORE
+        !alreadyRetried -> StartTimeoutAction.REBUILD
+        else -> StartTimeoutAction.FAIL
+    }
+
+    internal fun shouldRebuildOnStartTimeout(
+        requestGen: Int, currentGen: Int, started: Boolean, alreadyRetried: Boolean, engineSpeaking: Boolean = false
+    ): Boolean = evaluateStartTimeout(requestGen, currentGen, started, alreadyRetried, engineSpeaking) == StartTimeoutAction.REBUILD
 
     private fun cancelStartWatchdog() {
-        startWatchdog?.let { main.removeCallbacks(it) }
+        val pending = startWatchdog
         startWatchdog = null
+        if (pending != null) main.removeCallbacks(pending)
     }
 
     private fun stopNow(stopSystem: Boolean = true) {
@@ -295,7 +301,10 @@ object SpeechReader {
             if (!retriedDefault && context != null && text.isNotEmpty() && currentLanguage != fallback) {
                 retriedDefault = true
                 Diag.warn("Speech", "retry reading with default language $fallback (was ${currentLanguage.ifEmpty { "-" }})")
-                main.post { speakSystem(context, text, fallback, request, "system") }
+                main.post {
+                    if (request != generation) return@post
+                    speakSystem(context, text, fallback, request, "system")
+                }
                 return
             }
             notify(false, "system", "utterance-error", currentLanguage, currentLanguage, true,
@@ -367,6 +376,26 @@ object SpeechReader {
         lastUtteranceId = "sotv-$request-${parts.size - 1}"
         utteranceStarted = false
         cancelStartWatchdog()
+        // 先挂看门狗并记录播报状态再调 speak()，防止同步/极速回调的 onError 被后续状态写回覆盖或留下幽灵看门狗
+        val watchdog = Runnable {
+            val engineSpeaking = try { system?.isSpeaking == true } catch (_: Exception) { false }
+            when (evaluateStartTimeout(request, generation, utteranceStarted, retriedSpeakError, engineSpeaking)) {
+                StartTimeoutAction.IGNORE -> Unit
+                StartTimeoutAction.REBUILD -> rebuildAndRetrySystem(
+                    context, text, language, request, mode, cloudError,
+                    plan.requested, plan.language, plan.degraded, "tts onStart timed out after ${START_TIMEOUT_MS}ms"
+                )
+                StartTimeoutAction.FAIL -> {
+                    markSpeaking(false)
+                    notify(false, mode, "speak-error", plan.requested, plan.language, plan.degraded,
+                        "系统语音引擎无响应，请重试或改用云端语音")
+                }
+            }
+        }
+        startWatchdog = watchdog
+        main.postDelayed(watchdog, START_TIMEOUT_MS)
+        markSpeaking(true)
+        notify(true, mode, if (plan.degraded) "language-fallback" else "ok", plan.requested.ifEmpty { plan.language }, plan.language, plan.degraded, "")
         parts.forEachIndexed { index, part ->
             val rc = try {
                 engine.speak(part, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, speakParams, "sotv-$request-$index")
@@ -375,6 +404,7 @@ object SpeechReader {
                 TextToSpeech.ERROR
             }
             if (rc == TextToSpeech.ERROR) {
+                cancelStartWatchdog()
                 rebuildAndRetrySystem(
                     context, text, language, request, mode, cloudError,
                     plan.requested, plan.language, plan.degraded, "engine.speak returned ERROR on part $index"
@@ -382,46 +412,21 @@ object SpeechReader {
                 return
             }
         }
-        val watchdog = Runnable {
-            if (request != generation || utteranceStarted) return@Runnable
-            if (shouldRebuildOnStartTimeout(request, generation, utteranceStarted, retriedSpeakError)) {
-                rebuildAndRetrySystem(
-                    context, text, language, request, mode, cloudError,
-                    plan.requested, plan.language, plan.degraded, "tts onStart timed out after ${START_TIMEOUT_MS}ms"
-                )
-            } else {
-                markSpeaking(false)
-                notify(false, mode, "speak-error", plan.requested, plan.language, plan.degraded,
-                    "系统语音引擎无响应，请重试或改用云端语音")
-            }
-        }
-        startWatchdog = watchdog
-        main.postDelayed(watchdog, START_TIMEOUT_MS)
-        markSpeaking(true)
-        notify(true, mode, if (plan.degraded) "language-fallback" else "ok", plan.requested.ifEmpty { plan.language }, plan.language, plan.degraded, "")
     }
 
     private fun rebuildAndRetrySystem(
-        context: Context,
-        text: String,
-        language: String,
-        request: Int,
-        mode: String,
-        cloudError: String,
-        planRequested: String,
-        planLanguage: String,
-        planDegraded: Boolean,
-        reason: String
+        context: Context, text: String, language: String, request: Int, mode: String, cloudError: String,
+        planRequested: String, planLanguage: String, planDegraded: Boolean, reason: String
     ) {
         Diag.warn("Speech", "$reason, reinitializing TTS")
         cancelStartWatchdog()
+        markSpeaking(false)
         try { system?.shutdown() } catch (_: Exception) { }
         system = null; ready = false; utteranceStarted = false
         if (!retriedSpeakError) {
             retriedSpeakError = true
             systemRead(context, text, language, request, mode, cloudError)
         } else {
-            markSpeaking(false)
             notify(false, mode, "speak-error", planRequested, planLanguage, planDegraded,
                 "系统语音引擎无响应，请重试或改用云端语音")
         }
@@ -483,31 +488,19 @@ object SpeechReader {
         return packed.ifEmpty { listOf(text) }
     }
 
-    internal fun resolveDeepseekKey(config: JSONObject, gradingJsonProvider: () -> String): String =
-        SpeechSettings.resolveDeepseekKey(config, gradingJsonProvider)
-    fun deepseekKey(config: JSONObject = currentSettings(), store: LocalStore? = null): String =
-        SpeechSettings.deepseekKey(config, store)
-    internal fun resolveRecognizeKey(localOnly: Boolean, speechJson: String, gradingJsonProvider: () -> String): String =
-        SpeechSettings.resolveRecognizeKey(localOnly, speechJson, gradingJsonProvider)
+    internal fun resolveDeepseekKey(config: JSONObject, gradingJsonProvider: () -> String): String = SpeechSettings.resolveDeepseekKey(config, gradingJsonProvider)
+    fun deepseekKey(config: JSONObject = currentSettings(), store: LocalStore? = null): String = SpeechSettings.deepseekKey(config, store)
+    internal fun resolveRecognizeKey(localOnly: Boolean, speechJson: String, gradingJsonProvider: () -> String): String = SpeechSettings.resolveRecognizeKey(localOnly, speechJson, gradingJsonProvider)
     fun recognizeKey(store: LocalStore): String = SpeechSettings.recognizeKey(store)
-    internal fun applySpeechKeyMutations(next: JSONObject, input: JSONObject) =
-        SpeechSettings.applySpeechKeyMutations(next, input)
-
-    internal fun requireCloudHttpAllowed(what: String, localOnly: Boolean = LocalOnlyGuard.enabled) =
-        CloudSpeechProviders.requireCloudHttpAllowed(what, localOnly)
-    internal fun openCloudConnection(url: String, what: String, localOnly: Boolean = LocalOnlyGuard.enabled): HttpURLConnection =
-        CloudSpeechProviders.openCloudConnection(url, what, localOnly)
-    internal fun formatDeepSeekError(what: String, code: Int, rawDetail: String?): String =
-        CloudSpeechProviders.formatDeepSeekError(what, code, rawDetail)
+    internal fun applySpeechKeyMutations(next: JSONObject, input: JSONObject) = SpeechSettings.applySpeechKeyMutations(next, input)
+    internal fun requireCloudHttpAllowed(what: String, localOnly: Boolean = LocalOnlyGuard.enabled) = CloudSpeechProviders.requireCloudHttpAllowed(what, localOnly)
+    internal fun openCloudConnection(url: String, what: String, localOnly: Boolean = LocalOnlyGuard.enabled): HttpURLConnection = CloudSpeechProviders.openCloudConnection(url, what, localOnly)
+    internal fun formatDeepSeekError(what: String, code: Int, rawDetail: String?): String = CloudSpeechProviders.formatDeepSeekError(what, code, rawDetail)
     fun transcribe(key: String, wav: ByteArray): String = CloudSpeechProviders.transcribe(key, wav)
-    internal fun isValidCachedAudio(mode: String, bytes: ByteArray): Boolean =
-        CloudSpeechProviders.isValidCachedAudio(mode, bytes)
-    internal fun readDiskCacheFromDir(dir: File, mode: String, cacheKey: String): ByteArray? =
-        CloudSpeechProviders.readDiskCacheFromDir(dir, mode, cacheKey)
-    internal fun writeDiskCacheToDir(dir: File, cacheKey: String, bytes: ByteArray) =
-        CloudSpeechProviders.writeDiskCacheToDir(dir, cacheKey, bytes)
-    internal fun synthWithCacheCore(cacheDir: File, mode: String, cacheKey: String, synthesize: () -> ByteArray): ByteArray =
-        CloudSpeechProviders.synthWithCacheCore(cacheDir, mode, cacheKey, synthesize)
+    internal fun isValidCachedAudio(mode: String, bytes: ByteArray): Boolean = CloudSpeechProviders.isValidCachedAudio(mode, bytes)
+    internal fun readDiskCacheFromDir(dir: File, mode: String, cacheKey: String): ByteArray? = CloudSpeechProviders.readDiskCacheFromDir(dir, mode, cacheKey)
+    internal fun writeDiskCacheToDir(dir: File, cacheKey: String, bytes: ByteArray) = CloudSpeechProviders.writeDiskCacheToDir(dir, cacheKey, bytes)
+    internal fun synthWithCacheCore(cacheDir: File, mode: String, cacheKey: String, synthesize: () -> ByteArray): ByteArray = CloudSpeechProviders.synthWithCacheCore(cacheDir, mode, cacheKey, synthesize)
 
     internal fun validatePcmBufferSize(minBytes: Int): Int = SpeechAudioPlayer.validatePcmBufferSize(minBytes)
     internal fun validateAudioTrackState(state: Int) = SpeechAudioPlayer.validateAudioTrackState(state)

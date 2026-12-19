@@ -367,8 +367,8 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
                     if (!replace && review(id) != null) continue
                     r.optJSONObject("input")?.let { input ->
                         val d = input.optString("drawing").trim()
-                        if (d.startsWith("data:image/", ignoreCase = true)) {
-                            val saved = migrateDataUrlField(d)
+                        if (d.isNotEmpty()) {
+                            val saved = MediaStore.sanitizeDrawingRef(mediaDir, d)
                             if (saved.isEmpty()) input.remove("drawing") else input.put("drawing", saved)
                         }
                     }

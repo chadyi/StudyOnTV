@@ -190,6 +190,7 @@
       app.focusDefault();
     }
     window.setTimeout(app.fitQuiz, 0);
+    if (app.markQuestionRendered) app.markQuestionRendered();
   }
 
   function finishFlashcards(count) {
@@ -211,6 +212,7 @@
   }
 
   function revealCard() {
+    if (app.questionInputBlocked && app.questionInputBlocked()) return;
     state.cardRevealed = true;
     renderStudyCard();
     if (state.speech && state.speech.autoRead && state.round && state.round.studyCards) {
@@ -236,14 +238,14 @@
   }
 
   function nextCard() {
-    if (!state.round || !state.round.studyCards || state.cardIndex + 1 >= state.round.studyCards.length) return;
+    if ((app.questionInputBlocked && app.questionInputBlocked()) || !state.round || !state.round.studyCards || state.cardIndex + 1 >= state.round.studyCards.length) return;
     state.cardIndex += 1;
     state.cardRevealed = false;
     renderStudyCard();
   }
 
   function rateCard(el) {
-    if (state.busy || !state.round || !state.round.studyCards) return;
+    if (state.busy || (app.questionInputBlocked && app.questionInputBlocked()) || !state.round || !state.round.studyCards) return;
     var reqRoundId = state.round.id;
     var rCard = state.round.studyCards[state.cardIndex || 0];
     var quality = +el.getAttribute('data-quality') || 4;
@@ -266,7 +268,7 @@
   }
 
   function finishMemorize() {
-    if (state.busy || !state.round) return;
+    if (state.busy || (app.questionInputBlocked && app.questionInputBlocked()) || !state.round) return;
     var memRoundId = state.round.id;
     state.busy = true;
     app.request('/api/quiz/memorized', { roundId: memRoundId }, function (error, response) {

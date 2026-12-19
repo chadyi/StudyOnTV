@@ -200,6 +200,14 @@ class MediaStoreTest {
             "<html><body><script>alert(1)</script></body></html>",
             "plain text",
             "<svg xmlns=\"http://www.w3.org/2000/svg\"><a href=\"&#106;avascript:alert(1)\">x</a></svg>",
+            // 大写十六进制实体 &#X... 绕过必须拦截
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><a href=\"&#X6a;avascript:alert(1)\">x</a></svg>",
+            // 紧贴引号的事件属性经实体混淆后必须拦截
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle cx=\"1\"&#x6f;nload=\"alert(1)\"/></svg>",
+            // XML 命名空间前缀危险标签经实体混淆后必须拦截
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><&#x73;vg:script>alert(1)</svg:script></svg>",
+            // style 内实体混淆协议必须拦截
+            "<svg xmlns=\"http://www.w3.org/2000/svg\"><style>rect{background:url(&#X6a;avascript:alert(1))}</style></svg>",
             "<svg xmlns=\"http://www.w3.org/2000/svg\">\u0000</svg>"
         )
         for (payload in invalidPayloads) {
@@ -211,5 +219,58 @@ class MediaStoreTest {
             }
             assertTrue("Expected sanitizeSvg to reject: $payload", threw)
         }
+    }
+
+    @Test
+    fun sanitizeSvgStripsNamespacedTagsAndQuoteAdjacentEventsWhilePreservingMathText() {
+        // 含命名空间前缀的危险标签与紧贴引号的事件属性必须剥离
+        val mixed = """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80">
+              <svg:script>alert(1)</svg:script>
+              <x:foreignObject width="50" height="50"><body>hi</body></x:foreignObject>
+              <circle cx="20"onload="alert(2)" r="10"/>
+              <text x="10" y="40">one = 1, expression(x) = 2x</text>
+            </svg>
+        """.trimIndent()
+        val clean = MediaStore.sanitizeSvg(mixed.toByteArray(Charsets.UTF_8)).toString(Charsets.UTF_8)
+        assertFalse(clean.contains("script", ignoreCase = true))
+        assertFalse(clean.contains("foreignObject", ignoreCase = true))
+        assertFalse(clean.contains("onload", ignoreCase = true))
+        assertTrue(clean.contains("""cx="20""""))
+        assertTrue(clean.contains("""r="10""""))
+        // <text> 内的正常数学文本 one = 1 与 expression(x) 不得被误伤
+        assertTrue(clean.contains("<text x=\"10\" y=\"40\">one = 1, expression(x) = 2x</text>"))
+    }
+
+    @Test
+    fun drawingValidationAndBackupSanitizerRejectSvgAndKeepRaster() {
+        val dir = temp.newFolder("media_drawing")
+        val pngUrl = "data:image/png;base64," + MediaStore.encodeBase64(pngBytes)
+        val svgUrl = "data:image/svg+xml;base64," + MediaStore.encodeBase64("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".toByteArray())
+        val pngPath = MediaStore.saveDataUrl(dir, pngUrl)
+        val svgPath = MediaStore.saveDataUrl(dir, svgUrl)
+
+        assertTrue(MediaStore.isAllowedDrawingRef(""))
+        assertTrue(MediaStore.isAllowedDrawingRef(pngPath))
+        assertTrue(MediaStore.isAllowedDrawingRef(pngUrl))
+        assertFalse(MediaStore.isAllowedDrawingRef(svgPath))
+        assertFalse(MediaStore.isAllowedDrawingRef(svgUrl))
+
+        assertEquals(pngPath, MediaStore.sanitizeDrawingRef(dir, pngPath))
+        assertEquals(pngPath, MediaStore.sanitizeDrawingRef(dir, pngUrl))
+        assertEquals("", MediaStore.sanitizeDrawingRef(dir, svgPath))
+        assertEquals("", MediaStore.sanitizeDrawingRef(dir, svgUrl))
+    }
+
+    @Test
+    fun questionDedupKeyDistinguishesPureListeningItemsWithSameDefaultStem() {
+        val k1 = questionDedupKey("", "apple")
+        val k2 = questionDedupKey("听录音作答", "banana")
+        val k1Dup = questionDedupKey("听录音作答", "Apple!")
+        assertEquals("听录音作答|apple", k1)
+        assertEquals("听录音作答|banana", k2)
+        assertEquals(k1, k1Dup)
+        // 普通题目不带 listen 时仍按题干归一化去重
+        assertEquals("1+1=", questionDedupKey(" 1 + 1 = ? ", ""))
     }
 }

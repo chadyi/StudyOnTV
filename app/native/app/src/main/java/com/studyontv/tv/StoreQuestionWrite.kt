@@ -100,16 +100,30 @@ internal fun LocalStore.upsertQuestionImpl(item: JSONObject): String {
 private fun stemKey(stem: String): String =
     stem.lowercase().replace(Regex("[\\s，。？?！!、；;：:（）()\"'“”‘’《》<>]"), "")
 
+/** 批量导入去重键：纯听力题结合 `listen` 文本生成复合键，防止多道「听录音作答」互相静默吞掉。 */
+internal fun questionDedupKey(rawStem: String, rawListen: String = ""): String {
+    val listen = rawListen.trim()
+    val stem = rawStem.trim().ifEmpty { if (listen.isNotEmpty()) "听录音作答" else "" }
+    val sk = stemKey(stem)
+    val lk = stemKey(listen)
+    return if (lk.isNotEmpty()) "$sk|$lk" else sk
+}
+
 internal fun LocalStore.importQuestionsImpl(items: JSONArray, skipDuplicates: Boolean): JSONObject {
     require(items.length() in 1..50000) { "每次导入 1–50000 道题" }
     val db = writableDatabase
     val ids = HashSet<String>()
     val stems = HashSet<String>()
     if (skipDuplicates) {
-        db.rawQuery("SELECT id, stem FROM questions", null).use { cursor ->
+        db.rawQuery("SELECT id, stem, details FROM questions", null).use { cursor ->
             while (cursor.moveToNext()) {
                 ids.add(cursor.getString(0))
-                stems.add(stemKey(cursor.getString(1) ?: ""))
+                val details = cursor.getString(2)
+                val listen = if (details != null && details.contains("listen")) {
+                    try { JSONObject(details).optString("listen") } catch (_: Exception) { "" }
+                } else ""
+                val key = questionDedupKey(cursor.getString(1) ?: "", listen)
+                if (key.isNotEmpty()) stems.add(key)
             }
         }
     }
@@ -120,7 +134,7 @@ internal fun LocalStore.importQuestionsImpl(items: JSONArray, skipDuplicates: Bo
             val item = items.optJSONObject(i) ?: throw IllegalArgumentException("第 ${i + 1} 题：不是一条题目对象")
             if (skipDuplicates) {
                 val id = item.optString("id")
-                val key = stemKey(item.optString("q"))
+                val key = questionDedupKey(item.optString("q"), item.optString("listen"))
                 val replaces = id.isNotEmpty() && id in ids
                 if (!replaces && key.isNotEmpty() && !stems.add(key)) continue
                 if (id.isNotEmpty()) ids.add(id)
