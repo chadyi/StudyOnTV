@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      sync_tag:
+        description: '仅同步已有 GitHub Release 的蒲公英与 update.json（如 v0.6.9）'
+        required: true
+        type: string
 
 concurrency:
   group: release
@@ -12,7 +18,7 @@ concurrency:
 jobs:
   build:
     name: 构建 APK 并发布
-    if: github.repository == 'chadyi/StudyOnTV'
+    if: github.repository == 'chadyi/StudyOnTV' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write  # 需要写权限：上传 Release 资产 + commit update.json
@@ -234,44 +240,31 @@ jobs:
           body_path: release-notes.md
           fail_on_unmatched_files: true
 
-      # ── 7. 上传到蒲公英（备用下载，同时把家长端蒲公英短链写入 update.json）──
-      - name: 上传 Mobile APK 到蒲公英
+      # ── 7. 上传到蒲公英（官方 getCOSToken 直传 COS，避免海外 Runner 触发 504）──
+      - name: 准备蒲公英更新说明
         if: env.PGYER_API_KEY != ''
         run: |
-          NOTES=$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null | grep -vi '\[force\]' || echo "")
-          curl -s --fail-with-body \
-            -F "_api_key=${PGYER_API_KEY}" \
-            -F "file=@release-artifacts/StudyOnTV-Mobile-${TAG}.apk" \
-            -F "buildUpdateDescription=${NOTES}" \
-            "https://www.pgyer.com/apiv2/app/upload" | tee pgyer-mobile.json
-          cat pgyer-mobile.json | python3 -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('code')==0 else 1)"
+          git tag -l --format='%(contents)' "$TAG" 2>/dev/null | grep -vi '\[force\]' > "$RUNNER_TEMP/pgyer-notes.txt" || true
+
+      - name: 上传 Mobile APK 到蒲公英
+        if: env.PGYER_API_KEY != ''
+        continue-on-error: true
+        run: node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-Mobile-${TAG}.apk" --notes-file "$RUNNER_TEMP/pgyer-notes.txt" --out pgyer-mobile.json
 
       - name: 上传 TV APK 到蒲公英
         if: env.PGYER_API_KEY != ''
-        run: |
-          NOTES=$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null | grep -vi '\[force\]' || echo "")
-          curl -s --fail-with-body \
-            -F "_api_key=${PGYER_API_KEY}" \
-            -F "file=@release-artifacts/StudyOnTV-Android-TV-${TAG}.apk" \
-            -F "buildUpdateDescription=${NOTES}" \
-            "https://www.pgyer.com/apiv2/app/upload" | tee pgyer-tv.json
-          cat pgyer-tv.json | python3 -c "import sys,json; d=json.load(sys.stdin); exit(0 if d.get('code')==0 else 1)"
+        continue-on-error: true
+        run: node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-Android-TV-${TAG}.apk" --notes-file "$RUNNER_TEMP/pgyer-notes.txt" --out pgyer-tv.json
 
       - name: 上传 Parent APK 到蒲公英并写入 update.json
         if: env.PGYER_API_KEY != ''
+        continue-on-error: true
         run: |
-          NOTES=$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null | grep -vi '\[force\]' || echo "")
-          curl -s --fail-with-body \
-            -F "_api_key=${PGYER_API_KEY}" \
-            -F "file=@release-artifacts/StudyOnTV-Parent-${TAG}.apk" \
-            -F "buildUpdateDescription=${NOTES}" \
-            "https://www.pgyer.com/apiv2/app/upload" | tee pgyer-parent.json
+          node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-Parent-${TAG}.apk" --notes-file "$RUNNER_TEMP/pgyer-notes.txt" --out pgyer-parent.json
           python3 - <<'PY'
           import json
           from pathlib import Path
           res = json.loads(Path("pgyer-parent.json").read_text(encoding="utf-8"))
-          if res.get("code") != 0:
-              raise SystemExit(f"Pgyer Parent upload failed: {res}")
           data = res.get("data") or {}
           shortcut = str(data.get("buildShortcutUrl") or "").strip()
           app_key = str(data.get("appKey") or "").strip()
@@ -295,7 +288,22 @@ jobs:
           cp update.json "$RUNNER_TEMP/update.json"
           git fetch origin main
           git checkout -f -B main origin/main
-          cp "$RUNNER_TEMP/update.json" update.json
+          python3 - "$RUNNER_TEMP/update.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          new_path = Path(sys.argv[1])
+          cur_path = Path("update.json")
+          manifest = json.loads(new_path.read_text(encoding="utf-8"))
+          if cur_path.exists():
+              prev = json.loads(cur_path.read_text(encoding="utf-8"))
+              prev_parent = (prev.get("assets") or {}).get("parent") or {}
+              new_parent = (manifest.get("assets") or {}).get("parent")
+              if isinstance(new_parent, dict):
+                  for k in ("pgyerUrl", "pgyerKey"):
+                      if not new_parent.get(k) and prev_parent.get(k):
+                          new_parent[k] = prev_parent[k]
+          cur_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
           git add update.json
           git diff --staged --quiet || git commit -m "release: ${TAG} 更新清单 [skip ci]"
           git push origin main
@@ -304,3 +312,100 @@ jobs:
       - name: 清理签名密钥与 local.properties
         if: always()
         run: rm -f "${{ runner.temp }}/keystore.jks" app/native/local.properties
+
+  sync-release:
+    name: 补同步蒲公英与 update.json
+    if: github.repository == 'chadyi/StudyOnTV' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PGYER_API_KEY: ${{ secrets.PGYER_API_KEY }}
+      TAG: ${{ inputs.sync_tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: 下载已有 Release 产物并生成 update.json
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::非法标签格式：$TAG"
+            exit 1
+          fi
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          mkdir -p release-artifacts
+          gh release download "$TAG" --dir release-artifacts --pattern '*.apk'
+          git show "${TAG}:app/native/app/build.gradle.kts" > app/native/app/build.gradle.kts
+          NOTES=$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null || echo "")
+          printf '%s\n' "$NOTES" | grep -vi '\[force\]' > "$RUNNER_TEMP/pgyer-notes.txt" || true
+          node scripts/make-update-manifest.mjs release-artifacts --notes "$NOTES"
+          git checkout -- app/native/app/build.gradle.kts
+
+      - name: 上传 Mobile APK 到蒲公英
+        if: env.PGYER_API_KEY != ''
+        run: node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-Mobile-${TAG}.apk" --notes-file "$RUNNER_TEMP/pgyer-notes.txt" --out pgyer-mobile.json
+
+      - name: 上传 TV APK 到蒲公英
+        if: env.PGYER_API_KEY != ''
+        run: node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-Android-TV-${TAG}.apk" --notes-file "$RUNNER_TEMP/pgyer-notes.txt" --out pgyer-tv.json
+
+      - name: 上传 Parent APK 到蒲公英并写入 update.json
+        if: env.PGYER_API_KEY != ''
+        run: |
+          node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-Parent-${TAG}.apk" --notes-file "$RUNNER_TEMP/pgyer-notes.txt" --out pgyer-parent.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          res = json.loads(Path("pgyer-parent.json").read_text(encoding="utf-8"))
+          data = res.get("data") or {}
+          shortcut = str(data.get("buildShortcutUrl") or "").strip()
+          app_key = str(data.get("appKey") or "").strip()
+          manifest_path = Path("update.json")
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          parent_asset = (manifest.get("assets") or {}).get("parent")
+          if isinstance(parent_asset, dict):
+              if shortcut:
+                  parent_asset["pgyerUrl"] = f"https://www.pgyer.com/{shortcut}"
+              if app_key:
+                  parent_asset["pgyerKey"] = app_key
+              manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+              print(f"Updated update.json parent pgyerUrl={parent_asset.get('pgyerUrl')} pgyerKey={bool(app_key)}")
+          PY
+
+      - name: Commit update.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          cp update.json "$RUNNER_TEMP/update.json"
+          git fetch origin main
+          git checkout -f -B main origin/main
+          python3 - "$RUNNER_TEMP/update.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          new_path = Path(sys.argv[1])
+          cur_path = Path("update.json")
+          manifest = json.loads(new_path.read_text(encoding="utf-8"))
+          if cur_path.exists():
+              prev = json.loads(cur_path.read_text(encoding="utf-8"))
+              prev_parent = (prev.get("assets") or {}).get("parent") or {}
+              new_parent = (manifest.get("assets") or {}).get("parent")
+              if isinstance(new_parent, dict):
+                  for k in ("pgyerUrl", "pgyerKey"):
+                      if not new_parent.get(k) and prev_parent.get(k):
+                          new_parent[k] = prev_parent[k]
+          cur_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          git add update.json
+          git diff --staged --quiet || git commit -m "release: ${TAG} 更新清单 [skip ci]"
+          git push origin main
