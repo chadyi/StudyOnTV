@@ -118,7 +118,7 @@ export default function AudioDisplaySettings({
               </Field>
             )}
 
-            <Field orientation="horizontal" className="items-center justify-between py-3.5">
+            <Field id="setting-font-scale" orientation="horizontal" className="scroll-mt-20 items-center justify-between py-3.5">
               <FieldContent>
                 <FieldTitle>{t('rules.t035')}</FieldTitle>
               </FieldContent>

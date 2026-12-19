@@ -2,6 +2,7 @@ import { t } from '@/i18n';
 import type { PageId } from './AppNav';
 import type { SectionId } from './SettingsPage';
 import type { StudyTab } from './StudyPage';
+import { scorePanelEntry } from './panel-search-match';
 
 export type SearchEntry = {
   id: string;
@@ -43,6 +44,7 @@ export const searchEntries: SearchEntry[] = [
   { id: 'set-speech-auto', page: 'settings', section: 'audio-display', anchor: 'setting-auto-read', get where() { return whereSettings('v4.settingsAudioDisplay'); }, get title() { return t('app.t015'); }, get keywords() { return t('app.t016'); } },
   { id: 'set-speech-scope', page: 'settings', section: 'audio-display', anchor: 'setting-read-scope', get where() { return whereSettings('v4.settingsAudioDisplay'); }, get title() { return t('app.t017'); }, get keywords() { return t('app.t018'); } },
   { id: 'set-countdown', page: 'settings', section: 'audio-display', anchor: 'setting-countdown', get where() { return whereSettings('v4.settingsAudioDisplay'); }, get title() { return `${t('rules.t043')} / ${t('rules.t044')}`; }, get keywords() { return `${t('rules.t043')} ${t('rules.t044')} ${t('rules.t109')} 倒计时 角标 countdown`; } },
+  { id: 'set-font', page: 'settings', section: 'audio-display', anchor: 'setting-font-scale', get where() { return whereSettings('v4.settingsAudioDisplay'); }, get title() { return t('rules.t035'); }, get keywords() { return `${t('rules.t035')} 字号 字体 放大 缩小 大小 看不清 font size scale`; } },
   { id: 'set-language', page: 'settings', section: 'audio-display', anchor: 'setting-language', get where() { return whereSettings('v4.settingsAudioDisplay'); }, get title() { return t('settings.language.label'); }, get keywords() { return t('app.searchLanguageKeywords'); } },
   { id: 'set-display', page: 'settings', section: 'audio-display', get where() { return whereSettings('v4.settingsAudioDisplay'); }, get title() { return t('app.t027'); }, get keywords() { return t('app.t028'); } },
   { id: 'set-ai', page: 'settings', section: 'ai', get where() { return whereSettings('v4.settingsAiHub'); }, get title() { return t('app.t041'); }, get keywords() { return t('app.t042'); } },
@@ -67,22 +69,15 @@ export const searchEntries: SearchEntry[] = [
 ];
 
 export function searchHits(query: string, localOnly = false): SearchEntry[] {
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   if (!q) return [];
-  const words = q.split(/\s+/).filter(Boolean);
   return searchEntries
     .filter((entry) => !localOnly || !entry.hideInLocalOnly)
-    .map((entry) => {
-      const text = `${entry.title} ${entry.keywords} ${entry.where}`.toLowerCase();
-      return {
-        entry,
-        score: words.every((w) => text.includes(w))
-          ? words.filter((w) => entry.title.toLowerCase().includes(w)).length
-          : 0,
-        ok: text.includes(q) || words.every((w) => text.includes(w)),
-      };
-    })
-    .filter((hit) => hit.ok)
+    .map((entry) => ({
+      entry,
+      score: scorePanelEntry(q, entry.title, entry.keywords, entry.where),
+    }))
+    .filter((hit) => hit.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, 8)
     .map((hit) => hit.entry);

@@ -12,6 +12,7 @@ import {
 import { FieldTitle } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { api } from './api';
+import { fuzzyTextMatch } from './panel-search-match';
 
 type AppItem = { package: string; name: string };
 
@@ -70,19 +71,19 @@ export default function WatchWhitelistField({
     !value.includes(trimmedSearch) &&
     !apps.some(app => app.package === trimmedSearch);
 
-  const choices = useMemo(
-    () =>
-      apps
-        .filter(app => !value.includes(app.package))
-        .filter(
-          app =>
-            !trimmedSearch ||
-            app.name.toLowerCase().includes(trimmedSearch.toLowerCase()) ||
-            app.package.toLowerCase().includes(trimmedSearch.toLowerCase()),
-        )
-        .slice(0, 300),
-    [apps, value, trimmedSearch],
-  );
+  const choices = useMemo(() => {
+    const list = apps.filter(app => !value.includes(app.package));
+    if (!trimmedSearch) return list.slice(0, 300);
+    return list
+      .map(app => ({
+        app,
+        score: Math.max(fuzzyTextMatch(trimmedSearch, app.name), fuzzyTextMatch(trimmedSearch, app.package)),
+      }))
+      .filter(item => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 300)
+      .map(item => item.app);
+  }, [apps, value, trimmedSearch]);
 
   return (
     <div className="w-full space-y-2.5">
