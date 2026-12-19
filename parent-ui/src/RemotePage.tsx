@@ -241,7 +241,7 @@ export default function RemotePage({
           className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
         >
           <SlidersHorizontal className="size-[18px] shrink-0 text-foreground/75" />
-          <span className="min-w-0 flex-1 text-[15px]">{t('common.t005')}</span>
+          <span className="min-w-0 flex-1 text-[15px]">{t('v4.todayCurrentRule')}</span>
           <span className="truncate text-sm text-muted-foreground">{planSummary}</span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
         </button>

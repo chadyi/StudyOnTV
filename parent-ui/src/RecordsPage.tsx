@@ -94,10 +94,11 @@ export default function RecordsPage({ sessionId, activeChild }: { sessionId: num
   };
   const accuracyDelta = computeDeltaFallback();
 
-  const totalAnsweredAll = Math.max(historyAnswered, toNumber(overview.totalAnswered ?? overview.answered));
+  const overviewAnswered = toNumber(overview.totalAnswered ?? overview.answered);
+  const totalAnsweredAll = Math.max(historyAnswered, overviewAnswered);
   const rawOverviewAcc = overview.accuracyPercent ?? overview.accuracy;
   const overallAccuracy =
-    rawOverviewAcc !== undefined && rawOverviewAcc !== null && totalAnsweredAll > 0
+    rawOverviewAcc !== undefined && rawOverviewAcc !== null && overviewAnswered > 0
       ? clampPercent(rawOverviewAcc)
       : weightedAccuracy;
   const streakDays = Math.max(0, toNumber(overview.streakDays ?? overview.streak));

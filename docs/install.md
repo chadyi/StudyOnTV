@@ -91,7 +91,8 @@ adb shell monkey -p com.studyontv.tv -c android.intent.category.LAUNCHER 1
 2. 插入电视 → 打开文件管理器或媒体播放器 → 点击 APK 安装。
 3. 提示「未知来源」时在设置中允许后再装一次。
 
-部分海信、创维、华为智慧屏**禁止安装第三方应用**，无法通过 U 盘安装，需使用 ADB。
+- **TCL / 雷鸟 2026 年 12 月及之后新固件**：全局封禁 ADB、文件管理器与第三方市场安装，均返回 `INSTALL_FAILED_VERIFICATION_FAILURE`。请改走官方侧载通道：**U 盘 → TCL 安全卫士 → 应用管理 → 应用安装 → 选择 APK**；若安全卫士被禁用，先执行 `adb shell pm enable com.tcl.guard` 恢复。
+- 部分海信、创维、华为智慧屏**禁止安装第三方应用**，无法通过 U 盘安装，需使用 ADB。
 
 ---
 
@@ -180,6 +181,7 @@ Android 8 起「安装未知应用」按应用单独授权。新装电视默认�
 | 没有「未知来源」开关 | 各厂商菜单命名不同 | 在系统设置搜索「安全」或「安装」 |
 | `adb connect` 拒绝或超时 | 未开网络调试或端口不同 | 返回第一步核对第 2 步开关与端口 |
 | `adb unauthorized` 且电视不弹窗 | 厂商 adbd 公钥格式特殊 | 使用 android-tv-toolkit 的重握手流程 |
+| `INSTALL_FAILED_VERIFICATION_FAILURE` | TCL 新固件封禁 ADB 与文件管理器安装 | 用 U 盘经「TCL 安全卫士 → 应用管理 → 应用安装」侧载 |
 | U 盘插入无反应 | 文件管理器不识别文件系统 | 换 NTFS 格式 U 盘，或改用 ADB |
 | 安装后闪退 | 电视 WebView 版本过老 | 在 Issues 或交流群反馈具体型号 |
 | 华为鸿蒙 NEXT / 三星 Tizen / LG webOS | 非 Android 系统 | 暂不支持 |
