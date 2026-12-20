@@ -262,5 +262,8 @@
   "lock.appRestrictedTitle": "このアプリは制限されています",
   "lock.appRestrictedDesc": "保護者により使用が制限されています。ホームに戻って許可されたアプリを開いてください。",
   "lock.appRestrictedDescNamed": "「{app}」は保護者により制限されています。ホームに戻って許可されたアプリを開いてください。",
-  "lock.goHome": "ホームに戻る"
+  "lock.goHome": "ホームに戻る",
+  "quiz.photoInput": "写真で回答",
+  "quiz.clearDrawing": "画像を削除",
+  "quiz.photoFailed": "画像を読み込めませんでした"
 }

@@ -4,16 +4,23 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore as AndroidMediaStore
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebView
+import java.io.File
 
 open class MainActivity : Activity() {
     protected var web: WebView? = null
     private var webReleased = false
     private var webLoadRetries = 0
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCameraUri: Uri? = null
     private var page = "quiz"
     private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     private val remote = RemoteKeys { startActivity(Intent(this, ParentActivity::class.java)) }
@@ -157,6 +164,7 @@ open class MainActivity : Activity() {
         webLoadRetries = 0
         val url = Prefs.localBase(this) + "#/$page"
         val shell = WebShell(this).apply {
+            onShowFileChooser = { cb, params -> openLearningFileChooser(cb, params) }
             onMainFrameError = { detail ->
                 mainHandler.post {
                     if (isFinishing || isDestroyed || webReleased) return@post
@@ -212,7 +220,7 @@ open class MainActivity : Activity() {
         // 正在等原生输入页（填空题）回传答案时不能销毁 WebView：
         // TvTextInputActivity / InputSupport 会把结果写回当前 WebView，destroy() 后 JS 上下文消失，
         // 重投全部落在死实例上，表现为「点确定回到题目还是空的」（#64 / #77 / #80 / #84）。
-        val awaitingInput = InputSupport.active || AnswerInput.active
+        val awaitingInput = InputSupport.active || AnswerInput.active || cameraChooserActive
         val current = web
         if (DeviceBridge.isTv(this) && current != null && !webReleased && !awaitingInput) {
             (current.parent as? android.view.ViewGroup)?.removeView(current)
@@ -294,12 +302,88 @@ open class MainActivity : Activity() {
         return remote.handle(view, event) || super.dispatchKeyEvent(event)
     }
 
+    private fun openLearningFileChooser(cb: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean {
+        fileChooserCallback?.onReceiveValue(null)
+        fileChooserCallback = cb
+        pendingCameraUri = null
+        val wantsImage = params.acceptTypes.orEmpty().any { it.contains("image", ignoreCase = true) }
+        val captureIntent = if (wantsImage) {
+            try {
+                val dir = File(cacheDir, "camera").apply {
+                    mkdirs()
+                    listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 3_600_000L }?.forEach { it.delete() }
+                }
+                val photoFile = File(dir, "capture_${System.currentTimeMillis()}.jpg")
+                val uri = ApkProvider.cameraUriFor(this, photoFile)
+                val cam = Intent(AndroidMediaStore.ACTION_IMAGE_CAPTURE).apply {
+                    putExtra(AndroidMediaStore.EXTRA_OUTPUT, uri)
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                if (cam.resolveActivity(packageManager) != null) {
+                    pendingCameraUri = uri
+                    cam
+                } else null
+            } catch (_: Exception) { null }
+        } else null
+        val pickIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = WebShell.resolveFileChooserMimeType(params.acceptTypes)
+        }
+        val launchIntent = when {
+            params.isCaptureEnabled && captureIntent != null -> captureIntent
+            captureIntent != null -> Intent.createChooser(pickIntent, "选择或拍摄照片").apply {
+                putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(captureIntent))
+            }
+            else -> pickIntent
+        }
+        return try {
+            cameraChooserActive = true
+            @Suppress("DEPRECATION")
+            startActivityForResult(launchIntent, REQ_MEDIA_CHOOSER)
+            true
+        } catch (_: Exception) {
+            cameraChooserActive = false
+            pendingCameraUri = null
+            fileChooserCallback = null
+            cb.onReceiveValue(null)
+            android.widget.Toast.makeText(this, "当前设备无法打开相机或相册", android.widget.Toast.LENGTH_SHORT).show()
+            false
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_MEDIA_CHOOSER) {
+            cameraChooserActive = false
+            val cb = fileChooserCallback
+            val camUri = pendingCameraUri
+            fileChooserCallback = null
+            pendingCameraUri = null
+            val uris = if (resultCode == RESULT_OK) {
+                val picked = data?.data
+                when {
+                    picked != null -> arrayOf(picked)
+                    camUri != null -> arrayOf(camUri)
+                    else -> null
+                }
+            } else null
+            cb?.onReceiveValue(uris)
+            GateService.refreshNow()
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (InlineVoiceInput.onPermissionResult(this, requestCode, grantResults)) return
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
     override fun onDestroy() {
+        cameraChooserActive = false
+        fileChooserCallback?.onReceiveValue(null)
+        fileChooserCallback = null
+        pendingCameraUri = null
         InlineVoiceInput.cancel()
         crashDialog?.dismiss()
         crashDialog = null
@@ -315,6 +399,9 @@ open class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_WATCHDOG_REVIVE = "watchdog_revive"
+        private const val REQ_MEDIA_CHOOSER = 9421
+        @Volatile var cameraChooserActive = false
+            private set
 
         /** 电源 / 休眠 / 待机键：任何页面都不能拦截，否则电视关不了机（#143） */
         fun isPowerKey(code: Int): Boolean = code == KeyEvent.KEYCODE_POWER || code == KeyEvent.KEYCODE_SLEEP ||

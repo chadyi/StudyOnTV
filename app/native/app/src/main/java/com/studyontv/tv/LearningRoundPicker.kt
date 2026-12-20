@@ -166,6 +166,28 @@ internal fun LearningEngine.nextQuestion(round: JSONObject, afterWrong: Boolean 
     val supervisionEnabled = config.optBoolean("supervisionEnabled", true)
     val extraStage = LearningEngine.isExtraStage(round, number("extra_pool"), supervisionEnabled)
     val last = round.optJSONObject("question")?.optString("id")?.takeIf { it.isNotEmpty() }
+    val roundTarget = round.optInt("target", config.optInt("questionsPerRound", 5)).coerceAtLeast(1)
+    val typeMixEnabled = config.optBoolean("typeMixEnabled", false)
+    val typeWeights = HashMap<String, Int>().apply {
+        val obj = config.optJSONObject("typeMixWeights")
+        if (obj != null) {
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                put(k, obj.optInt(k, 0).coerceIn(0, 10))
+            }
+        }
+    }
+    val roundTypeCounts = HashMap<String, Int>().apply {
+        val obj = round.optJSONObject("typeCounts")
+        if (obj != null) {
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                put(k, obj.optInt(k, 0).coerceAtLeast(0))
+            }
+        }
+    }
 
     fun present(question: JSONObject) {
         val presented = if (config.optBoolean("shuffleOptions")) QuestionOptions.shuffled(question) else JSONObject(question.toString())
@@ -174,26 +196,40 @@ internal fun LearningEngine.nextQuestion(round: JSONObject, afterWrong: Boolean 
         val seen = scopeValues(round, "presentedIds").toMutableSet()
         seen.add(presented.getString("id"))
         round.put("presentedIds", JSONArray(seen.toList()))
+        if (!extraStage) {
+            val counts = round.optJSONObject("typeCounts") ?: JSONObject()
+            val qType = presented.optString("type", "single").ifEmpty { "single" }
+            counts.put(qType, counts.optInt(qType, 0) + 1)
+            round.put("typeCounts", counts)
+        }
     }
 
-    fun query(excluded: Set<String>, onlyWrong: Boolean = false, missedOnly: Boolean = false): JSONObject? =
+    fun query(
+        excluded: Set<String>,
+        onlyWrong: Boolean = false,
+        missedOnly: Boolean = false,
+        types: Set<String> = emptySet()
+    ): JSONObject? =
         store.pickQuestion(
             subjects = subjects, levels = levels, selectedLevel = selectedLevel, banks = banks,
             spaced = spaced, spacedWrongOnly = spacedWrongOnly,
             wrongFirst = wrongFirst, coverageFirst = coverageFirst, newFirst = newFirst,
             excludeIds = excluded, onlyWrong = onlyWrong, missedOnly = missedOnly,
-            gradeSubjects = gradeSubjects, explicitSubjectFilter = hasExplicitSubject
+            gradeSubjects = gradeSubjects, explicitSubjectFilter = hasExplicitSubject,
+            types = types
         )
 
     if (afterWrong) {
         val pickReq = QuestionPickRequest(
             afterWrong = true, focus = focus, spaced = spaced, spacedWrongOnly = spacedWrongOnly,
             wrongFirst = wrongFirst, extraStage = extraStage, lastId = last,
-            presentedIds = scopeValues(round, "presentedIds").toSet()
+            presentedIds = scopeValues(round, "presentedIds").toSet(),
+            roundTarget = roundTarget, typeMixEnabled = typeMixEnabled,
+            typeWeights = typeWeights, roundTypeCounts = roundTypeCounts
         )
         val picked = RuntimeManager.withFallback { rt ->
-            rt.learning.pickNextQuestion(pickReq) { excluded, onlyWrong, missedOnly ->
-                query(excluded, onlyWrong, missedOnly)?.toString()
+            rt.learning.pickNextQuestion(pickReq) { excluded, onlyWrong, missedOnly, types ->
+                query(excluded, onlyWrong, missedOnly, types)?.toString()
             }
         }
         if (picked != null) {
@@ -241,11 +277,13 @@ internal fun LearningEngine.nextQuestion(round: JSONObject, afterWrong: Boolean 
         val pickReq = QuestionPickRequest(
             afterWrong = false, focus = focus, spaced = spaced, spacedWrongOnly = spacedWrongOnly,
             wrongFirst = wrongFirst, extraStage = extraStage, lastId = last,
-            presentedIds = scopeValues(round, "presentedIds").toSet()
+            presentedIds = scopeValues(round, "presentedIds").toSet(),
+            roundTarget = roundTarget, typeMixEnabled = typeMixEnabled,
+            typeWeights = typeWeights, roundTypeCounts = roundTypeCounts
         )
         val picked = RuntimeManager.withFallback { rt ->
-            rt.learning.pickNextQuestion(pickReq) { excluded, onlyWrong, missedOnly ->
-                query(excluded, onlyWrong, missedOnly)?.toString()
+            rt.learning.pickNextQuestion(pickReq) { excluded, onlyWrong, missedOnly, types ->
+                query(excluded, onlyWrong, missedOnly, types)?.toString()
             }
         }
         if (picked != null) {
@@ -302,5 +340,6 @@ internal fun LearningEngine.publicRound(round: JSONObject): JSONObject {
     copy.remove("studyDeck")
     copy.remove("rules")
     copy.remove("presentedIds")
+    copy.remove("typeCounts")
     return copy.put("extraPool", number("extra_pool")).put("status", status()).put("study", store.studySummary())
 }

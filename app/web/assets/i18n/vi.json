@@ -262,5 +262,8 @@
   "lock.appRestrictedTitle": "Ứng dụng này đã bị hạn chế",
   "lock.appRestrictedDesc": "Phụ huynh đã hạn chế ứng dụng này. Hãy về màn hình chính để mở ứng dụng được phép.",
   "lock.appRestrictedDescNamed": "Phụ huynh đã hạn chế \"{app}\". Hãy về màn hình chính để mở ứng dụng được phép.",
-  "lock.goHome": "Về màn hình chính"
+  "lock.goHome": "Về màn hình chính",
+  "quiz.photoInput": "Chụp ảnh",
+  "quiz.clearDrawing": "Xóa ảnh",
+  "quiz.photoFailed": "Không thể đọc ảnh, vui lòng thử lại"
 }

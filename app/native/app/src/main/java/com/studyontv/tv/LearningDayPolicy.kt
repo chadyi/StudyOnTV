@@ -146,6 +146,7 @@ internal fun LearningEngine.day() {
             db.endTransaction()
         }
         pendingUsageMs = 0
+        RuntimeManager.notifyEvent("day_changed", JSONObject().put("dayStart", current).toString())
         return
     } else {
         // 部分设备冷启动会先使用出厂日期，校时后才恢复。回拨时保留原来的用量日期和余额。
@@ -204,7 +205,7 @@ internal fun LearningEngine.statusImpl(): JSONObject {
     val dailyGoalDone = LearningEngine.isDailyGoalDone(dailyGoalTarget, todayCorrect)
     val o = if (supervision) override() else null
     val point = if (supervision) activeWindow(c) else null
-    val limit = if (point?.mode == "counted") JSONObject(c.toString()).put("dailyMinutes", point.dailyMinutes) else c
+    val limit = limitConfig(c, point)
     val free = freeNow(c, point)
     val freeQuota = usableFree(c)
     val rest = if (supervision) time.restLeft(c) else 0L

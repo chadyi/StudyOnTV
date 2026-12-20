@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "Có nhân mới v{p1}",
   "device.updateAndRuntimeFound": "Có APK v{p1} và nhân mới v{p2}",
   "device.runtimeUpdatedDone": "Đã cập nhật nhân lên v{p1}",
-  "device.runtimeStagedDone": "Nhân v{p1} sẽ áp dụng ở lần mở tiếp theo"
+  "device.runtimeStagedDone": "Nhân v{p1} sẽ áp dụng ở lần mở tiếp theo",
+  "rules.weekendDailyTitle": "Giới hạn cuối tuần & ngày lễ",
+  "rules.weekendSameAsWeekday": "Như ngày thường",
+  "rules.typeMixTitle": "Tỉ lệ dạng câu hỏi",
+  "rules.typeMixOff": "Tắt",
+  "rules.typeMixOffDetail": "Không ra dạng này",
+  "rules.typeMixSummary": "~{p1} câu/lượt · {p2}%",
+  "rules.typeMixLow": "Tỉ lệ thấp · {p1}%",
+  "rules.typeMixNoBank": "Chưa có câu",
+  "rules.typeMixAllZero": "Chưa chọn dạng nào, sẽ chọn ngẫu nhiên"
 }

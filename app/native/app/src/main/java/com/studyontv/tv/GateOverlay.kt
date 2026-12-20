@@ -409,6 +409,8 @@ class GateOverlay(
             handler.post { web?.let { InlineVoiceInput.toggle(context, it, language) } }
         }
         @JavascriptInterface fun stopInlineVoice() { InlineVoiceInput.cancel() }
+        @JavascriptInterface fun runtimeCall(action: String, payloadJson: String): String =
+            RuntimeManager.withFallback { it.handleBridge(action, payloadJson) }.orEmpty()
         @JavascriptInterface fun updateInfo(): String = ""
         @JavascriptInterface fun openParent() {
             handler.post {

@@ -53,6 +53,8 @@
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <!-- 在线更新：Android 11+ 需要能探测系统安装器的会话确认页（#201） -->
         <intent><action android:name="android.content.pm.action.CONFIRM_INSTALL" /></intent>
+        <!-- 手机 / 平板拍照提交答案：Android 11+ 探测系统相机，无需申请 CAMERA 敏感权限 -->
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
     </queries>
 
     <application

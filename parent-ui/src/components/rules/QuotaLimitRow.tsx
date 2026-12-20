@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 type Props = {
+  id?: string;
   title: string;
   enabled: boolean;
   value: number;
@@ -14,11 +15,13 @@ type Props = {
   min: number;
   max: number;
   presets: number[];
+  offLabel?: string;
   onChange: (enabled: boolean, value?: number) => void;
 };
 
 /** 合并「开关 + 数值上限」为单行下拉选择，支持不限、快捷档位与自定义数字输入。 */
 export default function QuotaLimitRow({
+  id,
   title,
   enabled,
   value,
@@ -26,8 +29,10 @@ export default function QuotaLimitRow({
   min,
   max,
   presets,
+  offLabel,
   onChange,
 }: Props) {
+  const disabledText = offLabel || t('rules.t022');
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(String(value));
 
@@ -44,7 +49,7 @@ export default function QuotaLimitRow({
   };
 
   return (
-    <Field orientation="horizontal" className="items-center justify-between py-0">
+    <Field id={id} orientation="horizontal" className="scroll-mt-20 items-center justify-between py-0">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
@@ -55,7 +60,7 @@ export default function QuotaLimitRow({
             <span className="text-sm font-medium text-foreground">{title}</span>
             <span className="inline-flex shrink-0 items-center gap-1 text-sm">
               <span className={enabled ? 'tabular-nums text-muted-foreground' : 'text-muted-foreground'}>
-                {enabled ? `${value} ${unit}` : t('rules.t022')}
+                {enabled ? `${value} ${unit}` : disabledText}
               </span>
               <ChevronRight className="size-4 text-muted-foreground/70" />
             </span>
@@ -74,7 +79,7 @@ export default function QuotaLimitRow({
                   ? 'border-primary bg-primary/10 font-medium text-primary'
                   : 'border-border/70 text-foreground hover:bg-muted/50'
               }`}
-            >{t('rules.t022')}</button>
+            >{disabledText}</button>
             {presets.map(preset => {
               const active = enabled && value === preset;
               return (

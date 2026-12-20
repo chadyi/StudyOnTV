@@ -198,41 +198,104 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         return if (passed) ClearExtraAction.SETTLE_PASS else ClearExtraAction.SETTLE_FAIL
     }
 
+    override fun resolveDailyLimitMinutes(configJson: String, dayIndex: Int, isHoliday: Boolean): Int {
+        val cfg = try { JSONObject(configJson) } catch (_: Exception) { JSONObject() }
+        val base = cfg.optInt("dailyMinutes", 40).coerceIn(1, 480)
+        if (!cfg.optBoolean("weekendDailyEnabled", false)) return base
+        val holidayAsWeekend = cfg.optString("holidayMode", "sunday") == "sunday" && isHoliday
+        return if (dayIndex >= 5 || holidayAsWeekend) cfg.optInt("weekendDailyMinutes", 60).coerceIn(1, 480) else base
+    }
+
+    internal fun allocateTypeQuotas(target: Int, weights: Map<String, Int>): Map<String, Int> {
+        if (target <= 0) return emptyMap()
+        val orderedTypes = listOf("single", "multiple", "boolean", "text", "subjective")
+        val active = weights.entries.filter { it.value > 0 }
+        val totalWeight = active.sumOf { it.value }
+        if (totalWeight <= 0) return emptyMap()
+        val floors = LinkedHashMap<String, Int>()
+        val remainders = ArrayList<Triple<String, Double, Int>>()
+        var assigned = 0
+        for ((type, weight) in active) {
+            val exact = target.toDouble() * weight.toDouble() / totalWeight.toDouble()
+            val floor = kotlin.math.floor(exact).toInt()
+            floors[type] = floor
+            assigned += floor
+            val orderIdx = orderedTypes.indexOf(type).let { if (it >= 0) it else orderedTypes.size }
+            remainders.add(Triple(type, exact - floor, orderIdx))
+        }
+        val left = (target - assigned).coerceAtLeast(0)
+        remainders.sortWith(
+            compareByDescending<Triple<String, Double, Int>> { it.second }
+                .thenByDescending { weights[it.first] ?: 0 }
+                .thenBy { it.third }
+        )
+        for (i in 0 until minOf(left, remainders.size)) {
+            val type = remainders[i].first
+            floors[type] = (floors[type] ?: 0) + 1
+        }
+        return floors
+    }
+
     override fun pickNextQuestion(
         req: QuestionPickRequest,
-        query: (excludeIds: Set<String>, onlyWrong: Boolean, missedOnly: Boolean) -> String?
+        query: (excludeIds: Set<String>, onlyWrong: Boolean, missedOnly: Boolean, types: Set<String>) -> String?
     ): QuestionPickResult? {
         val seen = HashSet<String>(req.presentedIds)
         val lastId = req.lastId?.takeIf { it.isNotEmpty() }
         if (lastId != null) seen.add(lastId)
         val onlyLast = setOfNotNull(lastId)
+        val allowedTypes = if (req.typeMixEnabled) req.typeWeights.filterValues { it > 0 }.keys else emptySet()
 
         if (req.afterWrong) {
-            val unseen = query(seen, false, false)
+            if (allowedTypes.isNotEmpty()) {
+                val unseen = query(seen, false, false, allowedTypes)
+                if (unseen != null) return QuestionPickResult(unseen, cycled = false)
+                val cycledAllowed = query(onlyLast, false, false, allowedTypes) ?: query(emptySet(), false, false, allowedTypes)
+                if (cycledAllowed != null) return QuestionPickResult(cycledAllowed, cycled = true)
+            }
+            val unseen = query(seen, false, false, emptySet())
             if (unseen != null) return QuestionPickResult(unseen, cycled = false)
-            val fallback = query(onlyLast, false, false) ?: query(emptySet(), false, false) ?: return null
+            val fallback = query(onlyLast, false, false, emptySet()) ?: query(emptySet(), false, false, emptySet()) ?: return null
             return QuestionPickResult(fallback, cycled = true)
         }
 
+        val useTypeMix = allowedTypes.isNotEmpty() && !req.extraStage && req.focus !in setOf("wrong", "due")
+        if (useTypeMix) {
+            val baseTarget = req.roundTarget.coerceAtLeast(1)
+            val totalCounted = req.roundTypeCounts.values.sum()
+            val effectiveTarget = ((totalCounted / baseTarget) + 1) * baseTarget
+            val quotas = allocateTypeQuotas(effectiveTarget, req.typeWeights)
+            val deficitTypes = allowedTypes.filter { (req.roundTypeCounts[it] ?: 0) < (quotas[it] ?: 0) }.toSet()
+
+            val unseen = (if (deficitTypes.isNotEmpty()) query(seen, false, false, deficitTypes) else null)
+                ?: query(seen, false, false, allowedTypes)
+            if (unseen != null) return QuestionPickResult(unseen, cycled = false)
+
+            val cycled = (if (deficitTypes.isNotEmpty()) query(onlyLast, false, false, deficitTypes) else null)
+                ?: query(onlyLast, false, false, allowedTypes)
+                ?: query(emptySet(), false, false, allowedTypes)
+            if (cycled != null) return QuestionPickResult(cycled, cycled = true)
+        }
+
         val unseen = when {
-            req.focus == "wrong" -> query(seen, true, false) ?: query(seen, false, false)
-            req.focus == "due" && req.spacedWrongOnly -> query(seen, false, true) ?: query(seen, false, false)
-            req.wrongFirst && req.extraStage -> query(seen, true, false)
-                ?: (if (req.spaced && req.spacedWrongOnly) query(seen, false, true) else null)
-                ?: query(seen, false, false)
-            else -> query(seen, false, false)
+            req.focus == "wrong" -> query(seen, true, false, emptySet()) ?: query(seen, false, false, emptySet())
+            req.focus == "due" && req.spacedWrongOnly -> query(seen, false, true, emptySet()) ?: query(seen, false, false, emptySet())
+            req.wrongFirst && req.extraStage -> query(seen, true, false, emptySet())
+                ?: (if (req.spaced && req.spacedWrongOnly) query(seen, false, true, emptySet()) else null)
+                ?: query(seen, false, false, emptySet())
+            else -> query(seen, false, false, emptySet())
         }
         if (unseen != null) return QuestionPickResult(unseen, cycled = false)
 
         val fallback = when {
-            req.focus == "wrong" -> query(onlyLast, true, false) ?: query(emptySet(), true, false)
-                ?: query(onlyLast, false, false) ?: query(emptySet(), false, false)
-            req.focus == "due" && req.spacedWrongOnly -> query(onlyLast, false, true) ?: query(emptySet(), false, true)
-                ?: query(onlyLast, false, false) ?: query(emptySet(), false, false)
-            req.wrongFirst && req.extraStage -> query(onlyLast, true, false)
-                ?: (if (req.spaced && req.spacedWrongOnly) query(onlyLast, false, true) else null)
-                ?: query(onlyLast, false, false) ?: query(emptySet(), false, false)
-            else -> query(onlyLast, false, false) ?: query(emptySet(), false, false)
+            req.focus == "wrong" -> query(onlyLast, true, false, emptySet()) ?: query(emptySet(), true, false, emptySet())
+                ?: query(onlyLast, false, false, emptySet()) ?: query(emptySet(), false, false, emptySet())
+            req.focus == "due" && req.spacedWrongOnly -> query(onlyLast, false, true, emptySet()) ?: query(emptySet(), false, true, emptySet())
+                ?: query(onlyLast, false, false, emptySet()) ?: query(emptySet(), false, false, emptySet())
+            req.wrongFirst && req.extraStage -> query(onlyLast, true, false, emptySet())
+                ?: (if (req.spaced && req.spacedWrongOnly) query(onlyLast, false, true, emptySet()) else null)
+                ?: query(onlyLast, false, false, emptySet()) ?: query(emptySet(), false, false, emptySet())
+            else -> query(onlyLast, false, false, emptySet()) ?: query(emptySet(), false, false, emptySet())
         } ?: return null
         return QuestionPickResult(fallback, cycled = true)
     }

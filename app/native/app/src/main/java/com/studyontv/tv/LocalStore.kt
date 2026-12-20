@@ -21,7 +21,7 @@ class LocalStore(
         } catch (_: Exception) { -1 }
     },
     private val readClock: () -> DeviceClock.Reading = DeviceClock::read
-) : SQLiteOpenHelper(context, databaseName, null, 11) {
+) : SQLiteOpenHelper(context, databaseName, null, 12) {
     internal fun clockReading(): DeviceClock.Reading = readClock()
     internal fun bootCount(): Int = readBootCount()
 
@@ -193,10 +193,11 @@ class LocalStore(
         coverageFirst: Boolean = false, newFirst: Boolean = false, excludeId: String? = null,
         onlyWrong: Boolean = false, missedOnly: Boolean = false, child: String = activeChild(),
         gradeSubjects: Map<String, List<String>> = emptyMap(), explicitSubjectFilter: Boolean = false,
-        excludeIds: Set<String> = emptySet(), spacedWrongOnly: Boolean = false
+        excludeIds: Set<String> = emptySet(), spacedWrongOnly: Boolean = false,
+        types: Set<String> = emptySet()
     ): JSONObject? = pickQuestionImpl(
         subjects, levels, selectedLevel, banks, spaced, spacedWrongOnly, wrongFirst, coverageFirst, newFirst,
-        excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter, excludeIds
+        excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter, excludeIds, types
     )
 
     fun pickDeck(
@@ -206,11 +207,23 @@ class LocalStore(
         excludeId: String? = null, onlyWrong: Boolean = false, missedOnly: Boolean = false,
         child: String = activeChild(), gradeSubjects: Map<String, List<String>> = emptyMap(),
         explicitSubjectFilter: Boolean = false, excludeIds: Set<String> = emptySet(),
-        spacedWrongOnly: Boolean = false
+        spacedWrongOnly: Boolean = false, types: Set<String> = emptySet()
     ): JSONArray = pickDeckImpl(
         count, subjects, levels, selectedLevel, banks, spaced, spacedWrongOnly, wrongFirst, coverageFirst, newFirst,
-        excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter, excludeIds
+        excludeId, onlyWrong, missedOnly, child, gradeSubjects, explicitSubjectFilter, excludeIds, types
     )
+
+    fun rtKvGet(key: String, childScoped: Boolean = false): String = rtKvGetImpl(key, childScoped)
+    fun rtKvSet(key: String, value: String, childScoped: Boolean = false): Boolean = rtKvSetImpl(key, value, childScoped)
+    fun rtKvRemove(key: String, childScoped: Boolean = false): Boolean = rtKvRemoveImpl(key, childScoped)
+    fun rtDocPut(ns: String, id: String, dataJson: String, tag: String = "", sortKey: Long = 0L, childScoped: Boolean = true): Boolean =
+        rtDocPutImpl(ns, id, dataJson, tag, sortKey, childScoped)
+    fun rtDocGet(ns: String, id: String, childScoped: Boolean = true): String? = rtDocGetImpl(ns, id, childScoped)
+    fun rtDocQuery(ns: String, tag: String = "", limit: Int = 50, offset: Int = 0, descending: Boolean = true, childScoped: Boolean = true): String =
+        rtDocQueryImpl(ns, tag, limit, offset, descending, childScoped)
+    fun rtDocDelete(ns: String, id: String, childScoped: Boolean = true): Boolean = rtDocDeleteImpl(ns, id, childScoped)
+    fun queryQuestionsByFilterJson(filterJson: String): String = queryQuestionsByFilterJsonImpl(filterJson)
+    fun questionStatsByFilterJson(filterJson: String): String = questionStatsByFilterJsonImpl(filterJson)
 
     fun distinctLevels(
         allowedLevels: List<String> = emptyList(), subjects: List<String> = emptyList(),

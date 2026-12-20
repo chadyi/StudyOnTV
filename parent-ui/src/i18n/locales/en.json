@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "New runtime v{p1} available",
   "device.updateAndRuntimeFound": "New APK v{p1} and runtime v{p2} available",
   "device.runtimeUpdatedDone": "Runtime updated to v{p1}",
-  "device.runtimeStagedDone": "Runtime v{p1} staged for next launch"
+  "device.runtimeStagedDone": "Runtime v{p1} staged for next launch",
+  "rules.weekendDailyTitle": "Weekend & holiday limit",
+  "rules.weekendSameAsWeekday": "Same as weekday",
+  "rules.typeMixTitle": "Question type mix",
+  "rules.typeMixOff": "Off",
+  "rules.typeMixOffDetail": "Excluded from rounds",
+  "rules.typeMixSummary": "~{p1} / round · {p2}%",
+  "rules.typeMixLow": "Low share · {p1}%",
+  "rules.typeMixNoBank": "None in bank",
+  "rules.typeMixAllZero": "All weights are 0; questions will be picked randomly"
 }

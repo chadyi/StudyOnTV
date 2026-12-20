@@ -289,6 +289,11 @@ class DeviceBridge(private val activity: Activity, private val connectionAllowed
     @JavascriptInterface
     fun stopInlineVoice() { InlineVoiceInput.cancel() }
 
+    /** 通用热更 JS 桥接转发口：网页端新增与热更内核的原生联动无需改主包。 */
+    @JavascriptInterface
+    fun runtimeCall(action: String, payloadJson: String): String =
+        RuntimeManager.withFallback { it.handleBridge(action, payloadJson) }.orEmpty()
+
     companion object {
         /** 锁定页家长验证后临时解锁的分钟数 */
         const val QUIZ_UNLOCK_MINUTES = 30

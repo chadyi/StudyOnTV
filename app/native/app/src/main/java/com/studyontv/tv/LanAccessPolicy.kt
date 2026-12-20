@@ -89,6 +89,7 @@ internal object LanAccessPolicy {
 
     /** 设备令牌（学习页 WebView）仅允许调用学习状态、切换孩子与答题相关接口，禁止改动规则、题库或密码。 */
     fun isDeviceRouteAllowed(method: String, path: String): Boolean = when {
+        path.startsWith("/api/runtime-ext/device/") -> true
         method == "GET" && (path == "/api/state" || path == "/api/learning/state") -> true
         method == "POST" && path in setOf(
             "/api/children/switch",

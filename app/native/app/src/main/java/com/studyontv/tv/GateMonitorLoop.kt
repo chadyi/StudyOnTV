@@ -64,7 +64,7 @@ internal fun GateService.checkForegroundImpl() {
     if (!canOverlay) currentOverlay().hide()
     val free = status.optBoolean("free")
     val unlimited = status.optJSONObject("override")?.optString("mode") == "indefinite"
-    if (InputSupport.active) {
+    if (InputSupport.active || MainActivity.cameraChooserActive) {
         wasUsing = false
         beatWatchImpl(false)
         currentOverlay().suspend(); WatchAccessibilityService.suspendGate()
@@ -83,7 +83,11 @@ internal fun GateService.checkForegroundImpl() {
     val dispOn = displayOn()
     val awake = screenOn && dispOn && !shuttingDown && !locked &&
         (interactive || (DeviceBridge.isTv(this) && Playback.hasActive(this)))
-    if (lastAwake != awake) { DeviceRuntime.learning.awake(awake); lastAwake = awake }
+    if (lastAwake != awake) {
+        DeviceRuntime.learning.awake(awake)
+        lastAwake = awake
+        RuntimeManager.notifyEvent("screen_changed", JSONObject().put("awake", awake).toString())
+    }
     val monitoring = canOverlay || WatchAccessibilityService.connected || Foreground.hasUsageAccess(this)
     // #17 次要项：新装机一个监控权限都没有时，不能一声不响（连续 5 分钟才提示一次）
     trackCapabilityImpl(monitoring, now)
@@ -414,16 +418,9 @@ internal fun GateService.releaseMuteWithoutGateImpl(source: String) =
 
 /** 看电视期间在画面右上角显示剩余分钟数；不在看电视 / 拦截中 / 自由时段 / 家长解锁时隐藏 */
 internal fun GateService.updateCountdownImpl(status: JSONObject, state: GateTickState) {
-    val active = state.active
-    val free = state.free
-    val canOverlay = state.canOverlay
-    val awake = state.awake
-    val monitoring = state.monitoring
-    val ownForeground = state.ownForeground
-    val settingsBlocked = state.settingsBlocked
     val pkg = state.foregroundPackage
     val now = SystemClock.elapsedRealtime()
-    if (active) { countdownActiveAt = now; countdownPackage = pkg }
+    if (state.active) { countdownActiveAt = now; countdownPackage = pkg }
     // 同一播放器短暂缓冲时保留角标，切换应用、关屏或进入管控页仍立即隐藏。
     val recentlyActive = countdownActiveAt >= 0 && now - countdownActiveAt < 12_000 && pkg == countdownPackage
     val seconds = status.optLong("remainingSeconds") + status.optLong("freeQuotaSeconds")
@@ -432,15 +429,15 @@ internal fun GateService.updateCountdownImpl(status: JSONObject, state: GateTick
         it.gate.shouldShowCountdown(
             CountdownInput(
                 showCountdown = cfg.optBoolean("showCountdown", true),
-                canOverlay = canOverlay,
-                awake = awake,
-                monitoring = monitoring,
-                ownForeground = ownForeground,
-                settingsBlocked = settingsBlocked,
+                canOverlay = state.canOverlay,
+                awake = state.awake,
+                monitoring = state.monitoring,
+                ownForeground = state.ownForeground,
+                settingsBlocked = state.settingsBlocked,
                 pkgExempt = pkg != null && exempt(pkg, false),
-                active = active,
+                active = state.active,
                 recentlyActive = recentlyActive,
-                free = free,
+                free = state.free,
                 dailyGoalDone = status.optBoolean("dailyGoalDone"),
                 reasonEmpty = status.optString("reason").isEmpty(),
                 hasOverride = status.optJSONObject("override") != null,

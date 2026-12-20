@@ -70,22 +70,21 @@ internal class LanStaticAssets(
     }
 
     private fun assetBytes(assetPath: String): ByteArray {
-        val hotRoot = RuntimeManager.activeAssetsDir()
-        val raw = if (hotRoot != null) {
-            val candidate = File(hotRoot, assetPath)
-            val canonicalRoot = hotRoot.canonicalPath + File.separator
-            if (candidate.isFile && candidate.canonicalPath.startsWith(canonicalRoot)) {
-                candidate.readBytes()
-            } else {
-                assets.open(assetPath).use { it.readBytes() }
-            }
-        } else {
-            assets.open(assetPath).use { it.readBytes() }
-        }
+        val raw = readFromDir(RuntimeManager.activeAssetsDir(), assetPath)
+            ?: (if (Regex("-[A-Za-z0-9_-]{8}\\.(js|css)$").containsMatchIn(assetPath))
+                readFromDir(RuntimeManager.previousAssetsDir(), assetPath) else null)
+            ?: assets.open(assetPath).use { it.readBytes() }
         if (assetPath != "admin/index.html") return raw
         val text = String(raw, Charsets.UTF_8)
         if (text.contains("<base ")) return raw
         return text.replaceFirst("<head>", "<head><base href=\"/admin/\">").toByteArray(Charsets.UTF_8)
+    }
+
+    private fun readFromDir(root: File?, assetPath: String): ByteArray? {
+        if (root == null) return null
+        val candidate = File(root, assetPath)
+        val canonicalRoot = root.canonicalPath + File.separator
+        return if (candidate.isFile && candidate.canonicalPath.startsWith(canonicalRoot)) candidate.readBytes() else null
     }
 
     private fun mime(path: String): String = when {

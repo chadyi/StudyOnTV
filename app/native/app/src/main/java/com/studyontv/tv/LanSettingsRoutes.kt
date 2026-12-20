@@ -19,6 +19,7 @@ internal fun LanServer.registerSettingsRoutes() {
     router.put("/api/config") { ctx ->
         val input = try { JSONObject(ctx.body) } catch (_: Exception) { return@put json(ctx, 200, err("bad_json")) }
         val config = DeviceRuntime.learning.saveConfig(input)
+        RuntimeManager.notifyEvent("config_saved", config.toString())
         GateService.refreshNow()
         json(ctx, 200, JSONObject().put("config", config))
     }

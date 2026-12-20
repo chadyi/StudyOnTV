@@ -5,7 +5,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 internal val CONFIG_INT_RANGES = mapOf(
-    "dailyMinutes" to 1..480, "dailyFreeMinutes" to 0..120, "dailyFreeAfterQuestions" to 0..500,
+    "dailyMinutes" to 1..480, "weekendDailyMinutes" to 1..480,
+    "dailyFreeMinutes" to 0..120, "dailyFreeAfterQuestions" to 0..500,
     "sessionMinutes" to 1..120, "questionsPerRound" to 1..100, "roundsPerDay" to 1..100,
     "wrongThreshold" to 1..100, "extraQuestions" to 1..100,
     "bootFreeMinutes" to 0..120, "bootFreeIntervalMinutes" to 0..1440,
@@ -43,6 +44,10 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
         .put("holidayMode", "sunday")
         .put("bootFreeMinutes", 0).put("bootFreeIntervalMinutes", 0)
         .put("dailyLimitEnabled", true).put("roundsLimitEnabled", true)
+        .put("weekendDailyEnabled", false).put("weekendDailyMinutes", 60)
+        .put("typeMixEnabled", false)
+        .put("typeMixWeights", JSONObject().put("single", 5).put("multiple", 2).put("boolean", 1).put("text", 1).put("subjective", 1))
+        .put("ext", JSONObject())
         .put("restEnabled", false).put("restWatchMinutes", 40).put("restMinutes", 10)
         .put("wrongReviewSeconds", 0).put("wrongAnswerNext", false).put("fontScale", 100).put("childSelectLevel", false)
         .put("trafficAssistEnabled", false).put("backgroundAnchorEnabled", true)
@@ -246,9 +251,23 @@ internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
         "difficultyRewardEnabled", "allDay", "spacedRepetitionEnabled", "blockSettingsDuringControl",
         "shuffleOptions", "showCountdown", "dailyLimitEnabled", "roundsLimitEnabled", "restEnabled",
         "childSelectLevel", "trafficAssistEnabled", "backgroundAnchorEnabled", "forceFullscreenGate",
-        "wrongFirst", "wrongAnswerNext", "allowQuizUnlock", "autoRead", "soundEffects"
+        "wrongFirst", "wrongAnswerNext", "allowQuizUnlock", "autoRead", "soundEffects",
+        "weekendDailyEnabled", "typeMixEnabled"
     ).forEach {
         if (input.has(it)) next.put(it, input.getBoolean(it))
+    }
+    if (input.has("typeMixWeights")) {
+        val raw = input.optJSONObject("typeMixWeights") ?: throw IllegalArgumentException("题型配比格式不正确")
+        val clean = JSONObject()
+        for (t in listOf("single", "multiple", "boolean", "text", "subjective")) {
+            clean.put(t, raw.optInt(t, 0).coerceIn(0, 10))
+        }
+        next.put("typeMixWeights", clean)
+    }
+    if (input.has("ext")) {
+        val raw = input.optJSONObject("ext") ?: throw IllegalArgumentException("扩展配置格式不正确")
+        require(raw.toString().length <= 32_768) { "扩展配置体积超出限制" }
+        next.put("ext", raw)
     }
     if (input.has("readScope")) {
         val scope = input.optString("readScope", "question")

@@ -172,6 +172,7 @@ internal fun LearningEngine.answerImpl(input: JSONObject, verdict: Boolean?, qua
         indices(expected) == indices(selections)
     }
     val db = store.writableDatabase
+    var answeredEvent: JSONObject? = null
     db.beginTransaction()
     try {
         round.remove("pendingReview")
@@ -264,7 +265,13 @@ internal fun LearningEngine.answerImpl(input: JSONObject, verdict: Boolean?, qua
         }
         result.put("status", status()).put("study", store.studySummary())
         store.set("last_answer", JSONObject().put("nonce", input.getString("nonce")).put("result", result).toString())
+        answeredEvent = JSONObject().put("qid", question.getString("id")).put("type", type)
+            .put("correct", correct).put("finished", finished).put("passed", finished && passed)
         db.setTransactionSuccessful()
         return result
-    } finally { db.endTransaction(); publishNavigation() }
+    } finally {
+        db.endTransaction()
+        publishNavigation()
+        answeredEvent?.let { RuntimeManager.notifyEvent("answer_submitted", it.toString()) }
+    }
 }

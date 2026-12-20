@@ -219,6 +219,7 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
                 db.delete("reviews", null, null)
                 db.delete("question_progress", null, null)
                 db.delete("question_stats", null, null)
+                db.delete("rt_docs", null, null)
                 db.delete("kv", "k NOT IN ('admin_token','grading_settings','speech_settings','daily_report_settings','onboarded')", null)
                 if (backup.optBoolean("includeQuestions", true) && backup.has("questions")) {
                     db.delete("questions", null, null)
@@ -382,6 +383,7 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
                     }, conflictPolicy)
                 }
             }
+            restoreRuntimeDocsImpl(db, backup.optJSONArray("rtDocs"), conflictPolicy)
 
             backup.optJSONObject("grading")?.let { g ->
                 if (replace || rawGet("grading_settings").isEmpty()) {

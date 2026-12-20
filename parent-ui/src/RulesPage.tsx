@@ -163,19 +163,38 @@ export default function RulesPage({
   );
 
   const dailyLimitRow = (
-    <QuotaLimitRow
-      title={t('rules.t082')}
-      enabled={!!c.dailyLimitEnabled}
-      value={Number.isFinite(Number(c.dailyMinutes)) ? Number(c.dailyMinutes) : 40}
-      unit={t('common.t024')}
-      min={1}
-      max={480}
-      presets={[20, 30, 40, 60, 90]}
-      onChange={(enabled, val) => {
-        change('dailyLimitEnabled', enabled);
-        if (val !== undefined) change('dailyMinutes', val);
-      }}
-    />
+    <>
+      <QuotaLimitRow
+        title={t('rules.t082')}
+        enabled={!!c.dailyLimitEnabled}
+        value={Number.isFinite(Number(c.dailyMinutes)) ? Number(c.dailyMinutes) : 40}
+        unit={t('common.t024')}
+        min={1}
+        max={480}
+        presets={[20, 30, 40, 60, 90]}
+        onChange={(enabled, val) => {
+          change('dailyLimitEnabled', enabled);
+          if (val !== undefined) change('dailyMinutes', val);
+        }}
+      />
+      {c.dailyLimitEnabled && (
+        <QuotaLimitRow
+          id="setting-weekend-daily"
+          title={t('rules.weekendDailyTitle')}
+          enabled={!!c.weekendDailyEnabled}
+          value={Number.isFinite(Number(c.weekendDailyMinutes)) ? Number(c.weekendDailyMinutes) : 60}
+          unit={t('common.t024')}
+          min={1}
+          max={480}
+          presets={[40, 60, 90, 120, 180]}
+          offLabel={t('rules.weekendSameAsWeekday')}
+          onChange={(enabled, val) => {
+            change('weekendDailyEnabled', enabled);
+            if (val !== undefined) change('weekendDailyMinutes', val);
+          }}
+        />
+      )}
+    </>
   );
 
   const activeAdvanced = collectActiveAdvancedRules(c);
@@ -333,6 +352,7 @@ export default function RulesPage({
         c={c}
         studyOnly={mode === 'study'}
         roundLabel={roundLabel}
+        typeCounts={state?.questionTypeCounts}
         change={change}
         toggle={toggle}
         number={number}

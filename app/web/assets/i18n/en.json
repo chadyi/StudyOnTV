@@ -262,5 +262,8 @@
   "lock.appRestrictedTitle": "This app is restricted",
   "lock.appRestrictedDesc": "A parent restricted this app. Return Home to open an allowed app.",
   "lock.appRestrictedDescNamed": "A parent restricted \"{app}\". Return Home to open an allowed app.",
-  "lock.goHome": "Back to Home"
+  "lock.goHome": "Back to Home",
+  "quiz.photoInput": "Take photo",
+  "quiz.clearDrawing": "Remove",
+  "quiz.photoFailed": "Could not read photo, please retry"
 }

@@ -243,7 +243,7 @@ class RuntimeVerifyTest {
                     afterWrong = false, focus = "", spaced = false, spacedWrongOnly = false,
                     wrongFirst = false, extraStage = false, lastId = "q2", presentedIds = setOf("q1", "q2")
                 )
-            ) { excluded, _, _ ->
+            ) { excluded, _, _, _ ->
                 listOf("q1", "q2", "q3").firstOrNull { it !in excluded }?.let { """{"id":"$it"}""" }
             }
             assertNotNull(pickRes)
@@ -277,5 +277,92 @@ class RuntimeVerifyTest {
         assertFalse(RuntimeVerify.shouldAutoApplyRuntime(false, true, release, emptySet(), 4))
         assertTrue(RuntimeVerify.shouldAutoApplyRuntime(false, true, release.copy(code = 5), emptySet(), 4))
         assertFalse(RuntimeVerify.shouldAutoApplyRuntime(false, true, release.copy(downloadUrls = emptyList()), emptySet(), 0))
+    }
+
+    @Test
+    fun v4WeekendQuotaAndTypeMixInvariants() {
+        val learning = RuntimeEntryImpl().learning
+
+        // 周末/节假日独立时长：关闭时恒用工作日时长；开启时周末及节假日（按周日模式）切换为周末时长
+        val disabledCfg = """{"dailyMinutes":30,"weekendDailyEnabled":false,"weekendDailyMinutes":90,"holidayMode":"sunday"}"""
+        assertEquals(30, learning.resolveDailyLimitMinutes(disabledCfg, dayIndex = 5, isHoliday = false))
+        assertEquals(30, learning.resolveDailyLimitMinutes(disabledCfg, dayIndex = 2, isHoliday = true))
+
+        val enabledCfg = """{"dailyMinutes":30,"weekendDailyEnabled":true,"weekendDailyMinutes":90,"holidayMode":"sunday"}"""
+        assertEquals(30, learning.resolveDailyLimitMinutes(enabledCfg, dayIndex = 2, isHoliday = false))
+        assertEquals(90, learning.resolveDailyLimitMinutes(enabledCfg, dayIndex = 5, isHoliday = false))
+        assertEquals(90, learning.resolveDailyLimitMinutes(enabledCfg, dayIndex = 6, isHoliday = false))
+        assertEquals(90, learning.resolveDailyLimitMinutes(enabledCfg, dayIndex = 2, isHoliday = true))
+
+        val normalHolidayCfg = """{"dailyMinutes":30,"weekendDailyEnabled":true,"weekendDailyMinutes":90,"holidayMode":"normal"}"""
+        assertEquals(30, learning.resolveDailyLimitMinutes(normalHolidayCfg, dayIndex = 2, isHoliday = true))
+        assertEquals(90, learning.resolveDailyLimitMinutes(normalHolidayCfg, dayIndex = 6, isHoliday = false))
+
+        // 按题型配比：一轮 10 题按 {single:5, multiple:2, boolean:1, text:1, subjective:1} 精确出齐且不重复
+        val bank = listOf(
+            "s1" to "single", "s2" to "single", "s3" to "single", "s4" to "single", "s5" to "single", "s6" to "single",
+            "m1" to "multiple", "m2" to "multiple", "m3" to "multiple",
+            "b1" to "boolean", "b2" to "boolean",
+            "t1" to "text", "t2" to "text",
+            "j1" to "subjective", "j2" to "subjective"
+        )
+        val weights = mapOf("single" to 5, "multiple" to 2, "boolean" to 1, "text" to 1, "subjective" to 1)
+        val seen = LinkedHashSet<String>()
+        val counts = HashMap<String, Int>()
+        var lastId: String? = null
+        repeat(10) {
+            val res = learning.pickNextQuestion(
+                QuestionPickRequest(
+                    afterWrong = false, focus = "", spaced = false, spacedWrongOnly = false,
+                    wrongFirst = false, extraStage = false, lastId = lastId, presentedIds = seen,
+                    roundTarget = 10, typeMixEnabled = true, typeWeights = weights, roundTypeCounts = counts
+                )
+            ) { excluded, _, _, types ->
+                bank.firstOrNull { (id, tp) -> id !in excluded && (types.isEmpty() || tp in types) }
+                    ?.let { (id, tp) -> """{"id":"$id","type":"$tp"}""" }
+            }
+            assertNotNull(res)
+            val id = Regex("\"id\":\"([^\"]+)\"").find(res!!.questionJson)!!.groupValues[1]
+            val tp = Regex("\"type\":\"([^\"]+)\"").find(res.questionJson)!!.groupValues[1]
+            assertTrue(seen.add(id))
+            counts[tp] = (counts[tp] ?: 0) + 1
+            lastId = id
+        }
+        assertEquals(mapOf("single" to 5, "multiple" to 2, "boolean" to 1, "text" to 1, "subjective" to 1), counts)
+
+        // 权重 0 题型永不泄漏（含错题切题与缺题兜底）；题库缺少某题型时自动从其余已启用题型补齐
+        val noSubjWeights = mapOf("single" to 5, "multiple" to 0, "boolean" to 0, "text" to 5, "subjective" to 0)
+        val shortfallBank = listOf("s1" to "single", "s2" to "single", "j1" to "subjective")
+        val afterWrongRes = learning.pickNextQuestion(
+            QuestionPickRequest(
+                afterWrong = true, focus = "", spaced = false, spacedWrongOnly = false,
+                wrongFirst = false, extraStage = false, lastId = "s1", presentedIds = setOf("s1", "s2"),
+                roundTarget = 5, typeMixEnabled = true, typeWeights = noSubjWeights, roundTypeCounts = mapOf("single" to 2)
+            )
+        ) { excluded, _, _, types ->
+            shortfallBank.firstOrNull { (id, tp) -> id !in excluded && (types.isEmpty() || tp in types) }
+                ?.let { (id, tp) -> """{"id":"$id","type":"$tp"}""" }
+        }
+        assertNotNull(afterWrongRes)
+        assertTrue(afterWrongRes!!.questionJson.contains("\"type\":\"single\""))
+    }
+
+    @Test
+    fun v4HostSecurityBoundariesIsolateTokensAndRtKvNamespace() {
+        // 设备令牌仅允许访问 /api/runtime-ext/device/*，严禁越权访问家长扩展路由
+        assertTrue(LanAccessPolicy.isDeviceRouteAllowed("GET", "/api/runtime-ext/device/info"))
+        assertTrue(LanAccessPolicy.isDeviceRouteAllowed("POST", "/api/runtime-ext/device/ping"))
+        assertFalse(LanAccessPolicy.isDeviceRouteAllowed("GET", "/api/runtime-ext/parent/info"))
+        assertFalse(LanAccessPolicy.isDeviceRouteAllowed("GET", "/api/runtime-ext/info"))
+
+        // 热更内核 KV 命名空间严格限定 rt_ 前缀，防止覆写宿主鉴权令牌或管控账本
+        assertTrue(isValidRuntimeKvKey("rt_remote_endpoint"))
+        assertTrue(isValidRuntimeKvKey("rt_secret_token"))
+        assertFalse(isValidRuntimeKvKey("admin_token"))
+        assertFalse(isValidRuntimeKvKey("device_token"))
+        assertFalse(isValidRuntimeKvKey("used_ms"))
+        assertFalse(isValidRuntimeKvKey("config"))
+        assertFalse(isValidRuntimeKvKey("rt_"))
+        assertFalse(isValidRuntimeKvKey("rt_bad/key"))
     }
 }

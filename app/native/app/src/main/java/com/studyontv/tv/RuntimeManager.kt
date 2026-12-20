@@ -31,6 +31,7 @@ internal object RuntimeManager {
     @Volatile private var activeSource: String = "builtin"
     @Volatile private var activeDexSha256: String = ""
     @Volatile private var activeAssetsRoot: File? = null
+    @Volatile private var prevAssetsRoot: File? = null
     @Volatile private var stagedVersion: String = ""
     @Volatile private var stagedCode: Int = 0
     @Volatile private var latestRelease: RuntimeVerify.RuntimeRelease? = null
@@ -77,7 +78,15 @@ internal object RuntimeManager {
     fun activeCode(): Int = if (activeCodeOverride > 0) activeCodeOverride else activeModule.runtimeCode
     fun activeSourceLabel(): String = activeSource
     fun activeAssetsDir(): File? = activeAssetsRoot?.takeIf { it.isDirectory }
+    fun previousAssetsDir(): File? = prevAssetsRoot?.takeIf { it.isDirectory }
     fun activeVersionTag(): String = "${activeSource}-${activeCode()}-a${assetsGen.get()}"
+
+    /** 通知当前热更内核系统关键事件（网络恢复、配置变更、答题完成等），单模块抛错不影响宿主主链路。 */
+    fun notifyEvent(type: String, payloadJson: String = "{}") {
+        try { activeModule.onEvent(type, payloadJson) } catch (t: Throwable) {
+            Diag.warn("Runtime", "onEvent($type) failed: ${t.javaClass.simpleName}")
+        }
+    }
 
     private fun runtimeDir(ctx: Context): File = RuntimeStorage.runtimeDir(ctx)
     private fun optDir(ctx: Context): File = RuntimeStorage.optDir(ctx)
@@ -345,6 +354,8 @@ internal object RuntimeManager {
                     RuntimeStorage.writePointer(appCtx, verified)
                     lastSource = downloadedFrom
                     lastError = ""
+                    val oldAssets = activeAssetsRoot
+                    if (oldAssets != null && oldAssets.absolutePath != targetAssets.absolutePath) prevAssetsRoot = oldAssets
                     activeAssetsRoot = targetAssets
                     if (activeDexSha256.isNotEmpty() && verified.dexSha256 == activeDexSha256) {
                         activeVersionOverride = verified.runtimeVersion
@@ -375,10 +386,15 @@ internal object RuntimeManager {
                             Diag.info("Runtime", "staged runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $downloadedFrom")
                         }
                     }
-                    // 所有状态与版本号更新完后再递增资源代次并清缓存，避免并发请求读到旧 ETag 误返 304
+                    // 所有状态与版本号更新完后再递增资源代次并清缓存；旧目录延后 60 秒清理，避免正在浏览的后台旧分包 404
                     notifyAssetsChanged()
                     latestRelease = null
-                    RuntimeStorage.cleanupOldDirs(appCtx, setOf(activeCode(), verified.runtimeCode))
+                    val keepCodes = setOf(activeCode(), verified.runtimeCode)
+                    Thread({
+                        try { Thread.sleep(60_000L) } catch (_: InterruptedException) { }
+                        prevAssetsRoot = null
+                        RuntimeStorage.cleanupOldDirs(appCtx, keepCodes + activeCode())
+                    }, "sotv-rt-gc").apply { isDaemon = true }.start()
                 } finally {
                     if (tmp.exists()) tmp.delete()
                 }

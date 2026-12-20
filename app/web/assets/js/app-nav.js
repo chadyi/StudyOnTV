@@ -129,6 +129,8 @@
       if (app.isTv()) app.nativeCall('answerInput', [false]);
       else if (app.toggleInlineHandwrite) app.toggleInlineHandwrite();
     }
+    if (action === 'photo' && app.openPhotoInput) app.openPhotoInput();
+    if (action === 'clear-drawing' && app.clearInlineHandwrite) app.clearInlineHandwrite();
     if (action === 'hw-undo' && app.undoInlineHandwrite) app.undoInlineHandwrite();
     if (action === 'hw-clear' && app.clearInlineHandwrite) app.clearInlineHandwrite();
     if (action === 'choose-level') app.start(el.getAttribute('data-level'));

@@ -34,6 +34,8 @@ export const searchEntries: SearchEntry[] = [
 
   // 怎么管（日常高频规则）
   { id: 'rules-main', page: 'rules', get where() { return t('v4.navRules'); }, get title() { return `${t('v4.rulesModeEarn')} / ${t('v4.rulesModeGoal')} / ${t('v4.rulesModeStudyOnly')}`; }, get keywords() { return `${t('app.t053')} ${t('app.t056')} ${t('rules.dailyFreeAfterQuestions')} 答题换时长 答题换电视 自由用 自由看 达标 锁屏 答完奖励 过关`; } },
+  { id: 'rules-weekend-daily', page: 'rules', anchor: 'setting-weekend-daily', get where() { return t('v4.navRules'); }, get title() { return t('rules.weekendDailyTitle'); }, get keywords() { return `${t('rules.weekendDailyTitle')} 周末 节假日 双休 放假 工作日 每日上限 时长 weekend holiday`; } },
+  { id: 'rules-type-mix', page: 'rules', anchor: 'setting-type-mix', get where() { return t('v4.navRules'); }, get title() { return t('rules.typeMixTitle'); }, get keywords() { return `${t('rules.typeMixTitle')} 题型 配比 比例 单选 多选 判断 填空 主观题 question type mix ratio`; } },
   { id: 'rules-rest', page: 'rules', anchor: 'setting-rest', get where() { return t('v4.navRules'); }, get title() { return t('rules.t046'); }, get keywords() { return `${t('rules.t122')} ${t('v4.rulesGuardSection')} 护眼 休息 强制休息 eye care rest`; } },
   { id: 'rules-auto-next', page: 'rules', anchor: 'setting-auto-next', get where() { return t('v4.navRules'); }, get title() { return t('rules.autoNextSeconds'); }, get keywords() { return `${t('rules.autoNextSeconds')} 自动下一题 下一题 切题 auto next`; } },
   { id: 'rules-sound-effects', page: 'rules', anchor: 'setting-sound-effects', get where() { return t('v4.navRules'); }, get title() { return t('rules.soundEffects'); }, get keywords() { return `${t('rules.soundEffects')} 提示音 音效 声音 sound`; } },

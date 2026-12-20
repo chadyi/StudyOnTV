@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "发现新内核 v{p1}",
   "device.updateAndRuntimeFound": "发现新版本 v{p1} 与新内核 v{p2}",
   "device.runtimeUpdatedDone": "内核已更新至 v{p1}",
-  "device.runtimeStagedDone": "内核 v{p1} 已就绪，下次启动生效"
+  "device.runtimeStagedDone": "内核 v{p1} 已就绪，下次启动生效",
+  "rules.weekendDailyTitle": "周末与节假日上限",
+  "rules.weekendSameAsWeekday": "同工作日",
+  "rules.typeMixTitle": "按题型配比",
+  "rules.typeMixOff": "不出",
+  "rules.typeMixOffDetail": "不出此题型",
+  "rules.typeMixSummary": "每组约 {p1} 题 · {p2}%",
+  "rules.typeMixLow": "占比偏低 · {p1}%",
+  "rules.typeMixNoBank": "题库暂无",
+  "rules.typeMixAllZero": "未选任何题型，将按题库随机出题"
 }

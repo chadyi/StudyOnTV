@@ -7,7 +7,7 @@ enum class ClearExtraAction {
     SETTLE_FAIL
 }
 
-/** 一轮内出题去重与策略选择请求（具体 SQL 查询仍由宿主 LocalStore 执行）。 */
+/** 一轮内出题去重、题型配比与策略选择请求（具体 SQL 查询由宿主 LocalStore 执行）。 */
 data class QuestionPickRequest(
     val afterWrong: Boolean,
     val focus: String,
@@ -16,7 +16,11 @@ data class QuestionPickRequest(
     val wrongFirst: Boolean,
     val extraStage: Boolean,
     val lastId: String?,
-    val presentedIds: Set<String>
+    val presentedIds: Set<String>,
+    val roundTarget: Int = 0,
+    val typeMixEnabled: Boolean = false,
+    val typeWeights: Map<String, Int> = emptyMap(),
+    val roundTypeCounts: Map<String, Int> = emptyMap()
 )
 
 data class QuestionPickResult(
@@ -68,8 +72,11 @@ interface LearningPolicy {
 
     fun pickNextQuestion(
         req: QuestionPickRequest,
-        query: (excludeIds: Set<String>, onlyWrong: Boolean, missedOnly: Boolean) -> String?
+        query: (excludeIds: Set<String>, onlyWrong: Boolean, missedOnly: Boolean, types: Set<String>) -> String?
     ): QuestionPickResult?
+
+    /** 解析当日有效使用上限分钟数（支持周末 / 节假日独立时长与未来自定义日历规则）。 */
+    fun resolveDailyLimitMinutes(configJson: String, dayIndex: Int, isHoliday: Boolean): Int
 
     fun isSameBoot(recordBoot: Int, recordAtElapsed: Long, currentBoot: Int, elapsed: Long): Boolean
     fun resolveDeadlineLeft(

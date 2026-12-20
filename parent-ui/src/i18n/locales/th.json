@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "พบเคอร์เนลใหม่ v{p1}",
   "device.updateAndRuntimeFound": "พบ APK v{p1} และเคอร์เนลใหม่ v{p2}",
   "device.runtimeUpdatedDone": "อัปเดตเคอร์เนลเป็น v{p1} แล้ว",
-  "device.runtimeStagedDone": "เคอร์เนล v{p1} พร้อมใช้งานในการเปิดครั้งถัดไป"
+  "device.runtimeStagedDone": "เคอร์เนล v{p1} พร้อมใช้งานในการเปิดครั้งถัดไป",
+  "rules.weekendDailyTitle": "จำกัดเวลาวันหยุดและสุดสัปดาห์",
+  "rules.weekendSameAsWeekday": "เหมือนวันธรรมดา",
+  "rules.typeMixTitle": "สัดส่วนประเภทคำถาม",
+  "rules.typeMixOff": "ปิด",
+  "rules.typeMixOffDetail": "ไม่ออกประเภทนี้",
+  "rules.typeMixSummary": "ประมาณ {p1} ข้อ/ชุด · {p2}%",
+  "rules.typeMixLow": "สัดส่วนน้อย · {p1}%",
+  "rules.typeMixNoBank": "ยังไม่มีข้อสอบ",
+  "rules.typeMixAllZero": "ไม่ได้เลือกประเภท จะสุ่มจากคลังข้อสอบ"
 }

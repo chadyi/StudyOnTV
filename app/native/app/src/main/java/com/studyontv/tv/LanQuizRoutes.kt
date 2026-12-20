@@ -1,5 +1,6 @@
 package com.studyontv.tv
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** 学习状态、答题流程、统计分析、历史记录与多孩子管理路由。 */
@@ -25,9 +26,21 @@ internal fun LanServer.registerQuizRoutes() {
     }
     router.get("/api/state") { ctx ->
         DeviceRuntime.learning.flushUsage()
+        val cfg = store.config()
         val learning = DeviceRuntime.learning.status()
+        val effectiveBanks = DeviceRuntime.learning.effectiveBanks(cfg, "")
+        val scopeFilter = JSONObject()
+            .put("subjects", cfg.optJSONArray("quizSubjects"))
+            .put("levels", cfg.optJSONArray("quizLevels"))
+            .put("banks", JSONArray(effectiveBanks))
+            .put("gradeSubjects", cfg.optJSONObject("gradeSubjects"))
+            .put("explicitSubjectFilter", false)
+        val typeStats = try { JSONObject(store.questionStatsByFilterJson(scopeFilter.toString())).optJSONObject("byType") } catch (_: Exception) { null }
+        val runtimeExt = try {
+            RuntimeManager.withFallback { it.extraStateJson() }?.takeIf { it.isNotBlank() }?.let { JSONObject(it) }
+        } catch (_: Exception) { null }
         json(ctx, 200, JSONObject()
-            .put("config", store.config())
+            .put("config", cfg)
             .put("today", store.todayStats())
             .put("questions", store.countQuestions())
             .put("roundsDoneToday", learning.getInt("roundsDoneToday"))
@@ -39,6 +52,8 @@ internal fun LanServer.registerQuizRoutes() {
                 .put("autoRead", SpeechReader.settings(store).optBoolean("autoRead"))
                 .put("readScope", SpeechReader.settings(store).optString("readScope", "question"))).apply {
                 GateService.restrictedAppInfo(context)?.let { put("restrictedApp", it) }
+                if (typeStats != null) put("questionTypeCounts", typeStats)
+                if (runtimeExt != null) put("runtimeExt", runtimeExt)
             })
     }
     router.get("/api/analytics") { ctx ->

@@ -262,5 +262,8 @@
   "lock.appRestrictedTitle": "แอปนี้ถูกจำกัดการใช้งาน",
   "lock.appRestrictedDesc": "ผู้ปกครองจำกัดแอปนี้ไว้ กรุณากลับหน้าหลักเพื่อเปิดแอปที่อนุญาต",
   "lock.appRestrictedDescNamed": "ผู้ปกครองจำกัดการใช้งาน \"{app}\" กรุณากลับหน้าหลักเพื่อเปิดแอปที่อนุญาต",
-  "lock.goHome": "กลับหน้าหลัก"
+  "lock.goHome": "กลับหน้าหลัก",
+  "quiz.photoInput": "ถ่ายรูปคำตอบ",
+  "quiz.clearDrawing": "ลบรูป",
+  "quiz.photoFailed": "ไม่สามารถอ่านรูปได้ กรุณาลองใหม่"
 }

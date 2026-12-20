@@ -262,5 +262,8 @@
   "lock.appRestrictedTitle": "Diese App ist gesperrt",
   "lock.appRestrictedDesc": "Ein Elternteil hat diese App gesperrt. Kehre zum Startbildschirm zurück.",
   "lock.appRestrictedDescNamed": "\"{app}\" wurde von den Eltern gesperrt. Kehre zum Startbildschirm zurück.",
-  "lock.goHome": "Zum Startbildschirm"
+  "lock.goHome": "Zum Startbildschirm",
+  "quiz.photoInput": "Foto aufnehmen",
+  "quiz.clearDrawing": "Entfernen",
+  "quiz.photoFailed": "Foto konnte nicht gelesen werden"
 }

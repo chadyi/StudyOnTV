@@ -262,5 +262,8 @@
   "lock.appRestrictedTitle": "此應用已限制使用",
   "lock.appRestrictedDesc": "家長已限制目前應用，請返回桌面選擇允許觀看的應用",
   "lock.appRestrictedDescNamed": "家長已限制使用「{app}」，請返回桌面選擇允許觀看的應用",
-  "lock.goHome": "返回桌面"
+  "lock.goHome": "返回桌面",
+  "quiz.photoInput": "拍照作答",
+  "quiz.clearDrawing": "清除圖片",
+  "quiz.photoFailed": "無法讀取圖片，請重試"
 }

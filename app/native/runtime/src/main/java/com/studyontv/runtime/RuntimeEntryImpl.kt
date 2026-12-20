@@ -39,16 +39,40 @@ class RuntimeEntryImpl : RuntimeModule {
     }
 
     override fun handleApi(request: RuntimeApiRequest): RuntimeApiResponse? {
-        if (request.method == "GET" && request.path == "/api/runtime-ext/info") {
+        if (request.method == "GET" && (
+                request.path == "/api/runtime-ext/info" ||
+                    request.path == "/api/runtime-ext/device/info" ||
+                    request.path == "/api/runtime-ext/parent/info"
+                )
+        ) {
             val payload = JSONObject()
                 .put("runtimeVersion", runtimeVersion)
                 .put("runtimeCode", runtimeCode)
                 .put("hostApi", hostApiVersion())
                 .put(
                     "capabilities",
-                    JSONArray(listOf("accessibility", "gate", "gateTick", "accessControl", "learning", "aiProtocol", "edgeTts", "dailyReport", "apiHook"))
+                    JSONArray(
+                        listOf(
+                            "accessibility", "gate", "gateTick", "accessControl", "learning",
+                            "aiProtocol", "edgeTts", "dailyReport", "apiHook",
+                            "storage", "net", "websocket", "localApi", "control",
+                            "bridge", "events", "typeMix", "weekendQuota"
+                        )
+                    )
                 )
             return RuntimeApiResponse(200, payload.toString())
+        }
+        return null
+    }
+
+    override fun handleBridge(action: String, payloadJson: String): String? {
+        if (action == "ping") {
+            return JSONObject()
+                .put("ok", true)
+                .put("runtimeVersion", runtimeVersion)
+                .put("runtimeCode", runtimeCode)
+                .put("hostApi", hostApiVersion())
+                .toString()
         }
         return null
     }

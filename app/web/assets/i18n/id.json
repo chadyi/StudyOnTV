@@ -262,5 +262,8 @@
   "lock.appRestrictedTitle": "Aplikasi ini dibatasi",
   "lock.appRestrictedDesc": "Orang tua membatasi aplikasi ini. Kembali ke Beranda untuk membuka aplikasi yang diizinkan.",
   "lock.appRestrictedDescNamed": "Orang tua membatasi \"{app}\". Kembali ke Beranda untuk membuka aplikasi yang diizinkan.",
-  "lock.goHome": "Kembali ke Beranda"
+  "lock.goHome": "Kembali ke Beranda",
+  "quiz.photoInput": "Ambil foto",
+  "quiz.clearDrawing": "Hapus",
+  "quiz.photoFailed": "Gagal membaca foto, coba lagi"
 }

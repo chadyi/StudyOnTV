@@ -262,5 +262,8 @@
   "lock.appRestrictedTitle": "Esta app está restringida",
   "lock.appRestrictedDesc": "Un padre restringió esta app. Vuelve al inicio para abrir una app permitida.",
   "lock.appRestrictedDescNamed": "Se ha restringido \"{app}\". Vuelve al inicio para abrir una app permitida.",
-  "lock.goHome": "Volver al inicio"
+  "lock.goHome": "Volver al inicio",
+  "quiz.photoInput": "Tomar foto",
+  "quiz.clearDrawing": "Quitar",
+  "quiz.photoFailed": "No se pudo leer la foto, reintenta"
 }

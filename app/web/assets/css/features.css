@@ -490,9 +490,13 @@ html:not(.tv-device) .inline-hw-canvas {
   min-height: 160px;
   max-height: 280px;
 }
-html:not(.tv-device) .drawing-preview { max-height: 110px; margin-top: 10px; }
-html:not(.tv-device) .answer-actions { margin-top: 12px; }
-html:not(.tv-device) .answer-actions .btn { min-height: 46px; padding: 10px 20px; margin-bottom: 0; }
+html:not(.tv-device) .drawing-preview-wrap { grid-column: 1 / -1; position: relative; margin-top: 10px; }
+html:not(.tv-device) .drawing-preview { max-height: 160px; margin-top: 10px; }
+html:not(.tv-device) .drawing-preview-wrap .drawing-preview { margin-top: 0; }
+html:not(.tv-device) .drawing-clear-btn { position: absolute; top: 8px; right: 8px; margin-left: 0; background: rgba(255,255,255,0.92); }
+html:not(.tv-device) .answer-actions { margin-top: 12px; gap: 8px; }
+html:not(.tv-device) .answer-actions > * + * { margin-left: 0; }
+html:not(.tv-device) .answer-actions .btn { min-height: 44px; padding: 10px 16px; margin-bottom: 0; }
 html:not(.tv-device) .quiz-foot { margin-top: 14px; }
 @media (min-width: 900px) {
   html:not(.tv-device) .topbar { padding: 16px 36px 8px; }

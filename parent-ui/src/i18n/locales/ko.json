@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "새 런타임 v{p1} 사용 가능",
   "device.updateAndRuntimeFound": "새 APK v{p1} 및 런타임 v{p2} 사용 가능",
   "device.runtimeUpdatedDone": "런타임이 v{p1}(으)로 업데이트됨",
-  "device.runtimeStagedDone": "런타임 v{p1} 준비됨, 다음 실행 시 적용"
+  "device.runtimeStagedDone": "런타임 v{p1} 준비됨, 다음 실행 시 적용",
+  "rules.weekendDailyTitle": "주말·공휴일 한도",
+  "rules.weekendSameAsWeekday": "평일과 동일",
+  "rules.typeMixTitle": "문제 유형 비율",
+  "rules.typeMixOff": "제외",
+  "rules.typeMixOffDetail": "이 유형은 출제하지 않음",
+  "rules.typeMixSummary": "회당 약 {p1}문제 · {p2}%",
+  "rules.typeMixLow": "비율 낮음 · {p1}%",
+  "rules.typeMixNoBank": "문제 없음",
+  "rules.typeMixAllZero": "선택된 유형이 없어 무작위로 출제됩니다"
 }

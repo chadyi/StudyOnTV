@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "Доступно новое ядро v{p1}",
   "device.updateAndRuntimeFound": "Доступны новый APK v{p1} и ядро v{p2}",
   "device.runtimeUpdatedDone": "Ядро обновлено до v{p1}",
-  "device.runtimeStagedDone": "Ядро v{p1} применится при следующем запуске"
+  "device.runtimeStagedDone": "Ядро v{p1} применится при следующем запуске",
+  "rules.weekendDailyTitle": "Лимит в выходные и праздники",
+  "rules.weekendSameAsWeekday": "Как в будни",
+  "rules.typeMixTitle": "Доли типов вопросов",
+  "rules.typeMixOff": "Нет",
+  "rules.typeMixOffDetail": "Тип исключён",
+  "rules.typeMixSummary": "~{p1} за раунд · {p2}%",
+  "rules.typeMixLow": "Малая доля · {p1}%",
+  "rules.typeMixNoBank": "Нет в базе",
+  "rules.typeMixAllZero": "Типы не выбраны; вопросы будут случайными"
 }

@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "Runtime baru v{p1} tersedia",
   "device.updateAndRuntimeFound": "APK v{p1} dan runtime v{p2} baru tersedia",
   "device.runtimeUpdatedDone": "Runtime diperbarui ke v{p1}",
-  "device.runtimeStagedDone": "Runtime v{p1} siap saat mulai ulang"
+  "device.runtimeStagedDone": "Runtime v{p1} siap saat mulai ulang",
+  "rules.weekendDailyTitle": "Batas akhir pekan & libur",
+  "rules.weekendSameAsWeekday": "Sama seperti hari kerja",
+  "rules.typeMixTitle": "Komposisi jenis soal",
+  "rules.typeMixOff": "Nonaktif",
+  "rules.typeMixOffDetail": "Jenis soal dikecualikan",
+  "rules.typeMixSummary": "~{p1} soal/sesi · {p2}%",
+  "rules.typeMixLow": "Porsi kecil · {p1}%",
+  "rules.typeMixNoBank": "Belum ada soal",
+  "rules.typeMixAllZero": "Semua bobot 0; soal akan dipilih acak"
 }

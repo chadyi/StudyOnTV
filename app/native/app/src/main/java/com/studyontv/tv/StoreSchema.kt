@@ -14,6 +14,7 @@ internal fun LocalStore.createStoreSchema(db: SQLiteDatabase) {
     createProgressTable(db)
     createQuestionStatsTable(db)
     createChildrenTable(db)
+    createRuntimeDocsTable(db)
 }
 
 internal fun LocalStore.upgradeStoreSchema(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -46,6 +47,10 @@ internal fun LocalStore.upgradeStoreSchema(db: SQLiteDatabase, oldVersion: Int, 
         // 第 11 版（ST-610）：多孩子独立切换密码（加盐 SHA-256 哈希，默认空串表示未设密码）
         addColumn(db, "children", "pin_hash", "TEXT NOT NULL DEFAULT ''")
         addColumn(db, "children", "pin_salt", "TEXT NOT NULL DEFAULT ''")
+    }
+    if (oldVersion < 12) {
+        // 第 12 版（hostApi=4）：热更内核通用文档集合表，后续新增业务实体免改主包表结构
+        createRuntimeDocsTable(db)
     }
 }
 

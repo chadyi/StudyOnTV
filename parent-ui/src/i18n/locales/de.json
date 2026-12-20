@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "Neue Laufzeit v{p1} verfügbar",
   "device.updateAndRuntimeFound": "Neue APK v{p1} und Laufzeit v{p2} verfügbar",
   "device.runtimeUpdatedDone": "Laufzeit auf v{p1} aktualisiert",
-  "device.runtimeStagedDone": "Laufzeit v{p1} für nächsten Start bereit"
+  "device.runtimeStagedDone": "Laufzeit v{p1} für nächsten Start bereit",
+  "rules.weekendDailyTitle": "Wochenend- & Feiertagslimit",
+  "rules.weekendSameAsWeekday": "Wie werktags",
+  "rules.typeMixTitle": "Fragetyp-Anteil",
+  "rules.typeMixOff": "Aus",
+  "rules.typeMixOffDetail": "Typ ausgeschlossen",
+  "rules.typeMixSummary": "ca. {p1} pro Runde · {p2}%",
+  "rules.typeMixLow": "Geringer Anteil · {p1}%",
+  "rules.typeMixNoBank": "Keine vorhanden",
+  "rules.typeMixAllZero": "Keine Typen aktiv; zufällige Auswahl"
 }

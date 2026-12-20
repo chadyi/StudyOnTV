@@ -4,12 +4,14 @@ import { Controller, type UseFormReturn } from 'react-hook-form';
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldSet, FieldTitle } from '@/components/ui/field';
 import type { Rules } from '@/schema';
 import WatchWhitelistField from '@/WatchWhitelistField';
+import QuestionTypeMixBar from './QuestionTypeMixBar';
 import { Choice, FIELD_GROUP_CLASS, Panel } from './RulePrimitives';
 
 export function RulesEverydayCard({
   c,
   studyOnly,
   roundLabel,
+  typeCounts,
   change,
   toggle,
   number,
@@ -17,6 +19,7 @@ export function RulesEverydayCard({
   c: Rules;
   studyOnly: boolean;
   roundLabel: string;
+  typeCounts?: Record<string, number>;
   change: (key: any, value: any) => void;
   toggle: (key: any) => ReactNode;
   number: (key: any, min: number, max: number) => ReactNode;
@@ -33,6 +36,15 @@ export function RulesEverydayCard({
               {number('questionsPerRound', 1, 100)}
             </Field>
           )}
+
+          <QuestionTypeMixBar
+            enabled={!!c.typeMixEnabled}
+            questionsPerRound={Number(c.questionsPerRound) || 5}
+            weights={c.typeMixWeights || {}}
+            bankCounts={typeCounts}
+            onToggle={v => change('typeMixEnabled', v)}
+            onWeightsChange={next => change('typeMixWeights', next)}
+          />
 
           <Field orientation="horizontal" className="items-center justify-between py-3.5">
             <FieldContent>

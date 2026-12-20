@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "新しいランタイム v{p1} があります",
   "device.updateAndRuntimeFound": "新しい APK v{p1} とランタイム v{p2} があります",
   "device.runtimeUpdatedDone": "ランタイムを v{p1} に更新しました",
-  "device.runtimeStagedDone": "ランタイム v{p1} は次回起動時に適用されます"
+  "device.runtimeStagedDone": "ランタイム v{p1} は次回起動時に適用されます",
+  "rules.weekendDailyTitle": "週末・祝日の上限",
+  "rules.weekendSameAsWeekday": "平日と同じ",
+  "rules.typeMixTitle": "出題形式の比率",
+  "rules.typeMixOff": "出題しない",
+  "rules.typeMixOffDetail": "この形式は出題しません",
+  "rules.typeMixSummary": "1回あたり約 {p1} 問 · {p2}%",
+  "rules.typeMixLow": "比率が低い · {p1}%",
+  "rules.typeMixNoBank": "問題なし",
+  "rules.typeMixAllZero": "すべて0のためランダムに出題されます"
 }

@@ -118,14 +118,16 @@ internal fun LocalStore.pickQuestionImpl(
     child: String,
     gradeSubjects: Map<String, List<String>>,
     explicitSubjectFilter: Boolean,
-    excludeIds: Set<String>
+    excludeIds: Set<String>,
+    types: Set<String> = emptySet()
 ): JSONObject? {
     val items = pickDeck(
         count = 1, subjects = subjects, levels = levels, selectedLevel = selectedLevel,
         banks = banks, spaced = spaced, spacedWrongOnly = spacedWrongOnly, wrongFirst = wrongFirst,
         coverageFirst = coverageFirst, newFirst = newFirst, excludeId = excludeId,
         onlyWrong = onlyWrong, missedOnly = missedOnly, child = child,
-        gradeSubjects = gradeSubjects, explicitSubjectFilter = explicitSubjectFilter, excludeIds = excludeIds
+        gradeSubjects = gradeSubjects, explicitSubjectFilter = explicitSubjectFilter, excludeIds = excludeIds,
+        types = types
     )
     return if (items.length() > 0) items.getJSONObject(0) else null
 }
@@ -147,11 +149,15 @@ internal fun LocalStore.pickDeckImpl(
     child: String,
     gradeSubjects: Map<String, List<String>>,
     explicitSubjectFilter: Boolean,
-    excludeIds: Set<String>
+    excludeIds: Set<String>,
+    types: Set<String> = emptySet()
 ): JSONArray {
     val where = StringBuilder("questions.enabled=1")
     val args = mutableListOf<String>()
     appendScopeFilters(where, args, subjects, levels, selectedLevel, banks, gradeSubjects, explicitSubjectFilter)
+    if (types.isNotEmpty()) {
+        where.append(" AND questions.type IN (${types.joinToString(",") { DatabaseUtils.sqlEscapeString(it) }})")
+    }
     if (!excludeId.isNullOrEmpty()) {
         where.append(" AND questions.id!=?")
         args.add(excludeId)

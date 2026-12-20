@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "Nouveau noyau v{p1} disponible",
   "device.updateAndRuntimeFound": "Nouvelle APK v{p1} et noyau v{p2} disponibles",
   "device.runtimeUpdatedDone": "Noyau mis à jour vers v{p1}",
-  "device.runtimeStagedDone": "Noyau v{p1} prêt au prochain démarrage"
+  "device.runtimeStagedDone": "Noyau v{p1} prêt au prochain démarrage",
+  "rules.weekendDailyTitle": "Limite week-end et jours fériés",
+  "rules.weekendSameAsWeekday": "Comme en semaine",
+  "rules.typeMixTitle": "Répartition des types",
+  "rules.typeMixOff": "Exclu",
+  "rules.typeMixOffDetail": "Type exclu",
+  "rules.typeMixSummary": "~{p1} par série · {p2}%",
+  "rules.typeMixLow": "Faible part · {p1}%",
+  "rules.typeMixNoBank": "Aucune question",
+  "rules.typeMixAllZero": "Aucun type actif ; sélection aléatoire"
 }

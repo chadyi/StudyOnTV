@@ -1912,5 +1912,14 @@
   "device.runtimeFound": "Nuevo núcleo v{p1} disponible",
   "device.updateAndRuntimeFound": "Nueva APK v{p1} y núcleo v{p2} disponibles",
   "device.runtimeUpdatedDone": "Núcleo actualizado a v{p1}",
-  "device.runtimeStagedDone": "Núcleo v{p1} listo para el próximo inicio"
+  "device.runtimeStagedDone": "Núcleo v{p1} listo para el próximo inicio",
+  "rules.weekendDailyTitle": "Límite de fines de semana",
+  "rules.weekendSameAsWeekday": "Igual que entre semana",
+  "rules.typeMixTitle": "Proporción de tipos",
+  "rules.typeMixOff": "No",
+  "rules.typeMixOffDetail": "Tipo excluido",
+  "rules.typeMixSummary": "~{p1} por ronda · {p2}%",
+  "rules.typeMixLow": "Baja proporción · {p1}%",
+  "rules.typeMixNoBank": "Sin preguntas",
+  "rules.typeMixAllZero": "Sin tipos seleccionados; se elegirán al azar"
 }
