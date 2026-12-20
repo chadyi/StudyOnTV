@@ -260,14 +260,6 @@ export default function DeviceUpdateSection({
                 : undefined)
             }
           />
-          <SettingItem title={t('device.t192')}>
-            <Switch
-              aria-label={t('device.t192')}
-              checked={!!updateInfo?.autoDownload}
-              disabled={updateSettings.isPending || !updateInfo}
-              onCheckedChange={autoDownload => updateSettings.mutate({ autoDownload })}
-            />
-          </SettingItem>
           <SettingItem title={t('device.deviceUpdatePrompt')}>
             <Switch
               aria-label={t('device.deviceUpdatePrompt')}
@@ -276,19 +268,6 @@ export default function DeviceUpdateSection({
               onCheckedChange={deviceUpdatePrompt => updateSettings.mutate({ deviceUpdatePrompt })}
             />
           </SettingItem>
-          {silentCapability && (
-            <SettingItem title={t('device.t194')}>
-              {supportsSilentUpdate ? (
-                <Badge
-                  variant="outline"
-                  className="bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
-                >
-                  <Check />{t('device.t198')}</Badge>
-              ) : (
-                <Badge variant="secondary" className="text-muted-foreground">{t('device.t199')}</Badge>
-              )}
-            </SettingItem>
-          )}
           {installState && installState !== 'idle' && (
             <div className="space-y-2 py-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

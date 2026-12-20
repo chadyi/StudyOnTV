@@ -1,10 +1,9 @@
 import { t } from '@/i18n';
 import { useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Download, LoaderCircle, RotateCcw } from 'lucide-react';
+import { Download, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SettingItem } from './DeviceSettingsFrame';
 
@@ -107,18 +106,7 @@ export default function RuntimeUpdateItem({
     onError: (error: any) => toast.error(error?.message || t('device.t171')),
   });
 
-  const rollbackRuntime = useMutation({
-    mutationFn: () => api('/api/runtime/rollback', 'POST', {}),
-    onSuccess: () => {
-      client.invalidateQueries({ queryKey: ['update', sessionId] });
-      client.invalidateQueries({ queryKey: ['device', sessionId] });
-      toast.success(t('device.runtimeRollbackDone'));
-    },
-    onError: (error: any) => toast.error(error?.message || t('device.t171')),
-  });
-
   const runtimeVer = runtime?.version || '-';
-  const isHot = runtime?.source === 'hot';
   const busy = !!runtime?.updating || applyRuntime.isPending;
   const checking = !!runtime?.checking;
   const desc = runtime?.lastError || (runtime?.hasUpdate && runtime.notes ? runtime.notes : undefined);
@@ -132,31 +120,14 @@ export default function RuntimeUpdateItem({
         <SettingItem
           title={t('device.runtimeVersion')}
           description={desc}
-          wideControl={!!(runtime.hasUpdate || runtime.canRollback)}
+          wideControl={!!runtime.hasUpdate}
         >
           <div className="flex flex-wrap items-center justify-end gap-2">
             <span className="text-sm tabular-nums text-foreground">v{runtimeVer}</span>
-            <Badge variant={isHot ? 'outline' : 'secondary'}>
-              {isHot ? t('device.runtimeHot') : t('device.runtimeBuiltin')}
-            </Badge>
-            {runtime.stagedVersion && (
-              <Badge variant="outline">{t('device.runtimeStaged', { p1: runtime.stagedVersion })}</Badge>
-            )}
             {runtime.hasUpdate && runtime.latestVersion && (
               <Button size="sm" disabled={busy || checking} onClick={() => applyRuntime.mutate()}>
                 {busy ? <LoaderCircle className="animate-spin" /> : <Download />}
                 {busy ? t('device.runtimeUpdating') : t('device.runtimeUpdateNow', { p1: runtime.latestVersion })}
-              </Button>
-            )}
-            {runtime.canRollback && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy || checking || rollbackRuntime.isPending}
-                onClick={() => rollbackRuntime.mutate()}
-              >
-                <RotateCcw />
-                {t('device.runtimeRollback')}
               </Button>
             )}
           </div>
