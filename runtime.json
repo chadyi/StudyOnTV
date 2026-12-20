@@ -1,0 +1,16 @@
+{
+  "runtimeVersion": "1.0.0",
+  "runtimeCode": 1,
+  "minHostApi": 1,
+  "maxHostApi": 1,
+  "notes": "热更内核 v1.0.0\n\n- 首发最小签名热更包 com.studyontv.runtime，包含答题端 Web、家长后台 Web、默认题库与内核入口\n- 同步发布至 GitHub Release 与蒲公英，国内外设备自动双源拉取并校验正式发布证书",
+  "publishedAt": "2026-12-20T10:50:45.687Z",
+  "apk": {
+    "name": "StudyOnTV-Runtime-v1.0.0.apk",
+    "url": "https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.0.0/StudyOnTV-Runtime-v1.0.0.apk",
+    "sha256": "e43618a55de6ed9bf10acd95096c3dde8d1caeb2ddf8b0338c8436e35d0b1a9c",
+    "size": 2267372,
+    "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
+    "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
+  }
+}
