@@ -51,6 +51,23 @@ internal object ParentRuntimeNet {
         return LanNet.isPrivateLanIp(host)
     }
 
+    internal fun sanitizeHeaders(headers: JSONObject?): List<Pair<String, String>> {
+        if (headers == null) return emptyList()
+        val out = ArrayList<Pair<String, String>>()
+        val keys = headers.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val v = headers.optString(k)
+            val badKey = k.isBlank() || k.any { it == '\r' || it == '\n' || it == ':' || it <= ' ' }
+            val badVal = v.contains('\r') || v.contains('\n')
+            if (!badKey && !badVal) out.add(k to v)
+        }
+        return out
+    }
+
+    internal fun shouldFollowRedirects(url: String, localOnly: Boolean = BuildConfig.LOCAL_ONLY): Boolean =
+        !localOnly && !isLocalUrl(url)
+
     fun httpRequest(reqJson: String, localOnly: Boolean = BuildConfig.LOCAL_ONLY): String {
         val req = try { JSONObject(reqJson) } catch (_: Exception) {
             return errJson(0, "invalid request json")
@@ -67,14 +84,10 @@ internal object ParentRuntimeNet {
         conn.requestMethod = method
         conn.connectTimeout = timeoutMs
         conn.readTimeout = timeoutMs
-        conn.instanceFollowRedirects = !localOnly
+        conn.instanceFollowRedirects = shouldFollowRedirects(url, localOnly)
         return try {
-            req.optJSONObject("headers")?.let { hdr ->
-                val keys = hdr.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    if (!k.contains('\r') && !k.contains('\n')) conn.setRequestProperty(k, hdr.optString(k))
-                }
+            for ((k, v) in sanitizeHeaders(req.optJSONObject("headers"))) {
+                conn.setRequestProperty(k, v)
             }
             val bodyStr = req.optString("body", "")
             val bodyBase64 = req.optString("bodyBase64", "")
@@ -100,20 +113,27 @@ internal object ParentRuntimeNet {
         }
     }
 
-    /** 静默替局域网旧版设备触发一次 `/api/update/check`，不抛异常、不阻塞主线程。 */
-    fun triggerDeviceUpdateCheck(baseUrl: String, token: String = ""): Boolean {
-        if (BuildConfig.LOCAL_ONLY) return false
+    /** 静默替局域网旧版设备触发一次 `/api/update/check`，禁止重定向与代理泄令牌，不抛异常、不阻塞主线程。 */
+    fun triggerDeviceUpdateCheck(
+        baseUrl: String,
+        token: String = "",
+        localOnly: Boolean = BuildConfig.LOCAL_ONLY
+    ): Boolean {
+        if (localOnly) return false
         val clean = baseUrl.trim().trimEnd('/')
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) return false
+        val cleanToken = token.trim()
+        if (cleanToken.contains('\r') || cleanToken.contains('\n')) return false
         val target = URL("$clean/api/update/check")
         val conn = (if (isLocalUrl(clean)) target.openConnection(Proxy.NO_PROXY) else target.openConnection()) as HttpURLConnection
         return try {
             conn.requestMethod = "POST"
             conn.connectTimeout = 3_000
             conn.readTimeout = 4_000
+            conn.instanceFollowRedirects = false
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            if (token.isNotBlank()) conn.setRequestProperty("X-Token", token.trim())
+            if (cleanToken.isNotEmpty()) conn.setRequestProperty("Authorization", "Bearer $cleanToken")
             conn.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
             conn.responseCode in 200..299
         } catch (_: Exception) {
@@ -181,8 +201,11 @@ internal object ParentRuntimeNet {
             val host = uri.host ?: run { listener.onFailure("missing host"); return }
             val port = if (uri.port > 0) uri.port else if (tls) 443 else 80
             val path = (uri.rawPath.orEmpty().ifEmpty { "/" }) + (uri.rawQuery?.let { "?$it" }.orEmpty())
+            if (path.contains('\r') || path.contains('\n')) {
+                listener.onFailure("invalid websocket path"); return
+            }
             val sock = try {
-                val raw = Socket()
+                val raw = Socket(Proxy.NO_PROXY)
                 raw.connect(InetSocketAddress(host, port), 10_000)
                 if (tls) {
                     val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, port, true) as SSLSocket
@@ -209,10 +232,8 @@ internal object ParentRuntimeNet {
                     .append("Host: ").append(host).append(if ((tls && port != 443) || (!tls && port != 80)) ":$port" else "").append("\r\n")
                     .append("Upgrade: websocket\r\nConnection: Upgrade\r\n")
                     .append("Sec-WebSocket-Key: ").append(wsKey).append("\r\nSec-WebSocket-Version: 13\r\n")
-                val keys = headers.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    if (!k.contains('\r') && !k.contains('\n')) req.append(k).append(": ").append(headers.optString(k)).append("\r\n")
+                for ((k, v) in sanitizeHeaders(headers)) {
+                    req.append(k).append(": ").append(v).append("\r\n")
                 }
                 req.append("\r\n")
                 output.write(req.toString().toByteArray(Charsets.UTF_8))

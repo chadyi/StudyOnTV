@@ -13,6 +13,17 @@ object AdminAuth {
     private val jvmStartNano = System.nanoTime()
     @Volatile private var blockedUntilMono = 0L
     val deviceToken: String = randomToken()
+    /** 仅限同进程回环 127.0.0.1 使用的随机内存家长令牌，供已验签热更内核调用 localApi，永不落盘。 */
+    internal val internalParentToken: String = randomToken()
+
+    internal fun isInternalParentToken(token: String?): Boolean {
+        val raw = token?.trim().orEmpty()
+        if (raw.isEmpty()) return false
+        return MessageDigest.isEqual(
+            raw.toByteArray(Charsets.UTF_8),
+            internalParentToken.toByteArray(Charsets.UTF_8)
+        )
+    }
 
     private const val SESSION_TTL_MS = 12L * 60 * 60 * 1000L
     private const val REMEMBER_MS = 30L * 24 * 60 * 60 * 1000L

@@ -69,9 +69,15 @@ internal class ParentHostBridgeImpl(context: Context) : ParentHostBridge {
         ParentRuntimeNet.triggerDeviceUpdateCheck(baseUrl, token)
 
     override fun adbShell(ip: String, port: Int, command: String, timeoutMs: Int): String = try {
-        val crypto = AdbCrypto.loadOrCreate(appCtx)
-        AdbClient.connect(host = ip, port = port, crypto = crypto, connectTimeoutMs = timeoutMs.coerceIn(2_000, 20_000)).use {
-            it.shell(command, timeoutMs = timeoutMs.coerceIn(2_000, 30_000))
+        val cleanIp = ip.trim()
+        if (!isAllowedAdbTarget(cleanIp, port)) {
+            ParentDiag.warn("ParentRuntime", "adbShell rejected non-LAN target $cleanIp:$port")
+            ""
+        } else {
+            val crypto = AdbCrypto.loadOrCreate(appCtx)
+            AdbClient.connect(host = cleanIp, port = port, crypto = crypto, connectTimeoutMs = timeoutMs.coerceIn(2_000, 20_000)).use {
+                it.shell(command, timeoutMs = timeoutMs.coerceIn(2_000, 30_000))
+            }
         }
     } catch (e: Exception) {
         ParentDiag.warn("ParentRuntime", "adbShell failed: ${e.message}")
@@ -117,5 +123,9 @@ internal class ParentHostBridgeImpl(context: Context) : ParentHostBridge {
         private val RT_KEY_RE = Regex("^rt_[a-zA-Z0-9._:-]{1,92}$")
 
         internal fun isValidRuntimeKvKey(key: String): Boolean = RT_KEY_RE.matches(key)
+
+        /** 无线 ADB 仅限连接 RFC1918 私有局域网 IP 与合法非特权端口，防止 SSRF 或公网直连。 */
+        internal fun isAllowedAdbTarget(ip: String, port: Int): Boolean =
+            LanNet.isPrivateLanIp(ip.trim()) && port in 1024..65535
     }
 }

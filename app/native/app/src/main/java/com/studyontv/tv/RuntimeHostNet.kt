@@ -12,6 +12,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.Socket
 import java.net.URI
 import java.net.URL
@@ -30,6 +31,23 @@ internal object RuntimeHostNet {
     private const val MAX_WS_FRAME_BYTES = 2 * 1024 * 1024
     private val ALLOWED_METHODS = setOf("GET", "POST", "PUT", "DELETE", "PATCH", "HEAD")
 
+    internal fun sanitizeHeaders(headers: JSONObject?): List<Pair<String, String>> {
+        if (headers == null) return emptyList()
+        val out = ArrayList<Pair<String, String>>()
+        val keys = headers.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val v = headers.optString(k)
+            val badKey = k.isBlank() || k.any { it == '\r' || it == '\n' || it == ':' || it <= ' ' }
+            val badVal = v.contains('\r') || v.contains('\n')
+            if (!badKey && !badVal) out.add(k to v)
+        }
+        return out
+    }
+
+    internal fun shouldFollowRedirects(url: String, localOnly: Boolean = LocalOnlyGuard.enabled): Boolean =
+        !localOnly && !LocalOnlyGuard.isLocalUrl(url)
+
     fun httpRequest(reqJson: String): String {
         val req = try { JSONObject(reqJson) } catch (_: Exception) {
             return errJson(0, "invalid request json")
@@ -45,19 +63,17 @@ internal object RuntimeHostNet {
         }
         val timeoutMs = req.optInt("timeoutMs", 15_000).coerceIn(1_000, 60_000)
         val binary = req.optBoolean("binaryResponse", false)
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        val parsed = URL(url)
+        val isLocal = LocalOnlyGuard.isLocalUrl(url)
+        val conn = ((if (isLocal) parsed.openConnection(Proxy.NO_PROXY) else parsed.openConnection()) as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
-            instanceFollowRedirects = !LocalOnlyGuard.enabled
+            instanceFollowRedirects = shouldFollowRedirects(url)
         }
         return try {
-            req.optJSONObject("headers")?.let { hdr ->
-                val keys = hdr.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    if (!k.contains('\r') && !k.contains('\n')) conn.setRequestProperty(k, hdr.optString(k))
-                }
+            for ((k, v) in sanitizeHeaders(req.optJSONObject("headers"))) {
+                conn.setRequestProperty(k, v)
             }
             val bodyBytes = when {
                 req.has("bodyBase64") && req.optString("bodyBase64").isNotEmpty() ->
@@ -92,15 +108,22 @@ internal object RuntimeHostNet {
     }
 
     /** 进程内回环调用本机 LanServer 任意 /api/ 接口，复用全部已有路由、校验与截屏能力。 */
-    fun localApi(appCtx: Context, method: String, path: String, bodyJson: String, asParent: Boolean): String {
+    fun localApi(appCtx: Context, method: String, path: String, bodyJson: String, asParent: Boolean): String =
+        localApiToPort(Prefs.localPort(appCtx), method, path, bodyJson, asParent)
+
+    internal fun localApiToPort(port: Int, method: String, path: String, bodyJson: String, asParent: Boolean): String {
         val m = method.trim().uppercase(Locale.US)
-        if (m !in ALLOWED_METHODS || !path.startsWith("/api/")) return errJson(400, "invalid local api request")
-        val port = Prefs.localPort(appCtx)
-        val conn = (URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection).apply {
+        if (m !in ALLOWED_METHODS || !path.startsWith("/api/") || path.startsWith("//") ||
+            path.contains('\r') || path.contains('\n') || port !in 1..65535
+        ) {
+            return errJson(400, "invalid local api request")
+        }
+        val conn = (URL("http://127.0.0.1:$port$path").openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
             requestMethod = m
             connectTimeout = 5_000
             readTimeout = 20_000
-            if (asParent) setRequestProperty("X-Admin-Token", DeviceRuntime.store.adminToken())
+            instanceFollowRedirects = false
+            if (asParent) setRequestProperty("Authorization", "Bearer ${AdminAuth.internalParentToken}")
             else setRequestProperty("X-Device-Token", AdminAuth.deviceToken)
         }
         return try {
@@ -186,8 +209,11 @@ internal object RuntimeHostNet {
             val host = uri.host ?: run { listener.onFailure("missing host"); return }
             val port = if (uri.port > 0) uri.port else if (tls) 443 else 80
             val path = (uri.rawPath.orEmpty().ifEmpty { "/" }) + (uri.rawQuery?.let { "?$it" }.orEmpty())
+            if (path.contains('\r') || path.contains('\n')) {
+                listener.onFailure("invalid websocket path"); return
+            }
             val sock = try {
-                val raw = Socket()
+                val raw = Socket(Proxy.NO_PROXY)
                 raw.connect(InetSocketAddress(host, port), 10_000)
                 if (tls) {
                     val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, port, true) as SSLSocket
@@ -214,10 +240,8 @@ internal object RuntimeHostNet {
                     .append("Host: ").append(host).append(if ((tls && port != 443) || (!tls && port != 80)) ":$port" else "").append("\r\n")
                     .append("Upgrade: websocket\r\nConnection: Upgrade\r\n")
                     .append("Sec-WebSocket-Key: ").append(wsKey).append("\r\nSec-WebSocket-Version: 13\r\n")
-                val keys = headers.keys()
-                while (keys.hasNext()) {
-                    val k = keys.next()
-                    if (!k.contains('\r') && !k.contains('\n')) req.append(k).append(": ").append(headers.optString(k)).append("\r\n")
+                for ((k, v) in sanitizeHeaders(headers)) {
+                    req.append(k).append(": ").append(v).append("\r\n")
                 }
                 req.append("\r\n")
                 output.write(req.toString().toByteArray(Charsets.UTF_8))

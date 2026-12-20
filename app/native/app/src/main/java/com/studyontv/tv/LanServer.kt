@@ -153,7 +153,9 @@ class LanServer(
                 var integration: IntegrationAuth.Scope? = null
                 if (path.startsWith("/api/") && !isPublicApi) {
                     val adminKey = headers["x-admin-key"]
-                    parent = AdminAuth.valid(token) || (adminKey != null && AdminAuth.verify(context, adminKey))
+                    parent = (local && AdminAuth.isInternalParentToken(token)) ||
+                        AdminAuth.valid(token) ||
+                        (adminKey != null && AdminAuth.verify(context, adminKey))
                     val integrationToken = token?.takeIf { it.startsWith("sotv_") }
                     integration = IntegrationAuth.verify(context, integrationToken)
                     if (integration != null && !deviceAccess && !parent && !IntegrationAuth.takeBudget()) {

@@ -230,13 +230,15 @@ internal object ParentRuntimeVerify {
                 val entries = jar.entries()
                 var manifestBytes: ByteArray? = null
                 val dexEntries = ArrayList<Pair<String, ByteArray>>()
+                val seenNames = HashSet<String>()
                 val buf = ByteArray(16 * 1024)
                 var verifiedCount = 0
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
-                    if (entry.isDirectory) continue
                     val name = entry.name
-                    if (name.startsWith("/") || name.contains("..")) return null
+                    if (name.startsWith("/") || name.contains("..") || name.contains('\\')) return null
+                    if (!seenNames.add(name)) return null
+                    if (entry.isDirectory) continue
                     if (isSignatureMetaEntry(name)) continue
                     val content = readEntryBytes(jar, entry, buf)
                     val certs = entry.certificates ?: return null
@@ -332,6 +334,7 @@ internal object ParentRuntimeVerify {
 
     fun downloadApk(url: String, dest: File) {
         var current = URL(url)
+        require(current.protocol == "https") { "仅允许 HTTPS 下载" }
         var redirects = 0
         while (true) {
             val conn = (current.openConnection() as HttpURLConnection).apply {

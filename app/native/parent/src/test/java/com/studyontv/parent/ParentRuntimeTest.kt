@@ -159,5 +159,176 @@ class ParentRuntimeTest {
         )
         assertNull(ws)
         assertTrue(wsErr.contains("仅本地"))
+
+        // 宿主 adbShell 目标仅允许 RFC1918 私网 IP + 1024..65535 端口
+        assertTrue(ParentHostBridgeImpl.isAllowedAdbTarget("192.168.1.10", 5555))
+        assertTrue(ParentHostBridgeImpl.isAllowedAdbTarget("10.0.0.5", 5555))
+        assertTrue(ParentHostBridgeImpl.isAllowedAdbTarget("172.16.0.9", 37001))
+        assertFalse(ParentHostBridgeImpl.isAllowedAdbTarget("8.8.8.8", 5555))
+        assertFalse(ParentHostBridgeImpl.isAllowedAdbTarget("127.0.0.1", 5555))
+        assertFalse(ParentHostBridgeImpl.isAllowedAdbTarget("169.254.169.254", 5555))
+        assertFalse(ParentHostBridgeImpl.isAllowedAdbTarget("100.64.1.1", 5555))
+        assertFalse(ParentHostBridgeImpl.isAllowedAdbTarget("tv.example.com", 5555))
+        assertFalse(ParentHostBridgeImpl.isAllowedAdbTarget("192.168.01.1", 5555))
+        assertFalse(ParentHostBridgeImpl.isAllowedAdbTarget("192.168.1.10", 80))
+        assertFalse(ParentHostBridgeImpl.isAllowedAdbTarget("192.168.1.10", 70000))
+
+        // 局域网请求恒禁重定向 + Header 键值换行注入过滤
+        assertFalse(ParentRuntimeNet.shouldFollowRedirects("http://192.168.1.88:8099/api/state", localOnly = false))
+        assertTrue(ParentRuntimeNet.shouldFollowRedirects("https://example.com/api", localOnly = false))
+        assertFalse(ParentRuntimeNet.shouldFollowRedirects("https://example.com/api", localOnly = true))
+        val cleanHdrs = ParentRuntimeNet.sanitizeHeaders(
+            org.json.JSONObject()
+                .put("X-Good", "ok")
+                .put("X-BadVal", "ok\r\nX-Injected: 1")
+                .put("Bad:Key", "1")
+        )
+        assertEquals(listOf("X-Good" to "ok"), cleanHdrs)
+    }
+
+    @Test
+    fun parentRuntimeVerifyRejectsDuplicateZipEntriesAndHttpDownload() {
+        val workDir = File.createTempFile("sotv-parent-sec", "").apply { delete(); mkdirs() }
+        try {
+            fun jdkTool(name: String): String {
+                val bin = File(System.getProperty("java.home"), "bin")
+                val exe = File(bin, "$name.exe")
+                return if (exe.isFile) exe.absolutePath else File(bin, name).takeIf { it.isFile }?.absolutePath ?: name
+            }
+            fun runTool(vararg cmd: String) {
+                val p = ProcessBuilder(*cmd).redirectErrorStream(true).start()
+                val out = p.inputStream.bufferedReader().readText()
+                assertEquals("tool failed: $out", 0, p.waitFor())
+            }
+            val ks = File(workDir, "p.jks")
+            runTool(
+                jdkTool("keytool"), "-genkeypair", "-v",
+                "-keystore", ks.absolutePath, "-storepass", "changeit",
+                "-alias", "prt", "-keypass", "changeit",
+                "-keyalg", "RSA", "-keysize", "2048", "-validity", "365",
+                "-dname", "CN=StudyOnTVParentTest,OU=QA,O=StudyOnTV,L=SH,ST=SH,C=CN"
+            )
+            val certSha = java.security.KeyStore.getInstance(java.security.KeyStore.getDefaultType()).let { store ->
+                ks.inputStream().use { store.load(it, "changeit".toCharArray()) }
+                ParentRuntimeVerify.sha256Hex(store.getCertificate("prt").encoded)
+            }
+            val dex = "dex\n035\u0000parent-runtime-bytes".toByteArray()
+            val signedApk = File(workDir, "parent-rt.apk")
+            ZipOutputStream(signedApk.outputStream()).use { zos ->
+                zos.putNextEntry(ZipEntry("classes.dex")); zos.write(dex); zos.closeEntry()
+                zos.putNextEntry(ZipEntry("claxses.dex")); zos.write(dex); zos.closeEntry()
+                zos.putNextEntry(ZipEntry(ParentRuntimeVerify.MANIFEST_ENTRY))
+                zos.write("""{"runtimeVersion":"1.0.1","runtimeCode":2,"minHostApi":1,"maxHostApi":1}""".toByteArray())
+                zos.closeEntry()
+            }
+            runTool(
+                jdkTool("jarsigner"), "-keystore", ks.absolutePath,
+                "-storepass", "changeit", "-keypass", "changeit",
+                "-digestalg", "SHA-256", "-sigalg", "SHA256withRSA",
+                signedApk.absolutePath, "prt"
+            )
+
+            assertNotNull(ParentRuntimeVerify.verifySignedRuntimeApk(signedApk, setOf(certSha), hostApi = 1))
+            assertNull(ParentRuntimeVerify.verifySignedRuntimeApk(signedApk, setOf("f".repeat(64)), hostApi = 1))
+
+            // 构造同名重复 classes.dex 条目必须拒收
+            val raw = signedApk.readBytes()
+            val f = "claxses.dex".toByteArray(Charsets.US_ASCII)
+            val t = "classes.dex".toByteArray(Charsets.US_ASCII)
+            var idx = 0
+            while (idx <= raw.size - f.size) {
+                if ((0 until f.size).all { raw[idx + it] == f[it] }) {
+                    System.arraycopy(t, 0, raw, idx, t.size)
+                    idx += f.size
+                } else idx++
+            }
+            val dupApk = File(workDir, "dup.apk").apply { writeBytes(raw) }
+            assertNull(ParentRuntimeVerify.verifySignedRuntimeApk(dupApk, setOf(certSha), hostApi = 1))
+
+            // 非 HTTPS 下载必须拒绝
+            var rejectedHttp = false
+            try {
+                ParentRuntimeVerify.downloadApk("http://127.0.0.1:9/parent-rt.apk", File(workDir, "out.apk"))
+            } catch (e: IllegalArgumentException) {
+                rejectedHttp = e.message.orEmpty().contains("HTTPS")
+            }
+            assertTrue(rejectedHttp)
+        } finally {
+            workDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun triggerDeviceUpdateCheckSendsBearerTokenBlocksRedirectsAndStripsWsCrlf() {
+        val seen = java.util.Collections.synchronizedList(ArrayList<String>())
+        java.net.ServerSocket(0, 8, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val port = server.localPort
+            val t = Thread {
+                repeat(2) { idx ->
+                    server.accept().use { sock ->
+                        val reader = java.io.BufferedReader(java.io.InputStreamReader(sock.getInputStream()))
+                        val sb = StringBuilder()
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                            sb.append(line).append("\n")
+                        }
+                        seen.add(sb.toString())
+                        val resp = if (idx == 0) {
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"
+                        } else {
+                            "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:$port/leaked\r\nContent-Length: 0\r\n\r\n"
+                        }
+                        sock.getOutputStream().write(resp.toByteArray())
+                        sock.getOutputStream().flush()
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+
+            assertTrue(ParentRuntimeNet.triggerDeviceUpdateCheck("http://127.0.0.1:$port", "sess_tok_999", localOnly = false))
+            assertFalse(ParentRuntimeNet.triggerDeviceUpdateCheck("http://127.0.0.1:$port", "sess_tok_999", localOnly = false))
+            assertFalse(ParentRuntimeNet.triggerDeviceUpdateCheck("http://127.0.0.1:$port", "bad\r\nX-Evil: 1", localOnly = false))
+            assertFalse(ParentRuntimeNet.triggerDeviceUpdateCheck("http://127.0.0.1:$port", "sess_tok_999", localOnly = true))
+
+            t.join(3_000)
+            assertEquals(2, seen.size)
+            assertTrue(seen[0].startsWith("POST /api/update/check "))
+            assertTrue(seen[0].contains("Authorization: Bearer sess_tok_999"))
+            assertFalse(seen[0].contains("X-Token:"))
+        }
+
+        val wsRaw = java.util.concurrent.atomic.AtomicReference("")
+        val latch = java.util.concurrent.CountDownLatch(1)
+        java.net.ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val port = server.localPort
+            Thread {
+                server.accept().use { sock ->
+                    val reader = java.io.BufferedReader(java.io.InputStreamReader(sock.getInputStream()))
+                    val sb = StringBuilder()
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line.isEmpty()) break
+                        sb.append(line).append("\n")
+                    }
+                    wsRaw.set(sb.toString())
+                    sock.getOutputStream().write("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n".toByteArray())
+                    sock.getOutputStream().flush()
+                }
+            }.apply { isDaemon = true; start() }
+
+            ParentRuntimeNet.openWebSocket(
+                url = "ws://127.0.0.1:$port/ws",
+                headersJson = org.json.JSONObject().put("X-Safe", "ok").put("X-Bad", "v\r\nX-Injected: 1").toString(),
+                listener = object : ParentHostWebSocketListener {
+                    override fun onFailure(message: String) = latch.countDown()
+                    override fun onClosed(code: Int, reason: String) = latch.countDown()
+                },
+                localOnly = false
+            )
+            assertTrue(latch.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue(wsRaw.get().contains("X-Safe: ok"))
+            assertFalse(wsRaw.get().contains("X-Injected"))
+            assertFalse(wsRaw.get().contains("X-Bad"))
+        }
     }
 }
