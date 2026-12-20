@@ -240,7 +240,7 @@ class ParentHomeActivity : Activity() {
                 if (found != null) {
                     devices = DeviceStore.recordDiscovered(this, listOf(found))
                     onlineIds = onlineIds + found.id
-                    views.renderDevices(devices, onlineIds, scanning.get())
+                    refreshHomeViews()
                     Toast.makeText(this, getString(R.string.home_connected, found.name), Toast.LENGTH_SHORT).show()
                     if (openOnSuccess) {
                         devices.firstOrNull { it.id == found.id }?.let { openDeviceConsole(it) }

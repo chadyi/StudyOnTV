@@ -23,6 +23,8 @@ internal object ParentRuntimeVerify {
     const val PGYER_PRIMARY_HOST = "www.pgyer.com"
     const val PGYER_FALLBACK_HOST = "api.pgyer.com"
     const val PGYER_SDK_API_KEY = "305092bc73c180b55c26012a94809131"
+    /** 独立家长端热更内核 com.studyontv.parent.runtime 的默认蒲公英 appKey，避免新装首启无 GitHub 时盲探失败。 */
+    const val DEFAULT_PGYER_APP_KEY = "288a0914f4bd39f2c094f1084c58c89e"
     const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10; StudyOnTV-Parent) AppleWebKit/537.36"
 
     private val HOST_API_RE = Regex("""\[hostApi\s*=\s*(\d+)(?:\s*-\s*(\d+))?]""", RegexOption.IGNORE_CASE)

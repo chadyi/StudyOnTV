@@ -32,6 +32,8 @@ object ParentUpdater {
     private const val CACHE_MS = 6L * 60 * 60 * 1000L
     private const val PGYER_CHECK_URL = "https://www.pgyer.com/apiv1/update/check"
     private const val PGYER_SDK_API_KEY = "305092bc73c180b55c26012a94809131"
+    private const val DEFAULT_PGYER_KEY = "cf1fecd88600b38eeea69bea4cc8d1e1"
+    private const val DEFAULT_PGYER_URL = "https://www.pgyer.com/tilegetijiazhangduan"
     private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 10; StudyOnTV-Parent) AppleWebKit/537.36"
     internal const val RELEASES_FALLBACK_URL = "https://github.com/chadyi/StudyOnTV/releases/latest"
 
@@ -92,8 +94,8 @@ object ParentUpdater {
 
     private fun checkNow(context: Context): Pair<UpdateInfo?, String?> {
         val prefs = sp(context)
-        val savedKey = prefs.getString(KEY_PGYER_KEY, "").orEmpty().trim()
-        val savedPgyerUrl = prefs.getString(KEY_PGYER_URL, "").orEmpty().trim()
+        val savedKey = prefs.getString(KEY_PGYER_KEY, "").orEmpty().trim().ifEmpty { DEFAULT_PGYER_KEY }
+        val savedPgyerUrl = prefs.getString(KEY_PGYER_URL, "").orEmpty().trim().ifEmpty { DEFAULT_PGYER_URL }
         val errors = ArrayList<String>()
 
         // 已有蒲公英 appKey 时优先直查蒲公英（国内直连快、无 CDN 延迟）

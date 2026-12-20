@@ -158,7 +158,7 @@ open class MainActivity : Activity() {
             val newer = Updater.newerThanCurrent(this, info)
             if (newer != null) {
                 pushUpdatePrompt(newer)
-            } else {
+            } else if (Updater.newerThanCurrent(this, Updater.cachedInfo(this)) == null) {
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed && !webReleased) {
                         web?.evaluateJavascript("window.SOTV_UPDATE&&SOTV_UPDATE(null)", null)

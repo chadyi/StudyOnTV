@@ -267,6 +267,7 @@ internal object ParentRuntimeManager {
 
         var pgyerRel: ParentRuntimeVerify.RuntimeRelease? = null
         val savedKey = sp(appCtx).getString(KEY_PGYER_KEY, "").orEmpty().trim()
+            .ifEmpty { ParentRuntimeVerify.DEFAULT_PGYER_APP_KEY }
         val pgyerThread = if (savedKey.isNotEmpty()) {
             Thread { pgyerRel = probePgyer(savedKey, currentVer, currentCode) }.apply { isDaemon = true; start() }
         } else null
@@ -334,17 +335,21 @@ internal object ParentRuntimeManager {
 
             val targetDir = File(rootDir(appCtx), "r${release.code}").apply { mkdirs() }
             val targetApk = File(targetDir, "runtime.apk")
-            if (targetApk.exists()) targetApk.delete()
+            if (targetApk.exists()) { targetApk.setWritable(true); targetApk.delete() }
             tmpApk.copyTo(targetApk, overwrite = true)
             targetApk.setReadOnly()
 
             val loaded = instantiateHotModule(appCtx, targetApk, release.code)
+            if (!activateModule(appCtx, loaded)) {
+                targetApk.setWritable(true)
+                targetApk.delete()
+                return false
+            }
             pointerFile(appCtx).writeText(
                 JSONObject().put("code", release.code).put("version", release.version).toString(),
                 Charsets.UTF_8
             )
             activeSource = "hot"
-            if (!activateModule(appCtx, loaded)) return false
             cleanupOldDirs(appCtx, setOf(release.code))
             ParentDiag.info("ParentRuntime", "hot-swapped parent runtime to v${release.version} (#${release.code})")
             notifyChanged()
@@ -365,11 +370,12 @@ internal object ParentRuntimeManager {
 
     private fun cleanupOldDirs(ctx: Context, keepCodes: Set<Int>) {
         val keepNames = keepCodes.map { "r$it" }.toSet()
-        rootDir(ctx).listFiles()?.forEach { f ->
-            if (f.isDirectory && f.name.startsWith("r") && f.name !in keepNames) f.deleteRecursively()
-        }
-        optDir(ctx).listFiles()?.forEach { f ->
-            if (f.isDirectory && f.name.startsWith("r") && f.name !in keepNames) f.deleteRecursively()
+        for (parent in listOf(rootDir(ctx), optDir(ctx))) {
+            parent.listFiles()?.forEach { f ->
+                if (f.isDirectory && f.name.startsWith("r") && f.name !in keepNames) {
+                    f.walkBottomUp().forEach { it.setWritable(true); it.delete() }
+                }
+            }
         }
     }
 }
