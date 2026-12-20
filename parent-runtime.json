@@ -1,0 +1,16 @@
+{
+  "runtimeVersion": "1.0.0",
+  "runtimeCode": 1,
+  "minHostApi": 1,
+  "maxHostApi": 1,
+  "notes": "- 优化常见机型适配与设备升级体验",
+  "publishedAt": "2026-12-20T16:19:02.069Z",
+  "apk": {
+    "name": "StudyOnTV-ParentRuntime-v1.0.0.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/ee3606d7f9ac77b87cf4f5a9d652212744848d4a/StudyOnTV-ParentRuntime-v1.0.0.apk",
+    "sha256": "89434bbfe6ab87c88f07f03c0216d2c1b9610cc70bdf67ce86f1414fe96ef202",
+    "size": 17103,
+    "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
+    "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
+  }
+}
