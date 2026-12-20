@@ -1,5 +1,5 @@
 // 生成热更内核清单 runtime.json：供设备通过 GitHub Raw / jsDelivr / 镜像拉取，与蒲公英双源互备。
-// 用法：node scripts/make-runtime-manifest.mjs [APK 目录，默认 release-artifacts] [--tag hot-v1.0.0] [--notes "说明"]
+// 用法：node scripts/make-runtime-manifest.mjs [APK 目录，默认 release-artifacts] [--tag runtime-v1.0.0] [--notes "说明"]
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -24,7 +24,7 @@ const runtimeCode = Number(prop('runtimeCode'));
 const hostApi = Number(prop('hostApi') || '1');
 if (!runtimeVersion || !runtimeCode) throw new Error('runtime-version.properties 缺少 runtimeVersion 或 runtimeCode');
 
-const tag = flag('--tag') || `hot-v${runtimeVersion}`;
+const tag = flag('--tag') || `runtime-v${runtimeVersion}`;
 const apkName = `StudyOnTV-Runtime-v${runtimeVersion}.apk`;
 const apkPath = join(dir, apkName);
 if (!existsSync(apkPath)) throw new Error(`找不到热更安装包：${apkPath}`);

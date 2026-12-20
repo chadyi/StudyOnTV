@@ -23,6 +23,8 @@ internal object RuntimeManager {
     private const val MAX_BOOT_FAILS = 2
 
     @Volatile private var activeModule: RuntimeModule = RuntimeEntryImpl()
+    @Volatile private var activeVersionOverride: String = ""
+    @Volatile private var activeCodeOverride: Int = 0
     @Volatile private var activeSource: String = "builtin"
     @Volatile private var activeDexSha256: String = ""
     @Volatile private var activeAssetsRoot: File? = null
@@ -46,8 +48,8 @@ internal object RuntimeManager {
         for (l in assetsListeners) try { l() } catch (_: Throwable) { }
     }
 
-    fun activeVersion(): String = activeModule.runtimeVersion
-    fun activeCode(): Int = activeModule.runtimeCode
+    fun activeVersion(): String = activeVersionOverride.ifEmpty { activeModule.runtimeVersion }
+    fun activeCode(): Int = if (activeCodeOverride > 0) activeCodeOverride else activeModule.runtimeCode
     fun activeSourceLabel(): String = activeSource
     fun activeAssetsDir(): File? = activeAssetsRoot?.takeIf { it.isDirectory }
     fun activeVersionTag(): String = "${activeSource}-${activeCode()}"
@@ -87,6 +89,8 @@ internal object RuntimeManager {
     fun init(ctx: Context) {
         val appCtx = ctx.applicationContext ?: ctx
         activeModule = RuntimeEntryImpl()
+        activeVersionOverride = ""
+        activeCodeOverride = 0
         activeSource = "builtin"
         activeAssetsRoot = null
         activeDexSha256 = ""
@@ -175,7 +179,31 @@ internal object RuntimeManager {
         val currentVer = if (stagedCode > activeCode()) stagedVersion else activeVersion()
         val hostApi = HostContract.HOST_API_VERSION
 
-        // 1. 先查 GitHub 清单 / Releases（同时也能在首次发包后自动发现蒲公英 appKey）
+        // 并发查询蒲公英与 GitHub 双源，国内外网络互不阻塞
+        val pgyerLogs = java.util.Collections.synchronizedList(ArrayList<JSONObject>())
+        val githubLogs = ArrayList<JSONObject>()
+        var pgyerRelease: RuntimeVerify.RuntimeRelease? = null
+        val initialPgyerKey = Pgyer.runtimeAppKey(appCtx)
+        fun probePgyer(key: String): RuntimeVerify.RuntimeRelease? {
+            if (key.isEmpty()) return null
+            for ((label, host) in listOf("蒲公英内核" to Pgyer.PRIMARY_HOST, "蒲公英内核备用" to Pgyer.FALLBACK_HOST)) {
+                val t0 = System.currentTimeMillis()
+                try {
+                    val info = Pgyer.runtimeInfo(key, currentVer, currentCode, host)
+                    pgyerLogs.add(JSONObject().put("source", label).put("ok", true).put("ms", System.currentTimeMillis() - t0)
+                        .put("message", if (info == null) "当前已是最新内核" else "v${info.version} (#${info.code})"))
+                    return info
+                } catch (e: Exception) {
+                    pgyerLogs.add(JSONObject().put("source", label).put("ok", false).put("ms", System.currentTimeMillis() - t0)
+                        .put("message", (e.message ?: e.javaClass.simpleName).take(120)))
+                }
+            }
+            return null
+        }
+        val pgyerThread = if (initialPgyerKey.isNotEmpty()) {
+            Thread { pgyerRelease = probePgyer(initialPgyerKey) }.apply { isDaemon = true; start() }
+        } else null
+
         var githubRelease: RuntimeVerify.RuntimeRelease? = null
         val mirrors = Updater.mirrors(appCtx)
         val githubUrls = ArrayList<Pair<String, String>>()
@@ -193,12 +221,12 @@ internal object RuntimeManager {
                 if (parsed != null) {
                     if (parsed.pgyerAppKey.isNotEmpty()) Prefs.setRuntimePgyerAppKey(appCtx, parsed.pgyerAppKey)
                     githubRelease = parsed
-                    log.put(JSONObject().put("source", label).put("ok", true).put("ms", System.currentTimeMillis() - t0)
+                    githubLogs.add(JSONObject().put("source", label).put("ok", true).put("ms", System.currentTimeMillis() - t0)
                         .put("message", "v${parsed.version} (#${parsed.code})"))
                     break
                 }
             } catch (e: Exception) {
-                log.put(JSONObject().put("source", label).put("ok", false).put("ms", System.currentTimeMillis() - t0)
+                githubLogs.add(JSONObject().put("source", label).put("ok", false).put("ms", System.currentTimeMillis() - t0)
                     .put("message", (e.message ?: e.javaClass.simpleName).take(120)))
             }
         }
@@ -208,32 +236,22 @@ internal object RuntimeManager {
                 val body = RuntimeVerify.httpGet(GITHUB_RELEASES_LIST)
                 val parsed = RuntimeVerify.parseGitHubRuntimeReleasesJson(body, hostApi)
                 githubRelease = parsed
-                log.put(JSONObject().put("source", "GitHub Release").put("ok", true).put("ms", System.currentTimeMillis() - t0)
+                githubLogs.add(JSONObject().put("source", "GitHub Release").put("ok", true).put("ms", System.currentTimeMillis() - t0)
                     .put("message", if (parsed == null) "当前已是最新内核" else "v${parsed.version} (#${parsed.code})"))
             } catch (e: Exception) {
-                log.put(JSONObject().put("source", "GitHub Release").put("ok", false).put("ms", System.currentTimeMillis() - t0)
+                githubLogs.add(JSONObject().put("source", "GitHub Release").put("ok", false).put("ms", System.currentTimeMillis() - t0)
                     .put("message", (e.message ?: e.javaClass.simpleName).take(120)))
             }
         }
 
-        // 2. 同时查蒲公英独立热更应用（主域名 + 备用域名）
-        var pgyerRelease: RuntimeVerify.RuntimeRelease? = null
-        val pgyerKey = Pgyer.runtimeAppKey(appCtx)
-        if (pgyerKey.isNotEmpty()) {
-            for ((label, host) in listOf("蒲公英内核" to Pgyer.PRIMARY_HOST, "蒲公英内核备用" to Pgyer.FALLBACK_HOST)) {
-                val t0 = System.currentTimeMillis()
-                try {
-                    val info = Pgyer.runtimeInfo(pgyerKey, currentVer, currentCode, host)
-                    pgyerRelease = info
-                    log.put(JSONObject().put("source", label).put("ok", true).put("ms", System.currentTimeMillis() - t0)
-                        .put("message", if (info == null) "当前已是最新内核" else "v${info.version} (#${info.code})"))
-                    break
-                } catch (e: Exception) {
-                    log.put(JSONObject().put("source", label).put("ok", false).put("ms", System.currentTimeMillis() - t0)
-                        .put("message", (e.message ?: e.javaClass.simpleName).take(120)))
-                }
-            }
+        if (pgyerThread != null) {
+            try { pgyerThread.join(18_000L) } catch (_: InterruptedException) { }
+        } else {
+            val discoveredKey = Pgyer.runtimeAppKey(appCtx)
+            if (discoveredKey.isNotEmpty()) pgyerRelease = probePgyer(discoveredKey)
         }
+        pgyerLogs.forEach { log.put(it) }
+        githubLogs.forEach { log.put(it) }
 
         val merged = RuntimeVerify.mergeDualSourceReleases(pgyerRelease, githubRelease, hostApi, currentCode, mirrors)
         latestRelease = merged
@@ -287,6 +305,9 @@ internal object RuntimeManager {
                     activeAssetsRoot = targetAssets
                     notifyAssetsChanged()
                     if (activeDexSha256.isNotEmpty() && verified.dexSha256 == activeDexSha256) {
+                        activeVersionOverride = verified.runtimeVersion
+                        activeCodeOverride = verified.runtimeCode
+                        activeSource = "hot"
                         Diag.info("Runtime", "hot-swapped web assets immediately to v${verified.runtimeVersion} (#${verified.runtimeCode})")
                     } else {
                         stagedVersion = verified.runtimeVersion
@@ -313,6 +334,8 @@ internal object RuntimeManager {
         Prefs.clearRuntimeBootGuard(appCtx)
         clearPointerAndCleanup(appCtx, keepCode = -1)
         activeModule = RuntimeEntryImpl()
+        activeVersionOverride = ""
+        activeCodeOverride = 0
         activeSource = "builtin"
         activeDexSha256 = ""
         activeAssetsRoot = null

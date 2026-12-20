@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "คืนค่าเคอร์เนลในตัวแล้ว",
   "device.deviceUpdatePrompt": "แจ้งเตือนอัปเดตบนอุปกรณ์",
   "device.deviceUpdatePromptOn": "เปิดการแจ้งเตือนบนอุปกรณ์แล้ว",
-  "device.deviceUpdatePromptOff": "ปิดการแจ้งเตือนบนอุปกรณ์แล้ว"
+  "device.deviceUpdatePromptOff": "ปิดการแจ้งเตือนบนอุปกรณ์แล้ว",
+  "device.runtimeFound": "พบเคอร์เนลใหม่ v{p1}",
+  "device.updateAndRuntimeFound": "พบ APK v{p1} และเคอร์เนลใหม่ v{p2}",
+  "device.runtimeUpdatedDone": "อัปเดตเคอร์เนลเป็น v{p1} แล้ว",
+  "device.runtimeStagedDone": "เคอร์เนล v{p1} พร้อมใช้งานในการเปิดครั้งถัดไป"
 }

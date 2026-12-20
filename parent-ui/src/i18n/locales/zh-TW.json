@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "已恢復主包內建核心",
   "device.deviceUpdatePrompt": "裝置端提醒更新",
   "device.deviceUpdatePromptOn": "已開啟裝置端更新提醒",
-  "device.deviceUpdatePromptOff": "已關閉裝置端更新提醒"
+  "device.deviceUpdatePromptOff": "已關閉裝置端更新提醒",
+  "device.runtimeFound": "發現新核心 v{p1}",
+  "device.updateAndRuntimeFound": "發現新版本 v{p1} 與新核心 v{p2}",
+  "device.runtimeUpdatedDone": "核心已更新至 v{p1}",
+  "device.runtimeStagedDone": "核心 v{p1} 已就緒，下次啟動生效"
 }

@@ -97,11 +97,44 @@ async function waitBuildInfo(buildKey) {
   throw new Error(`等待蒲公英解析超时: buildKey=${buildKey}`);
 }
 
+async function resolveAppKey(infoData, buildKey) {
+  const direct = String(infoData?.appKey || '').trim();
+  if (direct) return direct;
+  const targetId = String(infoData?.buildIdentifier || '').trim();
+  const targetShortcut = String(infoData?.buildShortcutUrl || '').trim();
+  try {
+    for (let page = 1; page <= 3; page++) {
+      const body = new URLSearchParams({ _api_key: apiKey, page: String(page) }).toString();
+      const res = await requestJson('/apiv2/app/listMy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
+      const list = Array.isArray(res?.data?.list) ? res.data.list : [];
+      if (!list.length) break;
+      const hit = list.find(
+        (item) =>
+          (targetId && item.buildIdentifier === targetId) ||
+          (targetShortcut && item.buildShortcutUrl === targetShortcut) ||
+          (buildKey && item.buildKey === buildKey),
+      );
+      if (hit?.appKey) return String(hit.appKey).trim();
+    }
+  } catch (e) {
+    console.warn(`WARN listMy resolveAppKey failed: ${e.message}`);
+  }
+  return '';
+}
+
 const tokenData = await getCosToken();
 const buildKey = String(tokenData.key || tokenData.params.key || '').trim();
 if (!buildKey) throw new Error('getCOSToken 未返回 buildKey');
 console.log(`Uploading ${basename(apkPath)} to Pgyer COS...`);
 await uploadToCos(tokenData);
 const info = await waitBuildInfo(buildKey);
+if (info?.data && !info.data.appKey) {
+  const appKey = await resolveAppKey(info.data, buildKey);
+  if (appKey) info.data.appKey = appKey;
+}
 if (outPath) writeFileSync(outPath, JSON.stringify(info, null, 2) + '\n', 'utf8');
-console.log(`OK Pgyer ${basename(apkPath)} -> ${info.data?.buildShortcutUrl || buildKey} (v${info.data?.buildVersion || '?'})`);
+console.log(`OK Pgyer ${basename(apkPath)} -> ${info.data?.buildShortcutUrl || buildKey} (v${info.data?.buildVersion || '?'}, appKey=${info.data?.appKey || 'unknown'})`);

@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "已恢复主包内置内核",
   "device.deviceUpdatePrompt": "设备端提醒更新",
   "device.deviceUpdatePromptOn": "已开启设备端更新提醒",
-  "device.deviceUpdatePromptOff": "已关闭设备端更新提醒"
+  "device.deviceUpdatePromptOff": "已关闭设备端更新提醒",
+  "device.runtimeFound": "发现新内核 v{p1}",
+  "device.updateAndRuntimeFound": "发现新版本 v{p1} 与新内核 v{p2}",
+  "device.runtimeUpdatedDone": "内核已更新至 v{p1}",
+  "device.runtimeStagedDone": "内核 v{p1} 已就绪，下次启动生效"
 }

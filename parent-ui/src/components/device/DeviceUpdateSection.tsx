@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { SettingItem, SettingsCard } from './DeviceSettingsFrame';
-import RuntimeUpdateItem, { type RuntimeInfo } from './RuntimeUpdateItem';
+import RuntimeUpdateItem, { notifyUnifiedCheckResult, type RuntimeInfo } from './RuntimeUpdateItem';
 
 const formatTime = (value: number) =>
   value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : t('device.t161');
@@ -67,27 +67,11 @@ export default function DeviceUpdateSection({
   });
 
   useEffect(() => {
-    if (polling && update.data && !update.data.checking) {
+    if (polling && update.data && !update.data.checking && !update.data.runtime?.checking) {
       setPolling(false);
-      if (update.data.hasUpdate && update.data.latest) {
-        toast.message(
-          update.data.apkReady
-            ? t('device.t162', { p1: update.data.latest })
-            : update.data.autoDownload && update.data.installState === 'downloading'
-              ? t('device.t163', { p1: update.data.latest })
-              : t('device.t164', { p1: update.data.latest }),
-        );
-      } else if (
-        update.data.log &&
-        update.data.log.length &&
-        update.data.log.every((item: any) => !item.ok)
-      ) {
-        toast.error(t('device.updateCheckFailed', { p1: update.data.log[0]?.message || t('device.t165') }));
-      } else {
-        toast.success(t('device.t166'));
-      }
+      notifyUnifiedCheckResult(update.data);
     }
-  }, [polling, update.data?.checking, update.data?.hasUpdate]);
+  }, [polling, update.data?.checking, update.data?.hasUpdate, update.data?.runtime?.checking, update.data?.runtime?.hasUpdate]);
 
   const check = useMutation({
     mutationFn: () => api('/api/update/check', 'POST', {}),
@@ -161,7 +145,12 @@ export default function DeviceUpdateSection({
   };
 
   const updateInfo = update.data as UpdateInfo | undefined;
-  const startedAt = updateInfo?.logAt || updateInfo?.checkedAt || 0;
+  const startedAt = Math.max(
+    updateInfo?.logAt || updateInfo?.checkedAt || 0,
+    updateInfo?.runtime?.checkedAt || 0,
+  );
+  const checkingNow = Boolean(polling || updateInfo?.checking || updateInfo?.runtime?.checking);
+  const runtimeHasUpdate = Boolean(updateInfo?.runtime?.hasUpdate && updateInfo?.runtime?.latestVersion);
   const installState = updateInfo?.installState;
   const installProgress = Math.min(100, Math.max(0, Math.round(Number(updateInfo?.installProgress) || 0)));
   const installMessage = String(updateInfo?.installMessage || '');
@@ -170,13 +159,12 @@ export default function DeviceUpdateSection({
   const supportsSilentUpdate = silentCapability === 'device_owner' || silentCapability === 'self_update';
   const apkReady = Boolean(updateInfo?.hasUpdate && updateInfo?.apkReady);
   const readyVersion = String(updateInfo?.downloadedVersion || updateInfo?.latest || '');
-  const failedSources = ((updateInfo?.log || []) as any[]).filter(
+  const rtLogs = Array.isArray(updateInfo?.runtime?.log) ? (updateInfo.runtime.log as any[]) : [];
+  const failedRtLogs = rtLogs.length > 0 && rtLogs.every(item => item && !item.ok) ? rtLogs : [];
+  const failedSources = [...((updateInfo?.log || []) as any[]), ...failedRtLogs].filter(
     item => item && !item.ok && !String(item.message || '').includes(t('device.t175')),
   );
   const latestVer = updateInfo?.latest || t('device.t176');
-  const isMobileOrMiui =
-    deviceData?.flavor === 'mobile' ||
-    /xiaomi|redmi|poco/i.test(`${deviceData?.manufacturer || ''} ${deviceData?.model || ''}`);
   const apkName =
     deviceData?.flavor === 'tv'
       ? `StudyOnTV-Android-TV-v${latestVer}.apk`
@@ -206,7 +194,13 @@ export default function DeviceUpdateSection({
       ) : (
         <>
           <SettingItem
-            title={updateInfo?.hasUpdate ? t('device.t182', { p1: updateInfo.latest }) : t('device.t166')}
+            title={
+              updateInfo?.hasUpdate && updateInfo.latest
+                ? t('device.t182', { p1: updateInfo.latest })
+                : runtimeHasUpdate && updateInfo?.runtime?.latestVersion
+                  ? t('device.runtimeFound', { p1: updateInfo.runtime.latestVersion })
+                  : t('device.t166')
+            }
             description={
               <span className="inline-flex flex-wrap items-center gap-2">
                 <span>{t('device.t183')}{formatTime(startedAt)}</span>
@@ -248,11 +242,11 @@ export default function DeviceUpdateSection({
               )}
               <Button
                 variant="outline"
-                disabled={check.isPending || polling || installingNow}
+                disabled={check.isPending || checkingNow || installingNow || !!updateInfo?.runtime?.updating}
                 onClick={() => check.mutate()}
               >
-                <RefreshCw className={polling ? 'animate-spin' : ''} />
-                {polling ? t('device.t190') : t('device.t191')}
+                <RefreshCw className={checkingNow ? 'animate-spin' : ''} />
+                {checkingNow ? t('device.t190') : t('device.t191')}
               </Button>
             </div>
           </SettingItem>

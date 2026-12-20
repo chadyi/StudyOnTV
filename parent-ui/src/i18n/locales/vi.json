@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "Đã khôi phục lõi tích hợp",
   "device.deviceUpdatePrompt": "Hiện thông báo cập nhật trên thiết bị",
   "device.deviceUpdatePromptOn": "Đã bật thông báo cập nhật trên thiết bị",
-  "device.deviceUpdatePromptOff": "Đã tắt thông báo cập nhật trên thiết bị"
+  "device.deviceUpdatePromptOff": "Đã tắt thông báo cập nhật trên thiết bị",
+  "device.runtimeFound": "Có nhân mới v{p1}",
+  "device.updateAndRuntimeFound": "Có APK v{p1} và nhân mới v{p2}",
+  "device.runtimeUpdatedDone": "Đã cập nhật nhân lên v{p1}",
+  "device.runtimeStagedDone": "Nhân v{p1} sẽ áp dụng ở lần mở tiếp theo"
 }

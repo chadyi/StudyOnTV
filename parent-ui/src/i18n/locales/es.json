@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "Núcleo integrado restaurado",
   "device.deviceUpdatePrompt": "Avisar actualizaciones en el dispositivo",
   "device.deviceUpdatePromptOn": "Avisos en dispositivo activados",
-  "device.deviceUpdatePromptOff": "Avisos en dispositivo desactivados"
+  "device.deviceUpdatePromptOff": "Avisos en dispositivo desactivados",
+  "device.runtimeFound": "Nuevo núcleo v{p1} disponible",
+  "device.updateAndRuntimeFound": "Nueva APK v{p1} y núcleo v{p2} disponibles",
+  "device.runtimeUpdatedDone": "Núcleo actualizado a v{p1}",
+  "device.runtimeStagedDone": "Núcleo v{p1} listo para el próximo inicio"
 }

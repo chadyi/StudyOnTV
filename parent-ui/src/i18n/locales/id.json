@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "Runtime bawaan dipulihkan",
   "device.deviceUpdatePrompt": "Tampilkan pengingat pembaruan di perangkat",
   "device.deviceUpdatePromptOn": "Pengingat di perangkat diaktifkan",
-  "device.deviceUpdatePromptOff": "Pengingat di perangkat dinonaktifkan"
+  "device.deviceUpdatePromptOff": "Pengingat di perangkat dinonaktifkan",
+  "device.runtimeFound": "Runtime baru v{p1} tersedia",
+  "device.updateAndRuntimeFound": "APK v{p1} dan runtime v{p2} baru tersedia",
+  "device.runtimeUpdatedDone": "Runtime diperbarui ke v{p1}",
+  "device.runtimeStagedDone": "Runtime v{p1} siap saat mulai ulang"
 }

@@ -257,6 +257,7 @@ export async function previewApi(path:string,method:string,body:any){
  if(route==='/api/history')return{items:Array.from({length:7},(_,i)=>{const day=new Date();day.setDate(day.getDate()-i);return{label:day.toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}),watch:[18,32,25,40,16,35,28][i],answered:15+i*2,accuracy:80+i,rounds:2};})};
  if(route==='/api/events')return{items:[{type:'quiz_pass',ts:Date.now()-600000,payload:{minutes:10}},{type:'answer',ts:Date.now()-700000,payload:{correct:true}}]};
  if(route==='/api/update'||route==='/api/update/check')return structuredClone(update);
+ if(route==='/api/runtime'||route==='/api/runtime/check'||route==='/api/runtime/update'||route==='/api/runtime/rollback')return structuredClone(update.runtime);
  if(route==='/api/integration'){if(method==='PUT')integration={...integration,...body};return structuredClone(integration);}
  if(route==='/api/daily-report'){
   if(method==='PUT'){

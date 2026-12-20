@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - 'v*'
-      - 'hot-*'
+      - 'runtime-*'
   workflow_dispatch:
     inputs:
       sync_tag:
@@ -413,7 +413,7 @@ jobs:
 
   build-runtime:
     name: 构建并发布热更内核 APK
-    if: github.repository == 'chadyi/StudyOnTV' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/hot-v')
+    if: github.repository == 'chadyi/StudyOnTV' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/runtime-v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -432,8 +432,8 @@ jobs:
         run: |
           set -euo pipefail
           TAG=${GITHUB_REF#refs/tags/}
-          if [[ ! "$TAG" =~ ^hot-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::非法热更标签格式：$TAG（期望 hot-vX.Y.Z）"
+          if [[ ! "$TAG" =~ ^runtime-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::非法热更标签格式：$TAG（期望 runtime-vX.Y.Z）"
             exit 1
           fi
           python3 - "$TAG" <<'PY'
@@ -446,8 +446,8 @@ jobs:
           api = re.search(r'^hostApi\s*=\s*(\d+)$', props, re.M)
           assert ver and code and api, "runtime-version.properties 字段缺失"
           vname, vcode, hapi = ver.group(1).strip(), int(code.group(1)), int(api.group(1))
-          if f"hot-v{vname}" != tag:
-              raise SystemExit(f"Tag ({tag}) 与 runtimeVersion (hot-v{vname}) 不一致")
+          if f"runtime-v{vname}" != tag:
+              raise SystemExit(f"Tag ({tag}) 与 runtimeVersion (runtime-v{vname}) 不一致")
           manifest = Path("runtime.json")
           if manifest.exists():
               prev = json.loads(manifest.read_text(encoding="utf-8"))

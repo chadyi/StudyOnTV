@@ -30,7 +30,7 @@ class RuntimeVerifyTest {
             minHostApi = 1,
             maxHostApi = 1,
             notes = "修复出题去重",
-            downloadUrls = listOf("GitHub" to "https://github.com/chadyi/StudyOnTV/releases/download/hot-v1.0.1/StudyOnTV-Runtime-v1.0.1.apk"),
+            downloadUrls = listOf("GitHub" to "https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.0.1/StudyOnTV-Runtime-v1.0.1.apk"),
             sha256 = "abcdef123456",
             pgyerAppKey = "pgyer_key_123",
             source = "GitHub"
@@ -53,8 +53,8 @@ class RuntimeVerifyTest {
             listOf(
                 "https://www.pgyer.com/app/installUpdate/runtime2",
                 "https://api.pgyer.com/app/installUpdate/runtime2",
-                "https://ghproxy.example.com/https://github.com/chadyi/StudyOnTV/releases/download/hot-v1.0.1/StudyOnTV-Runtime-v1.0.1.apk",
-                "https://github.com/chadyi/StudyOnTV/releases/download/hot-v1.0.1/StudyOnTV-Runtime-v1.0.1.apk"
+                "https://ghproxy.example.com/https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.0.1/StudyOnTV-Runtime-v1.0.1.apk",
+                "https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.0.1/StudyOnTV-Runtime-v1.0.1.apk"
             ),
             merged.downloadUrls.map { it.second }
         )
@@ -62,7 +62,7 @@ class RuntimeVerifyTest {
         // 海外设备访问不到蒲公英（pgyer == null）时，仍可完整走 GitHub 拉取
         val overseas = RuntimeVerify.mergeDualSourceReleases(pgyer = null, github = github, hostApi = 1, currentCode = 1)
         assertNotNull(overseas)
-        assertEquals(listOf("https://github.com/chadyi/StudyOnTV/releases/download/hot-v1.0.1/StudyOnTV-Runtime-v1.0.1.apk"), overseas!!.downloadUrls.map { it.second })
+        assertEquals(listOf("https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.0.1/StudyOnTV-Runtime-v1.0.1.apk"), overseas!!.downloadUrls.map { it.second })
 
         // hostApi 不兼容或版本未递增时必须拒绝
         assertNull(RuntimeVerify.mergeDualSourceReleases(pgyer = pgyer, github = github, hostApi = 2, currentCode = 1))
@@ -79,7 +79,7 @@ class RuntimeVerifyTest {
               "maxHostApi": 2,
               "notes": "优化题库去重",
               "apk": {
-                "url": "https://github.com/chadyi/StudyOnTV/releases/download/hot-v1.0.2/StudyOnTV-Runtime-v1.0.2.apk",
+                "url": "https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.0.2/StudyOnTV-Runtime-v1.0.2.apk",
                 "sha256": "DEADBEEF",
                 "pgyerAppKey": "abc999"
               }
@@ -101,9 +101,9 @@ class RuntimeVerifyTest {
                 "assets": [{"name": "StudyOnTV-Android-TV-v0.6.10.apk", "browser_download_url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Android-TV-v0.6.10.apk"}]
               },
               {
-                "tag_name": "hot-v1.0.2",
+                "tag_name": "runtime-v1.0.2",
                 "body": "热更修复\n---\n<!-- [hostApi=1-1] [runtimeCode=3] -->",
-                "assets": [{"name": "StudyOnTV-Runtime-v1.0.2.apk", "browser_download_url": "https://github.com/chadyi/StudyOnTV/releases/download/hot-v1.0.2/StudyOnTV-Runtime-v1.0.2.apk"}]
+                "assets": [{"name": "StudyOnTV-Runtime-v1.0.2.apk", "browser_download_url": "https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.0.2/StudyOnTV-Runtime-v1.0.2.apk"}]
               }
             ]
         """.trimIndent()

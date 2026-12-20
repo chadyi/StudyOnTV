@@ -88,7 +88,7 @@ internal object RuntimeVerify {
         )
     }
 
-    /** 解析 GitHub Releases 列表接口，挑选最新兼容的 `hot-v*` 运行时发布包。 */
+    /** 解析 GitHub Releases 列表接口，挑选最新兼容的 `runtime-v*` 运行时发布包（兼容旧 `hot-v*`）。 */
     fun parseGitHubRuntimeReleasesJson(
         jsonText: String,
         hostApi: Int,
@@ -100,8 +100,11 @@ internal object RuntimeVerify {
             val rel = arr.optJSONObject(i) ?: continue
             if (rel.optBoolean("draft", false)) continue
             val tag = rel.optString("tag_name").trim()
-            if (!tag.startsWith("hot-v", ignoreCase = true)) continue
-            val version = tag.substring(5).trim()
+            val version = when {
+                tag.startsWith("runtime-v", ignoreCase = true) -> tag.substring(9).trim()
+                tag.startsWith("hot-v", ignoreCase = true) -> tag.substring(5).trim()
+                else -> continue
+            }
             if (version.isEmpty()) continue
             val assets = rel.optJSONArray("assets") ?: continue
             var apkUrl = ""

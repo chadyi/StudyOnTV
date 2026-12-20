@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "Moteur intégré restauré",
   "device.deviceUpdatePrompt": "Afficher les rappels sur l appareil",
   "device.deviceUpdatePromptOn": "Rappels sur l appareil activés",
-  "device.deviceUpdatePromptOff": "Rappels sur l appareil désactivés"
+  "device.deviceUpdatePromptOff": "Rappels sur l appareil désactivés",
+  "device.runtimeFound": "Nouveau noyau v{p1} disponible",
+  "device.updateAndRuntimeFound": "Nouvelle APK v{p1} et noyau v{p2} disponibles",
+  "device.runtimeUpdatedDone": "Noyau mis à jour vers v{p1}",
+  "device.runtimeStagedDone": "Noyau v{p1} prêt au prochain démarrage"
 }

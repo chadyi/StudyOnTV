@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "Integrierte Laufzeit wiederhergestellt",
   "device.deviceUpdatePrompt": "Update-Hinweis auf Gerät",
   "device.deviceUpdatePromptOn": "Update-Hinweis auf Gerät aktiviert",
-  "device.deviceUpdatePromptOff": "Update-Hinweis auf Gerät deaktiviert"
+  "device.deviceUpdatePromptOff": "Update-Hinweis auf Gerät deaktiviert",
+  "device.runtimeFound": "Neue Laufzeit v{p1} verfügbar",
+  "device.updateAndRuntimeFound": "Neue APK v{p1} und Laufzeit v{p2} verfügbar",
+  "device.runtimeUpdatedDone": "Laufzeit auf v{p1} aktualisiert",
+  "device.runtimeStagedDone": "Laufzeit v{p1} für nächsten Start bereit"
 }

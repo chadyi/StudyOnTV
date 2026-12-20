@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "内蔵コアに戻しました",
   "device.deviceUpdatePrompt": "端末側で更新通知を表示",
   "device.deviceUpdatePromptOn": "端末側の更新通知を有効にしました",
-  "device.deviceUpdatePromptOff": "端末側の更新通知を無効にしました"
+  "device.deviceUpdatePromptOff": "端末側の更新通知を無効にしました",
+  "device.runtimeFound": "新しいランタイム v{p1} があります",
+  "device.updateAndRuntimeFound": "新しい APK v{p1} とランタイム v{p2} があります",
+  "device.runtimeUpdatedDone": "ランタイムを v{p1} に更新しました",
+  "device.runtimeStagedDone": "ランタイム v{p1} は次回起動時に適用されます"
 }

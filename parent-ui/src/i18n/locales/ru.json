@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "Встроенное ядро восстановлено",
   "device.deviceUpdatePrompt": "Показывать обновления на устройстве",
   "device.deviceUpdatePromptOn": "Уведомления на устройстве включены",
-  "device.deviceUpdatePromptOff": "Уведомления на устройстве отключены"
+  "device.deviceUpdatePromptOff": "Уведомления на устройстве отключены",
+  "device.runtimeFound": "Доступно новое ядро v{p1}",
+  "device.updateAndRuntimeFound": "Доступны новый APK v{p1} и ядро v{p2}",
+  "device.runtimeUpdatedDone": "Ядро обновлено до v{p1}",
+  "device.runtimeStagedDone": "Ядро v{p1} применится при следующем запуске"
 }

@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "내장 코어로 복원했습니다",
   "device.deviceUpdatePrompt": "기기 화면에서 업데이트 알림",
   "device.deviceUpdatePromptOn": "기기 업데이트 알림을 켰습니다",
-  "device.deviceUpdatePromptOff": "기기 업데이트 알림을 껐습니다"
+  "device.deviceUpdatePromptOff": "기기 업데이트 알림을 껐습니다",
+  "device.runtimeFound": "새 런타임 v{p1} 사용 가능",
+  "device.updateAndRuntimeFound": "새 APK v{p1} 및 런타임 v{p2} 사용 가능",
+  "device.runtimeUpdatedDone": "런타임이 v{p1}(으)로 업데이트됨",
+  "device.runtimeStagedDone": "런타임 v{p1} 준비됨, 다음 실행 시 적용"
 }

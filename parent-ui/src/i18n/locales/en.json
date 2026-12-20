@@ -1908,5 +1908,9 @@
   "device.runtimeRollbackDone": "Restored built-in runtime",
   "device.deviceUpdatePrompt": "Show update prompt on device",
   "device.deviceUpdatePromptOn": "Device update prompts enabled",
-  "device.deviceUpdatePromptOff": "Device update prompts disabled"
+  "device.deviceUpdatePromptOff": "Device update prompts disabled",
+  "device.runtimeFound": "New runtime v{p1} available",
+  "device.updateAndRuntimeFound": "New APK v{p1} and runtime v{p2} available",
+  "device.runtimeUpdatedDone": "Runtime updated to v{p1}",
+  "device.runtimeStagedDone": "Runtime v{p1} staged for next launch"
 }
