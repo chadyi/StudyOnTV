@@ -17,9 +17,12 @@ val parentRuntimeVersion = parentRuntimeProps.getProperty("parentRuntimeVersion"
 val parentRuntimeCode = parentRuntimeProps.getProperty("parentRuntimeCode", "1").trim().toInt()
 val parentHostApiVersion = parentRuntimeProps.getProperty("parentHostApi", "1").trim().toInt()
 
-val appGradleText = rootProject.file("app/build.gradle.kts").takeIf { it.exists() }?.readText().orEmpty()
-val syncedVersionCode = Regex("""versionCode\s*=\s*(\d+)""").find(appGradleText)?.groupValues?.get(1)?.toIntOrNull() ?: 56
-val syncedVersionName = Regex("""versionName\s*=\s*"([^"]+)"""").find(appGradleText)?.groupValues?.get(1) ?: "0.5.9"
+val parentVersionProps = Properties().also { props ->
+    val f = rootProject.file("parent-version.properties")
+    if (f.exists()) f.inputStream().use { props.load(it) }
+}
+val parentVersionName = parentVersionProps.getProperty("parentVersion", "0.7.2").trim()
+val parentVersionCode = parentVersionProps.getProperty("parentVersionCode", "81").trim().toInt()
 
 android {
     namespace = "com.studyontv.parent"
@@ -29,8 +32,8 @@ android {
         applicationId = "com.studyontv.parent"
         minSdk = 21
         targetSdk = 34
-        versionCode = syncedVersionCode
-        versionName = syncedVersionName
+        versionCode = parentVersionCode
+        versionName = parentVersionName
         val localOnly = (project.findProperty("localOnly")?.toString()?.toBoolean() == true) ||
             (System.getenv("LOCAL_ONLY")?.equals("true", ignoreCase = true) == true)
         buildConfigField("boolean", "LOCAL_ONLY", localOnly.toString())

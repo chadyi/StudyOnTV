@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+      - 'parent-v*'
       - 'runtime-*'
       - 'parent-runtime-*'
   workflow_dispatch:
@@ -168,10 +169,6 @@ jobs:
         working-directory: app/native
         run: gradle assembleMobileRelease --no-daemon
 
-      - name: 构建家长端 Release APK
-        working-directory: app/native
-        run: gradle :parent:assembleRelease --no-daemon
-
       # ── 4. 整理标准版产物 ────────────────────────────────────────────
       - name: 整理标准版产物
         run: |
@@ -181,8 +178,6 @@ jobs:
              release-artifacts/StudyOnTV-Android-TV-${TAG}.apk
           cp app/native/app/build/outputs/apk/mobile/release/app-mobile-release.apk \
              release-artifacts/StudyOnTV-Mobile-${TAG}.apk
-          cp app/native/parent/build/outputs/apk/release/parent-release.apk \
-             release-artifacts/StudyOnTV-Parent-${TAG}.apk
           echo "TAG=${TAG}" >> $GITHUB_ENV
 
       # ── 4b. 构建 EU 仅本地隐私版（Local-Only，Issue #175）──────────────
@@ -220,7 +215,7 @@ jobs:
 
           - 电视 / 电视盒子 / 投影仪：下载 \`StudyOnTV-Android-TV-${TAG}.apk\`
           - 孩子用的安卓手机 / 平板：下载 \`StudyOnTV-Mobile-${TAG}.apk\`
-          - 家长安卓手机：下载 \`StudyOnTV-Parent-${TAG}.apk\`（自动发现家里设备一键管理；可免 U 盘、免电脑直接给电视安装软件并一键开启权限）
+          - 家长安卓手机：家长端独立发版，见 \`parent-v*\` Release 或蒲公英 https://www.pgyer.com/tilegetijiazhangduan
           - 仅本地隐私版（EU-LocalOnly）：\`StudyOnTV-Android-TV-EU-LocalOnly-${TAG}.apk\`（电视）和 \`StudyOnTV-Mobile-EU-LocalOnly-${TAG}.apk\`（手机/平板），彻底关闭一切公网连接，仅在局域网内运行
 
           > 覆盖升级直接安装对应版本即可，切勿先卸载旧版，题库、记录与设置都会自动保留。完整安装包校验见 \`SHA256SUMS.txt\`。
@@ -258,31 +253,7 @@ jobs:
         continue-on-error: true
         run: node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-Android-TV-${TAG}.apk" --notes-file "$RUNNER_TEMP/pgyer-notes.txt" --out pgyer-tv.json
 
-      - name: 上传 Parent APK 到蒲公英并写入 update.json
-        if: env.PGYER_API_KEY != ''
-        continue-on-error: true
-        run: |
-          node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-Parent-${TAG}.apk" --notes-file "$RUNNER_TEMP/pgyer-notes.txt" --out pgyer-parent.json
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          res = json.loads(Path("pgyer-parent.json").read_text(encoding="utf-8"))
-          data = res.get("data") or {}
-          shortcut = str(data.get("buildShortcutUrl") or "").strip()
-          app_key = str(data.get("appKey") or "").strip()
-          manifest_path = Path("update.json")
-          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-          parent_asset = (manifest.get("assets") or {}).get("parent")
-          if isinstance(parent_asset, dict):
-              if shortcut:
-                  parent_asset["pgyerUrl"] = f"https://www.pgyer.com/{shortcut}"
-              if app_key:
-                  parent_asset["pgyerKey"] = app_key
-              manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-              print(f"Updated update.json parent pgyerUrl={parent_asset.get('pgyerUrl')} pgyerKey={bool(app_key)}")
-          PY
-
-      # ── 8. commit update.json 回 main ────────────────────────────────
+      # ── 8. commit update.json 回 main（保留独立家长端 assets.parent）──
       - name: Commit update.json
         run: |
           git config user.name "github-actions[bot]"
@@ -298,12 +269,9 @@ jobs:
           manifest = json.loads(new_path.read_text(encoding="utf-8"))
           if cur_path.exists():
               prev = json.loads(cur_path.read_text(encoding="utf-8"))
-              prev_parent = (prev.get("assets") or {}).get("parent") or {}
-              new_parent = (manifest.get("assets") or {}).get("parent")
-              if isinstance(new_parent, dict):
-                  for k in ("pgyerUrl", "pgyerKey"):
-                      if not new_parent.get(k) and prev_parent.get(k):
-                          new_parent[k] = prev_parent[k]
+              prev_parent = (prev.get("assets") or {}).get("parent")
+              if isinstance(prev_parent, dict):
+                  manifest.setdefault("assets", {})["parent"] = prev_parent
           cur_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           PY
           git add update.json
@@ -365,6 +333,10 @@ jobs:
       - name: 上传 Parent APK 到蒲公英并写入 update.json
         if: env.PGYER_API_KEY != ''
         run: |
+          if [ ! -f "release-artifacts/StudyOnTV-Parent-${TAG}.apk" ]; then
+            echo "该版本不包含 Parent APK，跳过家长端上传"
+            exit 0
+          fi
           node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-Parent-${TAG}.apk" --notes-file "$RUNNER_TEMP/pgyer-notes.txt" --out pgyer-parent.json
           python3 - <<'PY'
           import json
@@ -772,6 +744,187 @@ jobs:
           PY
           git add parent-runtime.json
           git diff --staged --quiet || git commit -m "release: ${TAG} 家长端热更内核清单 [skip ci]"
+          git push origin main
+
+      - name: 清理签名密钥与 local.properties
+        if: always()
+        run: rm -f "${{ runner.temp }}/keystore.jks" app/native/local.properties
+
+  build-parent:
+    name: 构建并发布独立家长端 APK
+    if: github.repository == 'chadyi/StudyOnTV' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/parent-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PGYER_API_KEY: ${{ secrets.PGYER_API_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: 校验家长端 Tag 与 parent-version.properties 一致性
+        run: |
+          set -euo pipefail
+          TAG=${GITHUB_REF#refs/tags/}
+          if [[ ! "$TAG" =~ ^parent-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::非法家长端发版标签格式：$TAG（期望 parent-vX.Y.Z）"
+            exit 1
+          fi
+          python3 - "$TAG" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          tag = sys.argv[1]
+          props = Path("app/native/parent-version.properties").read_text(encoding="utf-8")
+          ver = re.search(r'^parentVersion\s*=\s*(.+)$', props, re.M)
+          code = re.search(r'^parentVersionCode\s*=\s*(\d+)$', props, re.M)
+          assert ver and code, "parent-version.properties 字段缺失"
+          vname, vcode = ver.group(1).strip(), int(code.group(1))
+          if f"parent-v{vname}" != tag:
+              raise SystemExit(f"Tag ({tag}) 与 parentVersion (parent-v{vname}) 不一致")
+          manifest = Path("update.json")
+          if manifest.exists():
+              prev = json.loads(manifest.read_text(encoding="utf-8"))
+              prev_parent = (prev.get("assets") or {}).get("parent") or {}
+              prev_code = int(prev_parent.get("versionCode") or prev.get("versionCode") or 0)
+              if vcode <= prev_code:
+                  raise SystemExit(f"parentVersionCode ({vcode}) 未递增（上一版为 {prev_code}）")
+          with open(Path.home() / "parent-release.env", "w", encoding="utf-8") as f:
+              f.write(f"TAG={tag}\nPARENT_VERSION={vname}\nPARENT_VERSION_CODE={vcode}\n")
+          print(f"OK parent release check: {tag} (versionCode={vcode})")
+          PY
+          cat "$HOME/parent-release.env" >> "$GITHUB_ENV"
+
+      - name: 设置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: 设置 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.14.3'
+
+      - name: 解码签名密钥并写入 local.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+          CRASH_ENDPOINT: ${{ secrets.CRASH_ENDPOINT }}
+          CRASH_TOKEN: ${{ secrets.CRASH_TOKEN }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/keystore.jks"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          def esc(val: str) -> str:
+              return "".join("\\\\" if c == "\\" else ("\\" + c if c in ":=#!" else c) for c in val)
+          entries = [
+              ("sdk.dir", os.environ.get("ANDROID_SDK_ROOT", "")),
+              ("KEYSTORE_PATH", os.environ.get("RUNNER_TEMP", "") + "/keystore.jks"),
+              ("KEYSTORE_PASS", os.environ.get("KEYSTORE_PASS", "")),
+              ("KEY_ALIAS", os.environ.get("KEY_ALIAS", "")),
+              ("KEY_PASS", os.environ.get("KEY_PASS", "")),
+              ("CRASH_ENDPOINT", os.environ.get("CRASH_ENDPOINT", "")),
+              ("CRASH_TOKEN", os.environ.get("CRASH_TOKEN", "")),
+          ]
+          Path("app/native/local.properties").write_text("".join(f"{k}={esc(v)}\n" for k, v in entries), encoding="ascii")
+          PY
+
+      - name: 运行家长端单元测试并构建签名 APK
+        working-directory: app/native
+        run: gradle :parent:testDebugUnitTest :parent:assembleRelease --no-daemon
+
+      - name: 整理产物并发布非 latest GitHub Release
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          NOTES=$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null || echo "")
+          CLEAN_NOTES=$(printf '%s\n' "$NOTES" | grep -vi '\[force\]' || true)
+          APK_NAME="StudyOnTV-Parent-v${PARENT_VERSION}.apk"
+          mkdir -p release-artifacts
+          cp app/native/parent/build/outputs/apk/release/parent-release.apk "release-artifacts/${APK_NAME}"
+          (cd release-artifacts && sha256sum *.apk > SHA256SUMS.txt)
+          cat > release-notes.md <<EOF
+          ${CLEAN_NOTES}
+
+          ---
+
+          ### 安装说明
+
+          - 家长安卓手机下载 \`${APK_NAME}\` 直接覆盖安装即可，已配对设备和配置会自动保留。
+          - 本次为独立家长端发版，电视端与孩子手机/平板端无需升级。
+          EOF
+          gh release create "$TAG" "release-artifacts/${APK_NAME}" release-artifacts/SHA256SUMS.txt \
+            --title "家长端 v${PARENT_VERSION}" \
+            --notes-file release-notes.md \
+            --latest=false
+          printf '%s\n' "$CLEAN_NOTES" > "$RUNNER_TEMP/pgyer-parent-notes.txt"
+          node scripts/make-update-manifest.mjs release-artifacts --parent-only --tag "$TAG" --notes "$CLEAN_NOTES"
+
+      - name: 上传 Parent APK 到蒲公英并回填 update.json
+        if: env.PGYER_API_KEY != ''
+        continue-on-error: true
+        run: |
+          APK_NAME="StudyOnTV-Parent-v${PARENT_VERSION}.apk"
+          node scripts/pgyer-upload.mjs "release-artifacts/${APK_NAME}" --notes-file "$RUNNER_TEMP/pgyer-parent-notes.txt" --out pgyer-parent.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          res = json.loads(Path("pgyer-parent.json").read_text(encoding="utf-8"))
+          data = res.get("data") or {}
+          shortcut = str(data.get("buildShortcutUrl") or "").strip()
+          app_key = str(data.get("appKey") or "").strip()
+          manifest_path = Path("update.json")
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          parent_asset = (manifest.get("assets") or {}).get("parent")
+          if isinstance(parent_asset, dict):
+              if shortcut:
+                  parent_asset["pgyerUrl"] = f"https://www.pgyer.com/{shortcut}"
+              if app_key:
+                  parent_asset["pgyerKey"] = app_key
+              manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+              print(f"Updated update.json parent pgyerUrl={parent_asset.get('pgyerUrl')} pgyerKey={bool(app_key)}")
+          PY
+
+      - name: Commit update.json（仅更新 assets.parent）
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          cp update.json "$RUNNER_TEMP/update.json"
+          git fetch origin main
+          git checkout -f -B main origin/main
+          python3 - "$RUNNER_TEMP/update.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          new_path = Path(sys.argv[1])
+          cur_path = Path("update.json")
+          new_manifest = json.loads(new_path.read_text(encoding="utf-8"))
+          new_parent = (new_manifest.get("assets") or {}).get("parent")
+          cur = json.loads(cur_path.read_text(encoding="utf-8")) if cur_path.exists() else {}
+          prev_parent = (cur.get("assets") or {}).get("parent") or {}
+          if isinstance(new_parent, dict):
+              for k in ("pgyerUrl", "pgyerKey"):
+                  if not new_parent.get(k) and prev_parent.get(k):
+                      new_parent[k] = prev_parent[k]
+              cur.setdefault("assets", {})["parent"] = new_parent
+          cur_path.write_text(json.dumps(cur, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          git add update.json
+          git diff --staged --quiet || git commit -m "release: ${TAG} 家长端更新清单 [skip ci]"
           git push origin main
 
       - name: 清理签名密钥与 local.properties

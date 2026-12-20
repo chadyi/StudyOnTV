@@ -375,6 +375,31 @@ class TvProvisionerAndLanTest {
         assertNull(ParentUpdater.parseManifestUpdate(manifestWithPgyer, "0.5.15", 62))
         assertNull(ParentUpdater.parseManifestUpdate(manifestWithPgyer, "0.5.16", 63))
 
+        // 家长端独立发版（assets.parent 自带 version/versionCode/notes）优先于顶层电视版本
+        val decoupledManifest = """
+            {
+              "version": "0.7.1",
+              "versionCode": 80,
+              "notes": "电视端说明",
+              "assets": {
+                "parent": {
+                  "version": "0.7.2",
+                  "versionCode": 81,
+                  "notes": "家长端专属更新",
+                  "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.2/StudyOnTV-Parent-v0.7.2.apk",
+                  "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
+                  "pgyerKey": "parentkey"
+                }
+              }
+            }
+        """.trimIndent()
+        val decoupled = ParentUpdater.parseManifestUpdate(decoupledManifest, "0.7.1", 80)
+        assertNotNull(decoupled)
+        assertEquals("0.7.2", decoupled!!.version)
+        assertEquals(81, decoupled.versionCode)
+        assertEquals("家长端专属更新", decoupled.notes)
+        assertNull(ParentUpdater.parseManifestUpdate(decoupledManifest, "0.7.2", 81))
+
         // 无蒲公英链接时回退到 GitHub APK 直链，再回退到 Releases 页
         assertEquals(
             "https://github.com/chadyi/StudyOnTV/releases/download/v0.5.15/StudyOnTV-Parent-v0.5.15.apk",

@@ -1,27 +1,31 @@
 {
-  "version": "0.7.2",
-  "versionCode": 81,
+  "version": "0.7.1",
+  "versionCode": 80,
   "force": false,
-  "notes": "- 家长端支持在设备列表一键升级旧版设备\n- 优化更新体验，修复已知问题",
-  "publishedAt": "2026-12-20T16:11:33.890Z",
+  "notes": "- 手机和平板答填空题、主观题时支持直接拍照提交，方便交给 AI 批改\n- 新增按题型配比出题，家长可以在规则里调整单选、填空、主观题等每组出题比例\n- 新增周末与节假日每日时长上限，方便和工作日分开安排看屏幕时间",
+  "publishedAt": "2026-12-20T14:34:04.096Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.7.2.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.2/StudyOnTV-Android-TV-v0.7.2.apk",
-      "sha256": "3d8da388afa7706d3625e056d8aa56d13a1d676df8c133a1b76f72e80583ade3",
+      "name": "StudyOnTV-Android-TV-v0.7.1.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.1/StudyOnTV-Android-TV-v0.7.1.apk",
+      "sha256": "22b29a7e66dff3a3a3743b819dca4946f779ed873f1345f8f8ad4d8de6ee346b",
       "size": 4445977
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.7.2.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.2/StudyOnTV-Mobile-v0.7.2.apk",
-      "sha256": "fb38c805f2d6fc54db5a394f000978c0700b6a892f2363bf0b34289f1e264820",
+      "name": "StudyOnTV-Mobile-v0.7.1.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.1/StudyOnTV-Mobile-v0.7.1.apk",
+      "sha256": "cb6331e840737bcc25e631de03dbf5895fff5db982ed6a631e90f0286bd6a0a8",
       "size": 4446523
     },
     "parent": {
       "name": "StudyOnTV-Parent-v0.7.2.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.2/StudyOnTV-Parent-v0.7.2.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.2/StudyOnTV-Parent-v0.7.2.apk",
       "sha256": "2f8899602b0288237186f694f8af2bc73329b9f978a62ef01accde1571aa5a36",
       "size": 871599,
+      "version": "0.7.2",
+      "versionCode": 81,
+      "notes": "- 家长端支持在设备列表一键升级旧版设备\n- 优化更新体验，修复已知问题",
+      "publishedAt": "2026-12-20T16:11:33.890Z",
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
       "pgyerKey": "cf1fecd88600b38eeea69bea4cc8d1e1"
     }

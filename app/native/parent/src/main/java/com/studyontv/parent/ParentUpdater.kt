@@ -61,20 +61,14 @@ object ParentUpdater {
         sp(context).edit().putString(KEY_DISMISSED_VERSION, version.trim()).apply()
     }
 
-    /** 已知最新受控端版本号：取家长端自身版本与最近拉取的清单版本中的较大者，零额外联网即可识别旧版电视。 */
-    fun knownLatestDeviceVersion(context: Context): String {
-        val selfVer = BuildConfig.VERSION_NAME.trim().removePrefix("v")
-        val cachedVer = sp(context).getString(KEY_LATEST_DEVICE_VER, "").orEmpty().trim().removePrefix("v")
-        return if (cachedVer.isNotEmpty() && isNewer(cachedVer, selfVer)) cachedVer else selfVer
-    }
+    /** 已知最新受控端版本号：仅来源于 update.json 顶层受控端版本，避免家长端独立发版后误判电视为旧版。 */
+    fun knownLatestDeviceVersion(context: Context): String =
+        sp(context).getString(KEY_LATEST_DEVICE_VER, "").orEmpty().trim().removePrefix("v")
 
     private fun recordLatestDeviceVersion(context: Context, version: String) {
         val clean = version.trim().removePrefix("v")
         if (clean.isEmpty()) return
-        val prev = sp(context).getString(KEY_LATEST_DEVICE_VER, "").orEmpty().trim()
-        if (prev.isEmpty() || isNewer(clean, prev)) {
-            sp(context).edit().putString(KEY_LATEST_DEVICE_VER, clean).apply()
-        }
+        sp(context).edit().putString(KEY_LATEST_DEVICE_VER, clean).apply()
     }
 
     fun check(context: Context, forceRefresh: Boolean = false, onResult: (UpdateInfo?, String?) -> Unit) {
@@ -107,6 +101,7 @@ object ParentUpdater {
             try {
                 val pgyerRes = fetchFromPgyer(savedKey, savedPgyerUrl, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
                 if (pgyerRes != null) {
+                    if (knownLatestDeviceVersion(context).isEmpty()) refreshLatestDeviceVersionQuietly(context)
                     saveCheckResult(context, pgyerRes)
                     ParentDiag.info("Update", "pgyer found v${pgyerRes.version}")
                     return pgyerRes to null
@@ -221,12 +216,20 @@ object ParentUpdater {
         } catch (_: Exception) { }
     }
 
+    private fun refreshLatestDeviceVersionQuietly(context: Context) {
+        for (url in MANIFEST_URLS) {
+            try {
+                cacheManifestPgyerMeta(context, httpGet(url))
+                return
+            } catch (_: Exception) { }
+        }
+    }
+
     private fun saveCheckResult(context: Context, info: UpdateInfo?) {
         val edit = sp(context).edit().putLong(KEY_CHECKED_AT, System.currentTimeMillis())
         if (info == null) {
             edit.remove(KEY_CACHED_JSON)
         } else {
-            recordLatestDeviceVersion(context, info.version)
             val obj = JSONObject()
                 .put("version", info.version)
                 .put("versionCode", info.versionCode)
@@ -273,20 +276,22 @@ object ParentUpdater {
         currentVersionCode: Int
     ): UpdateInfo? {
         val root = JSONObject(jsonText)
-        val ver = root.optString("version").trim().removePrefix("v")
-        val code = root.optInt("versionCode", 0)
+        val parent = root.optJSONObject("assets")?.optJSONObject("parent")
+        val ver = parent?.optString("version")?.trim()?.removePrefix("v").orEmpty()
+            .ifEmpty { root.optString("version").trim().removePrefix("v") }
+        val code = parent?.optInt("versionCode", 0)?.takeIf { it > 0 } ?: root.optInt("versionCode", 0)
         if (ver.isEmpty()) return null
         if (!isNewer(ver, currentVersion) && !(ver == currentVersion && code > currentVersionCode)) return null
-        val parent = root.optJSONObject("assets")?.optJSONObject("parent")
         val pgyerUrl = parent?.optString("pgyerUrl").orEmpty().trim()
         val assetUrl = parent?.optString("url").orEmpty().trim()
         val pgyerKey = parent?.optString("pgyerKey").orEmpty().trim()
         val primary = resolveDownloadUrl(pgyerUrl, assetUrl)
         val fallback = if (assetUrl.startsWith("https://") && assetUrl != primary) assetUrl else RELEASES_FALLBACK_URL
+        val notes = parent?.optString("notes")?.trim().orEmpty().ifEmpty { root.optString("notes").trim() }
         return UpdateInfo(
             version = ver,
             versionCode = code,
-            notes = root.optString("notes").trim(),
+            notes = notes,
             pageUrl = primary,
             fallbackUrl = fallback,
             pgyerKey = pgyerKey,
