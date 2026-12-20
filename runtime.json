@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.2.0",
-  "runtimeCode": 3,
+  "runtimeVersion": "1.2.1",
+  "runtimeCode": 4,
   "minHostApi": 3,
   "maxHostApi": 3,
-  "notes": "热更内核 v1.2.0\n\n- 升级契约至 hostApi=3，新增学习与抽题去重引擎、门卫 tick 判定、AI/Edge TTS/学习日报协议及动态 API 路由钩子\n- 修复静态资源热换 ETag 刷新时序、默认题库热更路径与国内双源探测速度\n- 同步包含最新答题端 Web、家长后台 Web 与默认题库",
-  "publishedAt": "2026-12-20T11:47:33.325Z",
+  "notes": "- 修复家长后台移动端「更新说明」被挤成竖排单字一列的问题\n- 热更内核改为独立分支 runtime-dist 经 jsDelivr 与蒲公英分发，不再出现在 GitHub Releases 列表",
+  "publishedAt": "2026-12-20T13:08:14.884Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.2.0.apk",
-    "url": "https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.2.0/StudyOnTV-Runtime-v1.2.0.apk",
-    "sha256": "62ecf0c83cd861612b4c687cd296512a8d2d7d4e5e7788bebdca64270166f0ce",
-    "size": 2297244,
+    "name": "StudyOnTV-Runtime-v1.2.1.apk",
+    "url": "https://cdn.jsdelivr.net/gh/chadyi/StudyOnTV@687445c05862d6081fef4ff28a1df4b45d5e2945/StudyOnTV-Runtime-v1.2.1.apk",
+    "sha256": "fdb475a8f2949f5c58b82ddce934490aaf66dab1aaf36307226d23a06d9486dc",
+    "size": 2297321,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
