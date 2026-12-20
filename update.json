@@ -1,28 +1,29 @@
 {
-  "version": "0.6.10",
-  "versionCode": 78,
+  "version": "0.7.0",
+  "versionCode": 79,
   "force": false,
-  "notes": "release: v0.6.10\n\n- 修复电视端应用内更新提交安装后未弹出系统确认页、按钮一直停在「正在安装…」的问题：优先从前台更新页直接拉起确认页，超时未弹窗自动切换系统安装器并恢复可重试状态\n- 修复家长端 App 首页设备卡片题目数偶尔停留旧值、从管理页返回后未及时刷新的问题，并同步修正设备端局域网广播题数更新\n- 调整更新页任务栈模式，降低老旧或定制电视系统在交接系统安装器时提前回收进程的概率",
-  "publishedAt": "2026-12-20T07:06:40.080Z",
+  "notes": "- 支持免重装在线更新，以后改界面和修小问题后台自动生效，不用重装软件\n- 新增更新弹窗开关，可以在后台关掉设备上的升级提醒\n- 修复题少时一轮里反复抽到同一道题的问题\n- 加固手机和平板锁屏防切出，上滑切走会立刻拉回\n- 修复小米盒子解答题语音输入跳去别的应用且无法输入的问题\n- 修复部分电视刚开机弹出空白屏、过几分钟才正常的问题",
+  "publishedAt": "2026-12-20T12:54:48.006Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.6.10.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Android-TV-v0.6.10.apk",
-      "sha256": "4855c5aa3a27bbfddd3889632ae2c421823f1bd0aa64c22528ca062ea183a0ca",
-      "size": 4355720
+      "name": "StudyOnTV-Android-TV-v0.7.0.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.0/StudyOnTV-Android-TV-v0.7.0.apk",
+      "sha256": "d9bbd24083617a5bdc9783688fa418c13444ee5af8d77624f7003464631f916d",
+      "size": 4418411
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.6.10.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Mobile-v0.6.10.apk",
-      "sha256": "4fe035774d457a9ec452155c08c208dbd9e27c2322ff42da7843e63151509f5b",
-      "size": 4357472
+      "name": "StudyOnTV-Mobile-v0.7.0.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.0/StudyOnTV-Mobile-v0.7.0.apk",
+      "sha256": "4281e0857769b3fb369ce6a8d9cc52719d030122be4c7420f17d3085ce53cd3e",
+      "size": 4418960
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.6.10.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.6.10/StudyOnTV-Parent-v0.6.10.apk",
-      "sha256": "1ee2ec8ed680a0abea3f3a41987f80c4f381850372d2a707e75e46881cfff072",
-      "size": 837388,
-      "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan"
+      "name": "StudyOnTV-Parent-v0.7.0.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.0/StudyOnTV-Parent-v0.7.0.apk",
+      "sha256": "89b12c1c90de9db56aaebc21f2c71c759cc54227d277820752e88f23ebbc196c",
+      "size": 837367,
+      "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
+      "pgyerKey": "cf1fecd88600b38eeea69bea4cc8d1e1"
     }
   }
 }
