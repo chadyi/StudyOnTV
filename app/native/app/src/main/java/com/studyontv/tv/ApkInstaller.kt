@@ -146,6 +146,35 @@ object ApkInstaller {
         return f.exists() && (sizeHint <= 0 || f.length() == sizeHint) && validateArchive(ctx, f) == null
     }
 
+    /**
+     * 校验缓存 APK 文件是否与目标版本 SHA-256 摘要一致。
+     * expectedSha256 为空时不强制比对；非空时忽略大小写比对，不匹配或不可读时按需清理过期缓存。
+     */
+    fun isCachedApkMatching(file: File, expectedSha256: String, deleteOnMismatch: Boolean = true): Boolean {
+        if (!file.exists() || !file.isFile) return false
+        val expected = expectedSha256.trim()
+        if (expected.isEmpty()) return true
+        val actual = try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(8192)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            ""
+        }
+        val matched = actual.isNotEmpty() && actual.equals(expected, ignoreCase = true)
+        if (!matched && deleteOnMismatch) {
+            try { file.delete() } catch (_: Exception) { }
+        }
+        return matched
+    }
+
     /** 依次尝试直连和各个加速镜像，任一线路成功即返回；若蒲公英签名链接过期返回 HTML，自动刷新一次下载地址重试 */
     fun download(ctx: Context, url: String, sha256: String, onSource: (String) -> Unit, onProgress: (Int) -> Unit): File? {
         checkLocalOnlyBlocked()?.let { lastError = it; return null }
@@ -425,11 +454,20 @@ object ApkInstaller {
     }
 
     /** 会话走不通时（例如电视限制了后台拉起确认页）退回系统安装器 */
-    fun fallbackToView(ctx: Context): Boolean {
+    fun fallbackToView(ctx: Context, targetFile: File? = null): Boolean {
         checkLocalOnlyBlocked()?.let { lastError = it; return false }
-        val file = apkFile(ctx)
-        if (!file.exists()) { lastError = "安装包已丢失，请重新下载"; return false }
-        return installView(ctx, file)
+        val file = targetFile?.takeIf { it.exists() && it.isFile && it.length() > 0L } ?: apkFile(ctx)
+        if (!file.exists() || !file.isFile || file.length() <= 0L) {
+            lastError = "安装包已丢失，请重新下载"
+            return false
+        }
+        GateService.allowInstallPage()
+        if (lastPublicUri == null && ApkExporter.supportsPublicDownloads()) {
+            lastPublicUri = ApkExporter.publishToDownloads(ctx, file, archiveVersionName(ctx, file))
+        }
+        val ok = installView(ctx, file)
+        if (ok) lastInstallUsedSession = false
+        return ok
     }
 
     /** Android 5/6 (SDK < 24) 走 file:// 时，私有 cacheDir 权限 0700 会导致系统安装器无权读取（#227）；优先复制到免权限 externalCacheDir */

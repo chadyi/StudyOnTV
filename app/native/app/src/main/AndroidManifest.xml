@@ -104,12 +104,15 @@
 
         <activity android:name=".EducationalVideoActivity" android:exported="false" android:configChanges="orientation|screenSize" />
 
+        <!-- 同 GateActivity（#160）：不用 singleInstance，避免从更新页拉起的系统确认页或
+             ACTION_VIEW 安装器被强行拆到新任务，导致小米等电视立刻清掉本进程并撤销临时 URI 授权。 -->
         <activity
             android:name=".UpdateActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|navigation"
             android:excludeFromRecents="true"
-            android:launchMode="singleInstance"
+            android:launchMode="singleTask"
             android:screenOrientation="unspecified"
+            android:taskAffinity="com.studyontv.tv.update"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
 
         <activity

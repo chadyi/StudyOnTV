@@ -12,6 +12,9 @@ import org.json.JSONObject
  */
 internal object InstallStateStore {
     @Volatile private var appContextRef: Context? = null
+    /** 最近一次主动放弃的会话 ID，供 UpdateInstallReceiver 忽略该会话滞后到达的中止回调。 */
+    @Volatile var lastAbandonedSessionId: Int = -1
+        private set
 
     /** 由 DeviceRuntime / UpdateActivity 在进程启动时注入 applicationContext。 */
     fun attach(ctx: Context) {
@@ -74,6 +77,7 @@ internal object InstallStateStore {
         val id = Prefs.installSessionId(ctx)
         Prefs.setInstallSessionId(ctx, -1)
         if (id <= 0) return false
+        lastAbandonedSessionId = id
         return try {
             ctx.packageManager.packageInstaller.abandonSession(id)
             Diag.info("Install", "abandoned tracked install session id=$id")
