@@ -167,8 +167,8 @@ object Updater {
         UpdateDownload.resolveAutoDownloadSetting(requested, localOnly)
     internal fun shouldPreDownload(localOnly: Boolean, autoDownload: Boolean, newerInfo: Info?, apkReady: Boolean): Boolean =
         UpdateDownload.shouldPreDownload(localOnly, autoDownload, newerInfo, apkReady)
-    internal fun shouldPromptOnDevice(autoDownload: Boolean, apkReady: Boolean, force: Boolean): Boolean =
-        UpdateDownload.shouldPromptOnDevice(autoDownload, apkReady, force)
+    internal fun shouldPromptOnDevice(autoDownload: Boolean, apkReady: Boolean, force: Boolean, devicePrompt: Boolean = true): Boolean =
+        UpdateDownload.shouldPromptOnDevice(autoDownload, apkReady, force, devicePrompt)
     internal fun canRetryPreDownload(lastAttemptMs: Long, lastVersion: String, targetVersion: String, nowMs: Long): Boolean =
         UpdateDownload.canRetryPreDownload(lastAttemptMs, lastVersion, targetVersion, nowMs)
     fun addApkReadyListener(listener: (Info) -> Unit) = UpdateDownload.addApkReadyListener(listener)
@@ -447,9 +447,11 @@ object Updater {
                 .put("canInstall", ApkInstaller.canInstall(ctx))
                 .put("installError", Prefs.updateInstallError(ctx))
                 .put("autoDownload", autoDownload)
+                .put("deviceUpdatePrompt", Prefs.deviceUpdatePrompt(ctx))
                 .put("apkReady", apkReady)
                 .put("downloadedVersion", downloadedVersion)
                 .put("silentCapability", silentCapability(ctx))
+                .put("runtime", RuntimeManager.status(ctx))
                 .put("log", log.optJSONArray("items") ?: JSONArray()),
             snap
         )
@@ -475,6 +477,9 @@ object Updater {
             if (effective) {
                 preDownloadIfNeeded(ctx, cachedInfo(ctx), forceRetry = true)
             }
+        }
+        if (input.has("deviceUpdatePrompt")) {
+            Prefs.setDeviceUpdatePrompt(ctx, input.optBoolean("deviceUpdatePrompt", true))
         }
         if (input.has("api") || input.has("mirrors")) {
             Prefs.setUpdateCheckedAt(ctx, 0)

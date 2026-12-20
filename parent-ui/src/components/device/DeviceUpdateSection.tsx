@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { SettingItem, SettingsCard } from './DeviceSettingsFrame';
+import RuntimeUpdateItem, { type RuntimeInfo } from './RuntimeUpdateItem';
 
 const formatTime = (value: number) =>
   value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : t('device.t161');
@@ -27,9 +28,11 @@ type UpdateInfo = {
   installProgress?: number;
   installMessage?: string;
   autoDownload?: boolean;
+  deviceUpdatePrompt?: boolean;
   apkReady?: boolean;
   downloadedVersion?: string;
   silentCapability?: 'device_owner' | 'self_update' | 'confirm';
+  runtime?: RuntimeInfo;
 };
 
 export default function DeviceUpdateSection({
@@ -56,7 +59,7 @@ export default function DeviceUpdateSection({
     enabled: !!deviceData && !deviceData.localOnly,
     refetchInterval: query => {
       const data = query.state.data as any;
-      if (data?.installState === 'downloading' || data?.installState === 'installing') {
+      if (data?.installState === 'downloading' || data?.installState === 'installing' || data?.runtime?.updating || data?.runtime?.checking) {
         return 1500;
       }
       return polling ? 2000 : false;
@@ -130,7 +133,7 @@ export default function DeviceUpdateSection({
   });
 
   const updateSettings = useMutation({
-    mutationFn: (body: { autoDownload: boolean }) => api('/api/update', 'PUT', body),
+    mutationFn: (body: { autoDownload?: boolean; deviceUpdatePrompt?: boolean }) => api('/api/update', 'PUT', body),
     onSuccess: (result: any, variables) => {
       client.setQueryData(['update', sessionId], (old: any) =>
         result && typeof result === 'object'
@@ -140,9 +143,13 @@ export default function DeviceUpdateSection({
             : result,
       );
       client.invalidateQueries({ queryKey: ['update', sessionId] });
-      const enabled =
-        typeof result?.autoDownload === 'boolean' ? result.autoDownload : variables.autoDownload;
-      toast.success(enabled ? t('device.t172') : t('device.t173'));
+      if (typeof variables.deviceUpdatePrompt === 'boolean') {
+        const promptOn = typeof result?.deviceUpdatePrompt === 'boolean' ? result.deviceUpdatePrompt : variables.deviceUpdatePrompt;
+        toast.success(promptOn ? t('device.deviceUpdatePromptOn') : t('device.deviceUpdatePromptOff'));
+      } else {
+        const enabled = typeof result?.autoDownload === 'boolean' ? result.autoDownload : !!variables.autoDownload;
+        toast.success(enabled ? t('device.t172') : t('device.t173'));
+      }
     },
     onError: (error: any) => toast.error(error?.message || t('device.t174')),
   });
@@ -179,12 +186,23 @@ export default function DeviceUpdateSection({
   return (
     <SettingsCard title={t('device.t178')}>
       {localOnly ? (
-        <SettingItem
-          title={t('device.t179')}
-          description={t('device.t180')}
-        >
-          <Badge variant="secondary">{t('device.t181')}</Badge>
-        </SettingItem>
+        <>
+          <RuntimeUpdateItem
+            sessionId={sessionId}
+            apkVersion={String(deviceData?.version || '-')}
+            runtime={
+              deviceData?.runtimeVersion
+                ? { version: deviceData.runtimeVersion, code: deviceData.runtimeCode, source: deviceData.runtimeSource }
+                : undefined
+            }
+          />
+          <SettingItem
+            title={t('device.t179')}
+            description={t('device.t180')}
+          >
+            <Badge variant="secondary">{t('device.t181')}</Badge>
+          </SettingItem>
+        </>
       ) : (
         <>
           <SettingItem
@@ -238,12 +256,30 @@ export default function DeviceUpdateSection({
               </Button>
             </div>
           </SettingItem>
+          <RuntimeUpdateItem
+            sessionId={sessionId}
+            apkVersion={String(deviceData?.version || updateInfo?.downloadedVersion || '-')}
+            runtime={
+              updateInfo?.runtime ||
+              (deviceData?.runtimeVersion
+                ? { version: deviceData.runtimeVersion, code: deviceData.runtimeCode, source: deviceData.runtimeSource }
+                : undefined)
+            }
+          />
           <SettingItem title={t('device.t192')}>
             <Switch
               aria-label={t('device.t192')}
               checked={!!updateInfo?.autoDownload}
               disabled={updateSettings.isPending || !updateInfo}
               onCheckedChange={autoDownload => updateSettings.mutate({ autoDownload })}
+            />
+          </SettingItem>
+          <SettingItem title={t('device.deviceUpdatePrompt')}>
+            <Switch
+              aria-label={t('device.deviceUpdatePrompt')}
+              checked={updateInfo?.deviceUpdatePrompt !== false}
+              disabled={updateSettings.isPending || !updateInfo}
+              onCheckedChange={deviceUpdatePrompt => updateSettings.mutate({ deviceUpdatePrompt })}
             />
           </SettingItem>
           {silentCapability && (

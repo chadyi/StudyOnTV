@@ -1895,5 +1895,18 @@
   "v4.todayViewRecords": "Lihat analitik & riwayat lengkap",
   "v4.todayRuleSummaryGoal": "Bebas setelah {p1} soal benar",
   "v4.todayRuleSummaryStudyOnly": "Belajar saja · {p1} soal/sesi",
-  "v4.todayCurrentRule": "Aturan saat ini"
+  "v4.todayCurrentRule": "Aturan saat ini",
+  "device.apkVersion": "Versi APK",
+  "device.runtimeVersion": "Versi Runtime",
+  "device.runtimeBuiltin": "Bawaan",
+  "device.runtimeHot": "Hot-Update",
+  "device.runtimeUpdateNow": "Perbarui ke v{p1}",
+  "device.runtimeUpdating": "Memperbarui runtime…",
+  "device.runtimeStaged": "Mulai ulang untuk v{p1}",
+  "device.runtimeRollback": "Pulihkan Bawaan",
+  "device.runtimeUpdateStarted": "Pembaruan runtime dimulai",
+  "device.runtimeRollbackDone": "Runtime bawaan dipulihkan",
+  "device.deviceUpdatePrompt": "Tampilkan pengingat pembaruan di perangkat",
+  "device.deviceUpdatePromptOn": "Pengingat di perangkat diaktifkan",
+  "device.deviceUpdatePromptOff": "Pengingat di perangkat dinonaktifkan"
 }

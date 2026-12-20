@@ -221,7 +221,8 @@ class DeviceBridge(private val activity: Activity, private val connectionAllowed
         val info = Updater.newerThanCurrent(activity, Updater.cachedInfo(activity)) ?: return ""
         val autoDownload = Updater.resolveAutoDownloadSetting(Prefs.autoDownloadUpdate(activity), LocalOnlyGuard.enabled)
         val ready = Updater.isApkReady(activity, info)
-        if (!Updater.shouldPromptOnDevice(autoDownload, ready, info.force)) return ""
+        val devicePrompt = Prefs.deviceUpdatePrompt(activity) && activity !is GateActivity
+        if (!Updater.shouldPromptOnDevice(autoDownload, ready, info.force, devicePrompt)) return ""
         return Updater.toJson(info)
             .put("current", Updater.currentVersion(activity))
             .put("apkReady", ready)

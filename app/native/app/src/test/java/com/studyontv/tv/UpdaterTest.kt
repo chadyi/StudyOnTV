@@ -356,6 +356,10 @@ class UpdaterTest {
         assertTrue(Updater.shouldPromptOnDevice(autoDownload = true, apkReady = false, force = true))
         // 关闭自动下载时保持立即提示
         assertTrue(Updater.shouldPromptOnDevice(autoDownload = false, apkReady = false, force = false))
+        // 家长关闭「设备端提醒更新」后，非强制更新一律不在电视/孩子端弹窗，强制更新仍保留
+        assertFalse(Updater.shouldPromptOnDevice(autoDownload = false, apkReady = true, force = false, devicePrompt = false))
+        assertFalse(Updater.shouldPromptOnDevice(autoDownload = true, apkReady = true, force = false, devicePrompt = false))
+        assertTrue(Updater.shouldPromptOnDevice(autoDownload = true, apkReady = false, force = true, devicePrompt = false))
     }
 
     @Test

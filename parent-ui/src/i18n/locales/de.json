@@ -1895,5 +1895,18 @@
   "v4.todayViewRecords": "Ausführliche Analyse & Verlauf ansehen",
   "v4.todayRuleSummaryGoal": "Frei nach {p1} richtigen Aufgaben",
   "v4.todayRuleSummaryStudyOnly": "Nur Lernen · {p1} Fr./Runde",
-  "v4.todayCurrentRule": "Aktuelle Regeln"
+  "v4.todayCurrentRule": "Aktuelle Regeln",
+  "device.apkVersion": "APK-Version",
+  "device.runtimeVersion": "Laufzeit-Version",
+  "device.runtimeBuiltin": "Integriert",
+  "device.runtimeHot": "Hot-Update",
+  "device.runtimeUpdateNow": "Auf v{p1} aktualisieren",
+  "device.runtimeUpdating": "Laufzeit wird aktualisiert…",
+  "device.runtimeStaged": "Neustart für v{p1}",
+  "device.runtimeRollback": "Standard wiederherstellen",
+  "device.runtimeUpdateStarted": "Laufzeit-Update gestartet",
+  "device.runtimeRollbackDone": "Integrierte Laufzeit wiederhergestellt",
+  "device.deviceUpdatePrompt": "Update-Hinweis auf Gerät",
+  "device.deviceUpdatePromptOn": "Update-Hinweis auf Gerät aktiviert",
+  "device.deviceUpdatePromptOff": "Update-Hinweis auf Gerät deaktiviert"
 }

@@ -1895,5 +1895,18 @@
   "v4.todayViewRecords": "詳しい学習分析と記録を見る",
   "v4.todayRuleSummaryGoal": "{p1} 問正解で自由利用",
   "v4.todayRuleSummaryStudyOnly": "学習のみ · 1セット {p1} 問",
-  "v4.todayCurrentRule": "現在のルール"
+  "v4.todayCurrentRule": "現在のルール",
+  "device.apkVersion": "APK バージョン",
+  "device.runtimeVersion": "コアバージョン",
+  "device.runtimeBuiltin": "内蔵",
+  "device.runtimeHot": "ホット更新",
+  "device.runtimeUpdateNow": "v{p1} へ更新",
+  "device.runtimeUpdating": "コアを更新中…",
+  "device.runtimeStaged": "再起動で v{p1} 反映",
+  "device.runtimeRollback": "内蔵に戻す",
+  "device.runtimeUpdateStarted": "コア更新を開始しました",
+  "device.runtimeRollbackDone": "内蔵コアに戻しました",
+  "device.deviceUpdatePrompt": "端末側で更新通知を表示",
+  "device.deviceUpdatePromptOn": "端末側の更新通知を有効にしました",
+  "device.deviceUpdatePromptOff": "端末側の更新通知を無効にしました"
 }

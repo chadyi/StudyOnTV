@@ -272,14 +272,21 @@ object FeatureRegression {
             check(extra.getBoolean("extra")) { "下一题应当是加练题: $extra" }
             check(extraId != firstId && statsOf(extraId).get("lastCorrect") == false) { "加练题必须从错题里出，实际 $extra" }
 
-            result = engine.answer(answer(extra, 0)) // 答对加练题，错题库清空
+            result = engine.answer(answer(extra, 0)) // 答对加练题，错题库只剩 firstId
             check(result.getBoolean("correct"))
             check(statsOf(firstId).get("lastCorrect") == false && statsOf(extraId).get("lastCorrect") == true) { "答对一次后要退出错题库" }
-            val back = result.getJSONObject("next")
-            check(back.getJSONObject("question").getString("id") == firstId) { "答错的题要重新排到前面，实际 $back" }
+            // 本轮内优先遍历未出过的题目，遍历完整个范围后再把剩余错题排到最前面
+            var cursor = result.getJSONObject("next")
+            val seenIds = mutableSetOf(firstId, extraId)
+            repeat(2) {
+                val id = cursor.getJSONObject("question").getString("id")
+                check(seenIds.add(id)) { "本轮未遍历完所有题目时不应重复出题: $id" }
+                cursor = engine.answer(answer(cursor, 0)).getJSONObject("next")
+            }
+            check(cursor.getJSONObject("question").getString("id") == firstId) { "开启新一轮循环时未改对的错题要重新排到前面，实际 $cursor" }
 
             // 错题清空后抽题照常进行，不能把一轮卡住
-            result = engine.answer(answer(back, 0))
+            result = engine.answer(answer(cursor, 0))
             check(result.getBoolean("correct"))
             val clean = store.questions(wrongFirst = true)
             check((0 until clean.length()).none { clean.getJSONObject(it).getJSONObject("stats").get("lastCorrect") == false }) { "都已经答对，不该再有错题" }

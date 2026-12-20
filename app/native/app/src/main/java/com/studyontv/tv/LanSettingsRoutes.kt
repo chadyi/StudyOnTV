@@ -54,6 +54,7 @@ internal fun LanServer.registerSettingsRoutes() {
     router.put("/api/update") { ctx -> json(ctx, 200, Updater.saveSettings(context, JSONObject(ctx.body))) }
     router.post("/api/update/check") { ctx ->
         Updater.startCheck(context)
+        RuntimeManager.startCheck(context)
         json(ctx, 200, Updater.status(context))
     }
     router.post("/api/update/install") { ctx ->
@@ -63,5 +64,17 @@ internal fun LanServer.registerSettingsRoutes() {
     router.post("/api/update/cancel") { ctx ->
         val (code, payload) = Updater.cancelPendingInstall(context)
         json(ctx, code, payload)
+    }
+    router.get("/api/runtime") { ctx -> json(ctx, 200, RuntimeManager.status(context)) }
+    router.post("/api/runtime/check") { ctx ->
+        RuntimeManager.startCheck(context)
+        json(ctx, 200, RuntimeManager.status(context))
+    }
+    router.post("/api/runtime/update") { ctx ->
+        val (code, payload) = RuntimeManager.startUpdate(context)
+        json(ctx, code, payload)
+    }
+    router.post("/api/runtime/rollback") { ctx ->
+        json(ctx, 200, RuntimeManager.rollbackToBuiltin(context))
     }
 }

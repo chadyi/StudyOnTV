@@ -1,0 +1,406 @@
+package com.studyontv.tv
+
+import android.content.Context
+import android.os.Build
+import com.studyontv.host.HostContract
+import com.studyontv.host.HostEnv
+import com.studyontv.host.RuntimeModule
+import com.studyontv.runtime.RuntimeEntryImpl
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * 热更内核生命周期管理：负责启动防崩回滚、双源检查、签名校验、只读落盘、Web 秒更与回退内置。
+ */
+internal object RuntimeManager {
+    private const val RUNTIME_JSON_RAW = "https://raw.githubusercontent.com/${Updater.OWNER_REPO}/main/runtime.json"
+    private const val RUNTIME_JSON_JSDELIVR = "https://cdn.jsdelivr.net/gh/${Updater.OWNER_REPO}@main/runtime.json"
+    private const val GITHUB_RELEASES_LIST = "https://api.github.com/repos/${Updater.OWNER_REPO}/releases?per_page=10"
+    private const val BOOT_HEALTHY_MS = 15_000L
+    private const val MAX_BOOT_FAILS = 2
+
+    @Volatile private var activeModule: RuntimeModule = RuntimeEntryImpl()
+    @Volatile private var activeSource: String = "builtin"
+    @Volatile private var activeDexSha256: String = ""
+    @Volatile private var activeAssetsRoot: File? = null
+    @Volatile private var stagedVersion: String = ""
+    @Volatile private var stagedCode: Int = 0
+    @Volatile private var latestRelease: RuntimeVerify.RuntimeRelease? = null
+    @Volatile private var lastError: String = ""
+    @Volatile private var lastSource: String = ""
+    @Volatile private var lastCheckedAt: Long = 0L
+    @Volatile private var lastLog: JSONArray = JSONArray()
+
+    private val checkingFlag = AtomicBoolean(false)
+    private val updatingFlag = AtomicBoolean(false)
+    private val assetsListeners = CopyOnWriteArrayList<() -> Unit>()
+
+    fun addAssetsChangedListener(listener: () -> Unit) {
+        assetsListeners.addIfAbsent(listener)
+    }
+
+    private fun notifyAssetsChanged() {
+        for (l in assetsListeners) try { l() } catch (_: Throwable) { }
+    }
+
+    fun activeVersion(): String = activeModule.runtimeVersion
+    fun activeCode(): Int = activeModule.runtimeCode
+    fun activeSourceLabel(): String = activeSource
+    fun activeAssetsDir(): File? = activeAssetsRoot?.takeIf { it.isDirectory }
+    fun activeVersionTag(): String = "${activeSource}-${activeCode()}"
+
+    private fun runtimeDir(ctx: Context): File = File(ctx.filesDir, "runtime").apply { mkdirs() }
+    private fun optDir(ctx: Context): File = File(ctx.codeCacheDir, "runtime-opt").apply { mkdirs() }
+    private fun activePointer(ctx: Context): File = File(runtimeDir(ctx), "active.json")
+
+    private fun allowedCerts(ctx: Context): Set<String> {
+        val set = LinkedHashSet<String>()
+        set.add(RuntimeVerify.RELEASE_CERT_SHA256)
+        if (BuildConfig.DEBUG) {
+            set.addAll(installedCertSha256s(ctx))
+        }
+        return set
+    }
+
+    @Suppress("DEPRECATION")
+    private fun installedCertSha256s(ctx: Context): Set<String> = try {
+        val flags = if (Build.VERSION.SDK_INT >= 28) {
+            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES or android.content.pm.PackageManager.GET_SIGNATURES
+        } else {
+            android.content.pm.PackageManager.GET_SIGNATURES
+        }
+        val info = ctx.packageManager.getPackageInfo(ctx.packageName, flags)
+        val out = LinkedHashSet<String>()
+        info.signatures?.forEach { out.add(RuntimeVerify.sha256Hex(it.toByteArray())) }
+        if (Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners?.forEach { out.add(RuntimeVerify.sha256Hex(it.toByteArray())) }
+        }
+        out
+    } catch (_: Exception) {
+        emptySet()
+    }
+
+    /** 进程启动时调用：按需加载已验签的只读热更内核，带两次快崩自动拉黑回退守卫。 */
+    fun init(ctx: Context) {
+        val appCtx = ctx.applicationContext ?: ctx
+        activeModule = RuntimeEntryImpl()
+        activeSource = "builtin"
+        activeAssetsRoot = null
+        activeDexSha256 = ""
+        stagedVersion = ""
+        stagedCode = 0
+        if (LocalOnlyGuard.enabled) return
+
+        val ptr = readPointer(appCtx) ?: return
+        val code = ptr.optInt("code", 0)
+        val apkFile = File(runtimeDir(appCtx), "r$code/runtime.apk")
+        val assetsDir = File(runtimeDir(appCtx), "r$code/assets")
+        if (code <= BuildConfig.RUNTIME_CODE || !apkFile.isFile) {
+            clearPointerAndCleanup(appCtx, keepCode = -1)
+            return
+        }
+        if (code in Prefs.runtimeBlacklist(appCtx)) {
+            Diag.warn("Runtime", "skipping blacklisted runtime code=$code")
+            clearPointerAndCleanup(appCtx, keepCode = -1)
+            return
+        }
+        val prevPending = Prefs.runtimeBootPendingCode(appCtx)
+        val failCount = if (prevPending == code) Prefs.runtimeBootFailCount(appCtx) else 0
+        if (failCount >= MAX_BOOT_FAILS) {
+            Diag.error("Runtime", "runtime code=$code crashed $failCount times during boot, blacklisting and rolling back")
+            Prefs.addRuntimeBlacklist(appCtx, code)
+            Prefs.clearRuntimeBootGuard(appCtx)
+            clearPointerAndCleanup(appCtx, keepCode = -1)
+            return
+        }
+        Prefs.recordRuntimeBootAttempt(appCtx, code, failCount + 1)
+        try {
+            apkFile.setReadOnly()
+            val verified = RuntimeVerify.verifySignedRuntimeApk(apkFile, allowedCerts(appCtx), HostContract.HOST_API_VERSION)
+                ?: throw SecurityException("runtime signature or manifest verification failed")
+            if (verified.runtimeCode != code) throw IllegalStateException("runtime code mismatch")
+            val opt = File(optDir(appCtx), "r$code").apply { mkdirs() }
+            val loader = RuntimeVerify.RuntimeClassLoader(apkFile.absolutePath, opt.absolutePath, RuntimeManager::class.java.classLoader!!)
+            val clazz = loader.loadClass(HostContract.ENTRY_CLASS)
+            val loaded = clazz.getDeclaredConstructor().newInstance() as RuntimeModule
+            require(loaded.hostApiVersion() == HostContract.HOST_API_VERSION && loaded.runtimeCode == code) {
+                "runtime contract mismatch hostApi=${loaded.hostApiVersion()} code=${loaded.runtimeCode}"
+            }
+            activeModule = loaded
+            activeSource = "hot"
+            activeDexSha256 = verified.dexSha256
+            activeAssetsRoot = if (assetsDir.isDirectory) assetsDir else null
+            val env = HostEnv(BuildConfig.FLAVOR, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, LocalOnlyGuard.enabled, BuildConfig.DEBUG)
+            Diag.info("Runtime", "loaded hot runtime: ${loaded.describe(env)}")
+            Thread {
+                try {
+                    Thread.sleep(BOOT_HEALTHY_MS)
+                    if (activeCode() == code) {
+                        Prefs.clearRuntimeBootGuard(appCtx)
+                        cleanupOldDirs(appCtx, setOf(code))
+                    }
+                } catch (_: InterruptedException) { }
+            }.apply { isDaemon = true; name = "sotv-runtime-guard" }.start()
+        } catch (t: Throwable) {
+            Diag.error("Runtime", "failed to boot hot runtime code=$code, falling back to builtin", t)
+            Prefs.addRuntimeBlacklist(appCtx, code)
+            Prefs.clearRuntimeBootGuard(appCtx)
+            activeModule = RuntimeEntryImpl()
+            activeSource = "builtin"
+            activeAssetsRoot = null
+            clearPointerAndCleanup(appCtx, keepCode = -1)
+        }
+    }
+
+    fun startCheck(ctx: Context) {
+        if (LocalOnlyGuard.enabled) return
+        if (!checkingFlag.compareAndSet(false, true)) return
+        val appCtx = ctx.applicationContext ?: ctx
+        Thread { try { checkNow(appCtx) } finally { checkingFlag.set(false) } }.apply { isDaemon = true }.start()
+    }
+
+    /** 双源检查热更内核：同时探测蒲公英与 GitHub，合并下载候选，保证国内外均可拉取。 */
+    @Synchronized
+    fun checkNow(ctx: Context): RuntimeVerify.RuntimeRelease? {
+        val log = JSONArray()
+        if (LocalOnlyGuard.enabled) {
+            lastLog = log
+            return null
+        }
+        val appCtx = ctx.applicationContext ?: ctx
+        val currentCode = maxOf(activeCode(), stagedCode)
+        val currentVer = if (stagedCode > activeCode()) stagedVersion else activeVersion()
+        val hostApi = HostContract.HOST_API_VERSION
+
+        // 1. 先查 GitHub 清单 / Releases（同时也能在首次发包后自动发现蒲公英 appKey）
+        var githubRelease: RuntimeVerify.RuntimeRelease? = null
+        val mirrors = Updater.mirrors(appCtx)
+        val githubUrls = ArrayList<Pair<String, String>>()
+        mirrors.forEach { m ->
+            val u = Updater.applyMirror(m, RUNTIME_JSON_RAW)
+            if (u.isNotEmpty()) githubUrls.add("镜像清单" to u)
+        }
+        githubUrls.add("GitHub 清单" to RUNTIME_JSON_RAW)
+        githubUrls.add("jsDelivr 清单" to RUNTIME_JSON_JSDELIVR)
+        for ((label, url) in githubUrls) {
+            val t0 = System.currentTimeMillis()
+            try {
+                val body = RuntimeVerify.httpGet(url)
+                val parsed = RuntimeVerify.parseRuntimeManifestJson(body, label)
+                if (parsed != null) {
+                    if (parsed.pgyerAppKey.isNotEmpty()) Prefs.setRuntimePgyerAppKey(appCtx, parsed.pgyerAppKey)
+                    githubRelease = parsed
+                    log.put(JSONObject().put("source", label).put("ok", true).put("ms", System.currentTimeMillis() - t0)
+                        .put("message", "v${parsed.version} (#${parsed.code})"))
+                    break
+                }
+            } catch (e: Exception) {
+                log.put(JSONObject().put("source", label).put("ok", false).put("ms", System.currentTimeMillis() - t0)
+                    .put("message", (e.message ?: e.javaClass.simpleName).take(120)))
+            }
+        }
+        if (githubRelease == null) {
+            val t0 = System.currentTimeMillis()
+            try {
+                val body = RuntimeVerify.httpGet(GITHUB_RELEASES_LIST)
+                val parsed = RuntimeVerify.parseGitHubRuntimeReleasesJson(body, hostApi)
+                githubRelease = parsed
+                log.put(JSONObject().put("source", "GitHub Release").put("ok", true).put("ms", System.currentTimeMillis() - t0)
+                    .put("message", if (parsed == null) "当前已是最新内核" else "v${parsed.version} (#${parsed.code})"))
+            } catch (e: Exception) {
+                log.put(JSONObject().put("source", "GitHub Release").put("ok", false).put("ms", System.currentTimeMillis() - t0)
+                    .put("message", (e.message ?: e.javaClass.simpleName).take(120)))
+            }
+        }
+
+        // 2. 同时查蒲公英独立热更应用（主域名 + 备用域名）
+        var pgyerRelease: RuntimeVerify.RuntimeRelease? = null
+        val pgyerKey = Pgyer.runtimeAppKey(appCtx)
+        if (pgyerKey.isNotEmpty()) {
+            for ((label, host) in listOf("蒲公英内核" to Pgyer.PRIMARY_HOST, "蒲公英内核备用" to Pgyer.FALLBACK_HOST)) {
+                val t0 = System.currentTimeMillis()
+                try {
+                    val info = Pgyer.runtimeInfo(pgyerKey, currentVer, currentCode, host)
+                    pgyerRelease = info
+                    log.put(JSONObject().put("source", label).put("ok", true).put("ms", System.currentTimeMillis() - t0)
+                        .put("message", if (info == null) "当前已是最新内核" else "v${info.version} (#${info.code})"))
+                    break
+                } catch (e: Exception) {
+                    log.put(JSONObject().put("source", label).put("ok", false).put("ms", System.currentTimeMillis() - t0)
+                        .put("message", (e.message ?: e.javaClass.simpleName).take(120)))
+                }
+            }
+        }
+
+        val merged = RuntimeVerify.mergeDualSourceReleases(pgyerRelease, githubRelease, hostApi, currentCode, mirrors)
+        latestRelease = merged
+        lastCheckedAt = System.currentTimeMillis()
+        lastLog = log
+        return merged
+    }
+
+    fun startUpdate(ctx: Context): Pair<Int, JSONObject> {
+        if (LocalOnlyGuard.enabled) return 403 to JSONObject().put("error", "纯本地版本不支持在线热更新")
+        val appCtx = ctx.applicationContext ?: ctx
+        if (!updatingFlag.compareAndSet(false, true)) return 200 to status(appCtx)
+        lastError = ""
+        Thread {
+            try {
+                val release = latestRelease ?: checkNow(appCtx)
+                if (release == null || release.downloadUrls.isEmpty()) {
+                    lastError = "当前已是最新内核"
+                    return@Thread
+                }
+                if (release.code in Prefs.runtimeBlacklist(appCtx)) {
+                    lastError = "该内核版本 v${release.version} 曾启动失败已自动隔离"
+                    return@Thread
+                }
+                val tmp = File(runtimeDir(appCtx), "download-${release.code}.tmp")
+                try {
+                    val downloadedFrom = downloadRuntimeApk(release, tmp)
+                    if (downloadedFrom == null) {
+                        if (lastError.isEmpty()) lastError = "内核包下载失败，请检查网络"
+                        return@Thread
+                    }
+                    val verified = RuntimeVerify.verifySignedRuntimeApk(tmp, allowedCerts(appCtx), HostContract.HOST_API_VERSION)
+                    if (verified == null) {
+                        lastError = "内核包签名或兼容性校验未通过，已拒绝加载"
+                        Diag.error("Runtime", "rejected untrusted runtime apk from $downloadedFrom")
+                        return@Thread
+                    }
+                    val targetDir = File(runtimeDir(appCtx), "r${verified.runtimeCode}").apply { mkdirs() }
+                    val targetApk = File(targetDir, "runtime.apk")
+                    val targetAssets = File(targetDir, "assets")
+                    if (targetApk.exists()) { targetApk.setWritable(true); targetApk.delete() }
+                    if (!tmp.renameTo(targetApk)) {
+                        tmp.copyTo(targetApk, overwrite = true)
+                        tmp.delete()
+                    }
+                    RuntimeVerify.unpackAssets(targetApk, targetAssets)
+                    targetApk.setReadOnly()
+                    writePointer(appCtx, verified)
+                    lastSource = downloadedFrom
+                    lastError = ""
+                    activeAssetsRoot = targetAssets
+                    notifyAssetsChanged()
+                    if (activeDexSha256.isNotEmpty() && verified.dexSha256 == activeDexSha256) {
+                        Diag.info("Runtime", "hot-swapped web assets immediately to v${verified.runtimeVersion} (#${verified.runtimeCode})")
+                    } else {
+                        stagedVersion = verified.runtimeVersion
+                        stagedCode = verified.runtimeCode
+                        Diag.info("Runtime", "staged runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $downloadedFrom")
+                    }
+                    latestRelease = null
+                    cleanupOldDirs(appCtx, setOf(activeCode(), verified.runtimeCode))
+                } finally {
+                    if (tmp.exists()) tmp.delete()
+                }
+            } catch (e: Exception) {
+                lastError = "内核更新失败：${e.message ?: e.javaClass.simpleName}"
+                Diag.error("Runtime", "runtime update failed", e)
+            } finally {
+                updatingFlag.set(false)
+            }
+        }.apply { isDaemon = true }.start()
+        return 200 to status(appCtx)
+    }
+
+    fun rollbackToBuiltin(ctx: Context): JSONObject {
+        val appCtx = ctx.applicationContext ?: ctx
+        Prefs.clearRuntimeBootGuard(appCtx)
+        clearPointerAndCleanup(appCtx, keepCode = -1)
+        activeModule = RuntimeEntryImpl()
+        activeSource = "builtin"
+        activeDexSha256 = ""
+        activeAssetsRoot = null
+        stagedVersion = ""
+        stagedCode = 0
+        lastError = ""
+        notifyAssetsChanged()
+        Diag.info("Runtime", "rolled back to builtin runtime v${BuildConfig.RUNTIME_VERSION} (#${BuildConfig.RUNTIME_CODE})")
+        return status(appCtx)
+    }
+
+    fun status(ctx: Context): JSONObject {
+        val rel = if (LocalOnlyGuard.enabled) null else latestRelease
+        return JSONObject()
+            .put("version", activeVersion())
+            .put("code", activeCode())
+            .put("source", activeSource)
+            .put("builtinVersion", BuildConfig.RUNTIME_VERSION)
+            .put("builtinCode", BuildConfig.RUNTIME_CODE)
+            .put("hostApi", HostContract.HOST_API_VERSION)
+            .put("hasUpdate", rel != null)
+            .put("latestVersion", rel?.version.orEmpty())
+            .put("latestCode", rel?.code ?: 0)
+            .put("notes", rel?.notes.orEmpty())
+            .put("stagedVersion", stagedVersion)
+            .put("stagedCode", stagedCode)
+            .put("checking", checkingFlag.get())
+            .put("updating", updatingFlag.get())
+            .put("checkedAt", lastCheckedAt)
+            .put("lastSource", lastSource)
+            .put("lastError", lastError)
+            .put("canRollback", activeSource == "hot" || stagedCode > 0 || activePointer(ctx).exists())
+            .put("log", lastLog)
+    }
+
+    private fun downloadRuntimeApk(release: RuntimeVerify.RuntimeRelease, dest: File): String? {
+        for ((label, candidateUrl) in release.downloadUrls) {
+            try {
+                RuntimeVerify.downloadApk(candidateUrl, dest)
+                if (release.sha256.isNotEmpty() && !RuntimeVerify.sha256File(dest).equals(release.sha256, ignoreCase = true)) {
+                    lastError = "$label 校验和不一致"
+                    dest.delete()
+                    continue
+                }
+                return label
+            } catch (e: Exception) {
+                lastError = "$label 下载失败：${(e.message ?: e.javaClass.simpleName).take(80)}"
+                dest.delete()
+            }
+        }
+        return null
+    }
+
+    private fun readPointer(ctx: Context): JSONObject? {
+        val f = activePointer(ctx)
+        if (!f.isFile) return null
+        return try { JSONObject(f.readText(Charsets.UTF_8)) } catch (_: Exception) { null }
+    }
+
+    private fun writePointer(ctx: Context, verified: RuntimeVerify.VerifiedRuntime) {
+        val tmp = File(runtimeDir(ctx), "active.json.tmp")
+        val target = activePointer(ctx)
+        val json = JSONObject()
+            .put("version", verified.runtimeVersion)
+            .put("code", verified.runtimeCode)
+            .put("dexSha256", verified.dexSha256)
+            .put("assetsSha256", verified.assetsSha256)
+            .toString()
+        tmp.writeText(json, Charsets.UTF_8)
+        if (!tmp.renameTo(target)) {
+            target.writeText(json, Charsets.UTF_8)
+            tmp.delete()
+        }
+    }
+
+    private fun clearPointerAndCleanup(ctx: Context, keepCode: Int) {
+        activePointer(ctx).delete()
+        cleanupOldDirs(ctx, if (keepCode > 0) setOf(keepCode) else emptySet())
+    }
+
+    private fun cleanupOldDirs(ctx: Context, keepCodes: Set<Int>) {
+        val keepNames = keepCodes.map { "r$it" }.toSet()
+        for (parent in listOf(runtimeDir(ctx), optDir(ctx))) {
+            parent.listFiles()?.forEach { child ->
+                if (child.isDirectory && child.name.startsWith("r") && child.name !in keepNames) {
+                    child.walkBottomUp().forEach { it.setWritable(true); it.delete() }
+                }
+            }
+        }
+    }
+}

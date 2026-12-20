@@ -1895,5 +1895,18 @@
   "v4.todayViewRecords": "Подробная аналитика и история",
   "v4.todayRuleSummaryGoal": "Свободно после {p1} верных",
   "v4.todayRuleSummaryStudyOnly": "Только учёба · {p1} вопр./раунд",
-  "v4.todayCurrentRule": "Текущие правила"
+  "v4.todayCurrentRule": "Текущие правила",
+  "device.apkVersion": "Версия APK",
+  "device.runtimeVersion": "Версия ядра",
+  "device.runtimeBuiltin": "Встроенное",
+  "device.runtimeHot": "Горячее",
+  "device.runtimeUpdateNow": "Обновить до v{p1}",
+  "device.runtimeUpdating": "Обновление ядра…",
+  "device.runtimeStaged": "Перезапуск для v{p1}",
+  "device.runtimeRollback": "Сбросить на встроенное",
+  "device.runtimeUpdateStarted": "Обновление ядра запущено",
+  "device.runtimeRollbackDone": "Встроенное ядро восстановлено",
+  "device.deviceUpdatePrompt": "Показывать обновления на устройстве",
+  "device.deviceUpdatePromptOn": "Уведомления на устройстве включены",
+  "device.deviceUpdatePromptOff": "Уведомления на устройстве отключены"
 }

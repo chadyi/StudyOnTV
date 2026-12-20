@@ -1895,5 +1895,18 @@
   "v4.todayViewRecords": "상세 학습 분석 및 기록 보기",
   "v4.todayRuleSummaryGoal": "{p1}문제 달성 후 자유 사용",
   "v4.todayRuleSummaryStudyOnly": "학습 전용 · 세트당 {p1}문제",
-  "v4.todayCurrentRule": "현재 규칙"
+  "v4.todayCurrentRule": "현재 규칙",
+  "device.apkVersion": "APK 버전",
+  "device.runtimeVersion": "코어 버전",
+  "device.runtimeBuiltin": "내장",
+  "device.runtimeHot": "핫 업데이트",
+  "device.runtimeUpdateNow": "v{p1} 업데이트",
+  "device.runtimeUpdating": "코어 업데이트 중…",
+  "device.runtimeStaged": "재시작 시 v{p1} 적용",
+  "device.runtimeRollback": "내장으로 복원",
+  "device.runtimeUpdateStarted": "코어 업데이트를 시작했습니다",
+  "device.runtimeRollbackDone": "내장 코어로 복원했습니다",
+  "device.deviceUpdatePrompt": "기기 화면에서 업데이트 알림",
+  "device.deviceUpdatePromptOn": "기기 업데이트 알림을 켰습니다",
+  "device.deviceUpdatePromptOff": "기기 업데이트 알림을 껐습니다"
 }

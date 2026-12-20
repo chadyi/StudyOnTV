@@ -170,11 +170,9 @@ internal fun LearningEngine.nextQuestion(round: JSONObject, afterWrong: Boolean 
         val presented = if (config.optBoolean("shuffleOptions")) QuestionOptions.shuffled(question) else JSONObject(question.toString())
         store.presented(presented.getString("id"))
         round.put("question", presented).put("nonce", UUID.randomUUID().toString()).put("extra", extraStage)
-        if (round.getJSONObject("rules").optBoolean("wrongAnswerNext")) {
-            val seen = scopeValues(round, "presentedIds").toMutableSet()
-            seen.add(presented.getString("id"))
-            round.put("presentedIds", JSONArray(seen.toList()))
-        }
+        val seen = scopeValues(round, "presentedIds").toMutableSet()
+        seen.add(presented.getString("id"))
+        round.put("presentedIds", JSONArray(seen.toList()))
     }
 
     if (afterWrong) {
@@ -230,30 +228,50 @@ internal fun LearningEngine.nextQuestion(round: JSONObject, afterWrong: Boolean 
         }
     }
 
-    fun query(exclude: String?, onlyWrong: Boolean = false, missedOnly: Boolean = false): JSONObject? =
+    fun query(excluded: Set<String>, onlyWrong: Boolean = false, missedOnly: Boolean = false): JSONObject? =
         store.pickQuestion(
             subjects = subjects, levels = levels, selectedLevel = selectedLevel, banks = banks,
             spaced = spaced, spacedWrongOnly = spacedWrongOnly,
             wrongFirst = wrongFirst, coverageFirst = coverageFirst, newFirst = newFirst,
-            excludeId = exclude, onlyWrong = onlyWrong, missedOnly = missedOnly,
+            excludeIds = excluded, onlyWrong = onlyWrong, missedOnly = missedOnly,
             gradeSubjects = gradeSubjects, explicitSubjectFilter = hasExplicitSubject
         )
 
-    val question = queuedQuestion ?: when {
-        focus == "wrong" -> query(last, onlyWrong = true) ?: query(null, onlyWrong = true)
-            ?: query(last) ?: query(null)
-        focus == "due" && spacedWrongOnly -> query(last, missedOnly = true) ?: query(null, missedOnly = true)
-            ?: query(last) ?: query(null)
-        wrongFirst && extraStage -> query(last, onlyWrong = true)
-            ?: (if (spaced && spacedWrongOnly) query(last, missedOnly = true) else null)
-            ?: query(last) ?: query(null)
-        else -> query(last) ?: query(null)
+    // 每一轮统一排除本轮已出过的题目，避免仅剩少数未掌握题/错题时反复循环同一批题；
+    // 只有整个启用范围全部遍历完一轮后才重置 presentedIds，且继续排除刚做过的上一题。
+    val seen = scopeValues(round, "presentedIds").toMutableSet()
+    if (last != null) seen.add(last)
+    var cycled = false
+    val question = queuedQuestion ?: run {
+        val unseen = when {
+            focus == "wrong" -> query(seen, onlyWrong = true) ?: query(seen)
+            focus == "due" && spacedWrongOnly -> query(seen, missedOnly = true) ?: query(seen)
+            wrongFirst && extraStage -> query(seen, onlyWrong = true)
+                ?: (if (spaced && spacedWrongOnly) query(seen, missedOnly = true) else null)
+                ?: query(seen)
+            else -> query(seen)
+        }
+        if (unseen != null) unseen else {
+            cycled = true
+            val onlyLast = setOfNotNull(last)
+            when {
+                focus == "wrong" -> query(onlyLast, onlyWrong = true) ?: query(emptySet(), onlyWrong = true)
+                    ?: query(onlyLast) ?: query(emptySet())
+                focus == "due" && spacedWrongOnly -> query(onlyLast, missedOnly = true) ?: query(emptySet(), missedOnly = true)
+                    ?: query(onlyLast) ?: query(emptySet())
+                wrongFirst && extraStage -> query(onlyLast, onlyWrong = true)
+                    ?: (if (spaced && spacedWrongOnly) query(onlyLast, missedOnly = true) else null)
+                    ?: query(onlyLast) ?: query(emptySet())
+                else -> query(onlyLast) ?: query(emptySet())
+            }
+        }
     } ?: throw IllegalArgumentException(
         if (subjects.isNotEmpty() || levels.isNotEmpty() || banks.isNotEmpty() || gradeSubjects.isNotEmpty())
             "当前答题范围没有题目，请检查题库的科目 / 年级或调整答题范围"
         else "题库为空，请由家长添加题目"
     )
 
+    if (cycled) round.put("presentedIds", JSONArray(listOfNotNull(last)))
     present(question)
 }
 

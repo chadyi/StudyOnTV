@@ -1895,5 +1895,18 @@
   "v4.todayViewRecords": "查看詳細學情與記錄",
   "v4.todayRuleSummaryGoal": "答滿 {p1} 題自由用",
   "v4.todayRuleSummaryStudyOnly": "只學習不鎖屏 · 每組 {p1} 題",
-  "v4.todayCurrentRule": "目前規則"
+  "v4.todayCurrentRule": "目前規則",
+  "device.apkVersion": "APK 版本",
+  "device.runtimeVersion": "核心版本",
+  "device.runtimeBuiltin": "內建",
+  "device.runtimeHot": "熱更新",
+  "device.runtimeUpdateNow": "熱更新至 v{p1}",
+  "device.runtimeUpdating": "正在更新核心…",
+  "device.runtimeStaged": "待重啟生效 v{p1}",
+  "device.runtimeRollback": "恢復內建",
+  "device.runtimeUpdateStarted": "已開始背景更新核心",
+  "device.runtimeRollbackDone": "已恢復主包內建核心",
+  "device.deviceUpdatePrompt": "裝置端提醒更新",
+  "device.deviceUpdatePromptOn": "已開啟裝置端更新提醒",
+  "device.deviceUpdatePromptOff": "已關閉裝置端更新提醒"
 }

@@ -94,7 +94,7 @@ export default function DeviceOverviewSection({ sessionId, deviceData, onOpenKee
       title={t('common.t006')}
       description={
         deviceData
-          ? `${deviceData.flavor === 'tv' ? t('common.t020') : t('common.t021')}${deviceData.desktop?.supported ? t('device.t102') : ''} v${deviceData.version} · ${deviceData.ip || t('device.t103')}:${deviceData.port}`
+          ? `${deviceData.flavor === 'tv' ? t('common.t020') : t('common.t021')}${deviceData.desktop?.supported ? t('device.t102') : ''} APK v${deviceData.version}${deviceData.runtimeVersion ? ` · ${t('device.runtimeVersion')} v${deviceData.runtimeVersion}` : ''} · ${deviceData.ip || t('device.t103')}:${deviceData.port}`
           : undefined
       }
     >

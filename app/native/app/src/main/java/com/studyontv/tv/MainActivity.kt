@@ -127,7 +127,8 @@ open class MainActivity : Activity() {
     private fun pushUpdatePrompt(newer: Updater.Info) {
         val autoDownload = Updater.resolveAutoDownloadSetting(Prefs.autoDownloadUpdate(this), LocalOnlyGuard.enabled)
         val ready = Updater.isApkReady(this, newer)
-        if (!Updater.shouldPromptOnDevice(autoDownload, ready, newer.force)) return
+        val devicePrompt = Prefs.deviceUpdatePrompt(this)
+        if (!Updater.shouldPromptOnDevice(autoDownload, ready, newer.force, devicePrompt)) return
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
             val raw = DeviceBridge(this).updateInfo()

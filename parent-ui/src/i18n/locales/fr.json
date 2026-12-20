@@ -1895,5 +1895,18 @@
   "v4.todayViewRecords": "Voir les statistiques et l’historique",
   "v4.todayRuleSummaryGoal": "Libre après {p1} bonnes réponses",
   "v4.todayRuleSummaryStudyOnly": "Étude seule · {p1} q./série",
-  "v4.todayCurrentRule": "Règles actuelles"
+  "v4.todayCurrentRule": "Règles actuelles",
+  "device.apkVersion": "Version APK",
+  "device.runtimeVersion": "Version du moteur",
+  "device.runtimeBuiltin": "Intégré",
+  "device.runtimeHot": "Dynamique",
+  "device.runtimeUpdateNow": "Mettre à jour v{p1}",
+  "device.runtimeUpdating": "Mise à jour du moteur…",
+  "device.runtimeStaged": "Redémarrer pour v{p1}",
+  "device.runtimeRollback": "Restaurer intégré",
+  "device.runtimeUpdateStarted": "Mise à jour du moteur lancée",
+  "device.runtimeRollbackDone": "Moteur intégré restauré",
+  "device.deviceUpdatePrompt": "Afficher les rappels sur l appareil",
+  "device.deviceUpdatePromptOn": "Rappels sur l appareil activés",
+  "device.deviceUpdatePromptOff": "Rappels sur l appareil désactivés"
 }

@@ -1895,5 +1895,18 @@
   "v4.todayViewRecords": "Ver progreso e historial completo",
   "v4.todayRuleSummaryGoal": "Libre tras {p1} aciertos",
   "v4.todayRuleSummaryStudyOnly": "Solo estudio · {p1} preg./ronda",
-  "v4.todayCurrentRule": "Reglas actuales"
+  "v4.todayCurrentRule": "Reglas actuales",
+  "device.apkVersion": "Versión APK",
+  "device.runtimeVersion": "Versión del núcleo",
+  "device.runtimeBuiltin": "Integrado",
+  "device.runtimeHot": "Dinámico",
+  "device.runtimeUpdateNow": "Actualizar a v{p1}",
+  "device.runtimeUpdating": "Actualizando núcleo…",
+  "device.runtimeStaged": "Reiniciar para v{p1}",
+  "device.runtimeRollback": "Restaurar integrado",
+  "device.runtimeUpdateStarted": "Actualización del núcleo iniciada",
+  "device.runtimeRollbackDone": "Núcleo integrado restaurado",
+  "device.deviceUpdatePrompt": "Avisar actualizaciones en el dispositivo",
+  "device.deviceUpdatePromptOn": "Avisos en dispositivo activados",
+  "device.deviceUpdatePromptOff": "Avisos en dispositivo desactivados"
 }

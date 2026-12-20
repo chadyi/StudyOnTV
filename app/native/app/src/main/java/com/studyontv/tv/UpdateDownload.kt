@@ -66,9 +66,9 @@ internal object UpdateDownload {
         )
     }
 
-    /** 开启后台自动下载时，非强制更新必须等安装包下载校验就绪后再弹提示；关闭自动下载或强制更新时立即提示。 */
-    fun shouldPromptOnDevice(autoDownload: Boolean, apkReady: Boolean, force: Boolean): Boolean =
-        force || !autoDownload || apkReady
+    /** 开启后台自动下载时，非强制更新必须等安装包下载校验就绪后再弹提示；家长关闭设备端提醒时仅强制更新弹提示。 */
+    fun shouldPromptOnDevice(autoDownload: Boolean, apkReady: Boolean, force: Boolean, devicePrompt: Boolean = true): Boolean =
+        force || (devicePrompt && (!autoDownload || apkReady))
 
     fun canRetryPreDownload(
         lastAttemptMs: Long,

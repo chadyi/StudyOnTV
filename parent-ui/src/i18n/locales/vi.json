@@ -1895,5 +1895,18 @@
   "v4.todayViewRecords": "Xem chi tiết học lực & lịch sử",
   "v4.todayRuleSummaryGoal": "Đúng {p1} câu được dùng tự do",
   "v4.todayRuleSummaryStudyOnly": "Chỉ học · {p1} câu/lượt",
-  "v4.todayCurrentRule": "Quy tắc hiện tại"
+  "v4.todayCurrentRule": "Quy tắc hiện tại",
+  "device.apkVersion": "Phiên bản APK",
+  "device.runtimeVersion": "Phiên bản lõi",
+  "device.runtimeBuiltin": "Tích hợp",
+  "device.runtimeHot": "Cập nhật nóng",
+  "device.runtimeUpdateNow": "Cập nhật v{p1}",
+  "device.runtimeUpdating": "Đang cập nhật lõi…",
+  "device.runtimeStaged": "Khởi động lại cho v{p1}",
+  "device.runtimeRollback": "Khôi phục bản gốc",
+  "device.runtimeUpdateStarted": "Đã bắt đầu cập nhật lõi",
+  "device.runtimeRollbackDone": "Đã khôi phục lõi tích hợp",
+  "device.deviceUpdatePrompt": "Hiện thông báo cập nhật trên thiết bị",
+  "device.deviceUpdatePromptOn": "Đã bật thông báo cập nhật trên thiết bị",
+  "device.deviceUpdatePromptOff": "Đã tắt thông báo cập nhật trên thiết bị"
 }
