@@ -1,27 +1,27 @@
 {
-  "version": "0.7.0",
-  "versionCode": 79,
+  "version": "0.7.1",
+  "versionCode": 80,
   "force": false,
-  "notes": "- 新增更新弹窗开关，可以在后台关掉设备上的升级提醒\n- 修复题少时一轮里反复抽到同一道题的问题\n- 加固手机和平板锁屏防切出，上滑切走会立刻拉回\n- 修复小米盒子解答题语音输入跳去别的应用且无法输入的问题\n- 修复部分电视刚开机弹出空白屏、过几分钟才正常的问题",
-  "publishedAt": "2026-12-20T12:54:48.006Z",
+  "notes": "- 手机和平板答填空题、主观题时支持直接拍照提交，方便交给 AI 批改\n- 新增按题型配比出题，家长可以在规则里调整单选、填空、主观题等每组出题比例\n- 新增周末与节假日每日时长上限，方便和工作日分开安排看屏幕时间",
+  "publishedAt": "2026-12-20T14:34:04.096Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.7.0.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.0/StudyOnTV-Android-TV-v0.7.0.apk",
-      "sha256": "d9bbd24083617a5bdc9783688fa418c13444ee5af8d77624f7003464631f916d",
-      "size": 4418411
+      "name": "StudyOnTV-Android-TV-v0.7.1.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.1/StudyOnTV-Android-TV-v0.7.1.apk",
+      "sha256": "22b29a7e66dff3a3a3743b819dca4946f779ed873f1345f8f8ad4d8de6ee346b",
+      "size": 4445977
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.7.0.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.0/StudyOnTV-Mobile-v0.7.0.apk",
-      "sha256": "4281e0857769b3fb369ce6a8d9cc52719d030122be4c7420f17d3085ce53cd3e",
-      "size": 4418960
+      "name": "StudyOnTV-Mobile-v0.7.1.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.1/StudyOnTV-Mobile-v0.7.1.apk",
+      "sha256": "cb6331e840737bcc25e631de03dbf5895fff5db982ed6a631e90f0286bd6a0a8",
+      "size": 4446523
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.7.0.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.0/StudyOnTV-Parent-v0.7.0.apk",
-      "sha256": "89b12c1c90de9db56aaebc21f2c71c759cc54227d277820752e88f23ebbc196c",
-      "size": 837367,
+      "name": "StudyOnTV-Parent-v0.7.1.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.1/StudyOnTV-Parent-v0.7.1.apk",
+      "sha256": "08fe37273d19bca8c2fe06548cc0f0986ddd150859541bf7790b85af082482da",
+      "size": 837359,
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
       "pgyerKey": "cf1fecd88600b38eeea69bea4cc8d1e1"
     }
