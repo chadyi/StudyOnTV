@@ -485,4 +485,14 @@ class UpdaterTest {
         val httpIgnored = Updater.planCheckSources(customApi = "http://insecure.example/update.json", mirrors = emptyList())
         assertEquals(listOf("蒲公英", "蒲公英备用", "GitHub Release"), httpIgnored.map { it.label })
     }
+
+    @Test
+    fun shouldKeepReadyApkDropsWithdrawnOrSupersededCachedApk() {
+        assertTrue(UpdateDownload.shouldKeepReadyApk("0.7.2", "0.7.1", null))
+        assertTrue(UpdateDownload.shouldKeepReadyApk("0.7.2", "0.7.1", "0.7.2"))
+        // 线上版本已撤回（无新版本）或已有更新目标版本时，本地预下载包必须作废清理
+        assertFalse(UpdateDownload.shouldKeepReadyApk("0.7.2", "0.7.1", ""))
+        assertFalse(UpdateDownload.shouldKeepReadyApk("0.7.2", "0.7.1", "0.7.3"))
+        assertFalse(UpdateDownload.shouldKeepReadyApk("0.7.1", "0.7.1", null))
+    }
 }

@@ -342,6 +342,7 @@ object Updater {
         }
         if (succeeded) {
             Prefs.setUpdateInfo(ctx, info?.let { toJson(it).toString() } ?: "")
+            UpdateDownload.cleanupObsoleteApk(ctx, info?.latest ?: "")
         }
         Prefs.setUpdateCheckedAt(ctx, System.currentTimeMillis())
         Prefs.setUpdateLog(ctx, JSONObject().put("at", System.currentTimeMillis()).put("items", log).toString())

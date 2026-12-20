@@ -248,7 +248,11 @@
     }
   };
   window.SOTV_UPDATE = function (info) {
-    if (!info || !info.latest) return;
+    if (!info || !info.latest) {
+      window.currentUpdate = null;
+      if ($('updateTip')) $('updateTip').className = 'update-tip';
+      return;
+    }
     window.currentUpdate = info;
     try { if (!info.force && window.localStorage.setItem && window.localStorage.getItem('sotv_update_dismissed') === info.latest) return; } catch (e) {}
     $('updateText').textContent = info.apkReady ? T('update.ready', { version: info.latest }) : T('update.found', { version: info.latest });

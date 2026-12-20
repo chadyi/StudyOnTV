@@ -155,8 +155,16 @@ open class MainActivity : Activity() {
     private fun checkUpdate() {
         if (this is GateActivity) return
         Updater.check(this) { info ->
-            val newer = Updater.newerThanCurrent(this, info) ?: return@check
-            pushUpdatePrompt(newer)
+            val newer = Updater.newerThanCurrent(this, info)
+            if (newer != null) {
+                pushUpdatePrompt(newer)
+            } else {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && !webReleased) {
+                        web?.evaluateJavascript("window.SOTV_UPDATE&&SOTV_UPDATE(null)", null)
+                    }
+                }
+            }
         }
     }
 

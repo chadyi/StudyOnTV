@@ -79,15 +79,23 @@ internal object UpdateDownload {
         lastVersion != targetVersion ||
         nowMs - lastAttemptMs >= PRE_DOWNLOAD_RETRY_COOLDOWN_MS
 
-    fun cleanupObsoleteApk(ctx: Context) {
+    internal fun shouldKeepReadyApk(savedVersion: String, currentVersion: String, targetVersion: String? = null): Boolean {
+        val saved = savedVersion.trim()
+        if (saved.isEmpty() || !Updater.isNewer(saved, currentVersion)) return false
+        return targetVersion == null || (targetVersion.isNotBlank() && saved == targetVersion.trim())
+    }
+
+    fun cleanupObsoleteApk(ctx: Context, targetVersion: String? = null) {
+        if (targetVersion != null && targetVersion.isBlank()) cancelInstallReadyNotification(ctx)
         val savedVer = Prefs.readyApkVersion(ctx).trim()
-        if (savedVer.isEmpty() || Updater.isNewer(savedVer, Updater.currentVersion(ctx))) return
+        if (savedVer.isEmpty() || shouldKeepReadyApk(savedVer, Updater.currentVersion(ctx), targetVersion)) return
         if (currentInstallSnapshot().state != "idle") return
         try {
             val f = ApkInstaller.apkFile(ctx)
             if (f.exists()) f.delete()
         } catch (_: Exception) { }
         clearReadyApk(ctx)
+        cancelInstallReadyNotification(ctx)
     }
 
     fun checkApkReady(
