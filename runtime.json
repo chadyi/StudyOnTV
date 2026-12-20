@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.2.2",
-  "runtimeCode": 5,
+  "runtimeVersion": "1.2.3",
+  "runtimeCode": 6,
   "minHostApi": 3,
   "maxHostApi": 3,
-  "notes": "- 精简家长后台版本与更新卡片，去掉冗余的标签、回退按钮、后台自动下载开关和安装方式状态行",
-  "publishedAt": "2026-12-20T13:22:29.000Z",
+  "notes": "- 家长后台在热更或升级切换期间遇到旧分包失效时自动无感重载，不再弹出「页面组件加载失败」报错页",
+  "publishedAt": "2026-12-20T13:45:32.090Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.2.2.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/3e51f3a49d73d36372403bdd97df703e650267ae/StudyOnTV-Runtime-v1.2.2.apk",
-    "sha256": "848389d95f88acbe6a3061e7a2fab724b8361f5de056f88d55c548aa63072b20",
-    "size": 2297080,
+    "name": "StudyOnTV-Runtime-v1.2.3.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e24a023a4c8d1a54eeba541cc3a7d285b110f79d/StudyOnTV-Runtime-v1.2.3.apk",
+    "sha256": "293aff17141a327b1076321edd995787331969e7fe52b9585cab8e6d667a9d49",
+    "size": 2297355,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
