@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.2.1",
-  "runtimeCode": 4,
+  "runtimeVersion": "1.2.2",
+  "runtimeCode": 5,
   "minHostApi": 3,
   "maxHostApi": 3,
-  "notes": "- 修复家长后台移动端「更新说明」被挤成竖排单字一列的问题\n- 热更内核改为独立分支 runtime-dist 经 jsDelivr 与蒲公英分发，不再出现在 GitHub Releases 列表",
-  "publishedAt": "2026-12-20T13:08:14.884Z",
+  "notes": "- 精简家长后台版本与更新卡片，去掉冗余的标签、回退按钮、后台自动下载开关和安装方式状态行",
+  "publishedAt": "2026-12-20T13:22:29.000Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.2.1.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/687445c05862d6081fef4ff28a1df4b45d5e2945/StudyOnTV-Runtime-v1.2.1.apk",
-    "sha256": "fdb475a8f2949f5c58b82ddce934490aaf66dab1aaf36307226d23a06d9486dc",
-    "size": 2297321,
+    "name": "StudyOnTV-Runtime-v1.2.2.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/3e51f3a49d73d36372403bdd97df703e650267ae/StudyOnTV-Runtime-v1.2.2.apk",
+    "sha256": "848389d95f88acbe6a3061e7a2fab724b8361f5de056f88d55c548aa63072b20",
+    "size": 2297080,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
