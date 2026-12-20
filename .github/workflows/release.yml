@@ -540,7 +540,7 @@ jobs:
             git push --force origin runtime-dist
           )
           DIST_SHA=$(git -C "$DIST_DIR" rev-parse HEAD)
-          DIST_URL="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${DIST_SHA}/${APK_NAME}"
+          DIST_URL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${DIST_SHA}/${APK_NAME}"
           node scripts/make-runtime-manifest.mjs release-artifacts --tag "$TAG" --url "$DIST_URL" --notes "$NOTES"
           printf '%s\n\n[hostApi=%s-%s] [runtimeCode=%s]\n' "$NOTES" "$HOST_API" "$HOST_API" "$RUNTIME_CODE" > "$RUNNER_TEMP/pgyer-runtime-notes.txt"
 

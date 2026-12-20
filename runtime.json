@@ -7,7 +7,7 @@
   "publishedAt": "2026-12-20T13:08:14.884Z",
   "apk": {
     "name": "StudyOnTV-Runtime-v1.2.1.apk",
-    "url": "https://cdn.jsdelivr.net/gh/chadyi/StudyOnTV@687445c05862d6081fef4ff28a1df4b45d5e2945/StudyOnTV-Runtime-v1.2.1.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/687445c05862d6081fef4ff28a1df4b45d5e2945/StudyOnTV-Runtime-v1.2.1.apk",
     "sha256": "fdb475a8f2949f5c58b82ddce934490aaf66dab1aaf36307226d23a06d9486dc",
     "size": 2297321,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",

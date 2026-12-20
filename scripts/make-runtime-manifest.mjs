@@ -45,7 +45,7 @@ const manifest = {
   publishedAt: new Date().toISOString(),
   apk: {
     name: apkName,
-    url: explicitUrl || `https://cdn.jsdelivr.net/gh/chadyi/StudyOnTV@runtime-dist/${apkName}`,
+    url: explicitUrl || `https://raw.githubusercontent.com/chadyi/StudyOnTV/runtime-dist/${apkName}`,
     sha256,
     size: statSync(apkPath).size,
   },
