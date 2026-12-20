@@ -129,17 +129,17 @@ internal object RuntimeManager {
         activateModule(appCtx, builtinModule)
         if (LocalOnlyGuard.enabled) return
 
-        val ptr = readPointer(appCtx) ?: return
+        val ptr = RuntimeStorage.readPointer(appCtx) ?: return
         val code = ptr.optInt("code", 0)
         val apkFile = File(runtimeDir(appCtx), "r$code/runtime.apk")
         val assetsDir = File(runtimeDir(appCtx), "r$code/assets")
         if (code <= BuildConfig.RUNTIME_CODE || !apkFile.isFile) {
-            clearPointerAndCleanup(appCtx, keepCode = -1)
+            RuntimeStorage.clearPointerAndCleanup(appCtx, keepCode = -1)
             return
         }
         if (code in Prefs.runtimeBlacklist(appCtx)) {
             Diag.warn("Runtime", "skipping blacklisted runtime code=$code")
-            clearPointerAndCleanup(appCtx, keepCode = -1)
+            RuntimeStorage.clearPointerAndCleanup(appCtx, keepCode = -1)
             return
         }
         val prevPending = Prefs.runtimeBootPendingCode(appCtx)
@@ -148,7 +148,7 @@ internal object RuntimeManager {
             Diag.error("Runtime", "runtime code=$code crashed $failCount times during boot, blacklisting and rolling back")
             Prefs.addRuntimeBlacklist(appCtx, code)
             Prefs.clearRuntimeBootGuard(appCtx)
-            clearPointerAndCleanup(appCtx, keepCode = -1)
+            RuntimeStorage.clearPointerAndCleanup(appCtx, keepCode = -1)
             return
         }
         Prefs.recordRuntimeBootAttempt(appCtx, code, failCount + 1)
@@ -170,7 +170,7 @@ internal object RuntimeManager {
                     Thread.sleep(BOOT_HEALTHY_MS)
                     if (activeCode() == code) {
                         Prefs.clearRuntimeBootGuard(appCtx)
-                        cleanupOldDirs(appCtx, setOf(code))
+                        RuntimeStorage.cleanupOldDirs(appCtx, setOf(code))
                     }
                 } catch (_: InterruptedException) { }
             }.apply { isDaemon = true; name = "sotv-runtime-guard" }.start()
@@ -181,7 +181,7 @@ internal object RuntimeManager {
             activeSource = "builtin"
             activeAssetsRoot = null
             activateModule(appCtx, builtinModule)
-            clearPointerAndCleanup(appCtx, keepCode = -1)
+            RuntimeStorage.clearPointerAndCleanup(appCtx, keepCode = -1)
         }
     }
 
@@ -283,12 +283,29 @@ internal object RuntimeManager {
         latestRelease = merged
         lastCheckedAt = System.currentTimeMillis()
         lastLog = log
+        autoApplyIfReady(appCtx)
         return merged
     }
 
-    fun startUpdate(ctx: Context): Pair<Int, JSONObject> {
+    /** 查到兼容新内核且允许自动下载时，后台直接拉取并原地热切生效。 */
+    fun autoApplyIfReady(ctx: Context) {
+        val appCtx = ctx.applicationContext ?: ctx
+        if (RuntimeVerify.shouldAutoApplyRuntime(
+                localOnly = LocalOnlyGuard.enabled,
+                autoDownload = Prefs.autoDownloadUpdate(appCtx),
+                release = latestRelease,
+                blacklist = Prefs.runtimeBlacklist(appCtx),
+                skippedAutoCode = Prefs.runtimeSkippedAutoCode(appCtx),
+            )
+        ) {
+            startUpdate(appCtx, autoTriggered = true)
+        }
+    }
+
+    fun startUpdate(ctx: Context, autoTriggered: Boolean = false): Pair<Int, JSONObject> {
         if (LocalOnlyGuard.enabled) return 403 to JSONObject().put("error", "纯本地版本不支持在线热更新")
         val appCtx = ctx.applicationContext ?: ctx
+        if (!autoTriggered) Prefs.setRuntimeSkippedAutoCode(appCtx, 0)
         if (!updatingFlag.compareAndSet(false, true)) return 200 to status(appCtx)
         lastError = ""
         Thread {
@@ -325,7 +342,7 @@ internal object RuntimeManager {
                     }
                     RuntimeVerify.unpackAssets(targetApk, targetAssets)
                     targetApk.setReadOnly()
-                    writePointer(appCtx, verified)
+                    RuntimeStorage.writePointer(appCtx, verified)
                     lastSource = downloadedFrom
                     lastError = ""
                     activeAssetsRoot = targetAssets
@@ -350,6 +367,7 @@ internal object RuntimeManager {
                             activeDexSha256 = verified.dexSha256
                             stagedVersion = ""
                             stagedCode = 0
+                            Prefs.clearRuntimeBootGuard(appCtx)
                             Diag.info("Runtime", "live hot-swapped runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $downloadedFrom")
                         } else {
                             stagedVersion = verified.runtimeVersion
@@ -360,7 +378,7 @@ internal object RuntimeManager {
                     // 所有状态与版本号更新完后再递增资源代次并清缓存，避免并发请求读到旧 ETag 误返 304
                     notifyAssetsChanged()
                     latestRelease = null
-                    cleanupOldDirs(appCtx, setOf(activeCode(), verified.runtimeCode))
+                    RuntimeStorage.cleanupOldDirs(appCtx, setOf(activeCode(), verified.runtimeCode))
                 } finally {
                     if (tmp.exists()) tmp.delete()
                 }
@@ -376,8 +394,10 @@ internal object RuntimeManager {
 
     fun rollbackToBuiltin(ctx: Context): JSONObject {
         val appCtx = ctx.applicationContext ?: ctx
+        val prevCode = maxOf(activeCode(), stagedCode)
+        if (prevCode > BuildConfig.RUNTIME_CODE) Prefs.setRuntimeSkippedAutoCode(appCtx, prevCode)
         Prefs.clearRuntimeBootGuard(appCtx)
-        clearPointerAndCleanup(appCtx, keepCode = -1)
+        RuntimeStorage.clearPointerAndCleanup(appCtx, keepCode = -1)
         activeVersionOverride = ""
         activeCodeOverride = 0
         activeSource = "builtin"
@@ -433,9 +453,4 @@ internal object RuntimeManager {
         }
         return null
     }
-
-    private fun readPointer(ctx: Context): JSONObject? = RuntimeStorage.readPointer(ctx)
-    private fun writePointer(ctx: Context, verified: RuntimeVerify.VerifiedRuntime) = RuntimeStorage.writePointer(ctx, verified)
-    private fun clearPointerAndCleanup(ctx: Context, keepCode: Int) = RuntimeStorage.clearPointerAndCleanup(ctx, keepCode)
-    private fun cleanupOldDirs(ctx: Context, keepCodes: Set<Int>) = RuntimeStorage.cleanupOldDirs(ctx, keepCodes)
 }

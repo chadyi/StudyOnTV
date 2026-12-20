@@ -28,6 +28,13 @@ internal fun GateService.sampleAwakeDelta(): Pair<Long, Long> {
 
 internal fun GateService.checkForegroundImpl() {
     val (now, awakeDelta) = sampleAwakeDelta()
+    // 定时日志上报与更新检查不依赖管控开关，纯刷题模式或临时放行期间也按 30 分钟节奏运行
+    if (now - lastTelemetryCheckAt >= 1_800_000L) {
+        lastTelemetryCheckAt = now
+        Diag.uploadRuntimeLogsIfDue(this)
+        Updater.check(this) { }
+        RuntimeManager.startCheck(this)
+    }
     val config = DeviceRuntime.store.config()
     if (!config.optBoolean("supervisionEnabled", true)) {
         // 纯刷题背诵模式下不拦截其他应用、不锁系统设置、不静音，也不提醒缺少悬浮窗权限
@@ -209,12 +216,6 @@ internal fun GateService.checkForegroundImpl() {
     try { WatchAccessibilityService.setHomeFilter(LearningNavigation.shouldBlockHome()) } catch (_: Exception) { }
     val snapshot = "reason=$gateReason free=$free awake=$awake screen=$screenOn inter=$interactive lock=$locked disp=$dispOn monitoring=$monitoring own=$ownForeground pkg=$pkg cls=${pkg?.let { Foreground.currentClass(it) }} active=$active gate=${GateService.hasGate()} overlay=$canOverlay mute=${MediaPause.active} failures=$gateFailures${if (floatingCoexist) " float=true" else ""}"
     if (snapshot != lastDiag) { lastDiag = snapshot; Diag.info("Gate", snapshot) }
-    if (now - lastTelemetryCheckAt >= 1_800_000L) {
-        lastTelemetryCheckAt = now
-        Diag.uploadRuntimeLogsIfDue(this)
-        Updater.check(this) { }
-        RuntimeManager.startCheck(this)
-    }
     val state = GateTickState(now, free, awake, screenOn, monitoring, canOverlay, ownForeground, pkg,
         gateExpectedNow, gateReason, settingsBlocked, active, protecting, floatingCoexist)
     ensureGateVisibleImpl(state)

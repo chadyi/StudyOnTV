@@ -476,6 +476,7 @@ object Updater {
             Prefs.setAutoDownloadUpdate(ctx, effective)
             if (effective) {
                 preDownloadIfNeeded(ctx, cachedInfo(ctx), forceRetry = true)
+                RuntimeManager.autoApplyIfReady(ctx)
             }
         }
         if (input.has("deviceUpdatePrompt")) {

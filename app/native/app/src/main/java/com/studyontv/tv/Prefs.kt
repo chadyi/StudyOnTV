@@ -103,6 +103,9 @@ object Prefs {
     }
     fun runtimePgyerAppKey(c: Context): String = sp(c).getString("runtime_pgyer_app_key", "") ?: ""
     fun setRuntimePgyerAppKey(c: Context, key: String) = sp(c).edit().putString("runtime_pgyer_app_key", key.trim()).apply()
+    /** 家长手动回退内置后记住被回退的热更版本号，避免定时任务反复自动装回同一版 */
+    fun runtimeSkippedAutoCode(c: Context): Int = sp(c).getInt("runtime_skipped_auto_code", 0)
+    fun setRuntimeSkippedAutoCode(c: Context, code: Int) = sp(c).edit().putInt("runtime_skipped_auto_code", code).apply()
 
     /** 电视版默认开启、手机/平板版默认关闭：开启后在开机/复活通道持有 WRITE_SECURE_SETTINGS 时自动把 adb_enabled 恢复为 1（#228） */
     fun autoHealAdb(c: Context): Boolean = sp(c).getBoolean("auto_heal_adb", BuildConfig.FLAVOR == "tv")

@@ -29,6 +29,8 @@ class GateOverlay(
     private val inlineInput = GateOverlayInput(context)
     @Volatile private var attached = false
     private var currentReason = ""
+    private var currentUrl = ""
+    private var blankRetries = 0
     private val remote = RemoteKeys { Bridge().openParent() }
     val isShowing: Boolean get() = attached
     @Volatile var lastError: String = ""
@@ -89,15 +91,52 @@ class GateOverlay(
         }
     }
 
-    /** 本地页面没加载完就只会有黑屏：记一条诊断，便于区分「弹窗没弹」和「弹了但是黑的」 */
+    private val reloadPageTask = Runnable {
+        val view = web ?: return@Runnable
+        if (!attached || currentUrl.isEmpty()) return@Runnable
+        try { view.loadUrl(currentUrl); view.invalidate(); view.requestLayout() } catch (_: Exception) { }
+    }
+
+    private fun retryOrFailBlank(limit: Int, delayMs: Long, reason: String) {
+        if (blankRetries < limit && currentUrl.isNotEmpty()) {
+            blankRetries++
+            Diag.warn("Gate", "overlay blank ($reason) retry=$blankRetries type=${windowTypeName()} → reload")
+            handler.removeCallbacks(reloadPageTask)
+            handler.postDelayed(reloadPageTask, delayMs)
+            handler.removeCallbacks(probePageTask)
+            handler.postDelayed(probePageTask, 3500)
+        } else {
+            verifiedVisible = false
+            attachAt = 0L
+            fail("page-blank", "$reason type=${windowTypeName()}")
+            Diag.warn("Gate", "overlay still blank ($reason) → mark failed for destroy/fallback")
+        }
+    }
+
+    /** 检测页面脚本是否完成首屏加载；若刚开机 WebView 卡在空白页，自动重载一次，仍失败则置不可见触发销毁与全屏兜底。 */
     private fun probePage() {
         val view = web ?: return
         try {
-            view.evaluateJavascript("document.readyState") { value ->
-                pageReady = value != null && value.contains("complete")
-                if (!pageReady) Diag.warn("Gate", "overlay page not ready state=$value type=${windowTypeName()}")
+            view.evaluateJavascript(
+                "(function(){return !!(window.SOTVApp&&window.SOTVApp.state&&window.SOTVApp.state.loaded)&&location.href.indexOf('about:')!==0})()"
+            ) { value ->
+                if (!attached) return@evaluateJavascript
+                pageReady = value != null && value.contains("true")
+                if (pageReady) blankRetries = 0 else retryOrFailBlank(1, 0L, "overlay-page-blank")
             }
         } catch (e: Exception) { Diag.warn("Gate", "page probe failed ${e.javaClass.simpleName}: ${e.message ?: ""}") }
+    }
+
+    private fun onOverlayLoadError(detail: String) {
+        if (!attached) return
+        pageReady = false
+        retryOrFailBlank(2, 800L, "load-error $detail")
+    }
+
+    private fun onOverlayRenderGone() {
+        Diag.warn("Gate", "overlay render process gone type=${windowTypeName()} → destroy")
+        fail("render-gone", "webview-render-process-gone type=${windowTypeName()}")
+        destroy()
     }
 
     private fun fail(kind: String, detail: String) {
@@ -110,10 +149,10 @@ class GateOverlay(
             // 已经挂载时管控原因变化（例如答题页中途跳进系统设置变成 settings，或恢复为 timeup）也要切换目标路由
             if (reason != currentReason) {
                 currentReason = reason
+                currentUrl = Prefs.localBase(context) + "#/" + gateLearningPage(reason)
                 dismissInlineInput(notifyCancel = true)
-                val targetUrl = Prefs.localBase(context) + "#/" + gateLearningPage(reason)
                 web?.let { view ->
-                    view.loadUrl(targetUrl)
+                    view.loadUrl(currentUrl)
                     view.evaluateJavascript("window.SOTV_RESUME&&SOTV_RESUME()", null)
                 }
             }
@@ -129,8 +168,13 @@ class GateOverlay(
         val reused = web != null
         val page = gateLearningPage(reason)
         val url = Prefs.localBase(context) + "#/$page"
+        currentUrl = url
         val view = web ?: run {
-            val created = WebShell(context).createOrNull("about:blank")
+            val shell = WebShell(context).apply {
+                onMainFrameError = { detail -> handler.post { onOverlayLoadError(detail) } }
+                onRenderProcessCrashed = { handler.post { onOverlayRenderGone() } }
+            }
+            val created = shell.createOrNull("about:blank")
             if (created == null) {
                 fail("webview-missing", "系统缺少 WebView 组件，无法显示悬浮学习页")
                 return false
@@ -152,7 +196,7 @@ class GateOverlay(
             container = created
         }
         if (view.parent == null) host.addView(view, FrameLayout.LayoutParams(-1, -1))
-        val needLoad = !reused || reason != currentReason
+        val needLoad = !reused || !pageReady || reason != currentReason
         currentReason = reason
         val params = WindowManager.LayoutParams(-1, -1, windowType,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE)
@@ -167,8 +211,9 @@ class GateOverlay(
             attached = true
             attachAt = SystemClock.elapsedRealtime()
             verifiedVisible = false
-            pageReady = false
+            if (needLoad) pageReady = false
             verifyAttempts = 0
+            blankRetries = 0
             lastError = ""
             lastErrorKind = ""
             if (needLoad) {
@@ -179,6 +224,7 @@ class GateOverlay(
             view.requestFocus()
             handler.removeCallbacks(verifyVisibility)
             handler.removeCallbacks(probePageTask)
+            handler.removeCallbacks(reloadPageTask)
             handler.postDelayed(verifyVisibility, 1000)
             handler.postDelayed(probePageTask, 2500)
             MediaPause.pause(context)
@@ -196,6 +242,7 @@ class GateOverlay(
     private fun suspendInternal(notifyCancel: Boolean) {
         handler.removeCallbacks(verifyVisibility)
         handler.removeCallbacks(probePageTask)
+        handler.removeCallbacks(reloadPageTask)
         dismissInlineInput(notifyCancel = notifyCancel)
         val host = container ?: return
         if (attached) {
@@ -206,7 +253,6 @@ class GateOverlay(
         if (attached) SpeechReader.stop()
         attached = false
         verifiedVisible = false
-        pageReady = false
         attachAt = 0L
     }
 
@@ -232,6 +278,11 @@ class GateOverlay(
 
     fun hide() {
         if (web == null) return
+        // 页面空白或渲染进程异常的 WebView 绝不缓存 60 秒复用，立即销毁避免下次弹出继续白/蓝屏
+        if (lastErrorKind == "page-blank" || lastErrorKind == "render-gone" || !pageReady) {
+            destroy()
+            return
+        }
         suspend()
         // hideAll() 每秒都会调用，只在第一次收起时安排销毁，否则计时会被不断推迟
         if (!releaseScheduled) { releaseScheduled = true; handler.postDelayed(release, 60000) }
@@ -241,6 +292,7 @@ class GateOverlay(
         handler.removeCallbacks(release); releaseScheduled = false
         handler.removeCallbacks(verifyVisibility)
         handler.removeCallbacks(probePageTask)
+        handler.removeCallbacks(reloadPageTask)
         val view = web ?: return
         suspendInternal(notifyCancel = false)
         MediaPause.release(context)
@@ -248,8 +300,10 @@ class GateOverlay(
         container = null
         web = null
         currentReason = ""
+        currentUrl = ""
         verifiedVisible = false
         pageReady = false
+        blankRetries = 0
         view.destroy()
     }
 

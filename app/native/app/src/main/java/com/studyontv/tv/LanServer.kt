@@ -78,7 +78,7 @@ class LanServer(
 
     fun start() {
         if (running) return
-        boundPort = tryBind(port) ?: tryBind(8090) ?: return
+        boundPort = tryBind(port) ?: tryBind(8090) ?: tryBind(0) ?: return
         running = true
         PeerDiscovery.start(context, store, portProvider = { boundPort }, ipProvider = { localIp() })
         MdnsDiscovery.start(context, store, portProvider = { boundPort }, ipProvider = { localIp() })
@@ -103,8 +103,9 @@ class LanServer(
     }
 
     private fun tryBind(p: Int): Int? = try {
-        socket = ServerSocket(p)
-        p
+        val s = ServerSocket(p)
+        socket = s
+        s.localPort
     } catch (e: Exception) {
         null
     }

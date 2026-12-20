@@ -13,6 +13,7 @@ import android.webkit.WebView
 open class MainActivity : Activity() {
     protected var web: WebView? = null
     private var webReleased = false
+    private var webLoadRetries = 0
     private var page = "quiz"
     private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     private val remote = RemoteKeys { startActivity(Intent(this, ParentActivity::class.java)) }
@@ -153,7 +154,39 @@ open class MainActivity : Activity() {
     }
 
     private fun createWeb() {
-        val created = WebShell(this).createOrNull(Prefs.localBase(this) + "#/$page")
+        webLoadRetries = 0
+        val url = Prefs.localBase(this) + "#/$page"
+        val shell = WebShell(this).apply {
+            onMainFrameError = { detail ->
+                mainHandler.post {
+                    if (isFinishing || isDestroyed || webReleased) return@post
+                    if (webLoadRetries < 3) {
+                        webLoadRetries++
+                        Diag.warn("WebView", "main load error ($detail) retry=$webLoadRetries")
+                        mainHandler.postDelayed({
+                            if (!isFinishing && !isDestroyed && !webReleased) {
+                                web?.loadUrl(Prefs.localBase(this@MainActivity) + "#/$page")
+                            }
+                        }, 800L * webLoadRetries)
+                    }
+                }
+            }
+            onRenderProcessCrashed = {
+                mainHandler.post {
+                    if (isFinishing || isDestroyed) return@post
+                    Diag.warn("WebView", "main render process gone → recreating WebView")
+                    val dead = web
+                    if (dead != null && !webReleased) {
+                        (dead.parent as? android.view.ViewGroup)?.removeView(dead)
+                        try { dead.destroy() } catch (_: Exception) { }
+                        web = null
+                        webReleased = true
+                    }
+                    createWeb()
+                }
+            }
+        }
+        val created = shell.createOrNull(url)
         if (created == null) {
             web = null
             webReleased = true

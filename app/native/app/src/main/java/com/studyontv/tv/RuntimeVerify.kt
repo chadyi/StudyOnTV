@@ -378,6 +378,20 @@ internal object RuntimeVerify {
         }
     }
 
+    /** 仅在非本地隐私版、开启自动下载且未被黑名单或手动回退屏蔽时自动后台热更。 */
+    internal fun shouldAutoApplyRuntime(
+        localOnly: Boolean,
+        autoDownload: Boolean,
+        release: RuntimeRelease?,
+        blacklist: Set<Int>,
+        skippedAutoCode: Int,
+    ): Boolean = !localOnly &&
+        autoDownload &&
+        release != null &&
+        release.downloadUrls.isNotEmpty() &&
+        release.code !in blacklist &&
+        release.code > skippedAutoCode
+
     /** 子优先 ClassLoader：仅 `com.studyontv.runtime.*` 优先加载热更 DEX，宿主契约与系统类全部委派父类。 */
     class RuntimeClassLoader(
         apkPath: String,

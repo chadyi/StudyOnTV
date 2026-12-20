@@ -5,8 +5,11 @@
   var state = app.state;
   var rt = app.rt;
   var T = function (k, p) { return window.SOTV_T ? window.SOTV_T(k, p) : k; };
+  var bootRetryTimer = null;
+  var bootRetryCount = 0;
 
   function route(reentry) {
+    if (bootRetryTimer) { window.clearTimeout(bootRetryTimer); bootRetryTimer = null; }
     var fromReentry = !!reentry;
     var prevFree = !!state.wasFree || !!(state.learning && state.learning.free);
     var hasActiveRound = !!(state.round && state.screen === 'quiz');
@@ -17,7 +20,17 @@
     state.restrictedGate = hash.indexOf('reason=app_restricted') >= 0;
     if (hash.indexOf('#/pair') === 0) return app.pair();
     app.loadState(function (error) {
-      if (error) { app.show('quiz'); ($('qBody') || $('qText')).textContent = error; if ($('readAloudBtn')) $('readAloudBtn').style.display = 'none'; return; }
+      if (error) {
+        app.show('quiz');
+        ($('qBody') || $('qText')).textContent = error;
+        if ($('readAloudBtn')) $('readAloudBtn').style.display = 'none';
+        if (!state.loaded && bootRetryCount < 8) {
+          bootRetryCount++;
+          bootRetryTimer = window.setTimeout(function () { bootRetryTimer = null; route(true); }, Math.min(5000, 1200 * bootRetryCount));
+        }
+        return;
+      }
+      bootRetryCount = 0;
       if (state.settingsGate) {
         if (app.isSettingsLockActive()) { app.lock('settings'); return; }
         state.settingsGate = false;

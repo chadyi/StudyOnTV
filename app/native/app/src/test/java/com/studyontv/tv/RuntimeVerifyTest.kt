@@ -259,4 +259,23 @@ class RuntimeVerifyTest {
             RuntimeManager.overrideForTest(null)
         }
     }
+
+    @Test
+    fun autoApplyRuntimeRespectsLocalOnlyBlacklistAndManualRollback() {
+        val release = RuntimeVerify.RuntimeRelease(
+            version = "1.2.1",
+            code = 4,
+            minHostApi = HostContract.HOST_API_VERSION,
+            maxHostApi = HostContract.HOST_API_VERSION,
+            notes = "",
+            downloadUrls = listOf("蒲公英内核" to "https://www.pgyer.com/apiv1/app/install?aId=1"),
+        )
+        assertTrue(RuntimeVerify.shouldAutoApplyRuntime(false, true, release, emptySet(), 0))
+        assertFalse(RuntimeVerify.shouldAutoApplyRuntime(true, true, release, emptySet(), 0))
+        assertFalse(RuntimeVerify.shouldAutoApplyRuntime(false, false, release, emptySet(), 0))
+        assertFalse(RuntimeVerify.shouldAutoApplyRuntime(false, true, release, setOf(4), 0))
+        assertFalse(RuntimeVerify.shouldAutoApplyRuntime(false, true, release, emptySet(), 4))
+        assertTrue(RuntimeVerify.shouldAutoApplyRuntime(false, true, release.copy(code = 5), emptySet(), 4))
+        assertFalse(RuntimeVerify.shouldAutoApplyRuntime(false, true, release.copy(downloadUrls = emptyList()), emptySet(), 0))
+    }
 }
