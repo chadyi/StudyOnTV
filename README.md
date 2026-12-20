@@ -159,14 +159,9 @@ A：在手机管理页导出 JSON 备份，换电视后导入即可。
 
 <div align="center">
 
-<table>
-  <tr>
-    <td align="center"><img src="./docs/wechat-group.png" width="200" alt="家长交流一群微信二维码"></td>
-    <td align="center"><img src="./docs/wechat-group-2.jpg" width="200" alt="家长交流二群微信二维码"></td>
-  </tr>
-</table>
+<img src="./docs/wechat-group-3.png" width="220" alt="家长交流三群微信二维码">
 
-**家长交流群** · 使用问题、设备兼容和功能建议都可以在群里聊<br>
+**家长交流群 3** · 使用问题、设备兼容和功能建议都可以在群里聊<br>
 <sub>微信群二维码 7 天内有效，过期请在 <a href="https://github.com/chadyi/StudyOnTV/issues">Issues</a> 留言索取，也欢迎直接在 Issues 反馈</sub>
 
 </div>
