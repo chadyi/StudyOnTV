@@ -223,6 +223,30 @@ class LanServer(
         val ctx = RouteContext(method, path, q, headers, body, out, local, deviceAccess, parent, token, integration)
         try {
             if (router.dispatch(ctx)) return
+            if (path.startsWith("/api/")) {
+                val ext = RuntimeManager.withFallback {
+                    it.handleApi(
+                        com.studyontv.host.RuntimeApiRequest(
+                            method = method,
+                            path = path,
+                            query = q,
+                            body = body,
+                            isParent = parent,
+                            isDevice = deviceAccess,
+                            isLocal = local
+                        )
+                    )
+                }
+                if (ext != null) {
+                    return reply(
+                        out,
+                        ext.statusCode,
+                        "application/json; charset=utf-8",
+                        ext.jsonBody.toByteArray(Charsets.UTF_8),
+                        origin = origin
+                    )
+                }
+            }
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
             if (e is SocketException &&

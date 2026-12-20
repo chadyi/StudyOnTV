@@ -47,6 +47,59 @@ enum class OverlayAlertKind {
     NOTIFY_REVOKED
 }
 
+/** 门卫单次 tick 的事实输入快照（宿主采集系统读数，热更内核做组合判定）。 */
+data class GateTickInput(
+    val awake: Boolean,
+    val monitoring: Boolean,
+    val ownForeground: Boolean,
+    val isTv: Boolean,
+    val pkg: String?,
+    val ownPackage: String,
+    val whitelistedNow: Boolean,
+    val isExempt: Boolean,
+    val isExemptNonSettings: Boolean,
+    val isLauncher: Boolean,
+    val launcherPlaying: Boolean,
+    val isTransient: Boolean,
+    val trafficAssistPlaying: Boolean,
+    val free: Boolean,
+    val settingsBlocked: Boolean,
+    val appRestricted: Boolean,
+    val reason: String,
+    val pendingFeedback: Boolean,
+    val practiceMode: Boolean,
+    val hasGate: Boolean
+)
+
+data class GateTickDecision(
+    val active: Boolean,
+    val effectiveFree: Boolean,
+    val mobileHome: Boolean,
+    val protecting: Boolean,
+    val gateReason: String,
+    val gateExpectedNow: Boolean,
+    val wasUsing: Boolean,
+    val shouldHideGate: Boolean
+)
+
+data class CountdownInput(
+    val showCountdown: Boolean,
+    val canOverlay: Boolean,
+    val awake: Boolean,
+    val monitoring: Boolean,
+    val ownForeground: Boolean,
+    val settingsBlocked: Boolean,
+    val pkgExempt: Boolean,
+    val active: Boolean,
+    val recentlyActive: Boolean,
+    val free: Boolean,
+    val dailyGoalDone: Boolean,
+    val reasonEmpty: Boolean,
+    val hasOverride: Boolean,
+    val secondsLeft: Long,
+    val hasGate: Boolean
+)
+
 /** 无障碍事件与浮窗/按键过滤策略，可在 runtime-v* 热更中原地替换。 */
 interface AccessibilityPolicy {
     fun decideWindowEvent(event: A11yWindowEvent): A11yAction
@@ -144,6 +197,8 @@ interface GatePolicy {
 
     fun muteAllowed(gateVisible: Boolean, inputActive: Boolean, free: Boolean): Boolean
     fun failureSummary(canDraw: Boolean, accessibility: Boolean, api: Int): String
+    fun evaluateTick(input: GateTickInput): GateTickDecision
+    fun shouldShowCountdown(input: CountdownInput): Boolean
 }
 
 /** 系统设置、厂商安全中心、临时浮窗与应用黑白名单判定策略。 */

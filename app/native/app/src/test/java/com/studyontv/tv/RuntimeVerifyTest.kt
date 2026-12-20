@@ -4,10 +4,15 @@ import com.studyontv.host.A11yAction
 import com.studyontv.host.A11yWindowEvent
 import com.studyontv.host.AccessControlPolicy
 import com.studyontv.host.AccessibilityPolicy
+import com.studyontv.host.EdgeTtsConfig
 import com.studyontv.host.GatePolicy
 import com.studyontv.host.HostContract
 import com.studyontv.host.HostEnv
+import com.studyontv.host.LearningPolicy
+import com.studyontv.host.QuestionPickRequest
+import com.studyontv.host.RuntimeApiRequest
 import com.studyontv.host.RuntimeModule
+import com.studyontv.host.ServiceProtocolPolicy
 import com.studyontv.runtime.RuntimeEntryImpl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -201,6 +206,55 @@ class RuntimeVerifyTest {
             // 热更策略抛异常时自动降级回主包内置策略，绝不拖垮无障碍/门卫服务
             RuntimeManager.overrideForTest(crashing)
             assertEquals(2_000L, GatePresentation.fullscreenCooldownMs(isTv = false))
+        } finally {
+            RuntimeManager.overrideForTest(null)
+        }
+    }
+
+    @Test
+    fun v3RuntimeCoversLearningProtocolsAndAuthGatedApiHook() {
+        val base = RuntimeEntryImpl()
+        val patched = object : RuntimeModule by base {
+            override val runtimeVersion = "9.9.9"
+            override val runtimeCode = 99
+            override fun hostApiVersion() = HostContract.HOST_API_VERSION
+            override val learning: LearningPolicy = object : LearningPolicy by base.learning {
+                override fun matchesTextAnswer(actual: String, expected: String): Boolean =
+                    actual == "custom-ok" || base.learning.matchesTextAnswer(actual, expected)
+            }
+            override val protocols: ServiceProtocolPolicy = object : ServiceProtocolPolicy by base.protocols {
+                override fun edgeTtsConfig(): EdgeTtsConfig =
+                    base.protocols.edgeTtsConfig().copy(chromiumVersion = "149.0.0.0")
+            }
+        }
+        try {
+            // 默认内置策略：单轮 3 题完整去重后再重置，且动态路由受家长鉴权约束（设备令牌不可访问）
+            assertFalse(LanAccessPolicy.isDeviceRouteAllowed("GET", "/api/runtime-ext/info"))
+            val extResp = base.handleApi(
+                RuntimeApiRequest("GET", "/api/runtime-ext/info", emptyMap(), "", isParent = true, isDevice = false, isLocal = false)
+            )
+            assertNotNull(extResp)
+            assertEquals(200, extResp!!.statusCode)
+            assertTrue(extResp.jsonBody.contains("learning"))
+            assertTrue(extResp.jsonBody.contains("edgeTts"))
+
+            val pickRes = base.learning.pickNextQuestion(
+                QuestionPickRequest(
+                    afterWrong = false, focus = "", spaced = false, spacedWrongOnly = false,
+                    wrongFirst = false, extraStage = false, lastId = "q2", presentedIds = setOf("q1", "q2")
+                )
+            ) { excluded, _, _ ->
+                listOf("q1", "q2", "q3").firstOrNull { it !in excluded }?.let { """{"id":"$it"}""" }
+            }
+            assertNotNull(pickRes)
+            assertFalse(pickRes!!.cycled)
+            assertTrue(pickRes.questionJson.contains("q3"))
+
+            // 原地热切后，判分策略与 Edge TTS 协议参数立即生效
+            assertFalse(matchesTextAnswerImpl("custom-ok", "42"))
+            RuntimeManager.overrideForTest(patched)
+            assertTrue(matchesTextAnswerImpl("custom-ok", "42"))
+            assertEquals("149.0.0.0", EdgeTtsProtocol.CHROMIUM_VERSION)
         } finally {
             RuntimeManager.overrideForTest(null)
         }

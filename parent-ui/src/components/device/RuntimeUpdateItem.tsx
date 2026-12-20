@@ -82,6 +82,9 @@ export default function RuntimeUpdateItem({
         toast.success(t('device.runtimeStagedDone', { p1: runtime.stagedVersion }));
       } else if (runtime?.version) {
         toast.success(t('device.runtimeUpdatedDone', { p1: runtime.version }));
+        if (runtime.source === 'hot') {
+          window.setTimeout(() => window.location.reload(), 900);
+        }
       }
     }
     wasUpdating.current = updating;

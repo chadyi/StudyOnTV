@@ -1,7 +1,10 @@
 package com.studyontv.runtime
 
+import com.studyontv.host.CountdownInput
 import com.studyontv.host.FullscreenAction
 import com.studyontv.host.GatePolicy
+import com.studyontv.host.GateTickDecision
+import com.studyontv.host.GateTickInput
 import com.studyontv.host.OverlayAlertKind
 
 /**
@@ -106,4 +109,48 @@ internal class RuntimeGatePolicy : GatePolicy {
         canDraw -> "悬浮窗被系统拒绝"
         else -> "无障碍覆盖层不可用"
     }
+
+    override fun evaluateTick(input: GateTickInput): GateTickDecision {
+        val pkg = input.pkg
+        val active = input.awake && input.monitoring && !input.ownForeground && !input.whitelistedNow && when {
+            pkg == null -> true
+            !input.isExempt -> true
+            else -> input.launcherPlaying ||
+                (pkg != input.ownPackage && (input.isLauncher || input.isTransient) && input.trafficAssistPlaying)
+        }
+        val effectiveFree = input.free && !input.settingsBlocked && !input.appRestricted
+        val mobileHome = !input.settingsBlocked && pkg != null && !input.isTv && input.isLauncher && !input.launcherPlaying
+        val exemptNonSettings = !input.settingsBlocked && pkg != null && input.isExemptNonSettings
+        val protecting = input.awake && input.monitoring && !input.ownForeground &&
+            (input.appRestricted || (!input.whitelistedNow && !mobileHome && !exemptNonSettings))
+        val gateReason = when {
+            input.settingsBlocked -> "settings"
+            input.appRestricted -> "app_restricted"
+            else -> input.reason
+        }
+        val gateExpectedNow = input.settingsBlocked || input.appRestricted ||
+            (!input.free && !input.whitelistedNow && !mobileHome && !exemptNonSettings &&
+                (gateReason.isNotEmpty() || input.pendingFeedback || input.practiceMode))
+        val feedbackVisible = !input.free && input.hasGate && input.pendingFeedback
+        val wasUsing = active && !input.free && !input.appRestricted && input.reason.isEmpty() && !feedbackVisible
+        val shouldHideGate = !input.awake || !input.monitoring || mobileHome ||
+            (!input.settingsBlocked && !input.appRestricted &&
+                (input.ownForeground || input.whitelistedNow || (input.reason.isEmpty() && !feedbackVisible) || exemptNonSettings))
+        return GateTickDecision(
+            active = active,
+            effectiveFree = effectiveFree,
+            mobileHome = mobileHome,
+            protecting = protecting,
+            gateReason = gateReason,
+            gateExpectedNow = gateExpectedNow,
+            wasUsing = wasUsing,
+            shouldHideGate = shouldHideGate
+        )
+    }
+
+    override fun shouldShowCountdown(input: CountdownInput): Boolean =
+        input.showCountdown && input.canOverlay && input.awake && input.monitoring &&
+            !input.ownForeground && !input.settingsBlocked && !input.pkgExempt &&
+            (input.active || input.recentlyActive) && !input.free && !input.dailyGoalDone &&
+            input.reasonEmpty && !input.hasOverride && input.secondsLeft > 0L && !input.hasGate
 }

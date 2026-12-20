@@ -11,6 +11,8 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import com.studyontv.host.CountdownInput
+import com.studyontv.host.GateTickInput
 import org.json.JSONObject
 
 /** 计算自上次采样以来的真实清醒流逝（min(elapsed差, uptime差) 天然剔除深睡并保留 OEM 节流期间的观看时长） */
@@ -111,13 +113,6 @@ internal fun GateService.checkForegroundImpl() {
     // 记住孩子正在用的应用，解锁后用它「回到原画面」（issue #68 / #74）；
     // 门卫在屏上时不覆写，避免孩子按 Home 让底层切回桌面后冲掉原视频应用。
     if (!GateService.hasGate() && pkg != null && pkg != packageName && !exempt(pkg, false)) GateService.rememberActive(pkg)
-    // #93 / #17 / #66：识别不到前台应用按亮屏时间计时；桌面包放视频时由媒体/流量辅助兜底。
-    val active = awake && monitoring && !ownForeground && !whitelistedNow && when {
-        pkg == null -> true
-        !exempt(pkg) -> true
-        else -> launcherPlaying(pkg) || (pkg != packageName && (pkg == launcherPackage() || Foreground.isTransient(pkg)) &&
-            DeviceRuntime.store.config().optBoolean("trafficAssistEnabled") && PlaybackTraffic.playing(this))
-    }
     if (SystemSettingsGuard.tamperActive()) SystemSettingsGuard.syncForeground(this, pkg, now)
     val settingsBlocked = SystemSettingsGuard.blocked(
         context = this,
@@ -146,29 +141,49 @@ internal fun GateService.checkForegroundImpl() {
     )
     appRestrictedNow = appRestricted
     restrictedAppPackage = if (appRestricted) pkg else null
-    val effectiveFree = free && !settingsBlocked && !appRestricted
+
+    val isLauncherPkg = pkg != null && (pkg == launcherPackage() || Foreground.isLauncher(pkg))
+    val isLauncherPlay = pkg != null && launcherPlaying(pkg)
+    val isTransientPkg = pkg != null && Foreground.isTransient(pkg)
+    val isTrafficAssist = pkg != null && pkg != packageName && (pkg == launcherPackage() || isTransientPkg) &&
+        config.optBoolean("trafficAssistEnabled") && PlaybackTraffic.playing(this)
+    val tickDecision = RuntimeManager.withFallback {
+        it.gate.evaluateTick(
+            GateTickInput(
+                awake = awake,
+                monitoring = monitoring,
+                ownForeground = ownForeground,
+                isTv = DeviceBridge.isTv(this),
+                pkg = pkg,
+                ownPackage = packageName,
+                whitelistedNow = whitelistedNow,
+                isExempt = pkg != null && exempt(pkg),
+                isExemptNonSettings = pkg != null && exempt(pkg, false),
+                isLauncher = isLauncherPkg,
+                launcherPlaying = isLauncherPlay,
+                isTransient = isTransientPkg,
+                trafficAssistPlaying = isTrafficAssist,
+                free = free,
+                settingsBlocked = settingsBlocked,
+                appRestricted = appRestricted,
+                reason = status.getString("reason"),
+                pendingFeedback = DeviceRuntime.store.get("review_feedback").isNotEmpty(),
+                practiceMode = config.optString("playMode") == "practice",
+                hasGate = GateService.hasGate()
+            )
+        )
+    }
+    val active = tickDecision.active
+    val effectiveFree = tickDecision.effectiveFree
+    val protecting = tickDecision.protecting
+    val gateReason = tickDecision.gateReason
     freeNow = effectiveFree
     if (effectiveFree && MediaPause.active) MediaPause.releaseAll(this)
-    // 手机 / 平板的桌面本身不是内容页：到点后允许孩子回桌面挑白名单应用，但绝不能放行系统设置。
-    val mobileHome = !settingsBlocked && pkg != null && !DeviceBridge.isTv(this) &&
-        (pkg == launcherPackage() || Foreground.isLauncher(pkg)) && !launcherPlaying(pkg)
-    val exemptNonSettings = !settingsBlocked && pkg != null && exempt(pkg, false)
-    val protecting = awake && monitoring && !ownForeground && (appRestricted || (!whitelistedNow && !mobileHome && !exemptNonSettings))
-    val reason = status.getString("reason")
-    val gateReason = when {
-        settingsBlocked -> "settings"
-        appRestricted -> "app_restricted"
-        else -> reason
-    }
-    val pendingFeedback = DeviceRuntime.store.get("review_feedback").isNotEmpty()
-    val practice = config.optString("playMode") == "practice"
-    // 一次 tick 内统一口径：什么情况下应该有 Gate（静音与弹窗共用这个判断）
-    gateExpectedNow = settingsBlocked || appRestricted || (!free && !whitelistedNow && !mobileHome && !exemptNonSettings && (gateReason.isNotEmpty() || pendingFeedback || practice))
-    val feedbackVisible = !free && GateService.hasGate() && pendingFeedback
+    gateExpectedNow = tickDecision.gateExpectedNow
     AudioController.syncLearningActivity(effectiveFree, gateExpectedNow)
-    wasUsing = active && !free && !appRestricted && reason.isEmpty() && !feedbackVisible
+    wasUsing = tickDecision.wasUsing
     beatWatchImpl(wasUsing)
-    if (!awake || !monitoring || mobileHome || (!settingsBlocked && !appRestricted && (ownForeground || whitelistedNow || (reason.isEmpty() && !feedbackVisible) || exemptNonSettings))) {
+    if (tickDecision.shouldHideGate) {
         val hadGate = GateService.hasGate()
         hideAllImpl()
         if (GatePresentation.shouldResetGateRetryOnHide(hadGate, gateFailures)) lastGate = 0L
@@ -198,6 +213,7 @@ internal fun GateService.checkForegroundImpl() {
         lastTelemetryCheckAt = now
         Diag.uploadRuntimeLogsIfDue(this)
         Updater.check(this) { }
+        RuntimeManager.startCheck(this)
     }
     val state = GateTickState(now, free, awake, screenOn, monitoring, canOverlay, ownForeground, pkg,
         gateExpectedNow, gateReason, settingsBlocked, active, protecting, floatingCoexist)
@@ -411,11 +427,27 @@ internal fun GateService.updateCountdownImpl(status: JSONObject, state: GateTick
     val recentlyActive = countdownActiveAt >= 0 && now - countdownActiveAt < 12_000 && pkg == countdownPackage
     val seconds = status.optLong("remainingSeconds") + status.optLong("freeQuotaSeconds")
     val cfg = DeviceRuntime.store.config()
-    val show = cfg.optBoolean("showCountdown", true) && canOverlay && awake &&
-        monitoring && !ownForeground && !settingsBlocked && (pkg == null || !exempt(pkg, false)) &&
-        (active || recentlyActive) && !free && !status.optBoolean("dailyGoalDone") &&
-        status.optString("reason").isEmpty() &&
-        status.optJSONObject("override") == null && seconds > 0 && !GateService.hasGate()
+    val show = RuntimeManager.withFallback {
+        it.gate.shouldShowCountdown(
+            CountdownInput(
+                showCountdown = cfg.optBoolean("showCountdown", true),
+                canOverlay = canOverlay,
+                awake = awake,
+                monitoring = monitoring,
+                ownForeground = ownForeground,
+                settingsBlocked = settingsBlocked,
+                pkgExempt = pkg != null && exempt(pkg, false),
+                active = active,
+                recentlyActive = recentlyActive,
+                free = free,
+                dailyGoalDone = status.optBoolean("dailyGoalDone"),
+                reasonEmpty = status.optString("reason").isEmpty(),
+                hasOverride = status.optJSONObject("override") != null,
+                secondsLeft = seconds,
+                hasGate = GateService.hasGate()
+            )
+        )
+    }
     if (show) countdown.update(seconds, cfg.optString("countdownPosition", "top-right")) else {
         countdown.hide()
         countdownActiveAt = -1L

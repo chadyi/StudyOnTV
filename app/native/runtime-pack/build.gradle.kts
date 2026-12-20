@@ -78,7 +78,7 @@ val generatedAssetsDir = layout.buildDirectory.dir("generated/runtime-assets")
 val syncRuntimeAssets by tasks.registering(Sync::class) {
     from(File(repoRoot, "app/web")) { into("web") }
     from(File(repoRoot, "admin")) { into("admin") }
-    from(File(repoRoot, "data/seed.json"))
+    from(File(repoRoot, "data/seed.json")) { rename { "questions.json" } }
     into(generatedAssetsDir)
     doLast {
         val outDir = generatedAssetsDir.get().asFile

@@ -41,6 +41,7 @@ internal object RuntimeManager {
 
     private val checkingFlag = AtomicBoolean(false)
     private val updatingFlag = AtomicBoolean(false)
+    private val assetsGen = java.util.concurrent.atomic.AtomicLong(0L)
     private val assetsListeners = CopyOnWriteArrayList<() -> Unit>()
 
     fun addAssetsChangedListener(listener: () -> Unit) {
@@ -48,6 +49,7 @@ internal object RuntimeManager {
     }
 
     private fun notifyAssetsChanged() {
+        assetsGen.incrementAndGet()
         for (l in assetsListeners) try { l() } catch (_: Throwable) { }
     }
 
@@ -75,38 +77,12 @@ internal object RuntimeManager {
     fun activeCode(): Int = if (activeCodeOverride > 0) activeCodeOverride else activeModule.runtimeCode
     fun activeSourceLabel(): String = activeSource
     fun activeAssetsDir(): File? = activeAssetsRoot?.takeIf { it.isDirectory }
-    fun activeVersionTag(): String = "${activeSource}-${activeCode()}"
+    fun activeVersionTag(): String = "${activeSource}-${activeCode()}-a${assetsGen.get()}"
 
-    private fun runtimeDir(ctx: Context): File = File(ctx.filesDir, "runtime").apply { mkdirs() }
-    private fun optDir(ctx: Context): File = File(ctx.codeCacheDir, "runtime-opt").apply { mkdirs() }
-    private fun activePointer(ctx: Context): File = File(runtimeDir(ctx), "active.json")
-
-    private fun allowedCerts(ctx: Context): Set<String> {
-        val set = LinkedHashSet<String>()
-        set.add(RuntimeVerify.RELEASE_CERT_SHA256)
-        if (BuildConfig.DEBUG) {
-            set.addAll(installedCertSha256s(ctx))
-        }
-        return set
-    }
-
-    @Suppress("DEPRECATION")
-    private fun installedCertSha256s(ctx: Context): Set<String> = try {
-        val flags = if (Build.VERSION.SDK_INT >= 28) {
-            android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES or android.content.pm.PackageManager.GET_SIGNATURES
-        } else {
-            android.content.pm.PackageManager.GET_SIGNATURES
-        }
-        val info = ctx.packageManager.getPackageInfo(ctx.packageName, flags)
-        val out = LinkedHashSet<String>()
-        info.signatures?.forEach { out.add(RuntimeVerify.sha256Hex(it.toByteArray())) }
-        if (Build.VERSION.SDK_INT >= 28) {
-            info.signingInfo?.apkContentsSigners?.forEach { out.add(RuntimeVerify.sha256Hex(it.toByteArray())) }
-        }
-        out
-    } catch (_: Exception) {
-        emptySet()
-    }
+    private fun runtimeDir(ctx: Context): File = RuntimeStorage.runtimeDir(ctx)
+    private fun optDir(ctx: Context): File = RuntimeStorage.optDir(ctx)
+    private fun activePointer(ctx: Context): File = RuntimeStorage.activePointer(ctx)
+    private fun allowedCerts(ctx: Context): Set<String> = RuntimeStorage.allowedCerts(ctx)
 
     private fun instantiateHotModule(appCtx: Context, apkFile: File, expectedCode: Int): RuntimeModule {
         val opt = File(optDir(appCtx), "r$expectedCode").apply { mkdirs() }
@@ -119,14 +95,24 @@ internal object RuntimeManager {
         return loaded
     }
 
-    private fun activateModule(appCtx: Context, next: RuntimeModule) {
+    private fun activateModule(appCtx: Context, next: RuntimeModule): Boolean {
         val prev = activeModule
         if (prev !== next) {
             try { prev.onStop() } catch (_: Throwable) { }
         }
         activeModule = next
-        try { next.onStart(RuntimeHostBridge(appCtx)) } catch (t: Throwable) {
-            Diag.warn("Runtime", "onStart failed: ${t.javaClass.simpleName}")
+        return try {
+            next.onStart(RuntimeHostBridge(appCtx))
+            true
+        } catch (t: Throwable) {
+            Diag.error("Runtime", "onStart failed for runtime=${next.runtimeCode}, reverting to builtin", t)
+            if (next !== builtinModule) {
+                try { next.onStop() } catch (_: Throwable) { }
+                activeModule = builtinModule
+                activeSource = "builtin"
+                try { builtinModule.onStart(RuntimeHostBridge(appCtx)) } catch (_: Throwable) { }
+            }
+            false
         }
     }
 
@@ -175,7 +161,10 @@ internal object RuntimeManager {
             activeSource = "hot"
             activeDexSha256 = verified.dexSha256
             activeAssetsRoot = if (assetsDir.isDirectory) assetsDir else null
-            activateModule(appCtx, loaded)
+            if (!activateModule(appCtx, loaded)) {
+                throw IllegalStateException("hot runtime onStart failed")
+            }
+            notifyAssetsChanged()
             Thread {
                 try {
                     Thread.sleep(BOOT_HEALTHY_MS)
@@ -248,8 +237,8 @@ internal object RuntimeManager {
             val u = Updater.applyMirror(m, RUNTIME_JSON_RAW)
             if (u.isNotEmpty()) githubUrls.add("镜像清单" to u)
         }
-        githubUrls.add("GitHub 清单" to RUNTIME_JSON_RAW)
         githubUrls.add("jsDelivr 清单" to RUNTIME_JSON_JSDELIVR)
+        githubUrls.add("GitHub 清单" to RUNTIME_JSON_RAW)
         for ((label, url) in githubUrls) {
             val t0 = System.currentTimeMillis()
             try {
@@ -340,7 +329,6 @@ internal object RuntimeManager {
                     lastSource = downloadedFrom
                     lastError = ""
                     activeAssetsRoot = targetAssets
-                    notifyAssetsChanged()
                     if (activeDexSha256.isNotEmpty() && verified.dexSha256 == activeDexSha256) {
                         activeVersionOverride = verified.runtimeVersion
                         activeCodeOverride = verified.runtimeCode
@@ -349,21 +337,19 @@ internal object RuntimeManager {
                         stagedCode = 0
                         Diag.info("Runtime", "hot-swapped web assets immediately to v${verified.runtimeVersion} (#${verified.runtimeCode})")
                     } else {
-                        // 尝试进程内原地热切换 DEX 策略（不停无障碍服务、免重启）；异常时安全降级为下次启动生效
                         val liveLoaded = try {
                             instantiateHotModule(appCtx, targetApk, verified.runtimeCode)
                         } catch (t: Throwable) {
                             Diag.warn("Runtime", "live DEX swap deferred to next launch: ${t.javaClass.simpleName}")
                             null
                         }
-                        if (liveLoaded != null) {
+                        if (liveLoaded != null && activateModule(appCtx, liveLoaded)) {
                             activeVersionOverride = ""
                             activeCodeOverride = 0
                             activeSource = "hot"
                             activeDexSha256 = verified.dexSha256
                             stagedVersion = ""
                             stagedCode = 0
-                            activateModule(appCtx, liveLoaded)
                             Diag.info("Runtime", "live hot-swapped runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $downloadedFrom")
                         } else {
                             stagedVersion = verified.runtimeVersion
@@ -371,6 +357,8 @@ internal object RuntimeManager {
                             Diag.info("Runtime", "staged runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $downloadedFrom")
                         }
                     }
+                    // 所有状态与版本号更新完后再递增资源代次并清缓存，避免并发请求读到旧 ETag 误返 304
+                    notifyAssetsChanged()
                     latestRelease = null
                     cleanupOldDirs(appCtx, setOf(activeCode(), verified.runtimeCode))
                 } finally {
@@ -446,41 +434,8 @@ internal object RuntimeManager {
         return null
     }
 
-    private fun readPointer(ctx: Context): JSONObject? {
-        val f = activePointer(ctx)
-        if (!f.isFile) return null
-        return try { JSONObject(f.readText(Charsets.UTF_8)) } catch (_: Exception) { null }
-    }
-
-    private fun writePointer(ctx: Context, verified: RuntimeVerify.VerifiedRuntime) {
-        val tmp = File(runtimeDir(ctx), "active.json.tmp")
-        val target = activePointer(ctx)
-        val json = JSONObject()
-            .put("version", verified.runtimeVersion)
-            .put("code", verified.runtimeCode)
-            .put("dexSha256", verified.dexSha256)
-            .put("assetsSha256", verified.assetsSha256)
-            .toString()
-        tmp.writeText(json, Charsets.UTF_8)
-        if (!tmp.renameTo(target)) {
-            target.writeText(json, Charsets.UTF_8)
-            tmp.delete()
-        }
-    }
-
-    private fun clearPointerAndCleanup(ctx: Context, keepCode: Int) {
-        activePointer(ctx).delete()
-        cleanupOldDirs(ctx, if (keepCode > 0) setOf(keepCode) else emptySet())
-    }
-
-    private fun cleanupOldDirs(ctx: Context, keepCodes: Set<Int>) {
-        val keepNames = keepCodes.map { "r$it" }.toSet()
-        for (parent in listOf(runtimeDir(ctx), optDir(ctx))) {
-            parent.listFiles()?.forEach { child ->
-                if (child.isDirectory && child.name.startsWith("r") && child.name !in keepNames) {
-                    child.walkBottomUp().forEach { it.setWritable(true); it.delete() }
-                }
-            }
-        }
-    }
+    private fun readPointer(ctx: Context): JSONObject? = RuntimeStorage.readPointer(ctx)
+    private fun writePointer(ctx: Context, verified: RuntimeVerify.VerifiedRuntime) = RuntimeStorage.writePointer(ctx, verified)
+    private fun clearPointerAndCleanup(ctx: Context, keepCode: Int) = RuntimeStorage.clearPointerAndCleanup(ctx, keepCode)
+    private fun cleanupOldDirs(ctx: Context, keepCodes: Set<Int>) = RuntimeStorage.cleanupOldDirs(ctx, keepCodes)
 }

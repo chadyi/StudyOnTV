@@ -132,7 +132,9 @@ class TimePolicy(
          * 否则断电重启后 elapsedRealtime 归零会导致临时解锁/强制休息跨天不失效。
          */
         internal fun isSameBoot(record: JSONObject, currentBoot: Int, elapsed: Long): Boolean =
-            currentBoot >= 0 && record.optInt("boot", -2) == currentBoot && elapsed >= record.optLong("atElapsed")
+            RuntimeManager.withFallback {
+                it.learning.isSameBoot(record.optInt("boot", -2), record.optLong("atElapsed"), currentBoot, elapsed)
+            }
 
         /** 解析持久化期限 JSON 并计算剩余毫秒数；坏数据返回 0 并回调清理，避免打崩管控 tick 与状态接口（ST-107） */
         internal fun resolveLeft(
@@ -149,8 +151,17 @@ class TimePolicy(
                 onCorrupted()
                 return 0L
             }
-            val sameBoot = isSameBoot(deadline, currentBoot, elapsed)
-            return (if (sameBoot) deadline.optLong("untilElapsed") - elapsed else deadline.optLong("until") - nowWall).coerceAtLeast(0L)
+            return RuntimeManager.withFallback {
+                it.learning.resolveDeadlineLeft(
+                    recordBoot = deadline.optInt("boot", -2),
+                    recordAtElapsed = deadline.optLong("atElapsed"),
+                    untilElapsed = deadline.optLong("untilElapsed"),
+                    untilWall = deadline.optLong("until"),
+                    currentBoot = currentBoot,
+                    elapsed = elapsed,
+                    nowWall = nowWall
+                )
+            }
         }
     }
     fun adjust(minutes: Int, config: JSONObject) {
