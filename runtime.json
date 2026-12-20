@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.0",
-  "runtimeCode": 1,
-  "minHostApi": 1,
-  "maxHostApi": 1,
-  "notes": "热更内核 v1.0.0\n\n- 首发最小签名热更包 com.studyontv.runtime，包含答题端 Web、家长后台 Web、默认题库与内核入口\n- 同步发布至 GitHub Release 与蒲公英，国内外设备自动双源拉取并校验正式发布证书",
-  "publishedAt": "2026-12-20T10:50:45.687Z",
+  "runtimeVersion": "1.1.0",
+  "runtimeCode": 2,
+  "minHostApi": 2,
+  "maxHostApi": 2,
+  "notes": "热更内核 v1.1.0\n\n- 升级契约至 hostApi=2，支持在不停无障碍服务与不重启进程的前提下原地热切策略逻辑\n- 纳入无障碍事件过滤、自卸载识别、画中画/浮窗检测、锁屏防切出冷却、厂商安全中心与黑白名单规则\n- 同步包含最新答题端 Web、家长后台 Web 与默认题库",
+  "publishedAt": "2026-12-20T11:21:58.750Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.0.0.apk",
-    "url": "https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.0.0/StudyOnTV-Runtime-v1.0.0.apk",
-    "sha256": "e43618a55de6ed9bf10acd95096c3dde8d1caeb2ddf8b0338c8436e35d0b1a9c",
-    "size": 2267372,
+    "name": "StudyOnTV-Runtime-v1.1.0.apk",
+    "url": "https://github.com/chadyi/StudyOnTV/releases/download/runtime-v1.1.0/StudyOnTV-Runtime-v1.1.0.apk",
+    "sha256": "ed7baa57b7aeafa3675105f798dc25d50c3ebacfb3e644c9c01d5e1cb33c2eba",
+    "size": 2276370,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
