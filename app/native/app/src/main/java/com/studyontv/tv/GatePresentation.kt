@@ -13,12 +13,23 @@ object GatePresentation {
     const val VISIBILITY_GRACE_MS = 3200L
     /** 兜底全屏 Activity 拉起后给它的启动宽限（避免刚 startActivity 就判定「没有 Gate」而解除静音） */
     const val FALLBACK_GRACE_MS = 5000L
-    /** 主动切全屏学习页的最小重试冷却间隔 */
+    /** 主动切全屏学习页的最小重试冷却间隔（电视端冷启动较慢，留 5 秒避免重复拉起） */
     const val FULLSCREEN_COOLDOWN_MS = 5_000L
+    /** 手机/平板全屏学习页尚未确认上屏时的重试冷却（缩短手势切换竞争导致的逃逸空窗） */
+    const val MOBILE_FULLSCREEN_COOLDOWN_MS = 2_000L
+    /** 全屏学习页已确认上屏后若被划走，防异常 ROM 毫秒级回弹的最小重拉间隔 */
+    const val FULLSCREEN_RELAUNCH_MIN_MS = 400L
     /** 按遥控器电源键退出全屏学习页后的关机/息屏退让宽限期（ST-002 / #143） */
     const val POWER_EXIT_GRACE_MS = 8_000L
     /** 连续失败后的重试间隔上限 */
     const val MAX_FAILURE_RETRY_MS = 10_000L
+
+    fun fullscreenCooldownMs(isTv: Boolean): Long =
+        if (isTv) FULLSCREEN_COOLDOWN_MS else MOBILE_FULLSCREEN_COOLDOWN_MS
+
+    /** 主动收起已显示的悬浮窗后是否清零成功防抖：仅在无失败退避时清零，避免桌面反复点进受控应用白赚 1.8 秒空窗。 */
+    fun shouldResetGateRetryOnHide(wasShowing: Boolean, gateFailures: Int): Boolean =
+        wasShowing && gateFailures == 0
 
     /** 是否允许拉起全屏学习页或覆盖层：非交互、熄屏、关机中或处于电源键退让宽限期时一律禁止（ST-002 / #143） */
     fun fullscreenLaunchAllowed(
@@ -40,20 +51,28 @@ object GatePresentation {
 
     /**
      * 全屏优先策略与冷却窗口的状态机判定（ST-101）：
-     * - 当 `preferFullscreen && shouldShow` 时，冷却期内必须返回 [FullscreenDecision.WAIT_COOLDOWN]，
-     *   严禁穿透到悬浮窗/无障碍覆盖层路径；
-     * - 仅当冷却结束时返回 [FullscreenDecision.LAUNCH_FULLSCREEN]，且只有在拉起 Activity 明确失败时才允许降级。
+     * - 当 `preferFullscreen && shouldShow` 时，若上次拉起尚未确认上屏（`fullscreenConfirmed == false`），
+     *   冷却期内必须返回 [FullscreenDecision.WAIT_COOLDOWN]，严禁穿透到悬浮窗/无障碍覆盖层路径；
+     * - 一旦全屏页已确认上屏后又被上滑/切应用划走（`fullscreenConfirmed == true`），属于新一轮逃逸，
+     *   只需满足 [FULLSCREEN_RELAUNCH_MIN_MS] 防抖下限即立即拉回，不再白等整段冷却窗口。
      */
     fun fullscreenDecision(
         preferFullscreen: Boolean,
         shouldShow: Boolean,
         now: Long,
         lastGateAt: Long,
-        lastFullscreenAt: Long
+        lastFullscreenAt: Long,
+        fullscreenConfirmed: Boolean = false,
+        cooldownMs: Long = FULLSCREEN_COOLDOWN_MS
     ): FullscreenDecision {
         if (!preferFullscreen || !shouldShow) return FullscreenDecision.USE_OVERLAY
+        if (fullscreenConfirmed) {
+            val relaunchReady = lastFullscreenAt <= 0L || now - lastFullscreenAt >= FULLSCREEN_RELAUNCH_MIN_MS
+            return if (relaunchReady) FullscreenDecision.LAUNCH_FULLSCREEN
+            else FullscreenDecision.WAIT_COOLDOWN
+        }
         val gateReady = lastGateAt <= 0L || now - lastGateAt > VISIBLE_RETRY_MS
-        val fullscreenReady = lastFullscreenAt <= 0L || now - lastFullscreenAt > FULLSCREEN_COOLDOWN_MS
+        val fullscreenReady = lastFullscreenAt <= 0L || now - lastFullscreenAt > cooldownMs
         return if (gateReady && fullscreenReady) FullscreenDecision.LAUNCH_FULLSCREEN
         else FullscreenDecision.WAIT_COOLDOWN
     }

@@ -57,6 +57,71 @@ class GatePresentationTest {
     }
 
     @Test
+    fun fullscreenDecisionRelaunchesPromptlyAfterConfirmedEscapeAndUsesShorterMobileRetry() {
+        val t0 = 20_000L
+        // 全屏学习页确认上屏后若被手势划走：400ms 防抖下限内等待，满 400ms 立刻拉回，不再白等 5 秒冷却
+        assertEquals(
+            GatePresentation.FullscreenDecision.WAIT_COOLDOWN,
+            GatePresentation.fullscreenDecision(
+                preferFullscreen = true,
+                shouldShow = true,
+                now = t0 + 399L,
+                lastGateAt = 0L,
+                lastFullscreenAt = t0,
+                fullscreenConfirmed = true,
+                cooldownMs = 5_000L
+            )
+        )
+        assertEquals(
+            GatePresentation.FullscreenDecision.LAUNCH_FULLSCREEN,
+            GatePresentation.fullscreenDecision(
+                preferFullscreen = true,
+                shouldShow = true,
+                now = t0 + 400L,
+                lastGateAt = t0,
+                lastFullscreenAt = t0,
+                fullscreenConfirmed = true,
+                cooldownMs = 5_000L
+            )
+        )
+
+        // 手机端拉起竞争落空（未确认上屏）时使用 2 秒短冷却，电视端维持 5 秒
+        assertEquals(5_000L, GatePresentation.fullscreenCooldownMs(isTv = true))
+        assertEquals(2_000L, GatePresentation.fullscreenCooldownMs(isTv = false))
+        assertEquals(
+            GatePresentation.FullscreenDecision.WAIT_COOLDOWN,
+            GatePresentation.fullscreenDecision(
+                preferFullscreen = true,
+                shouldShow = true,
+                now = t0 + 2_000L,
+                lastGateAt = t0,
+                lastFullscreenAt = t0,
+                fullscreenConfirmed = false,
+                cooldownMs = 2_000L
+            )
+        )
+        assertEquals(
+            GatePresentation.FullscreenDecision.LAUNCH_FULLSCREEN,
+            GatePresentation.fullscreenDecision(
+                preferFullscreen = true,
+                shouldShow = true,
+                now = t0 + 2_001L,
+                lastGateAt = t0,
+                lastFullscreenAt = t0,
+                fullscreenConfirmed = false,
+                cooldownMs = 2_000L
+            )
+        )
+    }
+
+    @Test
+    fun resetGateRetryOnHideAppliesOnlyToHealthyVisibleGate() {
+        assertTrue(GatePresentation.shouldResetGateRetryOnHide(wasShowing = true, gateFailures = 0))
+        assertFalse(GatePresentation.shouldResetGateRetryOnHide(wasShowing = false, gateFailures = 0))
+        assertFalse(GatePresentation.shouldResetGateRetryOnHide(wasShowing = true, gateFailures = 1))
+    }
+
+    @Test
     fun fullscreenDecisionUsesOverlayWhenNotPreferredOrNotShowing() {
         assertEquals(
             GatePresentation.FullscreenDecision.USE_OVERLAY,

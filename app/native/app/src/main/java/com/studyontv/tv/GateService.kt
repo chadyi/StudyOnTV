@@ -23,8 +23,10 @@ class GateService : Service() {
     internal var lastGate = 0L
     internal var lastFallbackNotify = 0L
     internal var lastFallbackActivityAt = 0L
-    /** 上一次主动改用全屏学习页的时间（#122），避免 1.8 秒防抖内重复 startActivity */
+    /** 上一次主动改用全屏学习页的时间（#122），避免冷却期内重复 startActivity，同时供诊断上报 */
     @Volatile internal var lastFullscreenAt = 0L
+    /** 上一次拉起的全屏学习页是否已确认进入前台；确认后若再次切出到受控应用可即时拉回 */
+    @Volatile internal var fullscreenConfirmed = false
     @Volatile internal var gateFailures = 0
     @Volatile internal var lastGateError = ""
     @Volatile internal var lastGateErrorAt = -1L
@@ -245,8 +247,14 @@ class GateService : Service() {
             Handler(Looper.getMainLooper()).post { instance?.overlay?.hide(); WatchAccessibilityService.hideGate() }
         }
 
-        fun onOwnActivityResumed() {
+        fun onOwnActivityResumed(isLearningActivity: Boolean = false) {
             SystemSettingsGuard.revoke()
+            if (isLearningActivity) {
+                instance?.let { service ->
+                    service.fullscreenConfirmed = true
+                    if (service.gateFailures == 0) service.lastGate = 0L
+                }
+            }
             Handler(Looper.getMainLooper()).post {
                 if (InputSupport.active) { instance?.overlay?.suspend(); WatchAccessibilityService.suspendGate() }
                 else { instance?.overlay?.hide(); WatchAccessibilityService.hideGate() }

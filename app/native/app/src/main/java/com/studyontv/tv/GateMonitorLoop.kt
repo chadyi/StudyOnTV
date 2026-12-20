@@ -168,7 +168,11 @@ internal fun GateService.checkForegroundImpl() {
     AudioController.syncLearningActivity(effectiveFree, gateExpectedNow)
     wasUsing = active && !free && !appRestricted && reason.isEmpty() && !feedbackVisible
     beatWatchImpl(wasUsing)
-    if (!awake || !monitoring || mobileHome || (!settingsBlocked && !appRestricted && (ownForeground || whitelistedNow || (reason.isEmpty() && !feedbackVisible) || exemptNonSettings))) hideAllImpl()
+    if (!awake || !monitoring || mobileHome || (!settingsBlocked && !appRestricted && (ownForeground || whitelistedNow || (reason.isEmpty() && !feedbackVisible) || exemptNonSettings))) {
+        val hadGate = GateService.hasGate()
+        hideAllImpl()
+        if (GatePresentation.shouldResetGateRetryOnHide(hadGate, gateFailures)) lastGate = 0L
+    }
     // 白名单即时生效 / 大人豁免 / 新一天免费额度到账 / 每日达标自由使用时，主动收起先前弹出的全屏学习页。
     val rememberedPkg = GateService.rememberedActive()
     val underlyingWhitelisted = rememberedPkg != null && whitelistNow.contains(rememberedPkg)
@@ -270,8 +274,10 @@ internal fun GateService.ensureGateVisibleImpl(state: GateTickState) {
         lastGateErrorAt = -1L
     }
     if (Foreground.learningActivity() != null && !state.floatingCoexist) {
+        fullscreenConfirmed = true
         if (gateFailures > 0) Diag.info("Gate", "gate 已由全屏学习页展示，重置 $gateFailures 次失败记录")
         gateFailures = 0
+        lastGate = 0L
         lastGateError = ""
         lastGateErrorAt = -1L
         return
@@ -285,12 +291,16 @@ internal fun GateService.ensureGateVisibleImpl(state: GateTickState) {
     val forcedFullscreen = DeviceRuntime.store.config().optBoolean("forceFullscreenGate", false)
     val preferFullscreen = !state.floatingCoexist && GatePresentation.preferFullscreen(
         forcedFullscreen, OverlayAccess.probeOnly(this), MediaPause.lastPauseHadAudio)
-    when (GatePresentation.fullscreenDecision(preferFullscreen, shouldShow, now, lastGate, lastFullscreenAt)) {
+    val fullscreenCooldown = GatePresentation.fullscreenCooldownMs(DeviceBridge.isTv(this))
+    when (GatePresentation.fullscreenDecision(
+        preferFullscreen, shouldShow, now, lastGate, lastFullscreenAt, fullscreenConfirmed, fullscreenCooldown
+    )) {
         GatePresentation.FullscreenDecision.WAIT_COOLDOWN -> return
         GatePresentation.FullscreenDecision.LAUNCH_FULLSCREEN -> {
             if (openFullscreenGateImpl(gateReason, forcedFullscreen)) {
                 lastFullscreenAt = now
                 lastGate = now
+                fullscreenConfirmed = false
                 hideAllImpl()
                 return
             }
