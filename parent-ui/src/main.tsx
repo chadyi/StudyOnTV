@@ -34,15 +34,44 @@ const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 3000, refetchOnWindowFocus: false }, mutations: { retry: false } },
 });
 
-class ErrorBoundary extends Component<{ resetKey?: string; children: ReactNode }, { error: Error | null }> {
-  state: { error: Error | null } = { error: null };
-  static getDerivedStateFromError(error: Error) { return { error }; }
+const CHUNK_RELOAD_KEY = 'sotv_chunk_reload_at';
+function isChunkLoadError(err: unknown): boolean {
+  const msg = String((err as { message?: string })?.message || err || '');
+  return /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk|ChunkLoadError|Unable to preload CSS|error loading dynamically imported module/i.test(msg);
+}
+function reloadOnceForUpdate(): boolean {
+  try {
+    const now = Date.now();
+    const prev = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+    if (prev && now - prev < 10_000) return false;
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+  } catch {}
+  location.reload();
+  return true;
+}
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  reloadOnceForUpdate();
+});
+
+class ErrorBoundary extends Component<{ resetKey?: string; children: ReactNode }, { error: Error | null; reloading: boolean }> {
+  state: { error: Error | null; reloading: boolean } = { error: null, reloading: false };
+  static getDerivedStateFromError(error: Error) { return { error, reloading: isChunkLoadError(error) }; }
   componentDidUpdate(prevProps: { resetKey?: string }) {
-    if (this.state.error && prevProps.resetKey !== this.props.resetKey) this.setState({ error: null });
+    if (this.state.error && prevProps.resetKey !== this.props.resetKey) this.setState({ error: null, reloading: false });
   }
-  componentDidCatch(error: Error, info: ErrorInfo) { console.error('[ErrorBoundary]', error, info); }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('[ErrorBoundary]', error, info);
+    if (isChunkLoadError(error)) {
+      if (!reloadOnceForUpdate()) this.setState({ reloading: false });
+    }
+  }
   render() {
     if (!this.state.error) return this.props.children;
+    if (this.state.reloading) {
+      return <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{t('app.t144')}</div>;
+    }
+    const chunkErr = isChunkLoadError(this.state.error);
     return <Card className="my-8 border-destructive/30 shadow-xs">
       <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
         <AlertCircle className="size-8 text-destructive" />
@@ -51,7 +80,7 @@ class ErrorBoundary extends Component<{ resetKey?: string; children: ReactNode }
           <p className="max-w-md text-xs text-muted-foreground">{t('app.t002')}</p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-          <Button size="sm" variant="outline" onClick={() => this.setState({ error: null })}><RefreshCw />{t('app.t003')}</Button>
+          <Button size="sm" variant="outline" onClick={() => (chunkErr ? location.reload() : this.setState({ error: null, reloading: false }))}><RefreshCw />{t('app.t003')}</Button>
           <Button size="sm" onClick={() => location.reload()}>{t('app.t004')}</Button>
         </div>
       </CardContent>
