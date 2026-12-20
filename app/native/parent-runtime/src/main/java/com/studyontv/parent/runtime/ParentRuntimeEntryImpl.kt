@@ -1,0 +1,259 @@
+package com.studyontv.parent.runtime
+
+import com.studyontv.parent.host.ParentBrandGuideData
+import com.studyontv.parent.host.ParentDeviceUpgradeHint
+import com.studyontv.parent.host.ParentHostBridge
+import com.studyontv.parent.host.ParentHostEnv
+import com.studyontv.parent.host.ParentInstallParseData
+import com.studyontv.parent.host.ParentPermissionSpecData
+import com.studyontv.parent.host.ParentRuntimeModule
+import org.json.JSONObject
+
+/**
+ * 家长端独立热更内核入口：同时打进 `:parent` 主包作为离线兜底，以及独立热更包 `com.studyontv.parent.runtime`。
+ */
+class ParentRuntimeEntryImpl : ParentRuntimeModule {
+    override val runtimeVersion: String = BuildConfig.PARENT_RUNTIME_VERSION
+    override val runtimeCode: Int = BuildConfig.PARENT_RUNTIME_CODE
+    override fun hostApiVersion(): Int = BuildConfig.PARENT_HOST_API_VERSION
+
+    @Volatile private var bridge: ParentHostBridge? = null
+
+    override fun onStart(bridge: ParentHostBridge) {
+        this.bridge = bridge
+        bridge.log("info", "ParentRuntime", "parent runtime started: ${describe(bridge.env)}")
+    }
+
+    override fun onStop() {
+        bridge = null
+    }
+
+    override fun describe(env: ParentHostEnv): String =
+        "parentRuntime=$runtimeVersion($runtimeCode) host=${env.versionName}(${env.versionCode}) api=${hostApiVersion()}"
+
+    override fun brandGuides(localeTag: String): List<ParentBrandGuideData> = listOf(
+        ParentBrandGuideData(
+            id = "xiaomi",
+            brand = "小米 / 红米",
+            steps = listOf(
+                "设置 → 关于 → 连按 7 次版本号",
+                "账号与安全 → 开「未知来源」与「ADB 调试」"
+            )
+        ),
+        ParentBrandGuideData(
+            id = "tcl",
+            brand = "TCL / 雷鸟",
+            steps = listOf(
+                "设置 → 关于 → 连按版本号开开发者选项",
+                "开发者选项 → 开「网络 ADB 调试」"
+            )
+        ),
+        ParentBrandGuideData(
+            id = "hisense",
+            brand = "海信 / Vidda",
+            steps = listOf(
+                "设置 → 关于本机 → 连按确认键",
+                "开发者选项 → 开「ADB 调试」"
+            )
+        ),
+        ParentBrandGuideData(
+            id = "skyworth",
+            brand = "创维 / 酷开",
+            steps = listOf(
+                "设置 → 系统信息 → 连按 7 次确认键",
+                "开启「ADB 调试」"
+            )
+        ),
+        ParentBrandGuideData(
+            id = "sony",
+            brand = "索尼",
+            steps = listOf(
+                "设置 → 关于 → 连按 7 次系统版本",
+                "开发者选项 → 开「USB 调试」"
+            )
+        ),
+        ParentBrandGuideData(
+            id = "box",
+            brand = "盒子 / 投影",
+            steps = listOf(
+                "设置 → 关于 → 连按版本号",
+                "开发者选项 → 开「ADB / 网络调试」"
+            )
+        ),
+        ParentBrandGuideData(
+            id = "phone",
+            brand = "手机 / 平板",
+            steps = listOf(
+                "开发者选项 → 开「无线调试」看 IP:端口",
+                "下方填 IP:端口（5555 端口直接填 IP）"
+            )
+        )
+    )
+
+    override fun buildPermissionPlan(
+        pkg: String,
+        sdk: Int,
+        mergedA11y: String,
+        mergedListeners: String
+    ): List<ParentPermissionSpecData> {
+        val list = ArrayList<ParentPermissionSpecData>()
+        list.add(
+            ParentPermissionSpecData(
+                "perm_overlay",
+                "悬浮窗权限",
+                "appops set $pkg SYSTEM_ALERT_WINDOW allow",
+                if (sdk >= 24) "cmd appops set $pkg SYSTEM_ALERT_WINDOW allow" else null
+            )
+        )
+        list.add(
+            ParentPermissionSpecData(
+                "perm_usage",
+                "使用情况权限",
+                "appops set $pkg GET_USAGE_STATS allow",
+                if (sdk >= 24) "cmd appops set $pkg GET_USAGE_STATS allow" else null
+            )
+        )
+        if (sdk >= 26) {
+            list.add(
+                ParentPermissionSpecData(
+                    "perm_install",
+                    "在线升级权限",
+                    "appops set $pkg REQUEST_INSTALL_PACKAGES allow",
+                    "cmd appops set $pkg REQUEST_INSTALL_PACKAGES allow"
+                )
+            )
+        }
+        list.add(
+            ParentPermissionSpecData(
+                "perm_a11y",
+                "无障碍服务",
+                "settings put secure enabled_accessibility_services '$mergedA11y' && settings put secure accessibility_enabled 1"
+            )
+        )
+        list.add(
+            ParentPermissionSpecData(
+                "perm_secure",
+                "无障碍自愈权限",
+                "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"
+            )
+        )
+        val revivalComponent = "$pkg/com.studyontv.tv.RevivalListener"
+        val putListeners = "settings put secure enabled_notification_listeners '$mergedListeners'"
+        val allowListener = "cmd notification allow_listener $revivalComponent"
+        if (sdk >= 28) {
+            list.add(ParentPermissionSpecData("perm_revival", "强停自动拉活", allowListener, putListeners))
+        } else {
+            list.add(
+                ParentPermissionSpecData(
+                    "perm_revival",
+                    "强停自动拉活",
+                    putListeners,
+                    if (sdk >= 24) allowListener else null
+                )
+            )
+        }
+        if (sdk >= 33) {
+            list.add(
+                ParentPermissionSpecData(
+                    "perm_notify",
+                    "通知权限",
+                    "pm grant $pkg android.permission.POST_NOTIFICATIONS"
+                )
+            )
+        }
+        if (sdk >= 23) {
+            list.add(
+                ParentPermissionSpecData(
+                    "perm_battery",
+                    "省电白名单",
+                    "dumpsys deviceidle whitelist +$pkg",
+                    if (sdk >= 24) "cmd deviceidle whitelist +$pkg" else null
+                )
+            )
+        }
+        return list
+    }
+
+    override fun parseInstallOutput(rawOutput: String): ParentInstallParseData {
+        val trimmed = rawOutput.trim()
+        if (trimmed.lines().any { it.trim().equals("Success", ignoreCase = true) }) {
+            return ParentInstallParseData(true, "SUCCESS", "安装成功")
+        }
+        val code = Regex("Failure\\s*\\[([^\\]]+)]").find(trimmed)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+        val msg = when {
+            code.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || code.contains("INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES") ->
+                "签名不一致：请先卸载设备上的旧版再安装"
+            code.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE") ->
+                "存储空间不足，请清理后重试"
+            code.contains("INSTALL_FAILED_VERSION_DOWNGRADE") ->
+                "设备已是更新版本，请选「仅修权限」"
+            code.contains("INSTALL_FAILED_OLDER_SDK") ->
+                "系统版本过低，不支持安装"
+            code.contains("INSTALL_FAILED_USER_RESTRICTED") || trimmed.contains("SecurityException", ignoreCase = true) ->
+                "系统拦截了安装，请在开发者选项允许「ADB 安装」或改用 U 盘安装"
+            code.isNotEmpty() -> "安装失败（$code）"
+            trimmed.isNotEmpty() -> "安装失败：${trimmed.lines().last().take(120)}"
+            else -> "安装无响应，请查看设备屏幕是否弹出确认框"
+        }
+        return ParentInstallParseData(false, code, msg)
+    }
+
+    override fun evaluateDeviceUpgrade(
+        deviceVersion: String,
+        latestDeviceVersion: String,
+        isOnline: Boolean,
+        localOnly: Boolean
+    ): ParentDeviceUpgradeHint {
+        val cleanDev = deviceVersion.trim().removePrefix("v").removePrefix("V")
+        val cleanLatest = latestDeviceVersion.trim().removePrefix("v").removePrefix("V")
+        val suggest = !localOnly && isOnline && cleanDev.isNotEmpty() && cleanLatest.isNotEmpty() && isNewer(cleanLatest, cleanDev)
+        return ParentDeviceUpgradeHint(latestVersion = cleanLatest, shouldSuggestUpgrade = suggest)
+    }
+
+    override fun shouldTriggerSilentDeviceUpdateCheck(
+        deviceVersion: String,
+        latestDeviceVersion: String,
+        localOnly: Boolean
+    ): Boolean {
+        if (localOnly) return false
+        val cleanDev = deviceVersion.trim().removePrefix("v").removePrefix("V")
+        if (cleanDev.isEmpty()) return false
+        val cleanLatest = latestDeviceVersion.trim().removePrefix("v").removePrefix("V")
+        return cleanLatest.isEmpty() || isNewer(cleanLatest, cleanDev)
+    }
+
+    override fun apkManifestUrls(): List<String> = listOf(
+        "https://cdn.jsdelivr.net/gh/chadyi/StudyOnTV@main/update.json",
+        "https://raw.githubusercontent.com/chadyi/StudyOnTV/main/update.json"
+    )
+
+    override fun devicePgyerKey(isTv: Boolean): String =
+        if (isTv) "5c78c116f305ded2cd7f34edb69a70ec" else "9fa3ea546ca7601e842e3ead0be1679c"
+
+    override fun handleConsoleBridge(action: String, payloadJson: String, deviceJson: String): String? {
+        if (action == "ping") {
+            return JSONObject()
+                .put("ok", true)
+                .put("runtimeVersion", runtimeVersion)
+                .put("runtimeCode", runtimeCode)
+                .put("hostApi", hostApiVersion())
+                .toString()
+        }
+        return null
+    }
+
+    internal fun isNewer(latest: String, current: String): Boolean {
+        val remoteCore = latest.substringBefore('+').substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        val localCore = current.substringBefore('+').substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(remoteCore.size, localCore.size)) {
+            val x = remoteCore.getOrElse(i) { 0 }
+            val y = localCore.getOrElse(i) { 0 }
+            if (x != y) return x > y
+        }
+        val remotePre = latest.substringBefore('+').substringAfter('-', "")
+        val localPre = current.substringBefore('+').substringAfter('-', "")
+        if (remotePre.isEmpty() && localPre.isNotEmpty()) return true
+        if (remotePre.isNotEmpty() && localPre.isEmpty()) return false
+        return false
+    }
+}

@@ -23,6 +23,7 @@ class AdbWizardActivity : Activity() {
     companion object {
         const val EXTRA_PREFILL_IP = "prefill_ip"
         const val EXTRA_FIX_ONLY = "fix_only"
+        const val EXTRA_TARGET_FLAVOR = "target_flavor"
         private const val REQ_PICK_APK = 5201
     }
 
@@ -48,12 +49,24 @@ class AdbWizardActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ParentDiag.init(this)
+        ParentRuntimeManager.init(this)
         val palette = ParentUi.palette(this)
         ParentUi.applySystemBars(this, palette)
 
         val prefillIp = intent.getStringExtra(EXTRA_PREFILL_IP).orEmpty().trim()
-        if (intent.getBooleanExtra(EXTRA_FIX_ONLY, false)) {
+        val fixOnly = intent.getBooleanExtra(EXTRA_FIX_ONLY, false)
+        val customRoot = ParentRuntimeManager.withFallback {
+            it.replaceAdbWizardView(this, ParentHostBridgeImpl(this), prefillIp, fixOnly)
+        }
+        if (customRoot != null) {
+            setContentView(customRoot)
+            return
+        }
+        if (fixOnly) {
             mode = TvProvisioner.Mode.FIX_PERMISSIONS_ONLY
+        }
+        if (intent.getStringExtra(EXTRA_TARGET_FLAVOR) == "mobile") {
+            apkSource = ApkSource.AUTO_MOBILE
         }
 
         views = AdbWizardViews(

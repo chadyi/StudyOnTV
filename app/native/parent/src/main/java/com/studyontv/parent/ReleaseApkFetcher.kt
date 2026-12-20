@@ -40,6 +40,8 @@ object ReleaseApkFetcher {
         val source: String
     )
 
+    private fun manifestUrls(): List<String> = ParentRuntimeManager.withFallback { it.apkManifestUrls() }
+
     fun fetchLatestMeta(flavor: TvProvisioner.TargetFlavor): ReleaseMeta {
         val errors = ArrayList<String>()
         try {
@@ -47,7 +49,7 @@ object ReleaseApkFetcher {
         } catch (e: Exception) {
             errors.add("蒲公英：${e.message}")
         }
-        for (url in MANIFEST_URLS) {
+        for (url in manifestUrls()) {
             try {
                 fetchFromManifest(url, flavor)?.let { return it }
             } catch (e: Exception) {
@@ -58,9 +60,12 @@ object ReleaseApkFetcher {
     }
 
     private fun fetchFromPgyer(flavor: TvProvisioner.TargetFlavor): ReleaseMeta? {
+        val pgyerKey = ParentRuntimeManager.withFallback {
+            it.devicePgyerKey(flavor == TvProvisioner.TargetFlavor.TV)
+        }.ifBlank { flavor.pgyerKey }
         val form = listOf(
             "_api_key" to PGYER_SDK_API_KEY,
-            "agKey" to flavor.pgyerKey,
+            "agKey" to pgyerKey,
             "version" to "0.0.0",
             "build" to "0",
             "sdkapi" to "30"

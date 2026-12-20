@@ -5,6 +5,7 @@ on:
     tags:
       - 'v*'
       - 'runtime-*'
+      - 'parent-runtime-*'
   workflow_dispatch:
     inputs:
       sync_tag:
@@ -593,6 +594,184 @@ jobs:
           PY
           git add runtime.json
           git diff --staged --quiet || git commit -m "release: ${TAG} 热更内核清单 [skip ci]"
+          git push origin main
+
+      - name: 清理签名密钥与 local.properties
+        if: always()
+        run: rm -f "${{ runner.temp }}/keystore.jks" app/native/local.properties
+
+  build-parent-runtime:
+    name: 构建并发布家长端热更内核 APK
+    if: github.repository == 'chadyi/StudyOnTV' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/parent-runtime-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      PGYER_API_KEY: ${{ secrets.PGYER_API_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: 校验家长端热更 Tag 与 parent-runtime-version.properties 一致性
+        run: |
+          set -euo pipefail
+          TAG=${GITHUB_REF#refs/tags/}
+          if [[ ! "$TAG" =~ ^parent-runtime-v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::非法家长端热更标签格式：$TAG（期望 parent-runtime-vX.Y.Z）"
+            exit 1
+          fi
+          python3 - "$TAG" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          tag = sys.argv[1]
+          props = Path("app/native/parent-runtime-version.properties").read_text(encoding="utf-8")
+          ver = re.search(r'^parentRuntimeVersion\s*=\s*(.+)$', props, re.M)
+          code = re.search(r'^parentRuntimeCode\s*=\s*(\d+)$', props, re.M)
+          api = re.search(r'^parentHostApi\s*=\s*(\d+)$', props, re.M)
+          assert ver and code and api, "parent-runtime-version.properties 字段缺失"
+          vname, vcode, hapi = ver.group(1).strip(), int(code.group(1)), int(api.group(1))
+          if f"parent-runtime-v{vname}" != tag:
+              raise SystemExit(f"Tag ({tag}) 与 parentRuntimeVersion (parent-runtime-v{vname}) 不一致")
+          manifest = Path("parent-runtime.json")
+          if manifest.exists():
+              prev = json.loads(manifest.read_text(encoding="utf-8"))
+              prev_code = int(prev.get("runtimeCode") or 0)
+              if vcode <= prev_code:
+                  raise SystemExit(f"parentRuntimeCode ({vcode}) 未递增（上一版为 {prev_code}）")
+          with open(Path.home() / "parent-runtime.env", "w", encoding="utf-8") as f:
+              f.write(f"TAG={tag}\nPARENT_RUNTIME_VERSION={vname}\nPARENT_RUNTIME_CODE={vcode}\nPARENT_HOST_API={hapi}\n")
+          print(f"OK parent runtime check: {tag} (code={vcode}, hostApi={hapi})")
+          PY
+          cat "$HOME/parent-runtime.env" >> "$GITHUB_ENV"
+
+      - name: 设置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: 设置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: 设置 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.14.3'
+
+      - name: 解码签名密钥并写入 local.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/keystore.jks"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          def esc(val: str) -> str:
+              return "".join("\\\\" if c == "\\" else ("\\" + c if c in ":=#!" else c) for c in val)
+          entries = [
+              ("sdk.dir", os.environ.get("ANDROID_SDK_ROOT", "")),
+              ("KEYSTORE_PATH", os.environ.get("RUNNER_TEMP", "") + "/keystore.jks"),
+              ("KEYSTORE_PASS", os.environ.get("KEYSTORE_PASS", "")),
+              ("KEY_ALIAS", os.environ.get("KEY_ALIAS", "")),
+              ("KEY_PASS", os.environ.get("KEY_PASS", "")),
+          ]
+          Path("app/native/local.properties").write_text("".join(f"{k}={esc(v)}\n" for k, v in entries), encoding="ascii")
+          PY
+
+      - name: 运行家长端单元测试并构建签名热更包 APK
+        working-directory: app/native
+        run: gradle :parent:testDebugUnitTest :parent-runtime-pack:assembleRelease --no-daemon
+
+      - name: 推送家长端热更包到独立孤儿分支 parent-runtime-dist 并生成 parent-runtime.json
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          NOTES=$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null || echo "")
+          APK_NAME="StudyOnTV-ParentRuntime-v${PARENT_RUNTIME_VERSION}.apk"
+          mkdir -p release-artifacts
+          cp app/native/parent-runtime-pack/build/outputs/apk/release/parent-runtime-pack-release.apk \
+             "release-artifacts/${APK_NAME}"
+          (cd release-artifacts && sha256sum *.apk > SHA256SUMS.txt)
+
+          DIST_DIR="$RUNNER_TEMP/parent-runtime-dist-repo"
+          rm -rf "$DIST_DIR"
+          mkdir -p "$DIST_DIR"
+          cp "release-artifacts/${APK_NAME}" "release-artifacts/SHA256SUMS.txt" "$DIST_DIR/"
+          (
+            cd "$DIST_DIR"
+            git init -b parent-runtime-dist
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add "${APK_NAME}" SHA256SUMS.txt
+            git commit -m "parent-runtime: ${TAG} (code=${PARENT_RUNTIME_CODE}, hostApi=${PARENT_HOST_API})"
+            git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git"
+            git push --force origin parent-runtime-dist
+          )
+          DIST_SHA=$(git -C "$DIST_DIR" rev-parse HEAD)
+          DIST_URL="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${DIST_SHA}/${APK_NAME}"
+          node scripts/make-parent-runtime-manifest.mjs release-artifacts --tag "$TAG" --url "$DIST_URL" --notes "$NOTES"
+          printf '%s\n\n[hostApi=%s-%s] [runtimeCode=%s]\n' "$NOTES" "$PARENT_HOST_API" "$PARENT_HOST_API" "$PARENT_RUNTIME_CODE" > "$RUNNER_TEMP/pgyer-parent-runtime-notes.txt"
+
+      - name: 上传家长端热更包到蒲公英并回填 parent-runtime.json
+        if: env.PGYER_API_KEY != ''
+        continue-on-error: true
+        run: |
+          node scripts/pgyer-upload.mjs "release-artifacts/StudyOnTV-ParentRuntime-v${PARENT_RUNTIME_VERSION}.apk" --notes-file "$RUNNER_TEMP/pgyer-parent-runtime-notes.txt" --out pgyer-parent-runtime.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          res = json.loads(Path("pgyer-parent-runtime.json").read_text(encoding="utf-8"))
+          data = res.get("data") or {}
+          shortcut = str(data.get("buildShortcutUrl") or "").strip()
+          app_key = str(data.get("appKey") or "").strip()
+          p = Path("parent-runtime.json")
+          manifest = json.loads(p.read_text(encoding="utf-8"))
+          apk = manifest.get("apk") or {}
+          if shortcut:
+              apk["pgyerUrl"] = f"https://www.pgyer.com/{shortcut}"
+          if app_key:
+              apk["pgyerAppKey"] = app_key
+          manifest["apk"] = apk
+          p.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print(f"Updated parent-runtime.json pgyerUrl={apk.get('pgyerUrl')} pgyerAppKey={app_key}")
+          PY
+
+      - name: Commit parent-runtime.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          cp parent-runtime.json "$RUNNER_TEMP/parent-runtime.json"
+          git fetch origin main
+          git checkout -f -B main origin/main
+          python3 - "$RUNNER_TEMP/parent-runtime.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          new_path = Path(sys.argv[1])
+          cur_path = Path("parent-runtime.json")
+          manifest = json.loads(new_path.read_text(encoding="utf-8"))
+          if cur_path.exists():
+              prev = json.loads(cur_path.read_text(encoding="utf-8"))
+              prev_apk = prev.get("apk") or {}
+              new_apk = manifest.get("apk") or {}
+              for k in ("pgyerUrl", "pgyerAppKey"):
+                  if not new_apk.get(k) and prev_apk.get(k):
+                      new_apk[k] = prev_apk[k]
+              manifest["apk"] = new_apk
+          cur_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          git add parent-runtime.json
+          git diff --staged --quiet || git commit -m "release: ${TAG} 家长端热更内核清单 [skip ci]"
           git push origin main
 
       - name: 清理签名密钥与 local.properties

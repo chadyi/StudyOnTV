@@ -9,6 +9,13 @@ val localProps = Properties().also { props ->
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { props.load(it) }
 }
+val parentRuntimeProps = Properties().also { props ->
+    val f = rootProject.file("parent-runtime-version.properties")
+    if (f.exists()) f.inputStream().use { props.load(it) }
+}
+val parentRuntimeVersion = parentRuntimeProps.getProperty("parentRuntimeVersion", "1.0.0").trim()
+val parentRuntimeCode = parentRuntimeProps.getProperty("parentRuntimeCode", "1").trim().toInt()
+val parentHostApiVersion = parentRuntimeProps.getProperty("parentHostApi", "1").trim().toInt()
 
 val appGradleText = rootProject.file("app/build.gradle.kts").takeIf { it.exists() }?.readText().orEmpty()
 val syncedVersionCode = Regex("""versionCode\s*=\s*(\d+)""").find(appGradleText)?.groupValues?.get(1)?.toIntOrNull() ?: 56
@@ -33,6 +40,9 @@ android {
         buildConfigField("String", "CRASH_ENDPOINT", "\"$crashEndpoint\"")
         buildConfigField("String", "CRASH_TOKEN", "\"$crashToken\"")
         buildConfigField("String", "DEBUG_RECEIVER_URL", "\"$debugReceiverUrl\"")
+        buildConfigField("String", "PARENT_RUNTIME_VERSION", "\"$parentRuntimeVersion\"")
+        buildConfigField("int", "PARENT_RUNTIME_CODE", "$parentRuntimeCode")
+        buildConfigField("int", "PARENT_HOST_API_VERSION", "$parentHostApiVersion")
     }
 
     signingConfigs {
@@ -82,6 +92,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":parent-host-api"))
+    implementation(project(":parent-runtime"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

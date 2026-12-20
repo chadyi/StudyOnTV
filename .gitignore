@@ -6,6 +6,9 @@
 /app/native/host-api/build/
 /app/native/runtime/build/
 /app/native/runtime-pack/build/
+/app/native/parent-host-api/build/
+/app/native/parent-runtime/build/
+/app/native/parent-runtime-pack/build/
 /app/native/.gradle/
 /app/native/.idea/
 /app/native/local.properties

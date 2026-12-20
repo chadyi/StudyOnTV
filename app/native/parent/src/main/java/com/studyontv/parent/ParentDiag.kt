@@ -385,6 +385,13 @@ object ParentDiag {
         }
         actions.add("检查更新" to {
             Toast.makeText(activity, "检查中…", Toast.LENGTH_SHORT).show()
+            ParentRuntimeManager.startCheck(activity, forceRefresh = true) { hotVer ->
+                if (!hotVer.isNullOrBlank()) {
+                    activity.runOnUiThread {
+                        if (!activity.isFinishing) Toast.makeText(activity, "内核已更新至 v$hotVer", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
             ParentUpdater.check(activity, forceRefresh = true) { info, err ->
                 activity.runOnUiThread {
                     if (activity.isFinishing) return@runOnUiThread
@@ -418,7 +425,7 @@ object ParentDiag {
             ).show()
         })
         AlertDialog.Builder(activity)
-            .setTitle("家长端 v${BuildConfig.VERSION_NAME}")
+            .setTitle("家长端 v${BuildConfig.VERSION_NAME} · 内核 v${ParentRuntimeManager.activeVersion()}")
             .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
                 actions.getOrNull(which)?.second?.invoke()
             }

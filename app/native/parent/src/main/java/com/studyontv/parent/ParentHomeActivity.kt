@@ -23,6 +23,14 @@ class ParentHomeActivity : Activity() {
     private var devices: List<DeviceStore.SavedDevice> = emptyList()
     private var onlineIds: Set<String> = emptySet()
     private var pendingRefreshDevice: DeviceStore.SavedDevice? = null
+    private var usingCustomRuntimeRoot = false
+    private val onRuntimeChanged: () -> Unit = {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed) {
+                if (usingCustomRuntimeRoot) recreate() else refreshHomeViews(force = true)
+            }
+        }
+    }
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(ParentLocale.wrap(newBase))
@@ -31,9 +39,18 @@ class ParentHomeActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ParentDiag.init(this)
+        ParentRuntimeManager.init(this)
         val palette = ParentUi.palette(this)
         ParentUi.applySystemBars(this, palette)
         devices = DeviceStore.load(this)
+        ParentRuntimeManager.addChangedListener(onRuntimeChanged)
+        val customRoot = ParentRuntimeManager.withFallback { it.replaceHomeContentView(this, ParentHostBridgeImpl(this)) }
+        if (customRoot != null) {
+            usingCustomRuntimeRoot = true
+            setContentView(customRoot)
+            ParentRuntimeManager.startCheck(this)
+            return
+        }
         views = ParentHomeViews(
             activity = this,
             p = palette,
@@ -48,23 +65,43 @@ class ParentHomeActivity : Activity() {
 
                 override fun onPullRefresh() = triggerLanScan(fromPull = true)
                 override fun onOpenDevice(dev: DeviceStore.SavedDevice) = openDeviceConsole(dev)
+                override fun onUpgradeDevice(dev: DeviceStore.SavedDevice) =
+                    openAdbWizard(prefillIp = dev.ip, fixOnly = false, flavor = if (dev.isTv) "tv" else "mobile")
                 override fun onAddDevice() = openAdbWizard(prefillIp = null, fixOnly = false)
                 override fun onSubmitManualHost(raw: String) = submitManualHost(raw)
             }
         )
         setContentView(views.rootView)
         updateNetworkSubtitle()
-        views.renderDevices(devices, onlineIds, scanning.get())
+        refreshHomeViews(force = true)
         triggerLanScan()
         checkAppUpdate()
+        ParentRuntimeManager.startCheck(this)
+    }
+
+    private fun refreshHomeViews(force: Boolean = false) {
+        if (usingCustomRuntimeRoot || !::views.isInitialized) return
+        val latest = ParentUpdater.knownLatestDeviceVersion(this)
+        views.renderDevices(devices, onlineIds, scanning.get(), latest, force)
+        val stateJson = org.json.JSONObject()
+            .put("onlineCount", onlineIds.size)
+            .put("deviceCount", devices.size)
+            .put("latestDeviceVersion", latest)
+            .toString()
+        val overlay = ParentRuntimeManager.withFallback {
+            it.createHomeOverlayView(this, ParentHostBridgeImpl(this), stateJson)
+        }
+        views.setRuntimeOverlay(overlay)
     }
 
     override fun onResume() {
         super.onResume()
+        if (usingCustomRuntimeRoot) return
         devices = DeviceStore.load(this)
         updateNetworkSubtitle()
-        views.renderDevices(devices, onlineIds, scanning.get())
+        refreshHomeViews()
         ParentDebugFab.attach(this, { "parent-home" })
+        ParentRuntimeManager.notifyEvent("home_resumed")
         val returning = pendingRefreshDevice
         pendingRefreshDevice = null
         if (returning != null && !scanning.get()) {
@@ -80,12 +117,13 @@ class ParentHomeActivity : Activity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 devices = merged
                 onlineIds = onlineIds + found.id
-                views.renderDevices(devices, onlineIds, scanning.get())
+                refreshHomeViews()
             }
         }
     }
 
     override fun onDestroy() {
+        ParentRuntimeManager.removeChangedListener(onRuntimeChanged)
         io.shutdownNow()
         super.onDestroy()
     }
@@ -115,8 +153,13 @@ class ParentHomeActivity : Activity() {
 
     private fun checkAppUpdate() {
         ParentUpdater.check(this, forceRefresh = false) { info, _ ->
-            if (info == null || ParentUpdater.isDismissed(this, info.version)) return@check
-            runOnUiThread { showUpdateBanner(info) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                refreshHomeViews()
+                if (info != null && !ParentUpdater.isDismissed(this, info.version)) {
+                    showUpdateBanner(info)
+                }
+            }
         }
     }
 
@@ -145,7 +188,7 @@ class ParentHomeActivity : Activity() {
                             if (liveIds.isNotEmpty()) getString(R.string.home_online_count, liveIds.size)
                             else getString(R.string.home_scanning)
                         )
-                        views.renderDevices(devices, onlineIds, scanning.get())
+                        refreshHomeViews()
                     }
                 }
                 ParentDiag.info("LanScan", "udp=${res.udpCount} mdns=${res.mdnsCount} subnet=${res.subnetCount} live=${res.liveIds.size} total=${res.merged.size}")
@@ -161,14 +204,14 @@ class ParentHomeActivity : Activity() {
                         }
                     )
                     updateNetworkSubtitle()
-                    views.renderDevices(devices, onlineIds, isScanning = false, force = true)
+                    views.renderDevices(devices, onlineIds, isScanning = false, latestDeviceVersion = ParentUpdater.knownLatestDeviceVersion(this), force = true)
                     views.setRefreshing(false)
                 }
             } catch (e: Exception) {
                 ParentDiag.warn("LanScan", "scan failed: ${e.javaClass.simpleName} ${e.message}")
                 runOnUiThread {
                     views.setScanStatus("")
-                    views.renderDevices(devices, onlineIds, isScanning = false, force = true)
+                    views.renderDevices(devices, onlineIds, isScanning = false, latestDeviceVersion = ParentUpdater.knownLatestDeviceVersion(this), force = true)
                     views.setRefreshing(false)
                 }
             } finally {
@@ -225,11 +268,12 @@ class ParentHomeActivity : Activity() {
         )
     }
 
-    private fun openAdbWizard(prefillIp: String?, fixOnly: Boolean) {
+    private fun openAdbWizard(prefillIp: String?, fixOnly: Boolean, flavor: String = "tv") {
         startActivity(
             Intent(this, AdbWizardActivity::class.java)
                 .putExtra(AdbWizardActivity.EXTRA_PREFILL_IP, prefillIp.orEmpty())
                 .putExtra(AdbWizardActivity.EXTRA_FIX_ONLY, fixOnly)
+                .putExtra(AdbWizardActivity.EXTRA_TARGET_FLAVOR, flavor)
         )
     }
 }

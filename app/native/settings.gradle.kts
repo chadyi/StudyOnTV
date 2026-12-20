@@ -14,4 +14,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "StudyOnTV"
-include(":app", ":legacy", ":parent", ":host-api", ":runtime", ":runtime-pack")
+include(":app", ":legacy", ":parent", ":host-api", ":runtime", ":runtime-pack", ":parent-host-api", ":parent-runtime", ":parent-runtime-pack")

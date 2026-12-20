@@ -84,7 +84,19 @@ class DeviceConsoleActivity : Activity() {
 
         @JavascriptInterface
         fun saveToken(token: String?) {
-            DeviceStore.saveSessionToken(this@DeviceConsoleActivity, deviceId, token.orEmpty())
+            val clean = token.orEmpty()
+            DeviceStore.saveSessionToken(this@DeviceConsoleActivity, deviceId, clean)
+            if (clean.isNotBlank()) {
+                ParentRuntimeManager.maybeTriggerDeviceUpdateCheck(this@DeviceConsoleActivity, io, deviceId, targetHost.baseUrl, clean)
+            }
+        }
+
+        @JavascriptInterface
+        fun runtimeCall(action: String?, payloadJson: String?): String {
+            val devJson = DeviceStore.load(this@DeviceConsoleActivity).firstOrNull { it.id == deviceId }?.toJson()?.toString() ?: "{}"
+            return ParentRuntimeManager.withFallback {
+                it.handleConsoleBridge(action.orEmpty(), payloadJson.orEmpty(), devJson)
+            }.orEmpty()
         }
 
         @JavascriptInterface
@@ -100,26 +112,10 @@ class DeviceConsoleActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun openAdbFix() {
-            runOnUiThread {
-                startActivity(
-                    Intent(this@DeviceConsoleActivity, AdbWizardActivity::class.java)
-                        .putExtra(AdbWizardActivity.EXTRA_PREFILL_IP, targetHost.ip)
-                        .putExtra(AdbWizardActivity.EXTRA_FIX_ONLY, true)
-                )
-            }
-        }
+        fun openAdbFix() = runOnUiThread { launchAdbWizard(fixOnly = true) }
 
         @JavascriptInterface
-        fun openAdbInstall() {
-            runOnUiThread {
-                startActivity(
-                    Intent(this@DeviceConsoleActivity, AdbWizardActivity::class.java)
-                        .putExtra(AdbWizardActivity.EXTRA_PREFILL_IP, targetHost.ip)
-                        .putExtra(AdbWizardActivity.EXTRA_FIX_ONLY, false)
-                )
-            }
-        }
+        fun openAdbInstall() = runOnUiThread { launchAdbWizard(fixOnly = false) }
 
         @JavascriptInterface
         fun isPinned(): Boolean =
@@ -149,6 +145,7 @@ class DeviceConsoleActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ParentDiag.init(this)
+        ParentRuntimeManager.init(this)
         val palette = ParentUi.palette(this)
         ParentUi.applySystemBars(this, palette)
 
@@ -187,19 +184,24 @@ class DeviceConsoleActivity : Activity() {
                     loadAdminHome()
                 }
 
-                override fun onOpenAdbFix() {
-                    startActivity(
-                        Intent(this@DeviceConsoleActivity, AdbWizardActivity::class.java)
-                            .putExtra(AdbWizardActivity.EXTRA_PREFILL_IP, targetHost.ip)
-                            .putExtra(AdbWizardActivity.EXTRA_FIX_ONLY, true)
-                    )
-                }
+                override fun onOpenAdbFix() = launchAdbWizard(fixOnly = true)
             }
         )
         setContentView(views.rootView)
         configureWebView()
         ParentDiag.info("Console", "open host=${targetHost.host} device=$deviceName")
+        ParentRuntimeManager.maybeTriggerDeviceUpdateCheck(this, io, deviceId, targetHost.baseUrl)
         loadAdminHome()
+    }
+
+    private fun launchAdbWizard(fixOnly: Boolean) {
+        val isTv = DeviceStore.load(this).firstOrNull { it.id == deviceId }?.isTv != false
+        startActivity(
+            Intent(this, AdbWizardActivity::class.java)
+                .putExtra(AdbWizardActivity.EXTRA_PREFILL_IP, targetHost.ip)
+                .putExtra(AdbWizardActivity.EXTRA_FIX_ONLY, fixOnly)
+                .putExtra(AdbWizardActivity.EXTRA_TARGET_FLAVOR, if (isTv) "tv" else "mobile")
+        )
     }
 
     override fun onResume() {

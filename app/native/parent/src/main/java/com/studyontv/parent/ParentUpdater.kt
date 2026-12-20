@@ -27,6 +27,7 @@ object ParentUpdater {
     private const val KEY_DISMISSED_VERSION = "dismissed_version"
     private const val KEY_PGYER_KEY = "pgyer_key"
     private const val KEY_PGYER_URL = "pgyer_url"
+    private const val KEY_LATEST_DEVICE_VER = "latest_device_version"
 
     private const val CACHE_MS = 6L * 60 * 60 * 1000L
     private const val PGYER_CHECK_URL = "https://www.pgyer.com/apiv1/update/check"
@@ -58,6 +59,22 @@ object ParentUpdater {
 
     fun dismiss(context: Context, version: String) {
         sp(context).edit().putString(KEY_DISMISSED_VERSION, version.trim()).apply()
+    }
+
+    /** 已知最新受控端版本号：取家长端自身版本与最近拉取的清单版本中的较大者，零额外联网即可识别旧版电视。 */
+    fun knownLatestDeviceVersion(context: Context): String {
+        val selfVer = BuildConfig.VERSION_NAME.trim().removePrefix("v")
+        val cachedVer = sp(context).getString(KEY_LATEST_DEVICE_VER, "").orEmpty().trim().removePrefix("v")
+        return if (cachedVer.isNotEmpty() && isNewer(cachedVer, selfVer)) cachedVer else selfVer
+    }
+
+    private fun recordLatestDeviceVersion(context: Context, version: String) {
+        val clean = version.trim().removePrefix("v")
+        if (clean.isEmpty()) return
+        val prev = sp(context).getString(KEY_LATEST_DEVICE_VER, "").orEmpty().trim()
+        if (prev.isEmpty() || isNewer(clean, prev)) {
+            sp(context).edit().putString(KEY_LATEST_DEVICE_VER, clean).apply()
+        }
     }
 
     fun check(context: Context, forceRefresh: Boolean = false, onResult: (UpdateInfo?, String?) -> Unit) {
@@ -191,7 +208,10 @@ object ParentUpdater {
 
     private fun cacheManifestPgyerMeta(context: Context, jsonText: String) {
         try {
-            val parent = JSONObject(jsonText).optJSONObject("assets")?.optJSONObject("parent") ?: return
+            val root = JSONObject(jsonText)
+            val manifestVer = root.optString("version").trim()
+            if (manifestVer.isNotEmpty()) recordLatestDeviceVersion(context, manifestVer)
+            val parent = root.optJSONObject("assets")?.optJSONObject("parent") ?: return
             val key = parent.optString("pgyerKey").trim()
             val url = parent.optString("pgyerUrl").trim()
             val edit = sp(context).edit()
@@ -206,6 +226,7 @@ object ParentUpdater {
         if (info == null) {
             edit.remove(KEY_CACHED_JSON)
         } else {
+            recordLatestDeviceVersion(context, info.version)
             val obj = JSONObject()
                 .put("version", info.version)
                 .put("versionCode", info.versionCode)

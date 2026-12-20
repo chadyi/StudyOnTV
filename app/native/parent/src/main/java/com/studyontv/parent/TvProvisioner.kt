@@ -136,29 +136,10 @@ object TvProvisioner {
             featLower.contains("android.hardware.type.television")
     }
 
-    internal fun parseInstallOutput(rawOutput: String): InstallParseResult {
-        val trimmed = rawOutput.trim()
-        if (trimmed.lines().any { it.trim().equals("Success", ignoreCase = true) }) {
-            return InstallParseResult(true, "SUCCESS", "安装成功")
+    internal fun parseInstallOutput(rawOutput: String): InstallParseResult =
+        ParentRuntimeManager.withFallback { rt ->
+            rt.parseInstallOutput(rawOutput).let { InstallParseResult(it.success, it.code, it.message) }
         }
-        val code = Regex("Failure\\s*\\[([^\\]]+)\\]").find(trimmed)?.groupValues?.getOrNull(1)?.trim().orEmpty()
-        val msg = when {
-            code.contains("INSTALL_FAILED_UPDATE_INCOMPATIBLE") || code.contains("INSTALL_PARSE_FAILED_INCONSISTENT_CERTIFICATES") ->
-                "签名不一致：请先卸载设备上的旧版再安装"
-            code.contains("INSTALL_FAILED_INSUFFICIENT_STORAGE") ->
-                "存储空间不足，请清理后重试"
-            code.contains("INSTALL_FAILED_VERSION_DOWNGRADE") ->
-                "设备已是更新版本，请选「仅修权限」"
-            code.contains("INSTALL_FAILED_OLDER_SDK") ->
-                "系统版本过低，不支持安装"
-            code.contains("INSTALL_FAILED_USER_RESTRICTED") || trimmed.contains("SecurityException", ignoreCase = true) ->
-                "系统拦截了安装，请在开发者选项允许「ADB 安装」或改用 U 盘安装"
-            code.isNotEmpty() -> "安装失败（$code）"
-            trimmed.isNotEmpty() -> "安装失败：${trimmed.lines().last().take(120)}"
-            else -> "安装无响应，请查看设备屏幕是否弹出确认框"
-        }
-        return InstallParseResult(false, code, msg)
-    }
 
     internal data class PermissionSpec(
         val id: String,
@@ -176,30 +157,9 @@ object TvProvisioner {
         sdk: Int,
         mergedA11y: String,
         mergedListeners: String = "$pkg/$REVIVAL_LISTENER_CLASS"
-    ): List<PermissionSpec> {
-        val list = ArrayList<PermissionSpec>()
-        list.add(PermissionSpec("perm_overlay", "悬浮窗权限", "appops set $pkg SYSTEM_ALERT_WINDOW allow", if (sdk >= 24) "cmd appops set $pkg SYSTEM_ALERT_WINDOW allow" else null))
-        list.add(PermissionSpec("perm_usage", "使用情况权限", "appops set $pkg GET_USAGE_STATS allow", if (sdk >= 24) "cmd appops set $pkg GET_USAGE_STATS allow" else null))
-        if (sdk >= 26) {
-            list.add(PermissionSpec("perm_install", "在线升级权限", "appops set $pkg REQUEST_INSTALL_PACKAGES allow", "cmd appops set $pkg REQUEST_INSTALL_PACKAGES allow"))
-        }
-        list.add(PermissionSpec("perm_a11y", "无障碍服务", "settings put secure enabled_accessibility_services '$mergedA11y' && settings put secure accessibility_enabled 1"))
-        list.add(PermissionSpec("perm_secure", "无障碍自愈权限", "pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"))
-        val revivalComponent = "$pkg/$REVIVAL_LISTENER_CLASS"
-        val putListeners = "settings put secure enabled_notification_listeners '$mergedListeners'"
-        val allowListener = "cmd notification allow_listener $revivalComponent"
-        if (sdk >= 28) {
-            list.add(PermissionSpec("perm_revival", "强停自动拉活", allowListener, putListeners))
-        } else {
-            list.add(PermissionSpec("perm_revival", "强停自动拉活", putListeners, if (sdk >= 24) allowListener else null))
-        }
-        if (sdk >= 33) {
-            list.add(PermissionSpec("perm_notify", "通知权限", "pm grant $pkg android.permission.POST_NOTIFICATIONS"))
-        }
-        if (sdk >= 23) {
-            list.add(PermissionSpec("perm_battery", "省电白名单", "dumpsys deviceidle whitelist +$pkg", if (sdk >= 24) "cmd deviceidle whitelist +$pkg" else null))
-        }
-        return list
+    ): List<PermissionSpec> = ParentRuntimeManager.withFallback { rt ->
+        rt.buildPermissionPlan(pkg, sdk, mergedA11y, mergedListeners)
+            .map { PermissionSpec(it.id, it.title, it.command, it.fallbackCommand) }
     }
 
     internal fun isCommandOutputError(output: String): Boolean {

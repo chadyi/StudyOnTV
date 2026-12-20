@@ -31,6 +31,7 @@ internal class ParentHomeViews(
         fun onOpenMenu()
         fun onPullRefresh()
         fun onOpenDevice(dev: DeviceStore.SavedDevice)
+        fun onUpgradeDevice(dev: DeviceStore.SavedDevice)
         fun onAddDevice()
         fun onSubmitManualHost(raw: String)
     }
@@ -40,6 +41,7 @@ internal class ParentHomeViews(
     private lateinit var subtitleView: TextView
     private lateinit var scanStatusView: TextView
     private lateinit var updateBannerSlot: LinearLayout
+    private lateinit var runtimeOverlaySlot: LinearLayout
     private lateinit var deviceListContainer: LinearLayout
     private lateinit var bottomActionRow: LinearLayout
     private lateinit var manualAddForm: LinearLayout
@@ -70,6 +72,12 @@ internal class ParentHomeViews(
             setPadding(0, dp(12), 0, 0)
         }
         content.addView(updateBannerSlot)
+        runtimeOverlaySlot = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(0, dp(10), 0, 0)
+        }
+        content.addView(runtimeOverlaySlot)
         content.addView(buildListHeader())
 
         deviceListContainer = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -251,6 +259,16 @@ internal class ParentHomeViews(
         updateBannerSlot.visibility = View.VISIBLE
     }
 
+    fun setRuntimeOverlay(view: View?) {
+        runtimeOverlaySlot.removeAllViews()
+        if (view != null) {
+            runtimeOverlaySlot.addView(view)
+            runtimeOverlaySlot.visibility = View.VISIBLE
+        } else {
+            runtimeOverlaySlot.visibility = View.GONE
+        }
+    }
+
     fun setManualAddExpanded(expanded: Boolean) {
         bottomActionRow.visibility = if (expanded) View.GONE else View.VISIBLE
         manualAddForm.visibility = if (expanded) View.VISIBLE else View.GONE
@@ -268,9 +286,10 @@ internal class ParentHomeViews(
         devices: List<DeviceStore.SavedDevice>,
         onlineIds: Set<String>,
         isScanning: Boolean,
+        latestDeviceVersion: String = "",
         force: Boolean = false
     ) {
-        val key = "$isScanning|" + devices.joinToString("|") { d ->
+        val key = "$isScanning|$latestDeviceVersion|" + devices.joinToString("|") { d ->
             "${d.id}:${d.name}:${d.host}:${d.version}:${d.questions}:${d.pinned}:${d.id in onlineIds}"
         }
         if (!force && key == lastRenderKey && deviceListContainer.childCount > 0) return
@@ -294,12 +313,16 @@ internal class ParentHomeViews(
         val groupCard = ParentUi.groupedContainer(activity, p)
         for ((idx, dev) in devices.withIndex()) {
             if (idx > 0) groupCard.addView(ParentUi.hairline(activity, p, insetStartDp = 16))
-            groupCard.addView(buildDeviceRow(dev, dev.id in onlineIds))
+            groupCard.addView(buildDeviceRow(dev, dev.id in onlineIds, latestDeviceVersion))
         }
         deviceListContainer.addView(groupCard)
     }
 
-    private fun buildDeviceRow(dev: DeviceStore.SavedDevice, isOnline: Boolean): View {
+    private fun buildDeviceRow(
+        dev: DeviceStore.SavedDevice,
+        isOnline: Boolean,
+        latestDeviceVersion: String
+    ): View {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -354,6 +377,28 @@ internal class ParentHomeViews(
             setPadding(0, dp(4), 0, 0)
         })
         row.addView(titleWrap)
+
+        val upgradeHint = ParentRuntimeManager.withFallback {
+            it.evaluateDeviceUpgrade(dev.version, latestDeviceVersion, isOnline, BuildConfig.LOCAL_ONLY)
+        }
+        if (upgradeHint.shouldSuggestUpgrade) {
+            row.addView(TextView(activity).apply {
+                text = activity.getString(R.string.home_upgrade_btn)
+                textSize = 12.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.accentText)
+                gravity = Gravity.CENTER
+                minHeight = dp(32)
+                setPadding(dp(11), dp(4), dp(11), dp(4))
+                background = ParentUi.roundedBg(activity, p.accentSoft, radiusDp = 8, clickable = true)
+                layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                    marginStart = dp(8)
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { callbacks.onUpgradeDevice(dev) }
+            })
+        }
 
         row.addView(TextView(activity).apply {
             text = "›"
