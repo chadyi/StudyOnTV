@@ -13,8 +13,8 @@ import java.net.URLEncoder
 object Pgyer {
     private val shortcut get() = if (BuildConfig.FLAVOR == "tv") "StudyOnTVTV" else "StudyOnTVMobile"
     private val appKey get() = if (BuildConfig.FLAVOR == "tv") "5c78c116f305ded2cd7f34edb69a70ec" else "9fa3ea546ca7601e842e3ead0be1679c"
-    /** 独立热更包 com.studyontv.runtime 的蒲公英 appKey（首次发布后写入，同时支持从 runtime.json 自动同步）。 */
-    const val RUNTIME_APP_KEY = ""
+    /** 独立热更包 com.studyontv.runtime 的蒲公英 appKey，同时支持从 runtime.json 同步更新。 */
+    const val RUNTIME_APP_KEY = "e15bb53f548ca68a5375c88b84933048"
     val pageUrl get() = "https://www.pgyer.com/$shortcut"
     const val USER_AGENT = "Mozilla/5.0 (Linux; Android 5.0; StudyOnTV) AppleWebKit/537.36 StudyOnTV-Updater"
     const val PRIMARY_HOST = "www.pgyer.com"
