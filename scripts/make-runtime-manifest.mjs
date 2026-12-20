@@ -17,6 +17,7 @@ const flag = (name) => {
 
 const dir = resolve(root, args[0] || 'release-artifacts');
 const notes = flag('--notes');
+const explicitUrl = flag('--url');
 const propsText = readFileSync(join(root, 'app/native/runtime-version.properties'), 'utf8');
 const prop = (k) => propsText.match(new RegExp(`^${k}\\s*=\\s*(.+)$`, 'm'))?.[1]?.trim() || '';
 const runtimeVersion = prop('runtimeVersion');
@@ -44,7 +45,7 @@ const manifest = {
   publishedAt: new Date().toISOString(),
   apk: {
     name: apkName,
-    url: `https://github.com/chadyi/StudyOnTV/releases/download/${tag}/${apkName}`,
+    url: explicitUrl || `https://cdn.jsdelivr.net/gh/chadyi/StudyOnTV@runtime-dist/${apkName}`,
     sha256,
     size: statSync(apkPath).size,
   },

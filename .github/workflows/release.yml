@@ -510,35 +510,39 @@ jobs:
         working-directory: app/native
         run: gradle :runtime-pack:assembleRelease --no-daemon
 
-      - name: 生成 runtime.json 与 GitHub Release 正文
+      - name: 推送热更包到独立孤儿分支 runtime-dist 并生成 runtime.json
         run: |
+          set -euo pipefail
           git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
           NOTES=$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null || echo "")
+          APK_NAME="StudyOnTV-Runtime-v${RUNTIME_VERSION}.apk"
           mkdir -p release-artifacts
           cp app/native/runtime-pack/build/outputs/apk/release/runtime-pack-release.apk \
-             "release-artifacts/StudyOnTV-Runtime-v${RUNTIME_VERSION}.apk"
+             "release-artifacts/${APK_NAME}"
           (cd release-artifacts && sha256sum *.apk > SHA256SUMS.txt)
-          node scripts/make-runtime-manifest.mjs release-artifacts --tag "$TAG" --notes "$NOTES"
-          cat > runtime-release-notes.md <<EOF
-          ${NOTES}
 
-          ---
-
-          > 动态热更内核包（包名 \`com.studyontv.runtime\`，无需手动安装，由主程序自动验签拉取）。完整校验见 \`SHA256SUMS.txt\`。
-
-          <!-- [hostApi=${HOST_API}-${HOST_API}] [runtimeCode=${RUNTIME_CODE}] -->
-          EOF
+          # 热更 APK 不再写入 GitHub Releases，避免混在正式主包列表顶部干扰用户；
+          # 改推单提交孤儿分支 runtime-dist，并通过不可变 commit SHA 走 jsDelivr 全球加速分发。
+          DIST_DIR="$RUNNER_TEMP/runtime-dist-repo"
+          rm -rf "$DIST_DIR"
+          mkdir -p "$DIST_DIR"
+          cp "release-artifacts/${APK_NAME}" "release-artifacts/SHA256SUMS.txt" "$DIST_DIR/"
+          (
+            cd "$DIST_DIR"
+            git init -b runtime-dist
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add "${APK_NAME}" SHA256SUMS.txt
+            git commit -m "runtime: ${TAG} (code=${RUNTIME_CODE}, hostApi=${HOST_API})"
+            DIST_SHA=$(git rev-parse HEAD)
+            echo "DIST_SHA=${DIST_SHA}" >> "$GITHUB_ENV"
+            git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git"
+            git push --force origin runtime-dist
+          )
+          DIST_SHA=$(git -C "$DIST_DIR" rev-parse HEAD)
+          DIST_URL="https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${DIST_SHA}/${APK_NAME}"
+          node scripts/make-runtime-manifest.mjs release-artifacts --tag "$TAG" --url "$DIST_URL" --notes "$NOTES"
           printf '%s\n\n[hostApi=%s-%s] [runtimeCode=%s]\n' "$NOTES" "$HOST_API" "$HOST_API" "$RUNTIME_CODE" > "$RUNNER_TEMP/pgyer-runtime-notes.txt"
-
-      - name: 发布热更包到 GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            release-artifacts/StudyOnTV-Runtime-v*.apk
-            release-artifacts/SHA256SUMS.txt
-          body_path: runtime-release-notes.md
-          make_latest: 'false'
-          fail_on_unmatched_files: true
 
       - name: 上传热更包到蒲公英并回填 runtime.json
         if: env.PGYER_API_KEY != ''

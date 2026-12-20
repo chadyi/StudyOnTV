@@ -342,13 +342,15 @@ export default function DeviceUpdateSection({
               )}
             </div>
           )}
-          {updateInfo?.hasUpdate && (
+          {updateInfo?.hasUpdate && updateInfo.notes?.replace(/\[force\]/gi, '').trim() && (
             <SettingItem
               title={t('device.t204')}
-              description={updateInfo.notes?.replace(/\[force\]/gi, '').trim()}
-            >
-              <span className="text-xs text-muted-foreground">{t('device.t205')}{apkReady ? t('device.t206') : t('device.t207')}{t('device.t208')}</span>
-            </SettingItem>
+              description={
+                <span className="whitespace-pre-line">
+                  {updateInfo.notes.replace(/\[force\]/gi, '').trim()}
+                </span>
+              }
+            />
           )}
           {updateInfo?.installError && (
             <SettingItem

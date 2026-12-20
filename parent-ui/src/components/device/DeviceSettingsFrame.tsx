@@ -33,28 +33,31 @@ export function SettingItem({
 }: {
   title: string;
   description?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   wideControl?: boolean;
 }) {
+  const hasControl = children !== null && children !== undefined && children !== false;
   return (
     <div
       className={`flex gap-3 py-3.5 ${
         wideControl ? 'flex-col items-stretch sm:flex-row sm:items-center' : 'items-center justify-between'
       }`}
     >
-      <div className={wideControl ? 'min-w-0 flex-1 space-y-0.5' : 'min-w-0 flex-1 space-y-0.5'}>
+      <div className="min-w-0 flex-1 space-y-0.5">
         <div className="text-[14.5px] font-normal text-foreground">{title}</div>
         {description && (
-          <div className="text-xs leading-5 text-muted-foreground">{description}</div>
+          <div className="break-words text-xs leading-5 text-muted-foreground">{description}</div>
         )}
       </div>
-      <div
-        className={`flex shrink-0 items-center gap-2 ${
-          wideControl ? 'w-full justify-end sm:w-auto' : 'ms-auto justify-end'
-        }`}
-      >
-        {children}
-      </div>
+      {hasControl && (
+        <div
+          className={`flex shrink-0 items-center gap-2 ${
+            wideControl ? 'w-full justify-end sm:w-auto' : 'ms-auto justify-end'
+          }`}
+        >
+          {children}
+        </div>
+      )}
     </div>
   );
 }
