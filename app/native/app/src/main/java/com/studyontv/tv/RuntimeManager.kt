@@ -2,8 +2,10 @@ package com.studyontv.tv
 
 import android.content.Context
 import android.os.Build
+import com.studyontv.host.AccessControlPolicy
+import com.studyontv.host.AccessibilityPolicy
+import com.studyontv.host.GatePolicy
 import com.studyontv.host.HostContract
-import com.studyontv.host.HostEnv
 import com.studyontv.host.RuntimeModule
 import com.studyontv.runtime.RuntimeEntryImpl
 import org.json.JSONArray
@@ -22,7 +24,8 @@ internal object RuntimeManager {
     private const val BOOT_HEALTHY_MS = 15_000L
     private const val MAX_BOOT_FAILS = 2
 
-    @Volatile private var activeModule: RuntimeModule = RuntimeEntryImpl()
+    private val builtinModule: RuntimeModule = RuntimeEntryImpl()
+    @Volatile private var activeModule: RuntimeModule = builtinModule
     @Volatile private var activeVersionOverride: String = ""
     @Volatile private var activeCodeOverride: Int = 0
     @Volatile private var activeSource: String = "builtin"
@@ -46,6 +49,26 @@ internal object RuntimeManager {
 
     private fun notifyAssetsChanged() {
         for (l in assetsListeners) try { l() } catch (_: Throwable) { }
+    }
+
+    fun active(): RuntimeModule = activeModule
+    fun accessibility(): AccessibilityPolicy = activeModule.accessibility
+    fun gate(): GatePolicy = activeModule.gate
+    fun accessControl(): AccessControlPolicy = activeModule.accessControl
+
+    /** 兜底执行热更策略：若动态模块抛异常，自动降级回主包内置实现，绝不拖垮无障碍或门卫服务。 */
+    internal inline fun <T> withFallback(block: (RuntimeModule) -> T): T = try {
+        block(activeModule)
+    } catch (t: Throwable) {
+        if (activeModule !== builtinModule) {
+            Diag.error("Runtime", "hot runtime policy threw, falling back to builtin", t)
+            block(builtinModule)
+        } else throw t
+    }
+
+    /** 仅测试注入用：模拟热更模块在线切换。 */
+    internal fun overrideForTest(module: RuntimeModule?) {
+        activeModule = module ?: builtinModule
     }
 
     fun activeVersion(): String = activeVersionOverride.ifEmpty { activeModule.runtimeVersion }
@@ -85,10 +108,31 @@ internal object RuntimeManager {
         emptySet()
     }
 
+    private fun instantiateHotModule(appCtx: Context, apkFile: File, expectedCode: Int): RuntimeModule {
+        val opt = File(optDir(appCtx), "r$expectedCode").apply { mkdirs() }
+        val loader = RuntimeVerify.RuntimeClassLoader(apkFile.absolutePath, opt.absolutePath, RuntimeManager::class.java.classLoader!!)
+        val clazz = loader.loadClass(HostContract.ENTRY_CLASS)
+        val loaded = clazz.getDeclaredConstructor().newInstance() as RuntimeModule
+        require(loaded.hostApiVersion() == HostContract.HOST_API_VERSION && loaded.runtimeCode == expectedCode) {
+            "runtime contract mismatch hostApi=${loaded.hostApiVersion()} code=${loaded.runtimeCode}"
+        }
+        return loaded
+    }
+
+    private fun activateModule(appCtx: Context, next: RuntimeModule) {
+        val prev = activeModule
+        if (prev !== next) {
+            try { prev.onStop() } catch (_: Throwable) { }
+        }
+        activeModule = next
+        try { next.onStart(RuntimeHostBridge(appCtx)) } catch (t: Throwable) {
+            Diag.warn("Runtime", "onStart failed: ${t.javaClass.simpleName}")
+        }
+    }
+
     /** 进程启动时调用：按需加载已验签的只读热更内核，带两次快崩自动拉黑回退守卫。 */
     fun init(ctx: Context) {
         val appCtx = ctx.applicationContext ?: ctx
-        activeModule = RuntimeEntryImpl()
         activeVersionOverride = ""
         activeCodeOverride = 0
         activeSource = "builtin"
@@ -96,6 +140,7 @@ internal object RuntimeManager {
         activeDexSha256 = ""
         stagedVersion = ""
         stagedCode = 0
+        activateModule(appCtx, builtinModule)
         if (LocalOnlyGuard.enabled) return
 
         val ptr = readPointer(appCtx) ?: return
@@ -126,19 +171,11 @@ internal object RuntimeManager {
             val verified = RuntimeVerify.verifySignedRuntimeApk(apkFile, allowedCerts(appCtx), HostContract.HOST_API_VERSION)
                 ?: throw SecurityException("runtime signature or manifest verification failed")
             if (verified.runtimeCode != code) throw IllegalStateException("runtime code mismatch")
-            val opt = File(optDir(appCtx), "r$code").apply { mkdirs() }
-            val loader = RuntimeVerify.RuntimeClassLoader(apkFile.absolutePath, opt.absolutePath, RuntimeManager::class.java.classLoader!!)
-            val clazz = loader.loadClass(HostContract.ENTRY_CLASS)
-            val loaded = clazz.getDeclaredConstructor().newInstance() as RuntimeModule
-            require(loaded.hostApiVersion() == HostContract.HOST_API_VERSION && loaded.runtimeCode == code) {
-                "runtime contract mismatch hostApi=${loaded.hostApiVersion()} code=${loaded.runtimeCode}"
-            }
-            activeModule = loaded
+            val loaded = instantiateHotModule(appCtx, apkFile, code)
             activeSource = "hot"
             activeDexSha256 = verified.dexSha256
             activeAssetsRoot = if (assetsDir.isDirectory) assetsDir else null
-            val env = HostEnv(BuildConfig.FLAVOR, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, LocalOnlyGuard.enabled, BuildConfig.DEBUG)
-            Diag.info("Runtime", "loaded hot runtime: ${loaded.describe(env)}")
+            activateModule(appCtx, loaded)
             Thread {
                 try {
                     Thread.sleep(BOOT_HEALTHY_MS)
@@ -152,9 +189,9 @@ internal object RuntimeManager {
             Diag.error("Runtime", "failed to boot hot runtime code=$code, falling back to builtin", t)
             Prefs.addRuntimeBlacklist(appCtx, code)
             Prefs.clearRuntimeBootGuard(appCtx)
-            activeModule = RuntimeEntryImpl()
             activeSource = "builtin"
             activeAssetsRoot = null
+            activateModule(appCtx, builtinModule)
             clearPointerAndCleanup(appCtx, keepCode = -1)
         }
     }
@@ -308,11 +345,31 @@ internal object RuntimeManager {
                         activeVersionOverride = verified.runtimeVersion
                         activeCodeOverride = verified.runtimeCode
                         activeSource = "hot"
+                        stagedVersion = ""
+                        stagedCode = 0
                         Diag.info("Runtime", "hot-swapped web assets immediately to v${verified.runtimeVersion} (#${verified.runtimeCode})")
                     } else {
-                        stagedVersion = verified.runtimeVersion
-                        stagedCode = verified.runtimeCode
-                        Diag.info("Runtime", "staged runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $downloadedFrom")
+                        // 尝试进程内原地热切换 DEX 策略（不停无障碍服务、免重启）；异常时安全降级为下次启动生效
+                        val liveLoaded = try {
+                            instantiateHotModule(appCtx, targetApk, verified.runtimeCode)
+                        } catch (t: Throwable) {
+                            Diag.warn("Runtime", "live DEX swap deferred to next launch: ${t.javaClass.simpleName}")
+                            null
+                        }
+                        if (liveLoaded != null) {
+                            activeVersionOverride = ""
+                            activeCodeOverride = 0
+                            activeSource = "hot"
+                            activeDexSha256 = verified.dexSha256
+                            stagedVersion = ""
+                            stagedCode = 0
+                            activateModule(appCtx, liveLoaded)
+                            Diag.info("Runtime", "live hot-swapped runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $downloadedFrom")
+                        } else {
+                            stagedVersion = verified.runtimeVersion
+                            stagedCode = verified.runtimeCode
+                            Diag.info("Runtime", "staged runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $downloadedFrom")
+                        }
                     }
                     latestRelease = null
                     cleanupOldDirs(appCtx, setOf(activeCode(), verified.runtimeCode))
@@ -333,7 +390,6 @@ internal object RuntimeManager {
         val appCtx = ctx.applicationContext ?: ctx
         Prefs.clearRuntimeBootGuard(appCtx)
         clearPointerAndCleanup(appCtx, keepCode = -1)
-        activeModule = RuntimeEntryImpl()
         activeVersionOverride = ""
         activeCodeOverride = 0
         activeSource = "builtin"
@@ -342,6 +398,7 @@ internal object RuntimeManager {
         stagedVersion = ""
         stagedCode = 0
         lastError = ""
+        activateModule(appCtx, builtinModule)
         notifyAssetsChanged()
         Diag.info("Runtime", "rolled back to builtin runtime v${BuildConfig.RUNTIME_VERSION} (#${BuildConfig.RUNTIME_CODE})")
         return status(appCtx)

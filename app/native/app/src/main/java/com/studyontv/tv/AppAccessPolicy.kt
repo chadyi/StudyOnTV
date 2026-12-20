@@ -34,7 +34,7 @@ object AppAccessPolicy {
         return out
     }
 
-    /** 纯函数判定：当前前台包名是否被应用访问限制拦截。 */
+    /** 纯函数判定：当前前台包名是否被应用访问限制拦截，策略交由热更内核执行。 */
     internal fun isBlocked(
         mode: String,
         restrictedApps: Set<String>,
@@ -47,16 +47,20 @@ object AppAccessPolicy {
         recentlyVerified: Boolean,
         isSystemExempt: Boolean,
         hasLauncherActivity: Boolean
-    ): Boolean {
-        if (!supervisionEnabled || unlimited || inExemptWindow || recentlyVerified) return false
-        if (pkg.isNullOrEmpty() || pkg == ownPackage) return false
-        if (isSystemExempt || pkg in watchWhitelist) return false
-        return when (normalizeMode(mode)) {
-            MODE_BLACKLIST -> pkg in restrictedApps
-            // 列表为空时绝不拦截，避免家长刚切换模式还没选应用就把整台电视锁死
-            MODE_ALLOWLIST -> restrictedApps.isNotEmpty() && hasLauncherActivity && pkg !in restrictedApps
-            else -> false
-        }
+    ): Boolean = RuntimeManager.withFallback {
+        it.accessControl.isAppBlocked(
+            mode = normalizeMode(mode),
+            restrictedApps = restrictedApps,
+            watchWhitelist = watchWhitelist,
+            pkg = pkg,
+            ownPackage = ownPackage,
+            supervisionEnabled = supervisionEnabled,
+            unlimited = unlimited,
+            inExemptWindow = inExemptWindow,
+            recentlyVerified = recentlyVerified,
+            isSystemExempt = isSystemExempt,
+            hasLauncherActivity = hasLauncherActivity
+        )
     }
 
     /** 判断包名是否拥有可见桌面/TV 启动入口，避免 allowlist 模式误杀无图标厂商系统服务。 */

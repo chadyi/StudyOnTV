@@ -1,5 +1,14 @@
 package com.studyontv.tv
 
+import com.studyontv.host.A11yAction
+import com.studyontv.host.A11yWindowEvent
+import com.studyontv.host.AccessControlPolicy
+import com.studyontv.host.AccessibilityPolicy
+import com.studyontv.host.GatePolicy
+import com.studyontv.host.HostContract
+import com.studyontv.host.HostEnv
+import com.studyontv.host.RuntimeModule
+import com.studyontv.runtime.RuntimeEntryImpl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -137,6 +146,63 @@ class RuntimeVerifyTest {
             assertTrue(RuntimeVerify.isHostApiCompatible(hostApi = 1, minHostApi = 1, maxHostApi = 2))
         } finally {
             unsigned.delete()
+        }
+    }
+
+    @Test
+    fun hotSwapRuntimeOverridesAccessibilityAndGatePoliciesAndFallsBackOnCrash() {
+        val base = RuntimeEntryImpl()
+        val patched = object : RuntimeModule by base {
+            override val runtimeVersion = "9.9.9"
+            override val runtimeCode = 99
+            override fun hostApiVersion() = HostContract.HOST_API_VERSION
+            override val accessControl: AccessControlPolicy = object : AccessControlPolicy by base.accessControl {
+                override fun isVendorSecurityCenter(pkg: String?): Boolean =
+                    pkg == "com.newrom.guard" || base.accessControl.isVendorSecurityCenter(pkg)
+            }
+            override val gate: GatePolicy = object : GatePolicy by base.gate {
+                override fun fullscreenCooldownMs(isTv: Boolean): Long = if (isTv) 4_000L else 1_200L
+            }
+            override val accessibility: AccessibilityPolicy = object : AccessibilityPolicy by base.accessibility {
+                override fun decideWindowEvent(event: A11yWindowEvent): A11yAction =
+                    if (event.pkg == "com.newrom.noise") A11yAction.IGNORE else base.accessibility.decideWindowEvent(event)
+            }
+        }
+        val crashing = object : RuntimeModule by base {
+            override val runtimeVersion = "9.9.8"
+            override val runtimeCode = 98
+            override fun describe(env: HostEnv) = "broken"
+            override val gate: GatePolicy = object : GatePolicy by base.gate {
+                override fun fullscreenCooldownMs(isTv: Boolean): Long = error("simulated hot policy crash")
+            }
+        }
+        try {
+            // 默认内置策略不识别新厂商安全中心
+            assertFalse(SystemSettingsGuard.isVendorSecurityCenter("com.newrom.guard"))
+            assertEquals(2_000L, GatePresentation.fullscreenCooldownMs(isTv = false))
+
+            // 进程内热切换后，无障碍事件路由、厂商安全中心识别、锁屏冷却时间立即生效
+            RuntimeManager.overrideForTest(patched)
+            assertTrue(SystemSettingsGuard.isVendorSecurityCenter("com.newrom.guard"))
+            assertEquals(1_200L, GatePresentation.fullscreenCooldownMs(isTv = false))
+            assertEquals(
+                A11yAction.IGNORE,
+                RuntimeManager.accessibility().decideWindowEvent(
+                    A11yWindowEvent(
+                        isWindowsChanged = false, isWindowStateChanged = true,
+                        pkg = "com.newrom.noise", className = "NoiseActivity", texts = emptyList(),
+                        isTv = false, isInputMethod = false, hasLearningActivity = false,
+                        hasResumedActivity = false, hasGate = false, selfPackage = "com.studyontv.mobile",
+                        selfLabels = setOf("StudyOnTV"), nowElapsedMs = 1000L, lastWindowsCheckAt = 0L
+                    )
+                )
+            )
+
+            // 热更策略抛异常时自动降级回主包内置策略，绝不拖垮无障碍/门卫服务
+            RuntimeManager.overrideForTest(crashing)
+            assertEquals(2_000L, GatePresentation.fullscreenCooldownMs(isTv = false))
+        } finally {
+            RuntimeManager.overrideForTest(null)
         }
     }
 }

@@ -49,7 +49,7 @@
 | `TvUi.kt` | 遥控器焦点逻辑、界面刷新 |
 | `DesktopMode.kt` / `LauncherIcon.kt` | 设为电视桌面、隐藏桌面图标 |
 | `UpdateActivity.kt` / `UpdateInstallReceiver.kt` / `Updater.kt` / `UpdateDownload.kt` / `ApkInstaller.kt` / `ApkProvider.kt` | 应用自更新、下载校验与安装 |
-| `RuntimeVerify.kt` / `RuntimeManager.kt` | 热更内核 APK 签名校验、双源拉取、只读加载、防崩回滚与 Web 资源热切 |
+| `RuntimeVerify.kt` / `RuntimeManager.kt` / `RuntimeHostBridge.kt` | 热更内核验签、双源检查、进程内原地热切换与防崩回退底座，经 `:host-api` 委托无障碍、锁屏与访问控制策略给 `:runtime` |
 | `Pgyer.kt` | 蒲公英发布源 |
 
 ## 功能模块
