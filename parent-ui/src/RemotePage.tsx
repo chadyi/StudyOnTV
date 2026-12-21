@@ -8,8 +8,6 @@ import {
   LockKeyhole,
   LockKeyholeOpen,
   SlidersHorizontal,
-  Smartphone,
-  Tv,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from './api';
@@ -17,6 +15,7 @@ import RemoteActionDialog, { type CustomRemoteAction } from './components/remote
 import ReminderDialog from './components/remote/ReminderDialog';
 import HomeActionNotices from './components/remote/HomeActionNotices';
 import RemoteSummaryCard from './components/remote/RemoteSummaryCard';
+import TodayDeviceStatusRow from './components/remote/TodayDeviceStatusRow';
 import { defaults } from './schema';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -203,26 +202,6 @@ export default function RemotePage({
             : t('remote.t139', { p1: state.config?.sessionMinutes || 0 }),
         });
 
-  const monitor = liveDevice?.monitor;
-  const DeviceIcon = liveDevice?.flavor === 'tv' ? Tv : Smartphone;
-  const deviceServiceOff = monitor?.service === false;
-  const deviceStatusText = deviceServiceOff
-    ? t('v4.todayDeviceStatusServiceOff')
-    : monitor?.screenOn === false
-      ? t('v4.todayDeviceStatusScreenOff')
-      : monitor?.gateVisible || monitor?.gate || monitor?.ownActivityForeground
-        ? t('v4.todayDeviceStatusStudying')
-        : monitor?.screenOn === true
-          ? t('v4.todayDeviceStatusScreenOn')
-          : t('v4.todayDeviceStatusOnline');
-  const deviceStatusDot = deviceServiceOff
-    ? 'bg-amber-500'
-    : monitor?.screenOn === false
-      ? 'bg-muted-foreground/50'
-      : monitor?.gateVisible || monitor?.gate || monitor?.ownActivityForeground
-        ? 'bg-primary'
-        : 'bg-emerald-500';
-
   return (
     <div className="space-y-4 pb-6">
       <HomeActionNotices
@@ -264,19 +243,7 @@ export default function RemotePage({
       />
 
       <section className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
-        <button
-          type="button"
-          onClick={() => (location.hash = deviceServiceOff ? '/settings/keepalive' : '/settings/device')}
-          className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-accent"
-        >
-          <DeviceIcon className="size-[18px] shrink-0 text-foreground/75" />
-          <span className="min-w-0 flex-1 text-[15px]">{t('v4.todayDeviceStatus')}</span>
-          <span className="inline-flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-            <span className={`size-2 shrink-0 rounded-full ${deviceStatusDot}`} />
-            <span className="truncate">{deviceStatusText}</span>
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" />
-        </button>
+        <TodayDeviceStatusRow sessionId={sessionId} device={liveDevice} />
         <div className="ms-12 h-px bg-border/80" />
         <button
           type="button"

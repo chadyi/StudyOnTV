@@ -48,9 +48,13 @@ internal fun LanServer.registerDeviceRoutes() {
     }
     router.get("/api/apps") { ctx ->
         val pm = context.packageManager
-        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val queries = listOf(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+        )
         val seen = HashSet<String>()
-        val items = pm.queryIntentActivities(main, 0).asSequence()
+        val items = queries.asSequence()
+            .flatMap { pm.queryIntentActivities(it, 0).asSequence() }
             .mapNotNull { info ->
                 val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
                 if (pkg == context.packageName || !seen.add(pkg)) return@mapNotNull null
