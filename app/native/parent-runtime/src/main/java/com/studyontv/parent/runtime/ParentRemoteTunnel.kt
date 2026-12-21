@@ -108,18 +108,27 @@ object ParentRemoteTunnel {
     }
 
     /** 探测远程配对码对应设备是否在线，并拉取加密设备信息。 */
-    fun probeRemote(bridge: ParentHostBridge, rawPairCode: String, timeoutMs: Long = 5_000L): ProbeResult {
+    fun probeRemote(
+        bridge: ParentHostBridge,
+        rawPairCode: String,
+        timeoutMs: Long = 5_000L,
+        existing: RemoteDevice? = null
+    ): ProbeResult {
         if (bridge.env.localOnly) return ProbeResult(ok = false, online = false, error = "仅本地隐私版不支持远程连接")
         val parsed = ParentRemoteCrypto.parsePairCode(rawPairCode)
             ?: return ProbeResult(ok = false, online = false, error = "配对码格式无效")
         val keys = ParentRemoteCrypto.deriveKeys(parsed.rawKey)
         val ecdh = ParentRemoteCrypto.EphemeralEcdh()
         val linkKeyRef = AtomicReference<ByteArray?>(null)
+        val relayConfirmedOnline = AtomicBoolean(false)
         val reqId = ParentRemoteCrypto.randomHex(8)
         val latch = CountDownLatch(1)
         val resultRef = AtomicReference<ProbeResult?>(null)
         val wsRef = AtomicReference<ParentHostWebSocket?>(null)
         val wsReady = CountDownLatch(1)
+
+        fun fallbackId(): String =
+            existing?.id?.takeIf { it.isNotBlank() } ?: "remote:${keys.roomId.take(12)}"
 
         fun finish(res: ProbeResult) {
             if (resultRef.compareAndSet(null, res)) latch.countDown()
@@ -154,8 +163,8 @@ object ParentRemoteTunnel {
                                 ProbeResult(
                                     ok = true,
                                     online = false,
-                                    device = RemoteDevice(
-                                        id = "remote:${keys.roomId.take(12)}",
+                                    device = existing ?: RemoteDevice(
+                                        id = fallbackId(),
                                         name = "远程设备",
                                         pairCode = parsed.normalizedCode,
                                         relayUrl = parsed.relayUrl,
@@ -169,6 +178,7 @@ object ParentRemoteTunnel {
                             )
                             return
                         }
+                        relayConfirmedOnline.set(true)
                         val ping = JSONObject().put("k", "ping").put("id", reqId).toString()
                         val cipher = ParentRemoteCrypto.encrypt(linkKey, keys.roomId, "c2s", ping.toByteArray(Charsets.UTF_8))
                         wsRef.get()?.sendText(JSONObject().put("t", "msg").put("d", cipher).toString())
@@ -178,20 +188,24 @@ object ParentRemoteTunnel {
                         val plain = ParentRemoteCrypto.decrypt(linkKey, keys.roomId, "s2c", env.optString("d")) ?: return
                         val obj = try { JSONObject(String(plain, Charsets.UTF_8)) } catch (_: Exception) { return }
                         if (obj.optString("k") == "pong" && obj.optString("id") == reqId) {
-                            val devId = obj.optString("deviceId").trim().ifEmpty { "remote:${keys.roomId.take(12)}" }
+                            val devId = obj.optString("deviceId").trim().ifEmpty { fallbackId() }
+                            val devName = obj.optString("name").trim().ifEmpty { existing?.name?.takeIf { it.isNotBlank() } ?: "远程设备" }
+                            val devVer = LanDeviceUpgrader.cleanVersion(obj.optString("version")).ifBlank { existing?.version.orEmpty() }
+                            val devQ = obj.optInt("questions", existing?.questions ?: 0).coerceAtLeast(0)
+                            val devIsTv = if (obj.has("isTv")) obj.optBoolean("isTv", existing?.isTv ?: true) else (existing?.isTv ?: true)
                             finish(
                                 ProbeResult(
                                     ok = true,
                                     online = true,
                                     device = RemoteDevice(
                                         id = devId,
-                                        name = obj.optString("name").trim().ifEmpty { "远程设备" },
+                                        name = devName,
                                         pairCode = parsed.normalizedCode,
                                         relayUrl = parsed.relayUrl,
                                         roomId = keys.roomId,
-                                        version = LanDeviceUpgrader.cleanVersion(obj.optString("version")),
-                                        isTv = obj.optBoolean("isTv", true),
-                                        questions = obj.optInt("questions", 0).coerceAtLeast(0),
+                                        version = devVer,
+                                        isTv = devIsTv,
+                                        questions = devQ,
                                         lastSeenAt = System.currentTimeMillis()
                                     )
                                 )
@@ -213,7 +227,23 @@ object ParentRemoteTunnel {
         } finally {
             try { ws.close(1000, "probe_done") } catch (_: Exception) { }
         }
-        return resultRef.get() ?: ProbeResult(ok = false, online = false, error = "连接超时")
+        resultRef.get()?.let { return it }
+        // 若中继已明确回告设备在线，但设备休眠唤醒较慢未能及时回 pong，仍保留在线状态
+        if (relayConfirmedOnline.get()) {
+            val merged = (existing ?: RemoteDevice(
+                id = fallbackId(),
+                name = "远程设备",
+                pairCode = parsed.normalizedCode,
+                relayUrl = parsed.relayUrl,
+                roomId = keys.roomId,
+                version = "",
+                isTv = true,
+                questions = 0,
+                lastSeenAt = System.currentTimeMillis()
+            )).copy(lastSeenAt = System.currentTimeMillis())
+            return ProbeResult(ok = true, online = true, device = merged)
+        }
+        return ProbeResult(ok = false, online = false, error = "连接超时")
     }
 
     /** 本机 127.0.0.1 反向 HTTP 代理，把 WebView 请求端到端加密后经中继转发至目标电视/平板。 */

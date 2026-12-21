@@ -1,5 +1,7 @@
 package com.studyontv.parent.runtime
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
@@ -23,6 +25,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.Window
+import android.view.animation.LinearInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -477,9 +480,11 @@ object ParentHomeRuntimeView {
         private var onlineIds: Set<String> = emptySet()
         private var remoteDevices: List<ParentRemoteTunnel.RemoteDevice> = emptyList()
         private var remoteOnlineIds: Set<String> = emptySet()
+        private var remoteOnlineRooms: Set<String> = emptySet()
         private var latestDeviceVersion: String = ""
         private var parentUpdate: ParentApkUpdate? = null
         private var firstFocusSeen = false
+        private var refreshSpinAnimator: ObjectAnimator? = null
         private val hostPreloaderClass: Class<*>? by lazy {
             runCatching { Class.forName("com.studyontv.parent.ParentApkPreloader", false, activity.classLoader) }.getOrNull()
         }
@@ -490,6 +495,7 @@ object ParentHomeRuntimeView {
         }
 
         private lateinit var pullRefresh: SimplePullRefresh
+        private lateinit var refreshBtn: TextView
         private lateinit var wifiBanner: LinearLayout
         private lateinit var updateBannerSlot: LinearLayout
         private lateinit var scanStatusView: TextView
@@ -624,6 +630,7 @@ object ParentHomeRuntimeView {
 
                 override fun onDetachedFromWindow() {
                     super.onDetachedFromWindow()
+                    setRefreshSpinning(false)
                     registerHostSelfReadyListener(false)
                     io.shutdownNow()
                 }
@@ -658,6 +665,22 @@ object ParentHomeRuntimeView {
                 setTextColor(p.textPrimary)
                 layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
             })
+
+            refreshBtn = TextView(activity).apply {
+                text = "↻"
+                textSize = 17f
+                isSingleLine = true
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textSecondary)
+                gravity = Gravity.CENTER
+                contentDescription = str("common_refresh", "刷新")
+                background = roundedBg(p.surfaceAlt, radiusDp = 99, strokeColor = p.border, clickable = true)
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(8) }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { triggerLanScan(fromPull = false) }
+            }
+            header.addView(refreshBtn)
 
             val menuPill = TextView(activity).apply {
                 text = "v${bridge.env.versionName}  ···"
@@ -886,12 +909,14 @@ object ParentHomeRuntimeView {
             for (dev in devices) {
                 if (rowCount > 0) group.addView(hairline(insetStartDp = 16))
                 val remotePair = remoteById[dev.id]
-                group.addView(buildDeviceRow(dev, dev.id in onlineIds, remotePair, dev.id in remoteOnlineIds))
+                val isRemOnline = dev.id in remoteOnlineIds || (remotePair != null && remotePair.roomId in remoteOnlineRooms)
+                group.addView(buildDeviceRow(dev, dev.id in onlineIds, remotePair, isRemOnline))
                 rowCount++
             }
             for (rem in remoteOnly) {
                 if (rowCount > 0) group.addView(hairline(insetStartDp = 16))
-                group.addView(buildRemoteOnlyRow(rem, rem.id in remoteOnlineIds))
+                val isRemOnline = rem.id in remoteOnlineIds || rem.roomId in remoteOnlineRooms
+                group.addView(buildRemoteOnlyRow(rem, isRemOnline))
                 rowCount++
             }
             deviceListContainer.addView(group)
@@ -901,6 +926,7 @@ object ParentHomeRuntimeView {
             ParentRemoteConsoleDialog.open(activity, bridge, rem) {
                 remoteDevices = ParentRemoteTunnel.loadSaved(bridge)
                 remoteOnlineIds = remoteOnlineIds - rem.id
+                remoteOnlineRooms = remoteOnlineRooms - rem.roomId
                 updateWifiBanner()
                 renderDeviceList()
             }
@@ -926,6 +952,7 @@ object ParentHomeRuntimeView {
                 sheet.dismiss()
                 remoteDevices = ParentRemoteTunnel.removeByRoomOrId(bridge, rem.roomId)
                 remoteOnlineIds = remoteOnlineIds - rem.id
+                remoteOnlineRooms = remoteOnlineRooms - rem.roomId
                 updateWifiBanner()
                 renderDeviceList()
                 Toast.makeText(activity, "已移除远程配对", Toast.LENGTH_SHORT).show()
@@ -1407,6 +1434,26 @@ object ParentHomeRuntimeView {
             return LOCALE_OPTIONS.firstOrNull { it.first.equals(code, ignoreCase = true) }?.second ?: code
         }
 
+        private fun setRefreshSpinning(spinning: Boolean) {
+            if (!::refreshBtn.isInitialized) return
+            if (spinning) {
+                refreshBtn.setTextColor(p.accentText)
+                if (refreshSpinAnimator?.isRunning != true) {
+                    refreshSpinAnimator = ObjectAnimator.ofFloat(refreshBtn, View.ROTATION, 0f, 360f).apply {
+                        duration = 900L
+                        interpolator = LinearInterpolator()
+                        repeatCount = ValueAnimator.INFINITE
+                        start()
+                    }
+                }
+            } else {
+                refreshSpinAnimator?.cancel()
+                refreshSpinAnimator = null
+                refreshBtn.rotation = 0f
+                refreshBtn.setTextColor(p.textSecondary)
+            }
+        }
+
         private fun triggerLanScan(fromPull: Boolean = false) {
             if (!scanning.compareAndSet(false, true)) {
                 if (fromPull) activity.runOnUiThread { pullRefresh.setRefreshing(false) }
@@ -1414,18 +1461,23 @@ object ParentHomeRuntimeView {
             }
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                setRefreshSpinning(true)
                 scanStatusView.text = str("home_scanning", "寻找设备中…")
-                if (devices.isEmpty()) renderDeviceList()
+                if (devices.isEmpty() && remoteDevices.isEmpty()) renderDeviceList()
             }
             io.execute {
                 try {
                     val savedSnapshot = loadSavedDevices()
                     val remoteSnapshot = ParentRemoteTunnel.loadSaved(bridge)
+                    val hasLan = localPrivateLanIps().isNotEmpty()
+                    val lanSavedTargets = savedSnapshot.take(10).filter { hasLan || !isPrivateLanIp(it.ip) }
+                    val remoteProbeTargets = if (bridge.env.localOnly) emptyList() else remoteSnapshot
                     val foundMap = ConcurrentHashMap<String, SavedDev>()
                     val remoteLiveMap = ConcurrentHashMap<String, ParentRemoteTunnel.RemoteDevice>()
-                    val remoteProbeTargets = if (bridge.env.localOnly) emptyList() else remoteSnapshot.take(6)
-                    val probePool = Executors.newFixedThreadPool((2 + savedSnapshot.size.coerceAtMost(10) + remoteProbeTargets.size).coerceIn(4, 14))
-                    val latch = CountDownLatch(1 + savedSnapshot.take(10).size + remoteProbeTargets.size)
+                    val remoteLiveRoomSet = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+                    val taskCount = (if (hasLan) 1 else 0) + lanSavedTargets.size + remoteProbeTargets.size
+                    val probePool = Executors.newFixedThreadPool((taskCount + 2).coerceIn(4, 16))
+                    val latch = CountDownLatch(taskCount)
 
                     fun recordHit(hit: SavedDev) {
                         foundMap[hit.id] = hit
@@ -1441,14 +1493,16 @@ object ParentHomeRuntimeView {
                         }
                     }
 
-                    probePool.execute {
-                        try {
-                            discoverViaUdp(1200L) { hit -> recordHit(hit) }
-                        } finally {
-                            latch.countDown()
+                    if (hasLan) {
+                        probePool.execute {
+                            try {
+                                discoverViaUdp(1200L) { hit -> recordHit(hit) }
+                            } finally {
+                                latch.countDown()
+                            }
                         }
                     }
-                    for (saved in savedSnapshot.take(10)) {
+                    for (saved in lanSavedTargets) {
                         probePool.execute {
                             try {
                                 probeHello(saved.ip, saved.port, saved.scheme, 1200)?.let { hit -> recordHit(hit) }
@@ -1460,15 +1514,17 @@ object ParentHomeRuntimeView {
                     for (rem in remoteProbeTargets) {
                         probePool.execute {
                             try {
-                                val res = ParentRemoteTunnel.probeRemote(bridge, rem.pairCode, 2_800L)
+                                val res = ParentRemoteTunnel.probeRemote(bridge, rem.pairCode, 5_000L, existing = rem)
                                 if (res.ok && res.online && res.device != null) {
                                     remoteLiveMap[res.device.id] = res.device
+                                    remoteLiveRoomSet.add(res.device.roomId)
                                     val updatedRemotes = ParentRemoteTunnel.saveOrUpdate(bridge, res.device)
                                     val totalOnline = (foundMap.keys + remoteLiveMap.keys).size
                                     activity.runOnUiThread {
                                         if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                                         remoteDevices = updatedRemotes
                                         remoteOnlineIds = remoteLiveMap.keys.toSet()
+                                        remoteOnlineRooms = remoteLiveRoomSet.toSet()
                                         scanStatusView.text = str("home_online_count", "在线 $totalOnline 台", totalOnline)
                                         renderDeviceList()
                                     }
@@ -1478,12 +1534,17 @@ object ParentHomeRuntimeView {
                             }
                         }
                     }
-                    try { latch.await(3_200L, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { }
+                    if (taskCount > 0) {
+                        val waitMs = if (remoteProbeTargets.isNotEmpty()) 5_500L else 2_600L
+                        try { latch.await(waitMs, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { }
+                    }
                     probePool.shutdownNow()
 
-                    // UDP 广播被路由器/VPN 拦截或设备 IP 变动时，用 /24 私有子网直连 /api/hello 兜底发现
-                    val needSubnetFallback = foundMap.isEmpty() ||
-                        savedSnapshot.any { !foundMap.containsKey(it.id) && isPrivateLanIp(it.ip) }
+                    // 仅在有局域网连接且 UDP/直连未全命中时，才走 /24 私有子网兜底发现（纯 4G/5G 下不空等）
+                    val needSubnetFallback = hasLan && (
+                        foundMap.isEmpty() ||
+                            savedSnapshot.any { !foundMap.containsKey(it.id) && isPrivateLanIp(it.ip) }
+                        )
                     if (needSubnetFallback) {
                         val skipIps = foundMap.values.map { it.ip }.toSet()
                         scanSubnetHello(skipIps = skipIps) { hit -> recordHit(hit) }
@@ -1491,6 +1552,7 @@ object ParentHomeRuntimeView {
 
                     val finalLive = foundMap.keys.toSet()
                     val finalRemoteLive = remoteLiveMap.keys.toSet()
+                    val finalRemoteRooms = remoteLiveRoomSet.toSet()
                     val finalList = if (foundMap.isNotEmpty()) mergeAndSaveDevices(foundMap.values.toList()) else savedSnapshot
                     val finalRemotes = ParentRemoteTunnel.loadSaved(bridge)
                     val uniqueIds = (finalList.map { it.id } + finalRemotes.map { it.id }).toSet()
@@ -1501,6 +1563,7 @@ object ParentHomeRuntimeView {
                         onlineIds = finalLive
                         remoteDevices = finalRemotes
                         remoteOnlineIds = finalRemoteLive
+                        remoteOnlineRooms = finalRemoteRooms
                         scanStatusView.text = when {
                             uniqueOnline.isNotEmpty() -> str("home_online_count", "在线 ${uniqueOnline.size} 台", uniqueOnline.size)
                             uniqueIds.isNotEmpty() -> str("home_total_count", "共 ${uniqueIds.size} 台", uniqueIds.size)
@@ -1508,6 +1571,7 @@ object ParentHomeRuntimeView {
                         }
                         updateWifiBanner()
                         renderDeviceList()
+                        setRefreshSpinning(false)
                         pullRefresh.setRefreshing(false)
                     }
                 } catch (_: Throwable) {
@@ -1515,6 +1579,7 @@ object ParentHomeRuntimeView {
                         if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                         scanStatusView.text = ""
                         renderDeviceList()
+                        setRefreshSpinning(false)
                         pullRefresh.setRefreshing(false)
                     }
                 } finally {
@@ -1712,7 +1777,10 @@ object ParentHomeRuntimeView {
                         if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                         if (res.ok && res.device != null) {
                             remoteDevices = ParentRemoteTunnel.saveOrUpdate(bridge, res.device)
-                            if (res.online) remoteOnlineIds = remoteOnlineIds + res.device.id
+                            if (res.online) {
+                                remoteOnlineIds = remoteOnlineIds + res.device.id
+                                remoteOnlineRooms = remoteOnlineRooms + res.device.roomId
+                            }
                             updateWifiBanner()
                             renderDeviceList()
                             if (res.online) {
