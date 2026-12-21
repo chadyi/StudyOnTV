@@ -330,7 +330,7 @@ internal object RuntimeVerify {
             try {
                 val code = conn.responseCode
                 if (code in listOf(301, 302, 303, 307, 308) && redirects++ < 6) {
-                    val loc = conn.getHeaderField("Location") ?: break
+                    val loc = requireNotNull(conn.getHeaderField("Location")?.trim()?.takeIf { it.isNotEmpty() }) { "重定向缺少目标地址" }
                     val next = java.net.URL(current, loc)
                     require(next.protocol == "https") { "仅允许 HTTPS 下载" }
                     current = next
@@ -341,11 +341,11 @@ internal object RuntimeVerify {
                 require(!contentType.startsWith("text/html") && !contentType.startsWith("application/json")) {
                     "返回了非安装包内容($contentType)"
                 }
+                var checked = false
+                var total = 0L
                 conn.inputStream.use { input ->
                     dest.outputStream().use { output ->
                         val buf = ByteArray(64 * 1024)
-                        var checked = false
-                        var total = 0L
                         var read: Int
                         while (input.read(buf).also { read = it } > 0) {
                             total += read
@@ -358,6 +358,7 @@ internal object RuntimeVerify {
                         }
                     }
                 }
+                require(checked && total > 0L) { "下载内容为空" }
                 return
             } finally {
                 conn.disconnect()

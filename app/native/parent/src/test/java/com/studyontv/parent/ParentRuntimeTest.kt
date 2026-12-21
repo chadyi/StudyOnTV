@@ -289,6 +289,10 @@ class ParentRuntimeTest {
             assertFalse(ParentRuntimeNet.triggerDeviceUpdateCheck("http://127.0.0.1:$port", "sess_tok_999", localOnly = false))
             assertFalse(ParentRuntimeNet.triggerDeviceUpdateCheck("http://127.0.0.1:$port", "bad\r\nX-Evil: 1", localOnly = false))
             assertFalse(ParentRuntimeNet.triggerDeviceUpdateCheck("http://127.0.0.1:$port", "sess_tok_999", localOnly = true))
+            assertFalse(ParentRuntimeNet.triggerDeviceUpdateCheck("http://[invalid", "sess_tok_999", localOnly = false))
+            val badUrlRes = org.json.JSONObject(ParentRuntimeNet.httpRequest("""{"url":"http://[invalid","method":"GET"}""", localOnly = false))
+            assertFalse(badUrlRes.optBoolean("ok"))
+            assertEquals(0, badUrlRes.optInt("status"))
 
             t.join(3_000)
             assertEquals(2, seen.size)

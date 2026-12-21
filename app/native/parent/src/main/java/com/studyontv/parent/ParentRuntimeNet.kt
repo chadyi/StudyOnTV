@@ -79,26 +79,28 @@ internal object ParentRuntimeNet {
         if (localOnly && !isLocalUrl(url)) return errJson(403, "仅本地隐私版禁止访问公网地址")
         val timeoutMs = req.optInt("timeoutMs", 12_000).coerceIn(1_000, 60_000)
         val binary = req.optBoolean("binaryResponse", false)
-        val parsed = URL(url)
-        val conn = (if (isLocalUrl(url)) parsed.openConnection(Proxy.NO_PROXY) else parsed.openConnection()) as HttpURLConnection
-        conn.requestMethod = method
-        conn.connectTimeout = timeoutMs
-        conn.readTimeout = timeoutMs
-        conn.instanceFollowRedirects = shouldFollowRedirects(url, localOnly)
+        var conn: HttpURLConnection? = null
         return try {
+            val parsed = URL(url)
+            val c = (if (isLocalUrl(url)) parsed.openConnection(Proxy.NO_PROXY) else parsed.openConnection()) as HttpURLConnection
+            c.requestMethod = method
+            c.connectTimeout = timeoutMs
+            c.readTimeout = timeoutMs
+            c.instanceFollowRedirects = shouldFollowRedirects(url, localOnly)
+            conn = c
             for ((k, v) in sanitizeHeaders(req.optJSONObject("headers"))) {
-                conn.setRequestProperty(k, v)
+                c.setRequestProperty(k, v)
             }
             val bodyStr = req.optString("body", "")
             val bodyBase64 = req.optString("bodyBase64", "")
             if (method !in setOf("GET", "HEAD") && (bodyStr.isNotEmpty() || bodyBase64.isNotEmpty())) {
-                conn.doOutput = true
+                c.doOutput = true
                 val bytes = if (bodyBase64.isNotEmpty()) Base64.decode(bodyBase64, Base64.DEFAULT)
                 else bodyStr.toByteArray(Charsets.UTF_8)
-                conn.outputStream.use { it.write(bytes) }
+                c.outputStream.use { it.write(bytes) }
             }
-            val status = conn.responseCode
-            val stream = if (status in 200..299) conn.inputStream else conn.errorStream
+            val status = c.responseCode
+            val stream = if (status in 200..299) c.inputStream else c.errorStream
             val raw = if (stream != null) readCapped(stream, MAX_HTTP_BYTES) else ByteArray(0)
             JSONObject()
                 .put("ok", status in 200..299)
@@ -109,7 +111,7 @@ internal object ParentRuntimeNet {
         } catch (e: Exception) {
             errJson(0, (e.message ?: e.javaClass.simpleName).take(160))
         } finally {
-            conn.disconnect()
+            conn?.disconnect()
         }
     }
 
@@ -124,22 +126,24 @@ internal object ParentRuntimeNet {
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) return false
         val cleanToken = token.trim()
         if (cleanToken.contains('\r') || cleanToken.contains('\n')) return false
-        val target = URL("$clean/api/update/check")
-        val conn = (if (isLocalUrl(clean)) target.openConnection(Proxy.NO_PROXY) else target.openConnection()) as HttpURLConnection
+        var conn: HttpURLConnection? = null
         return try {
-            conn.requestMethod = "POST"
-            conn.connectTimeout = 3_000
-            conn.readTimeout = 4_000
-            conn.instanceFollowRedirects = false
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            if (cleanToken.isNotEmpty()) conn.setRequestProperty("Authorization", "Bearer $cleanToken")
-            conn.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
-            conn.responseCode in 200..299
+            val target = URL("$clean/api/update/check")
+            val c = (if (isLocalUrl(clean)) target.openConnection(Proxy.NO_PROXY) else target.openConnection()) as HttpURLConnection
+            c.requestMethod = "POST"
+            c.connectTimeout = 3_000
+            c.readTimeout = 4_000
+            c.instanceFollowRedirects = false
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            if (cleanToken.isNotEmpty()) c.setRequestProperty("Authorization", "Bearer $cleanToken")
+            conn = c
+            c.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+            c.responseCode in 200..299
         } catch (_: Exception) {
             false
         } finally {
-            conn.disconnect()
+            conn?.disconnect()
         }
     }
 

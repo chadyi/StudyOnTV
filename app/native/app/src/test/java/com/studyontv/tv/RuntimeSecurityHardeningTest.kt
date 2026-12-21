@@ -229,9 +229,13 @@ class RuntimeSecurityHardeningTest {
             assertTrue(seenRequests[2].contains("X-Device-Token: ${AdminAuth.deviceToken}"))
             assertFalse(seenRequests[2].contains("Authorization:"))
 
-            // 非法路径与换行注入直接 400 拒绝
+            // 非法路径、空格与换行注入直接 400 拒绝；畸形 URL 返回错误 JSON 而不抛未捕获异常
             assertEquals(400, JSONObject(RuntimeHostNet.localApiToPort(port, "GET", "//evil.com/api/x", "", true)).optInt("status"))
             assertEquals(400, JSONObject(RuntimeHostNet.localApiToPort(port, "GET", "/api/x\r\nEvil: 1", "", true)).optInt("status"))
+            assertEquals(400, JSONObject(RuntimeHostNet.localApiToPort(port, "GET", "/api/state bad", "", true)).optInt("status"))
+            val badUrlRes = JSONObject(RuntimeHostNet.httpRequest("""{"url":"http://[invalid","method":"GET"}"""))
+            assertFalse(badUrlRes.optBoolean("ok"))
+            assertEquals(0, badUrlRes.optInt("status"))
         }
 
         // 真实回环 WebSocket 握手测试：验证值里的 CRLF 注入不会落入原始握手报文

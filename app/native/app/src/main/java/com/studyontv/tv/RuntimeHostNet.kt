@@ -63,17 +63,19 @@ internal object RuntimeHostNet {
         }
         val timeoutMs = req.optInt("timeoutMs", 15_000).coerceIn(1_000, 60_000)
         val binary = req.optBoolean("binaryResponse", false)
-        val parsed = URL(url)
-        val isLocal = LocalOnlyGuard.isLocalUrl(url)
-        val conn = ((if (isLocal) parsed.openConnection(Proxy.NO_PROXY) else parsed.openConnection()) as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = timeoutMs
-            readTimeout = timeoutMs
-            instanceFollowRedirects = shouldFollowRedirects(url)
-        }
+        var conn: HttpURLConnection? = null
         return try {
+            val parsed = URL(url)
+            val isLocal = LocalOnlyGuard.isLocalUrl(url)
+            val c = ((if (isLocal) parsed.openConnection(Proxy.NO_PROXY) else parsed.openConnection()) as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                instanceFollowRedirects = shouldFollowRedirects(url)
+            }
+            conn = c
             for ((k, v) in sanitizeHeaders(req.optJSONObject("headers"))) {
-                conn.setRequestProperty(k, v)
+                c.setRequestProperty(k, v)
             }
             val bodyBytes = when {
                 req.has("bodyBase64") && req.optString("bodyBase64").isNotEmpty() ->
@@ -83,14 +85,14 @@ internal object RuntimeHostNet {
                 else -> null
             }
             if (bodyBytes != null && method != "GET" && method != "HEAD") {
-                conn.doOutput = true
-                conn.outputStream.use { it.write(bodyBytes) }
+                c.doOutput = true
+                c.outputStream.use { it.write(bodyBytes) }
             }
-            val code = conn.responseCode
-            val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+            val code = c.responseCode
+            val stream = if (code in 200..399) c.inputStream else c.errorStream
             val bytes = stream?.use { readCapped(it, MAX_HTTP_BYTES) } ?: ByteArray(0)
             val resHeaders = JSONObject()
-            conn.headerFields?.forEach { (k, v) -> if (k != null && !v.isNullOrEmpty()) resHeaders.put(k.lowercase(Locale.US), v.joinToString(", ")) }
+            c.headerFields?.forEach { (k, v) -> if (k != null && !v.isNullOrEmpty()) resHeaders.put(k.lowercase(Locale.US), v.joinToString(", ")) }
             JSONObject()
                 .put("ok", code in 200..299)
                 .put("status", code)
@@ -103,7 +105,7 @@ internal object RuntimeHostNet {
         } catch (e: Exception) {
             errJson(0, (e.message ?: e.javaClass.simpleName).take(200))
         } finally {
-            conn.disconnect()
+            conn?.disconnect()
         }
     }
 
@@ -114,27 +116,33 @@ internal object RuntimeHostNet {
     internal fun localApiToPort(port: Int, method: String, path: String, bodyJson: String, asParent: Boolean): String {
         val m = method.trim().uppercase(Locale.US)
         if (m !in ALLOWED_METHODS || !path.startsWith("/api/") || path.startsWith("//") ||
-            path.contains('\r') || path.contains('\n') || port !in 1..65535
+            path.any { it == '\r' || it == '\n' || it == ' ' || it == '\t' } || port !in 1..65535
         ) {
             return errJson(400, "invalid local api request")
         }
-        val conn = (URL("http://127.0.0.1:$port$path").openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
-            requestMethod = m
-            connectTimeout = 5_000
-            readTimeout = 20_000
-            instanceFollowRedirects = false
-            if (asParent) setRequestProperty("Authorization", "Bearer ${AdminAuth.internalParentToken}")
-            else setRequestProperty("X-Device-Token", AdminAuth.deviceToken)
-        }
+        var conn: HttpURLConnection? = null
         return try {
-            if (bodyJson.isNotEmpty() && m != "GET" && m != "HEAD") {
-                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                conn.doOutput = true
-                conn.outputStream.use { it.write(bodyJson.toByteArray(Charsets.UTF_8)) }
+            val parsed = URL("http://127.0.0.1:$port$path")
+            if (parsed.host != "127.0.0.1" || parsed.port != port) {
+                return errJson(400, "invalid local api request")
             }
-            val code = conn.responseCode
-            val ct = conn.contentType.orEmpty()
-            val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+            val c = (parsed.openConnection(Proxy.NO_PROXY) as HttpURLConnection).apply {
+                requestMethod = m
+                connectTimeout = 5_000
+                readTimeout = 20_000
+                instanceFollowRedirects = false
+                if (asParent) setRequestProperty("Authorization", "Bearer ${AdminAuth.internalParentToken}")
+                else setRequestProperty("X-Device-Token", AdminAuth.deviceToken)
+            }
+            conn = c
+            if (bodyJson.isNotEmpty() && m != "GET" && m != "HEAD") {
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                c.doOutput = true
+                c.outputStream.use { it.write(bodyJson.toByteArray(Charsets.UTF_8)) }
+            }
+            val code = c.responseCode
+            val ct = c.contentType.orEmpty()
+            val stream = if (code in 200..399) c.inputStream else c.errorStream
             val bytes = stream?.use { readCapped(it, MAX_HTTP_BYTES) } ?: ByteArray(0)
             val isBinary = ct.startsWith("image/") || ct.startsWith("audio/") || ct.startsWith("application/octet-stream")
             JSONObject()
@@ -148,7 +156,7 @@ internal object RuntimeHostNet {
         } catch (e: Exception) {
             errJson(500, (e.message ?: e.javaClass.simpleName).take(200))
         } finally {
-            conn.disconnect()
+            conn?.disconnect()
         }
     }
 
