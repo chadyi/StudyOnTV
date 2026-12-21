@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.1",
-  "runtimeCode": 9,
+  "runtimeVersion": "1.4.2",
+  "runtimeCode": 10,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "- 家长后台「怎么管」顶部运行模式改为卡片首行单选，避免误解为同时生效或误触关闭管控",
-  "publishedAt": "2026-12-21T06:33:38.408Z",
+  "notes": "- 修复题库页点「已暂停」列表无变化的问题，现直接进入仅看已暂停视图并支持一键全部恢复，不再受每页 50 题限制\n- 电脑与平板端题库工具栏直接平铺题型、科目、答题状态与题目状态筛选，回车立即搜索\n- 将「更新与关于」从设备页拆出并移至设置页最后一项",
+  "publishedAt": "2026-12-21T11:43:08.103Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.1.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/afbba902809e56d9b5c506d2b9ad78f6883b7e95/StudyOnTV-Runtime-v1.4.1.apk",
-    "sha256": "152f4809248fd3112242f91a9eb29f8483f0062116a77312651636947c503bbb",
-    "size": 2309579,
+    "name": "StudyOnTV-Runtime-v1.4.2.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e36c4fb6a15bfe3830de86f601b141f3e5369800/StudyOnTV-Runtime-v1.4.2.apk",
+    "sha256": "5fe4ed2997420a433f223c0e6fe14a4dfc894d05bf21941ae407f55b3dd94b4e",
+    "size": 2315952,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
