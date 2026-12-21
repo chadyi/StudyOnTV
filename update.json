@@ -18,14 +18,14 @@
       "size": 4455001
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.7.3.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.3/StudyOnTV-Parent-v0.7.3.apk",
-      "sha256": "9169131e5c03c2edae2227728ba5328d58ab53c17691987f6edefc7176eddb43",
-      "size": 872839,
-      "version": "0.7.3",
-      "versionCode": 82,
-      "notes": "- 提升旧版设备升级与更新检查成功率\n- 增强安全性，优化稳定性并修复已知问题",
-      "publishedAt": "2026-12-21T00:46:47.591Z",
+      "name": "StudyOnTV-Parent-v0.7.4.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk",
+      "sha256": "cefcd2670ff894753392203655ff720dd20e2ee2bc14a2e809156ab41596e385",
+      "size": 941776,
+      "version": "0.7.4",
+      "versionCode": 83,
+      "notes": "- Wi-Fi 下自动预下载家长端新版安装包，点一下即可直接安装，无需跳转浏览器\n- Wi-Fi 下提前预下载电视与平板安装包，无线装机和升级旧设备更快\n- 优化深色模式界面、底部菜单与设备列表排版，隐藏菜单中的日志上报选项",
+      "publishedAt": "2026-12-21T06:03:57.512Z",
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
       "pgyerKey": "cf1fecd88600b38eeea69bea4cc8d1e1"
     }
