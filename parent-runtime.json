@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.1",
-  "runtimeCode": 2,
+  "runtimeVersion": "1.0.2",
+  "runtimeCode": 3,
   "minHostApi": 1,
   "maxHostApi": 1,
-  "notes": "- 旧版电视和平板优先通过局域网一键触发升级，失败或更老版本自动切换无线 ADB",
-  "publishedAt": "2026-12-21T05:05:58.324Z",
+  "notes": "- 隐藏菜单中的日志上报选项，界面更简洁\n- 优化深色模式按钮对比度、设备列表与底部菜单排版",
+  "publishedAt": "2026-12-21T05:22:15.912Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.1.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/374529abdc00b84982fcf48bdbd338c103f19971/StudyOnTV-ParentRuntime-v1.0.1.apk",
-    "sha256": "3314982d2c5ad531f96a0a84d3bf1aaf27871bfc0539e41ba527008bec39d06d",
-    "size": 37862,
+    "name": "StudyOnTV-ParentRuntime-v1.0.2.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e6204f8496ff33522ff69d19b40f1d787e357f89/StudyOnTV-ParentRuntime-v1.0.2.apk",
+    "sha256": "e5ed6189cb7573aa90f39da6d7f9fa074a9ac0e70a539c5c95d0e32400725cae",
+    "size": 74244,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
