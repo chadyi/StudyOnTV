@@ -274,7 +274,7 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
             setAddError('');
             probeAddMutation.mutate(addHostInput);
           }}
-          className="space-y-2 rounded-2xl bg-card p-3.5 dark:border dark:border-border"
+          className="space-y-2 rounded-xl bg-muted/40 p-3.5"
         >
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -339,10 +339,10 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
         )}
 
         {peersQuery.isLoading && peers.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 rounded-2xl bg-card py-10 text-sm text-muted-foreground dark:border dark:border-border">
+          <div className="flex items-center justify-center gap-2 rounded-xl bg-muted/40 py-10 text-sm text-muted-foreground">
             <LoaderCircle className="size-4 animate-spin" />{t('devices.t074')}</div>
         ) : peers.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-2xl bg-card py-9 text-center dark:border dark:border-border">
+          <div className="flex flex-col items-center gap-2 rounded-xl bg-muted/40 py-9 text-center">
             <MonitorSmartphone className="size-8 text-muted-foreground/60" />
             <p className="text-sm font-medium text-muted-foreground">{t('devices.t075')}</p>
           </div>

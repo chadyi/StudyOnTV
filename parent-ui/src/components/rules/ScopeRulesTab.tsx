@@ -125,7 +125,7 @@ export default function ScopeRulesTab({
             </FieldContent>
             <Switch
               aria-label={t('rules.t074')}
-              className="w-8! shrink-0"
+              className="shrink-0"
               checked={gradeSubjectMode}
               onCheckedChange={checked => {
                 setGradeSubjectMode(checked);

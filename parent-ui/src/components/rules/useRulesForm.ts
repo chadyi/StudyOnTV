@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/api';
+import type { SaveState } from '@/components/ui/save-status';
 import { normalizeRules, ruleSchema, type Rules } from '@/schema';
 import { collectErrorMessages } from './RulePrimitives';
 
@@ -56,7 +57,6 @@ export function useRulesForm({
       client.invalidateQueries({ queryKey: ['state', sessionId] });
       client.invalidateQueries({ queryKey: ['speech', sessionId] });
       client.invalidateQueries({ queryKey: ['bank-meta', sessionId] });
-      toast.success(t('common.t011'));
     },
     onError: (e: any, body) => {
       failedSignature.current = JSON.stringify(body);
@@ -86,12 +86,23 @@ export function useRulesForm({
     return () => window.clearTimeout(timer);
   }, [watchedSignature, form.formState.isDirty, save.isPending, switchingChild, !!state?.config]);
 
+  const saveState: SaveState = save.isPending
+    ? 'saving'
+    : save.isError && failedSignature.current === watchedSignature
+      ? 'error'
+      : form.formState.isDirty
+        ? 'pending'
+        : save.isSuccess
+          ? 'saved'
+          : 'idle';
+
   return {
     initial,
     form,
     c,
     change,
     save,
+    saveState,
     errors: collectErrorMessages(form.formState.errors),
   };
 }

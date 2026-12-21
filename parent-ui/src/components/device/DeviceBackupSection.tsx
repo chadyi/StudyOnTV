@@ -8,7 +8,7 @@ import { readFileText } from '@/document-import';
 import { browserFileDropAvailable, singleFileDrop } from '@/file-drop';
 import { download } from '@/components/bank/shared';
 import { Button } from '@/components/ui/button';
-import { SettingItem, SettingsCard } from './DeviceSettingsFrame';
+import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsGroup';
 
 export default function DeviceBackupSection() {
   const client = useQueryClient();
@@ -84,14 +84,14 @@ export default function DeviceBackupSection() {
   const activeMode = restoreBackup.isPending ? restoreBackup.variables?.mode : undefined;
 
   return (
-    <SettingsCard title={t('device.t008')}>
-      <SettingItem title={t('device.t009')}>
+    <SettingsGroup id="setting-backup" title={t('device.t008')}>
+      <SettingsRow title={t('device.t009')}>
         <Button size="sm" variant="outline" disabled={exportingBackup} onClick={handleExportBackup}>
           {exportingBackup ? <LoaderCircle className="animate-spin" /> : <Download />}
           {exportingBackup ? t('device.t010') : t('device.t009')}
         </Button>
-      </SettingItem>
-      <SettingItem title={t('device.t011')}>
+      </SettingsRow>
+      <SettingsRow title={t('device.t011')}>
         <div
           className="flex items-center justify-end gap-2 rounded-md data-[file-drag]:bg-accent"
           {...(canDrop ? singleFileDrop(readBackupFile, backupBusy) : {})}
@@ -109,56 +109,33 @@ export default function DeviceBackupSection() {
             }}
           />
           {canDrop && <span className="hidden text-xs text-muted-foreground can-hover:inline">{t('device.t012')}</span>}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={backupBusy}
-            onClick={() => backupFileRef.current?.click()}
-          >
+          <Button size="sm" variant="outline" disabled={backupBusy} onClick={() => backupFileRef.current?.click()}>
             {readingBackup ? <LoaderCircle className="animate-spin" /> : <Upload />}
             {readingBackup ? t('device.t013') : t('device.t014')}
           </Button>
         </div>
-      </SettingItem>
+      </SettingsRow>
       {pendingBackup && (
         <div role="alert" className="space-y-2.5 py-3.5">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <ArchiveRestore className="size-3.5 shrink-0 text-primary" />
             <span className="min-w-0 truncate font-mono text-foreground">{pendingBackup.fileName}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant="destructive"
-              disabled={restoreBackup.isPending}
-              onClick={() => restoreBackup.mutate({ data: pendingBackup.data, mode: 'replace' })}
-            >
-              {activeMode === 'replace' ? <LoaderCircle className="animate-spin" /> : null}
-              {activeMode === 'replace' ? t('device.t022') : t('device.t018')}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button type="button" size="sm" variant="ghost" disabled={restoreBackup.isPending} onClick={() => setPendingBackup(null)}>
+              {t('common.t001')}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={restoreBackup.isPending}
-              onClick={() => restoreBackup.mutate({ data: pendingBackup.data, mode: 'merge' })}
-            >
+            <Button type="button" size="sm" variant="outline" disabled={restoreBackup.isPending} onClick={() => restoreBackup.mutate({ data: pendingBackup.data, mode: 'merge' })}>
               {activeMode === 'merge' ? <LoaderCircle className="animate-spin" /> : null}
               {activeMode === 'merge' ? t('device.t022') : t('device.t020')}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={restoreBackup.isPending}
-              onClick={() => setPendingBackup(null)}
-            >
-              {t('common.t001')}
+            <Button type="button" size="sm" variant="destructive" disabled={restoreBackup.isPending} onClick={() => restoreBackup.mutate({ data: pendingBackup.data, mode: 'replace' })}>
+              {activeMode === 'replace' ? <LoaderCircle className="animate-spin" /> : null}
+              {activeMode === 'replace' ? t('device.t022') : t('device.t018')}
             </Button>
           </div>
         </div>
       )}
-    </SettingsCard>
+    </SettingsGroup>
   );
 }

@@ -75,7 +75,7 @@ export default function PeerDeviceCard({
                 {peer.name}
               </label>
               {typeof peer.isTv === 'boolean' && (
-                <Badge variant="outline" className="text-[11px]">
+                <Badge variant="outline" className="text-2xs">
                   {peer.isTv ? (
                     <>
                       <Tv className="mr-1 size-3" />{t('devices.t033')}</>
@@ -88,15 +88,15 @@ export default function PeerDeviceCard({
               {peer.online ? (
                 <Badge
                   variant="secondary"
-                  className="bg-emerald-50 text-[11px] text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
+                  className="bg-emerald-50 text-2xs text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
                 >
                   <Wifi className="mr-1 size-3" />{t('devices.t035')}</Badge>
               ) : (
-                <Badge variant="secondary" className="text-[11px] text-muted-foreground">
+                <Badge variant="secondary" className="text-2xs text-muted-foreground">
                   <WifiOff className="mr-1 size-3" />{t('devices.t036')}</Badge>
               )}
               {peer.saved && (
-                <Badge variant="outline" className="text-[11px] text-muted-foreground">{t('devices.t037')}</Badge>
+                <Badge variant="outline" className="text-2xs text-muted-foreground">{t('devices.t037')}</Badge>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">

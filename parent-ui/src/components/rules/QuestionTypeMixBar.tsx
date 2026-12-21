@@ -103,7 +103,7 @@ export default function QuestionTypeMixBar({
         </FieldContent>
         <Switch
           aria-label={t('rules.typeMixTitle')}
-          className="w-8! shrink-0"
+          className="shrink-0"
           checked={enabled}
           onCheckedChange={onToggle}
         />

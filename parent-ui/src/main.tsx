@@ -126,14 +126,24 @@ function useTheme() {
 /* ---------- 路由：V4 4 页主导航 + 全部历史 Hash 兼容（手机返回键可用） ---------- */
 type RouteState = { page: PageId; section: SectionId | null; studyTab: StudyTab; anchor?: string; seq: number };
 const LEGACY_SETTINGS: Record<string, { section: SectionId; anchor?: string }> = {
-  speech: { section: 'audio-display' },
-  display: { section: 'audio-display' },
+  speech: { section: 'ai', anchor: 'setting-speech' },
+  'audio-display': { section: 'children' },
+  display: { section: 'children' },
   keepalive: { section: 'device', anchor: 'setting-keepalive' },
-  security: { section: 'device', anchor: 'setting-security' },
+  security: { section: 'security', anchor: 'setting-security' },
   update: { section: 'about', anchor: 'setting-update' },
   about: { section: 'about', anchor: 'setting-about' },
-  integration: { section: 'advanced', anchor: 'setting-adv-integration' },
-  logs: { section: 'advanced', anchor: 'setting-adv-logs' },
+  integration: { section: 'security', anchor: 'setting-integration' },
+  logs: { section: 'security', anchor: 'setting-logs' },
+};
+
+// 锚点所在分区：旧链接带着已经搬家的锚点时，按锚点落到新分区
+const ANCHOR_SECTION: Record<string, SectionId> = {
+  'setting-children': 'children', 'setting-child-display': 'children', 'setting-countdown': 'children', 'setting-font-scale': 'children', 'setting-theme': 'children', 'setting-phrases': 'children',
+  'setting-device': 'device', 'setting-device-name': 'device', 'setting-keepalive': 'device', 'setting-remote-relay': 'device',
+  'setting-ai': 'ai', 'setting-ai-custom': 'ai', 'setting-auto-bank': 'ai', 'setting-bank-sources': 'ai', 'setting-speech': 'ai',
+  'setting-security': 'security', 'setting-sync': 'security', 'setting-backup': 'security', 'setting-daily-report': 'security', 'setting-integration': 'security', 'setting-logs': 'security',
+  'setting-update': 'about', 'setting-about': 'about', 'setting-language': 'about',
 };
 
 function parseHash(): Omit<RouteState, 'seq'> {
@@ -144,8 +154,12 @@ function parseHash(): Omit<RouteState, 'seq'> {
   if (p === 'wrong') return { page: 'bank', section: null, studyTab: 'wrong', anchor };
   if (p === 'grading') return { page: 'bank', section: null, studyTab: 'grading', anchor };
   if (p === 'bank') return { page: 'bank', section: null, studyTab: s === 'wrong' || s === 'grading' ? s : 'banks', anchor };
-  if (p === 'devices') return { page: 'settings', section: 'advanced', studyTab: 'banks', anchor: anchor ?? 'setting-adv-devices' };
+  if (p === 'devices') return { page: 'settings', section: 'security', studyTab: 'banks', anchor: anchor ?? 'setting-sync' };
   if (p === 'settings') {
+    // 原「高级设置」里的规则已并入「怎么管」
+    if (s === 'advanced' || anchor?.startsWith('setting-adv')) return { page: 'rules', section: null, studyTab: 'banks', anchor };
+    const byAnchor = anchor ? ANCHOR_SECTION[anchor] : undefined;
+    if (byAnchor) return { page: 'settings', section: byAnchor, studyTab: 'banks', anchor };
     if (sections.some((x) => x.id === s)) return { page: 'settings', section: s as SectionId, studyTab: 'banks', anchor };
     const legacy = LEGACY_SETTINGS[s];
     if (legacy) return { page: 'settings', section: legacy.section, studyTab: 'banks', anchor: anchor ?? legacy.anchor };
@@ -154,7 +168,6 @@ function parseHash(): Omit<RouteState, 'seq'> {
   if (p === 'rules' || p === 'records' || p === 'remote') return { page: p, section: null, studyTab: 'banks', anchor };
   return { page: 'remote', section: null, studyTab: 'banks', anchor };
 }
-
 function useRoute() {
   const [route, set] = useState<RouteState>(() => ({ ...parseHash(), seq: 1 }));
   useEffect(() => {
@@ -300,6 +313,8 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
   const [wrongJump, setWrongJump] = useState<WrongJumpPreset | null>(null);
   const jumpSeq = useRef(0);
   useEffect(() => { if (page !== 'rules') setRulesJump(null); }, [page]);
+  // 带锚点进入「怎么管」（例如从题库页跳到出题顺序）时，交给规则页展开并滚动
+  useEffect(() => { if (page === 'rules' && anchor) { setRulesJump({ anchor, seq: ++jumpSeq.current }); clearAnchor(); } }, [page, anchor, seq]);
   const openWrongBook = useCallback((opts?: { subject?: string; scope?: WrongScope }) => {
     setWrongJump({ subject: opts?.subject, scope: opts?.scope, seq: ++jumpSeq.current });
     goStudyTab('wrong');
@@ -349,8 +364,8 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
         client.setQueryData(['update', sessionId], u);
         if (!u.checking) {
           if (!u.hasUpdate || !u.latest) { clearInterval(timer); return; }
-          if (u.apkReady) { clearInterval(timer); toast.message(t('app.t133', { p1: u.latest }), { action: { label: t('common.t022'), onClick: () => go('settings', 'device', 'setting-update') } }); return; }
-          if (!u.autoDownload) { clearInterval(timer); toast.message(t('app.t134', { p1: u.latest }), { action: { label: t('app.t135'), onClick: () => go('settings', 'device', 'setting-update') } }); return; }
+          if (u.apkReady) { clearInterval(timer); toast.message(t('app.t133', { p1: u.latest }), { action: { label: t('common.t022'), onClick: () => go('settings', 'about', 'setting-update') } }); return; }
+          if (!u.autoDownload) { clearInterval(timer); toast.message(t('app.t134', { p1: u.latest }), { action: { label: t('app.t135'), onClick: () => go('settings', 'about', 'setting-update') } }); return; }
           if (u.installState !== 'downloading' && ++idleMisses >= 2) { clearInterval(timer); return; }
         }
       } catch {}
@@ -359,10 +374,10 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
     return () => { stop = true; clearInterval(timer); };
   }, [device.data?.localOnly, !!device.data, go, sessionId]);
   const current = pages.find((p) => p.id === page) ?? pages[0];
-  const activeSectionTitle = page === 'settings' && section ? sections.find((s) => s.id === section)?.title : undefined;
+  const activeSectionTitle = page === 'settings' && section && isMobile ? sections.find((s) => s.id === section)?.title : undefined;
   const headerTitle = activeSectionTitle || (page === 'remote' ? (device.data?.name || t('app.t136')) : current.title);
   const headerBack = activeSectionTitle ? () => go('settings') : page === 'records' ? () => go('remote') : undefined;
-  const showChildSwitcher = page === 'remote' || page === 'bank' || page === 'rules' || page === 'records' || (page === 'settings' && (section === 'audio-display' || section === 'advanced'));
+  const showChildSwitcher = page === 'remote' || page === 'bank' || page === 'rules' || page === 'records';
   return <SidebarProvider>
     {!isMobile && <AppSidebar page={page} go={go} pending={pending} device={device.data} logout={logout} />}
     <SidebarInset className="min-w-0">
@@ -385,11 +400,11 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
         <ErrorBoundary resetKey={`${page}-${section ?? ''}`}>
           {page === 'remote' && <RemotePage state={state.data} sessionId={sessionId} device={device.data} update={updateSnapshot.data} localOnly={localOnly} />}
           <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{t('app.t144')}</div>}>
-            {page === 'bank' && <StudyPage sessionId={sessionId} state={state.data} activeChild={state.data?.activeChild} answerRevision={answerRevision} pendingReviews={pending} initialTab={studyTab} onTabChange={goStudyTab} onOpenAdvanced={() => go('settings', 'advanced', 'setting-adv-scope')} wrongJump={wrongJump} onWrongJumpHandled={() => setWrongJump(null)} />}
-            {page === 'rules' && <RulesPage key={`${sessionId}-${state.data?.activeChild ?? ''}`} state={state.data} sessionId={sessionId} device={device.data} switchingChild={switchingChild} jumpTarget={rulesJump} onJumpHandled={() => setRulesJump(null)} onOpenAdvanced={(targetAnchor) => go('settings', 'advanced', targetAnchor)} />}
+            {page === 'bank' && <StudyPage sessionId={sessionId} state={state.data} activeChild={state.data?.activeChild} answerRevision={answerRevision} pendingReviews={pending} initialTab={studyTab} onTabChange={goStudyTab} onOpenAdvanced={() => go('rules', undefined, 'setting-adv-scope')} wrongJump={wrongJump} onWrongJumpHandled={() => setWrongJump(null)} />}
+            {page === 'rules' && <RulesPage key={`${sessionId}-${state.data?.activeChild ?? ''}`} state={state.data} sessionId={sessionId} device={device.data} switchingChild={switchingChild} jumpTarget={rulesJump} onJumpHandled={() => setRulesJump(null)} />}
             {page === 'records' && <RecordsPage sessionId={sessionId} activeChild={state.data?.activeChild} childName={(state.data?.children || []).find((c: any) => c.id === state.data?.activeChild || c.active)?.name} onOpenWrongBook={openWrongBook} />}
           </Suspense>
-          {page === 'settings' && <SettingsPage section={section} go={go} sessionId={sessionId} state={state.data} device={device.data} switchingChild={switchingChild} logout={logout} localOnly={localOnly} onSwitchHost={onSwitchHost} focusAnchor={anchor} focusSeq={seq} onAnchorFocused={clearAnchor} />}
+          {page === 'settings' && <SettingsPage section={section} go={go} sessionId={sessionId} state={state.data} device={device.data} logout={logout} localOnly={localOnly} onSwitchHost={onSwitchHost} focusAnchor={anchor} focusSeq={seq} onAnchorFocused={clearAnchor} />}
         </ErrorBoundary>
       </main>
     </SidebarInset>

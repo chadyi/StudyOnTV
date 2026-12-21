@@ -209,7 +209,7 @@ export default function WeekSchedule({
             <span>{t('schedule.t023')}</span>
             <Switch
               aria-label={t('schedule.t024')}
-              className="w-8! shrink-0"
+              className="shrink-0"
               checked={dragPaint}
               onCheckedChange={checked => {
                 paint.current = null;

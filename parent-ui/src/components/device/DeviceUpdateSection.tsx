@@ -1,24 +1,21 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, Download, LoaderCircle, RefreshCw } from 'lucide-react';
+import { Check, Download, LoaderCircle, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
-import { copyText } from '@/lib/clipboard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { SettingItem, SettingsCard } from './DeviceSettingsFrame';
+import { SettingsRow } from '@/components/settings/SettingsGroup';
 import RuntimeUpdateItem, { notifyUnifiedCheckResult, type RuntimeInfo } from './RuntimeUpdateItem';
 
-const formatTime = (value: number) =>
-  value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : t('device.t161');
+const formatTime = (value: number) => (value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '');
 
 type UpdateInfo = {
   hasUpdate?: boolean;
   latest?: string;
   notes?: string;
-  url?: string;
   checking?: boolean;
   checkedAt?: number;
   logAt?: number;
@@ -27,7 +24,6 @@ type UpdateInfo = {
   installState?: 'idle' | 'downloading' | 'installing' | 'error';
   installProgress?: number;
   installMessage?: string;
-  autoDownload?: boolean;
   deviceUpdatePrompt?: boolean;
   apkReady?: boolean;
   downloadedVersion?: string;
@@ -35,33 +31,25 @@ type UpdateInfo = {
   runtime?: RuntimeInfo;
 };
 
-export default function DeviceUpdateSection({
-  sessionId,
-  deviceData,
-}: {
+/** 版本与更新：一行版本号加检查更新；进度、报错与提醒开关只在需要时出现。作为行集合嵌入「更新与关于」分组。 */
+export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState }: {
   sessionId: number;
   deviceData: any;
+  onSaveState?: (saving: boolean) => void;
 }) {
   const client = useQueryClient();
   const [polling, setPolling] = useState(false);
   const pollTimer = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (pollTimer.current !== null) window.clearTimeout(pollTimer.current);
-    },
-    [],
-  );
+  useEffect(() => () => { if (pollTimer.current !== null) window.clearTimeout(pollTimer.current); }, []);
 
   const localOnly = !!deviceData?.localOnly;
   const update = useQuery({
     queryKey: ['update', sessionId],
     queryFn: () => api('/api/update'),
-    enabled: !!deviceData && !deviceData.localOnly,
+    enabled: !!deviceData && !localOnly,
     refetchInterval: query => {
       const data = query.state.data as any;
-      if (data?.installState === 'downloading' || data?.installState === 'installing' || data?.runtime?.updating || data?.runtime?.checking) {
-        return 1500;
-      }
+      if (data?.installState === 'downloading' || data?.installState === 'installing' || data?.runtime?.updating || data?.runtime?.checking) return 1500;
       return polling ? 2000 : false;
     },
   });
@@ -80,10 +68,7 @@ export default function DeviceUpdateSection({
       setPolling(true);
       toast.message(t('device.t167'));
       if (pollTimer.current !== null) window.clearTimeout(pollTimer.current);
-      pollTimer.current = window.setTimeout(() => {
-        pollTimer.current = null;
-        setPolling(false);
-      }, 70000);
+      pollTimer.current = window.setTimeout(() => { pollTimer.current = null; setPolling(false); }, 70000);
     },
     onError: (error: any) => toast.error(error.message),
   });
@@ -95,13 +80,8 @@ export default function DeviceUpdateSection({
       client.invalidateQueries({ queryKey: ['update', sessionId] });
       const cap = result?.silentCapability ?? update.data?.silentCapability;
       const silent = cap === 'device_owner' || cap === 'self_update';
-      if (result?.installState === 'installing' || update.data?.apkReady) {
-        toast.message(
-          silent ? t('device.t168') : t('device.t169'),
-        );
-      } else {
-        toast.message(t('device.t170'));
-      }
+      if (result?.installState === 'installing' || update.data?.apkReady) toast.message(silent ? t('device.t168') : t('device.t169'));
+      else toast.message(t('device.t170'));
     },
     onError: (error: any) => toast.error(error?.message || t('device.t171')),
   });
@@ -116,266 +96,111 @@ export default function DeviceUpdateSection({
     onError: (error: any) => toast.error(error?.message || t('device.t171')),
   });
 
-  const updateSettings = useMutation({
-    mutationFn: (body: { autoDownload?: boolean; deviceUpdatePrompt?: boolean }) => api('/api/update', 'PUT', body),
-    onSuccess: (result: any, variables) => {
+  const promptSetting = useMutation({
+    mutationFn: (deviceUpdatePrompt: boolean) => api('/api/update', 'PUT', { deviceUpdatePrompt }),
+    onSuccess: (result: any, deviceUpdatePrompt) => {
       client.setQueryData(['update', sessionId], (old: any) =>
-        result && typeof result === 'object'
-          ? { ...old, ...result }
-          : old
-            ? { ...old, ...variables }
-            : result,
+        result && typeof result === 'object' ? { ...old, ...result } : old ? { ...old, deviceUpdatePrompt } : result,
       );
       client.invalidateQueries({ queryKey: ['update', sessionId] });
-      if (typeof variables.deviceUpdatePrompt === 'boolean') {
-        const promptOn = typeof result?.deviceUpdatePrompt === 'boolean' ? result.deviceUpdatePrompt : variables.deviceUpdatePrompt;
-        toast.success(promptOn ? t('device.deviceUpdatePromptOn') : t('device.deviceUpdatePromptOff'));
-      } else {
-        const enabled = typeof result?.autoDownload === 'boolean' ? result.autoDownload : !!variables.autoDownload;
-        toast.success(enabled ? t('device.t172') : t('device.t173'));
-      }
     },
     onError: (error: any) => toast.error(error?.message || t('device.t174')),
   });
+  useEffect(() => onSaveState?.(promptSetting.isPending), [promptSetting.isPending]);
 
-  const copy = async (value: string) => {
-    const result = await copyText(value);
-    if (result === 'ok') toast.success(t('bank.t030'));
-    else toast.error(t('common.t013'));
-  };
-
-  const updateInfo = update.data as UpdateInfo | undefined;
-  const startedAt = Math.max(
-    updateInfo?.logAt || updateInfo?.checkedAt || 0,
-    updateInfo?.runtime?.checkedAt || 0,
-  );
-  const checkingNow = Boolean(polling || updateInfo?.checking || updateInfo?.runtime?.checking);
-  const runtimeHasUpdate = Boolean(updateInfo?.runtime?.hasUpdate && updateInfo?.runtime?.latestVersion);
-  const installState = updateInfo?.installState;
-  const installProgress = Math.min(100, Math.max(0, Math.round(Number(updateInfo?.installProgress) || 0)));
-  const installMessage = String(updateInfo?.installMessage || '');
+  const info = update.data as UpdateInfo | undefined;
+  const checkedAt = Math.max(info?.logAt || info?.checkedAt || 0, info?.runtime?.checkedAt || 0);
+  const checkingNow = Boolean(polling || info?.checking || info?.runtime?.checking);
+  const installState = info?.installState;
+  const progress = Math.min(100, Math.max(0, Math.round(Number(info?.installProgress) || 0)));
   const installingNow = installState === 'downloading' || installState === 'installing';
-  const silentCapability = updateInfo?.silentCapability;
-  const supportsSilentUpdate = silentCapability === 'device_owner' || silentCapability === 'self_update';
-  const apkReady = Boolean(updateInfo?.hasUpdate && updateInfo?.apkReady);
-  const readyVersion = String(updateInfo?.downloadedVersion || updateInfo?.latest || '');
-  const rtLogs = Array.isArray(updateInfo?.runtime?.log) ? (updateInfo.runtime.log as any[]) : [];
-  const failedRtLogs = rtLogs.length > 0 && rtLogs.every(item => item && !item.ok) ? rtLogs : [];
-  const failedSources = [...((updateInfo?.log || []) as any[]), ...failedRtLogs].filter(
+  const silent = info?.silentCapability === 'device_owner' || info?.silentCapability === 'self_update';
+  const apkReady = Boolean(info?.hasUpdate && info?.apkReady);
+  const readyVersion = String(info?.downloadedVersion || info?.latest || '');
+  const runtimeLogs = Array.isArray(info?.runtime?.log) ? (info!.runtime!.log as any[]) : [];
+  const failedRuntimeLogs = runtimeLogs.length > 0 && runtimeLogs.every(item => item && !item.ok) ? runtimeLogs : [];
+  const failedSources = [...((info?.log || []) as any[]), ...failedRuntimeLogs].filter(
     item => item && !item.ok && !String(item.message || '').includes(t('device.t175')),
   );
-  const latestVer = updateInfo?.latest || t('device.t176');
-  const apkName =
-    deviceData?.flavor === 'tv'
-      ? `StudyOnTV-Android-TV-v${latestVer}.apk`
-      : `StudyOnTV-Mobile-v${latestVer}.apk`;
-  const adbScript = `adb connect ${deviceData?.ip || t('device.t177')}:5555\nadb install -r ${apkName}`;
+  const notes = info?.hasUpdate ? String(info.notes || '').replace(/\[force\]/gi, '').trim() : '';
+  const runtime = info?.runtime || (deviceData?.runtimeVersion ? { version: deviceData.runtimeVersion, code: deviceData.runtimeCode, source: deviceData.runtimeSource } : undefined);
+
+  const installLabel =
+    installState === 'downloading'
+      ? t('device.t185', { p1: progress })
+      : installState === 'installing'
+        ? silent ? t('device.t186') : t('device.t187')
+        : installState === 'error'
+          ? t('device.t188')
+          : apkReady ? t('common.t022') : t('device.t189');
 
   return (
-    <SettingsCard title={t('device.t178')}>
-      {localOnly ? (
-        <>
-          <RuntimeUpdateItem
-            sessionId={sessionId}
-            apkVersion={String(deviceData?.version || '-')}
-            runtime={
-              deviceData?.runtimeVersion
-                ? { version: deviceData.runtimeVersion, code: deviceData.runtimeCode, source: deviceData.runtimeSource }
-                : undefined
-            }
-          />
-          <SettingItem
-            title={t('device.t179')}
-            description={t('device.t180')}
-          >
-            <Badge variant="secondary">{t('device.t181')}</Badge>
-          </SettingItem>
-        </>
-      ) : (
-        <>
-          <SettingItem
-            title={
-              updateInfo?.hasUpdate && updateInfo.latest
-                ? t('device.t182', { p1: updateInfo.latest })
-                : runtimeHasUpdate && updateInfo?.runtime?.latestVersion
-                  ? t('device.runtimeFound', { p1: updateInfo.runtime.latestVersion })
-                  : t('device.t166')
-            }
-            description={
-              <span className="inline-flex flex-wrap items-center gap-2">
-                <span>{t('device.t183')}{formatTime(startedAt)}</span>
-                {apkReady && readyVersion && (
-                  <Badge
-                    variant="outline"
-                    className="bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"
-                  >
-                    <Check />{t('device.t184')}{readyVersion}
-                  </Badge>
-                )}
-              </span>
-            }
-            wideControl={!!updateInfo?.hasUpdate}
-          >
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              {updateInfo?.hasUpdate && (
-                <Button
-                  disabled={installUpdate.isPending || installingNow}
-                  onClick={() => installUpdate.mutate()}
-                >
-                  {installUpdate.isPending || installingNow ? (
-                    <LoaderCircle className="animate-spin" />
-                  ) : (
-                    <Download />
-                  )}
-                  {installState === 'downloading'
-                    ? t('device.t185', { p1: installProgress })
-                    : installState === 'installing'
-                      ? supportsSilentUpdate
-                        ? t('device.t186')
-                        : t('device.t187')
-                      : installState === 'error'
-                        ? t('device.t188')
-                        : apkReady
-                          ? t('common.t022')
-                          : t('device.t189')}
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                disabled={check.isPending || checkingNow || installingNow || !!updateInfo?.runtime?.updating}
-                onClick={() => check.mutate()}
-              >
-                <RefreshCw className={checkingNow ? 'animate-spin' : ''} />
-                {checkingNow ? t('device.t190') : t('device.t191')}
-              </Button>
-            </div>
-          </SettingItem>
-          <RuntimeUpdateItem
-            sessionId={sessionId}
-            apkVersion={String(deviceData?.version || updateInfo?.downloadedVersion || '-')}
-            runtime={
-              updateInfo?.runtime ||
-              (deviceData?.runtimeVersion
-                ? { version: deviceData.runtimeVersion, code: deviceData.runtimeCode, source: deviceData.runtimeSource }
-                : undefined)
-            }
-          />
-          <SettingItem title={t('device.deviceUpdatePrompt')}>
-            <Switch
-              aria-label={t('device.deviceUpdatePrompt')}
-              checked={updateInfo?.deviceUpdatePrompt !== false}
-              disabled={updateSettings.isPending || !updateInfo}
-              onCheckedChange={deviceUpdatePrompt => updateSettings.mutate({ deviceUpdatePrompt })}
-            />
-          </SettingItem>
-          {installState && installState !== 'idle' && (
-            <div className="space-y-2 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span
-                  className={
-                    installState === 'error'
-                      ? 'font-medium text-destructive'
-                      : installState === 'installing'
-                        ? 'font-medium text-emerald-600 dark:text-emerald-400'
-                        : 'font-medium text-foreground'
-                  }
-                >
-                  {installMessage ||
-                    (installState === 'downloading'
-                      ? t('device.t200')
-                      : installState === 'installing'
-                        ? supportsSilentUpdate
-                          ? t('device.t201')
-                          : t('device.t202')
-                        : t('device.t203'))}
-                </span>
-                {installState === 'downloading' && (
-                  <span className="tabular-nums text-muted-foreground">{installProgress}%</span>
-                )}
-                {installState === 'installing' && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2 text-xs"
-                    disabled={cancelInstall.isPending}
-                    onClick={() => cancelInstall.mutate()}
-                  >{t('device.cancelInstall')}</Button>
-                )}
-                {installState === 'error' && updateInfo?.hasUpdate && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2 text-xs"
-                    disabled={installUpdate.isPending}
-                    onClick={() => installUpdate.mutate()}
-                  >{t('common.t023')}</Button>
-                )}
-              </div>
-              {(installState === 'downloading' || installState === 'installing') && (
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary transition-all duration-300"
-                    style={{ width: `${installState === 'installing' ? 100 : installProgress}%` }}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-          {updateInfo?.hasUpdate && updateInfo.notes?.replace(/\[force\]/gi, '').trim() && (
-            <SettingItem
-              title={t('device.t204')}
-              description={
-                <span className="whitespace-pre-line">
-                  {updateInfo.notes.replace(/\[force\]/gi, '').trim()}
-                </span>
-              }
-            />
-          )}
-          {updateInfo?.installError && (
-            <SettingItem
-              title={t('device.t209')}
-              description={t('device.t210', { p1: updateInfo.installError })}
-            >
-              {null}
-            </SettingItem>
-          )}
-          {failedSources.length > 0 && (
-            <SettingItem
-              title={t('device.t211')}
-              description={
-                <>
-                  {failedSources.map(item => `${item.source}：${item.message}`).join('；')}{t('device.t212')}</>
-              }
-            >
-              {null}
-            </SettingItem>
-          )}
-          {(updateInfo?.hasUpdate || updateInfo?.installError) && (
-            <>
-              <SettingItem
-                wideControl
-                title={t('device.t213')}
-                description={t('device.t214')}
-              >
-                <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">
-                  {updateInfo?.url && (
-                    <Button variant="outline" asChild>
-                      <a href={updateInfo.url} target="_blank" rel="noreferrer">{t('device.t215')}</a>
-                    </Button>
-                  )}
-                  <Button variant="outline" onClick={() => copy(adbScript)}>
-                    <Copy />{t('device.t216')}</Button>
-                </div>
-              </SettingItem>
-              <div className="pb-4">
-                <pre className="overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-3 text-xs leading-5">
-                  {adbScript}
-                </pre>
-              </div>
-            </>
-          )}
-        </>
+    <>
+      <SettingsRow
+        id="setting-update"
+        title={t('v4.aboutVersion')}
+        hint={!localOnly && checkedAt ? `${t('device.t183')}${formatTime(checkedAt)}` : undefined}
+      >
+        <span className="text-sm tabular-nums text-muted-foreground">v{deviceData?.version || '-'}</span>
+        {!localOnly && (
+          <Button variant="outline" size="sm" disabled={check.isPending || checkingNow || installingNow || !!info?.runtime?.updating} onClick={() => check.mutate()}>
+            <RefreshCw className={checkingNow ? 'animate-spin' : ''} />
+            {checkingNow ? t('device.t190') : t('device.t191')}
+          </Button>
+        )}
+      </SettingsRow>
+
+      {!localOnly && info?.hasUpdate && info.latest && (
+        <SettingsRow
+          title={t('device.t182', { p1: info.latest })}
+          hint={apkReady && readyVersion ? <Badge variant="outline"><Check />{t('device.t184')}{readyVersion}</Badge> : undefined}
+        >
+          <Button disabled={installUpdate.isPending || installingNow} onClick={() => installUpdate.mutate()}>
+            {installUpdate.isPending || installingNow ? <LoaderCircle className="animate-spin" /> : <Download />}
+            {installLabel}
+          </Button>
+        </SettingsRow>
       )}
-    </SettingsCard>
+
+      <RuntimeUpdateItem sessionId={sessionId} runtime={runtime} />
+
+      {!localOnly && installState && installState !== 'idle' && (
+        <div className="space-y-2 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className={installState === 'error' ? 'font-medium text-destructive' : installState === 'installing' ? 'font-medium text-status-success' : 'font-medium text-foreground'}>
+              {info?.installMessage || (installState === 'downloading' ? t('device.t200') : installState === 'installing' ? (silent ? t('device.t201') : t('device.t202')) : t('device.t203'))}
+            </span>
+            {installState === 'downloading' && <span className="tabular-nums text-muted-foreground">{progress}%</span>}
+            {installState === 'installing' && (
+              <Button size="sm" variant="ghost" disabled={cancelInstall.isPending} onClick={() => cancelInstall.mutate()}>{t('device.cancelInstall')}</Button>
+            )}
+            {installState === 'error' && info?.hasUpdate && (
+              <Button size="sm" variant="outline" disabled={installUpdate.isPending} onClick={() => installUpdate.mutate()}>{t('common.t023')}</Button>
+            )}
+          </div>
+          {installingNow && (
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${installState === 'installing' ? 100 : progress}%` }} />
+            </div>
+          )}
+        </div>
+      )}
+      {!localOnly && notes && <SettingsRow title={t('device.t204')} hint={<span className="whitespace-pre-line">{notes}</span>} />}
+      {!localOnly && info?.installError && <SettingsRow title={t('device.t209')} hint={t('device.t210', { p1: info.installError })} />}
+      {!localOnly && failedSources.length > 0 && (
+        <SettingsRow title={t('device.t211')} hint={failedSources.map(item => `${item.source}：${item.message}`).join('；')} />
+      )}
+
+      {!localOnly && (
+        <SettingsRow title={t('device.deviceUpdatePrompt')}>
+          <Switch
+            aria-label={t('device.deviceUpdatePrompt')}
+            checked={info?.deviceUpdatePrompt !== false}
+            disabled={promptSetting.isPending || !info}
+            onCheckedChange={value => promptSetting.mutate(value)}
+          />
+        </SettingsRow>
+      )}
+    </>
   );
 }

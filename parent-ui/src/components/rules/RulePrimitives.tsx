@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { Switch } from '@/components/ui/switch';
+import { SettingsGroup } from '@/components/settings/SettingsGroup';
 import type { Rules } from '@/schema';
 
 export const FIELD_GROUP_CLASS =
@@ -283,7 +284,7 @@ export function Choice({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger variant="inline" aria-label={label}>
+      <SelectTrigger variant="inline" aria-label={label} className="min-w-0 max-w-[55vw] sm:max-w-sm">
         <SelectValue>{options.find(([v]) => v === value)?.[1] || t('common.t018')}</SelectValue>
       </SelectTrigger>
       <SelectContent>
@@ -297,31 +298,10 @@ export function Choice({
   );
 }
 
-/** 后台保活等旧面板使用的行布局；保留与上游相同的 title/note/children 接口。 */
-export function Row({
-  title,
-  note,
-  children,
-}: {
-  title: string;
-  note?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-border/60 py-3.5 last:border-0">
-      <div className="min-w-0">
-        <div className="text-sm font-medium">{title}</div>
-        {note && <div className="mt-1 text-xs leading-5 text-muted-foreground">{note}</div>}
-      </div>
-      {children != null && <div className="shrink-0 min-w-0">{children}</div>}
-    </div>
-  );
-}
-
+/** 规则页分组卡片：与设置页共用同一个 SettingsGroup，行内自带分隔线的 FieldGroup 不再叠加外层分隔。 */
 export function Panel({
   id,
   title,
-  description,
   hint,
   children,
   footer,
@@ -329,35 +309,19 @@ export function Panel({
 }: {
   id?: string;
   title: string;
-  description?: string;
   hint?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
-  icon?: any;
   status?: ReactNode;
 }) {
   return (
-    <section id={id} className={id ? 'scroll-mt-20 space-y-2' : 'space-y-2'}>
-      <div className="flex items-center justify-between gap-2 px-1">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{title}</p>
-          {description && <p className="mt-0.5 text-[11px] text-muted-foreground/80">{description}</p>}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-          {status}
-        </div>
-      </div>
-      <div className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
-        <div className="px-4 py-1 sm:px-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-border/60 px-4 py-3">{footer}</div>}
-      </div>
-    </section>
+    <SettingsGroup id={id} title={title} hint={hint} status={status} footer={footer} divided={false}>
+      {children}
+    </SettingsGroup>
   );
 }
 
-
-/** 供规则主页与高级设置共用的开关与数值行渲染器。 */
+/** 供日常规则与进阶规则共用的开关与数值行渲染器。 */
 export function createRuleControls(
   form: UseFormReturn<Rules>,
   c: Rules,
@@ -370,7 +334,7 @@ export function createRuleControls(
       render={({ field }) => (
         <Switch
           aria-label={fieldLabels[key] || key}
-          className="w-8! shrink-0"
+          className="shrink-0"
           checked={!!field.value}
           onCheckedChange={field.onChange}
         />

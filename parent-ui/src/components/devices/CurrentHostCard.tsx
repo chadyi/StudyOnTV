@@ -22,7 +22,7 @@ export default function CurrentHostCard({ selfInfo, scanning, onRescan, onOpenAd
   return (
     <section className="space-y-2">
       <p className="px-1 text-xs font-medium text-muted-foreground">{t('devices.t029')}</p>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 dark:border dark:border-border">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-4">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             {selfInfo.isTv ? <Tv className="size-5" /> : <Smartphone className="size-5" />}

@@ -47,7 +47,7 @@ export default function BatchSyncSection({
   return (
     <section className="space-y-2">
       <p className="px-1 text-xs font-medium text-muted-foreground">{t('devices.t012')}</p>
-      <div className="space-y-4 rounded-2xl bg-card p-4 dark:border dark:border-border">
+      <div className="space-y-4 rounded-xl bg-muted/40 p-4">
         <div className="space-y-2">
           <div className="text-xs font-medium text-muted-foreground">{t('devices.t013')}</div>
           <div className="grid grid-cols-2 gap-2">

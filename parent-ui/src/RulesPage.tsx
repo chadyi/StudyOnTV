@@ -2,8 +2,8 @@ import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
-import { toast } from 'sonner';
 import { Field, FieldContent, FieldError, FieldGroup, FieldSet, FieldTitle } from '@/components/ui/field';
+import { SaveStatus } from '@/components/ui/save-status';
 import { api } from './api';
 import QuotaLimitRow from './components/rules/QuotaLimitRow';
 import {
@@ -13,6 +13,7 @@ import {
   Panel,
   createRuleControls,
 } from './components/rules/RulePrimitives';
+import RulesAdvancedGroup from './components/rules/RulesAdvancedGroup';
 import { RulesEverydayCard, RulesGuardCard } from './components/rules/RulesEverydaySection';
 import { useRulesForm } from './components/rules/useRulesForm';
 import { normalizeRules, type Rules } from './schema';
@@ -54,7 +55,6 @@ export default function RulesPage({
   switchingChild = false,
   jumpTarget,
   onJumpHandled,
-  onOpenAdvanced,
 }: {
   state: any;
   sessionId: number;
@@ -62,10 +62,10 @@ export default function RulesPage({
   switchingChild?: boolean;
   jumpTarget?: RulesJumpTarget | null;
   onJumpHandled?: () => void;
-  onOpenAdvanced?: (anchor?: string) => void;
 }) {
   const [goalPace, setGoalPace] = useState<GoalPace>(() => inferGoalPace(normalizeRules(state?.config)));
-  const { form, c, change, save, errors } = useRulesForm({
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const { form, c, change, saveState, errors } = useRulesForm({
     state,
     sessionId,
     switchingChild,
@@ -81,6 +81,7 @@ export default function RulesPage({
 
   useEffect(() => {
     if (!jumpTarget) return;
+    if (jumpTarget.anchor?.startsWith('setting-adv')) setAdvancedOpen(true);
     if (!jumpTarget.anchor) {
       onJumpHandled?.();
       return;
@@ -93,9 +94,9 @@ export default function RulesPage({
   }, [jumpTarget?.seq]);
 
   const { toggle, number } = createRuleControls(form, c, change);
-  const openAdvanced = (anchor?: string) => {
-    if (onOpenAdvanced) onOpenAdvanced(anchor);
-    else location.hash = '/settings/advanced';
+  const openAdvancedAt = (anchor: string) => {
+    setAdvancedOpen(true);
+    window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 160);
   };
 
   const supervisionEnabled = c.supervisionEnabled !== false;
@@ -150,7 +151,7 @@ export default function RulesPage({
       {c.difficultyRewardEnabled ? (
         <button
           type="button"
-          onClick={() => openAdvanced('setting-adv-quiz')}
+          onClick={() => openAdvancedAt('setting-adv-quiz')}
           className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <span>{t('v4.rulesDifficultyManaged')}</span>
@@ -201,14 +202,8 @@ export default function RulesPage({
   const activeAdvanced = collectActiveAdvancedRules(c);
 
   return (
-    <form
-      onSubmit={form.handleSubmit(
-        v => save.mutate(v),
-        () => toast.error(t('rules.t132')),
-      )}
-      className="rules-form space-y-5"
-    >
-      <Panel id="setting-rules-mode" title={t('rules.t084')}>
+    <div className="rules-form space-y-5">
+      <Panel id="setting-rules-mode" title={t('rules.t084')} status={<SaveStatus state={saveState} />}>
         <FieldSet className="gap-0">
           <FieldGroup className={FIELD_GROUP_CLASS}>
             <Field orientation="horizontal" className="items-center justify-between py-3.5">
@@ -361,21 +356,19 @@ export default function RulesPage({
         />
       )}
 
-      <button
-        type="button"
-        onClick={() => openAdvanced()}
-        className="flex w-full items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3.5 text-left transition-colors hover:bg-accent/40 active:bg-accent sm:px-5 dark:border dark:border-border"
-      >
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-          {activeAdvanced.length > 0
-            ? t('v4.rulesAdvancedActive', { p1: activeAdvanced.join('、') })
-            : t('v4.rulesAdvancedHint')}
-        </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-foreground">
-          <span>{t('v4.rulesAdvancedLink')}</span>
-          <ChevronRight className="size-4 text-muted-foreground/70" />
-        </span>
-      </button>
+      <RulesAdvancedGroup
+        form={form}
+        c={c}
+        state={state}
+        sessionId={sessionId}
+        deviceData={deviceData}
+        summary={activeAdvanced.length > 0 ? t('v4.rulesAdvancedActive', { p1: activeAdvanced.join('、') }) : t('v4.rulesAdvancedHint')}
+        open={advancedOpen}
+        onOpenChange={setAdvancedOpen}
+        change={change}
+        toggle={toggle}
+        number={number}
+      />
 
       {errors.length > 0 && (
         <div className="space-y-2">
@@ -384,6 +377,6 @@ export default function RulesPage({
           ))}
         </div>
       )}
-    </form>
+    </div>
   );
 }

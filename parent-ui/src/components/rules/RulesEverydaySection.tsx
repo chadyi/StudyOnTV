@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import type { ReactNode } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldSet, FieldTitle } from '@/components/ui/field';
+import { Field, FieldContent, FieldGroup, FieldSet, FieldTitle } from '@/components/ui/field';
 import type { Rules } from '@/schema';
 import WatchWhitelistField from '@/WatchWhitelistField';
 import QuestionTypeMixBar from './QuestionTypeMixBar';
@@ -62,15 +62,9 @@ export function RulesEverydayCard({
             {toggle('soundEffects')}
           </Field>
 
-          <Field orientation="horizontal" className="items-center justify-between py-3.5">
+          <Field id="setting-auto-read" orientation="horizontal" className="scroll-mt-20 items-center justify-between py-3.5">
             <FieldContent>
               <FieldTitle>{t('speech.autoReadModeLabel')}</FieldTitle>
-              <FieldDescription className="text-xs leading-5">
-                {t('speech.autoReadRuleHint')}
-                <a className="mx-1 underline underline-offset-4" href="#/settings/audio-display">
-                  {t('v4.settingsAudioDisplay')}
-                </a>
-              </FieldDescription>
             </FieldContent>
             <Choice
               label={t('speech.autoReadModeLabel')}

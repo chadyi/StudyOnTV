@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Switch } from '@/components/ui/switch';
-import { SettingItem, SettingsCard } from './DeviceSettingsFrame';
+import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsGroup';
 
 export type RelayState = {
   localOnly?: boolean;
@@ -159,17 +159,17 @@ export default function DeviceRemoteRelaySection({
             : t('device.t218');
 
   return (
-    <SettingsCard>
-      <SettingItem
+    <SettingsGroup id="setting-remote-relay">
+      <SettingsRow
         title={
           <span className="inline-flex items-center gap-1.5">
             <span>{t('device.t217')}</span>
-            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-2xs font-medium leading-none text-muted-foreground">
               Beta
             </span>
           </span>
         }
-        description={
+        hint={
           <div className="space-y-1">
             {(inParentApp || enabled) && (
               <span className="inline-flex items-center gap-1.5">
@@ -202,7 +202,7 @@ export default function DeviceRemoteRelaySection({
             update.mutate({ enabled: checked, seq });
           }}
         />
-      </SettingItem>
-    </SettingsCard>
+      </SettingsRow>
+    </SettingsGroup>
   );
 }

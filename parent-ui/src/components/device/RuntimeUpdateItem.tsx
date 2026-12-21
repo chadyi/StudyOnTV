@@ -5,7 +5,7 @@ import { Download, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Button } from '@/components/ui/button';
-import { SettingItem } from './DeviceSettingsFrame';
+import { SettingsRow } from '@/components/settings/SettingsGroup';
 
 export type RuntimeInfo = {
   version?: string;
@@ -60,11 +60,9 @@ export function notifyUnifiedCheckResult(data: any) {
 
 export default function RuntimeUpdateItem({
   sessionId,
-  apkVersion,
   runtime,
 }: {
   sessionId: number;
-  apkVersion: string;
   runtime?: RuntimeInfo;
 }) {
   const client = useQueryClient();
@@ -106,33 +104,20 @@ export default function RuntimeUpdateItem({
     onError: (error: any) => toast.error(error?.message || t('device.t171')),
   });
 
-  const runtimeVer = runtime?.version || '-';
   const busy = !!runtime?.updating || applyRuntime.isPending;
-  const checking = !!runtime?.checking;
-  const desc = runtime?.lastError || (runtime?.hasUpdate && runtime.notes ? runtime.notes : undefined);
+  const hasUpdate = !!runtime?.hasUpdate && !!runtime.latestVersion;
+  // 只有有新版本、正在更新或更新失败时才占一行，平时版本号已在上面展示
+  if (!runtime || (!hasUpdate && !busy && !runtime.lastError)) return null;
 
   return (
-    <>
-      <SettingItem title={t('device.apkVersion')}>
-        <span className="text-sm tabular-nums text-foreground">v{apkVersion}</span>
-      </SettingItem>
-      {runtime && (
-        <SettingItem
-          title={t('device.runtimeVersion')}
-          description={desc}
-          wideControl={!!runtime.hasUpdate}
-        >
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <span className="text-sm tabular-nums text-foreground">v{runtimeVer}</span>
-            {runtime.hasUpdate && runtime.latestVersion && (
-              <Button size="sm" disabled={busy || checking} onClick={() => applyRuntime.mutate()}>
-                {busy ? <LoaderCircle className="animate-spin" /> : <Download />}
-                {busy ? t('device.runtimeUpdating') : t('device.runtimeUpdateNow', { p1: runtime.latestVersion })}
-              </Button>
-            )}
-          </div>
-        </SettingItem>
+    <SettingsRow title={t('device.runtimeVersion')} hint={runtime.lastError || (hasUpdate && runtime.notes ? runtime.notes : undefined)}>
+      <span className="text-sm tabular-nums text-muted-foreground">v{runtime.version || '-'}</span>
+      {hasUpdate && (
+        <Button size="sm" disabled={busy || !!runtime.checking} onClick={() => applyRuntime.mutate()}>
+          {busy ? <LoaderCircle className="animate-spin" /> : <Download />}
+          {busy ? t('device.runtimeUpdating') : t('device.runtimeUpdateNow', { p1: runtime.latestVersion })}
+        </Button>
       )}
-    </>
+    </SettingsRow>
   );
 }

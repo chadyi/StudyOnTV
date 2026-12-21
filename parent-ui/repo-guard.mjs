@@ -111,7 +111,6 @@ function checkNameAndLines(rel, source, maxLines) {
 // 1, 2, 5, 6. 检查 parent-ui/src 的 TS/TSX
 const HEX_ALLOWLIST = new Set([
   'parent-ui/src/components/bank/question-image.ts', // Canvas 导出 JPEG 填充白底
-  'parent-ui/src/FeedbackPanel.tsx',                 // 电视端深/浅主题预览小样色卡
   'parent-ui/src/main.tsx',                          // 浏览器 <meta name="theme-color">
 ]);
 const HEX_STRING_RE = /['"`][^'"`\n]*#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b[^'"`\n]*['"`]/;
