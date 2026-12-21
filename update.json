@@ -1,21 +1,21 @@
 {
-  "version": "0.7.1",
-  "versionCode": 80,
+  "version": "0.7.3",
+  "versionCode": 82,
   "force": false,
-  "notes": "- 手机和平板答填空题、主观题时支持直接拍照提交，方便交给 AI 批改\n- 新增按题型配比出题，家长可以在规则里调整单选、填空、主观题等每组出题比例\n- 新增周末与节假日每日时长上限，方便和工作日分开安排看屏幕时间",
-  "publishedAt": "2026-12-20T14:34:04.096Z",
+  "notes": "- 优化应用内更新体验与离线提示\n- 增强安全性，修复已知问题",
+  "publishedAt": "2026-12-21T00:43:28.527Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.7.1.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.1/StudyOnTV-Android-TV-v0.7.1.apk",
-      "sha256": "22b29a7e66dff3a3a3743b819dca4946f779ed873f1345f8f8ad4d8de6ee346b",
-      "size": 4445977
+      "name": "StudyOnTV-Android-TV-v0.7.3.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.3/StudyOnTV-Android-TV-v0.7.3.apk",
+      "sha256": "da9272d48cba01ac1b5b1613f222ca716f1af7f363e0b849deb6516e03a41f23",
+      "size": 4454273
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.7.1.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.1/StudyOnTV-Mobile-v0.7.1.apk",
-      "sha256": "cb6331e840737bcc25e631de03dbf5895fff5db982ed6a631e90f0286bd6a0a8",
-      "size": 4446523
+      "name": "StudyOnTV-Mobile-v0.7.3.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.3/StudyOnTV-Mobile-v0.7.3.apk",
+      "sha256": "d7ef3ef91763ec76f44ab1487269a6b1c0ca2e8e7758401be7574b25271bd361",
+      "size": 4455001
     },
     "parent": {
       "name": "StudyOnTV-Parent-v0.7.2.apk",
