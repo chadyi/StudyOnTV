@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.2",
-  "runtimeCode": 10,
+  "runtimeVersion": "1.4.3",
+  "runtimeCode": 11,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "- 修复题库页点「已暂停」列表无变化的问题，现直接进入仅看已暂停视图并支持一键全部恢复，不再受每页 50 题限制\n- 电脑与平板端题库工具栏直接平铺题型、科目、答题状态与题目状态筛选，回车立即搜索\n- 将「更新与关于」从设备页拆出并移至设置页最后一项",
-  "publishedAt": "2026-12-21T11:43:08.103Z",
+  "notes": "错题本支持切换历史全部曾错、一键复制给 AI 分析与导出文档；学习记录页支持直达各科全部错题；升级完成后管理后台自动提示已升级至最新版本。",
+  "publishedAt": "2026-12-21T12:57:27.979Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.2.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e36c4fb6a15bfe3830de86f601b141f3e5369800/StudyOnTV-Runtime-v1.4.2.apk",
-    "sha256": "5fe4ed2997420a433f223c0e6fe14a4dfc894d05bf21941ae407f55b3dd94b4e",
-    "size": 2315952,
+    "name": "StudyOnTV-Runtime-v1.4.3.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/3ab6d179f75052b8164eb725b6d4f0022e18b21e/StudyOnTV-Runtime-v1.4.3.apk",
+    "sha256": "49420e3dbf45aa743fce7105894b3a290efcb0c38dc32b38deabc88c4400ed5b",
+    "size": 2326902,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
