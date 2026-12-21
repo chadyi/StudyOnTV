@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.2.3",
-  "runtimeCode": 6,
-  "minHostApi": 3,
-  "maxHostApi": 3,
-  "notes": "- 家长后台在热更或升级切换期间遇到旧分包失效时自动无感重载，不再弹出「页面组件加载失败」报错页",
-  "publishedAt": "2026-12-20T13:45:32.090Z",
+  "runtimeVersion": "1.4.1",
+  "runtimeCode": 9,
+  "minHostApi": 5,
+  "maxHostApi": 5,
+  "notes": "- 家长后台「怎么管」顶部运行模式改为卡片首行单选，避免误解为同时生效或误触关闭管控",
+  "publishedAt": "2026-12-21T06:33:38.408Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.2.3.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e24a023a4c8d1a54eeba541cc3a7d285b110f79d/StudyOnTV-Runtime-v1.2.3.apk",
-    "sha256": "293aff17141a327b1076321edd995787331969e7fe52b9585cab8e6d667a9d49",
-    "size": 2297355,
+    "name": "StudyOnTV-Runtime-v1.4.1.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/afbba902809e56d9b5c506d2b9ad78f6883b7e95/StudyOnTV-Runtime-v1.4.1.apk",
+    "sha256": "152f4809248fd3112242f91a9eb29f8483f0062116a77312651636947c503bbb",
+    "size": 2309579,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
