@@ -18,14 +18,14 @@
       "size": 4455001
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.7.2.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.2/StudyOnTV-Parent-v0.7.2.apk",
-      "sha256": "2f8899602b0288237186f694f8af2bc73329b9f978a62ef01accde1571aa5a36",
-      "size": 871599,
-      "version": "0.7.2",
-      "versionCode": 81,
-      "notes": "- 家长端支持在设备列表一键升级旧版设备\n- 优化更新体验，修复已知问题",
-      "publishedAt": "2026-12-20T16:11:33.890Z",
+      "name": "StudyOnTV-Parent-v0.7.3.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.3/StudyOnTV-Parent-v0.7.3.apk",
+      "sha256": "9169131e5c03c2edae2227728ba5328d58ab53c17691987f6edefc7176eddb43",
+      "size": 872839,
+      "version": "0.7.3",
+      "versionCode": 82,
+      "notes": "- 提升旧版设备升级与更新检查成功率\n- 增强安全性，优化稳定性并修复已知问题",
+      "publishedAt": "2026-12-21T00:46:47.591Z",
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
       "pgyerKey": "cf1fecd88600b38eeea69bea4cc8d1e1"
     }
