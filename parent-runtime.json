@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.4",
-  "runtimeCode": 5,
+  "runtimeVersion": "1.0.5",
+  "runtimeCode": 6,
   "minHostApi": 1,
   "maxHostApi": 1,
-  "notes": "- 支持远程控制 Beta，同网优先局域网直连，外出自动切换加密远程通道",
-  "publishedAt": "2026-12-21T15:50:36.504Z",
+  "notes": "- 修复局域网 UDP 扫描探测包格式、设备名称识别与私有子网兜底扫描\n- 检查更新优先直查蒲公英并合并多源最高版本，避免 CDN 缓存滞后误报已是最新",
+  "publishedAt": "2026-12-21T16:23:27.863Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.4.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/ccc382871052512aab5aebaf6aea26b709373a63/StudyOnTV-ParentRuntime-v1.0.4.apk",
-    "sha256": "345b4e8ebd0ccc60f6f44d5cccb26b0ffe33553f51a534d52624424c47b24ac2",
-    "size": 119097,
+    "name": "StudyOnTV-ParentRuntime-v1.0.5.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/6b4bf4ff90a0a285a853800f58504517e0d9b01b/StudyOnTV-ParentRuntime-v1.0.5.apk",
+    "sha256": "b0d106a0a41360ec0837aec87fd1b277b4e9981037776c13dbb56dc860f3f39d",
+    "size": 123109,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
