@@ -356,16 +356,28 @@ internal class AdbWizardViews(
     }
 
     private fun applyToggleStyle(view: TextView, selected: Boolean) {
-        view.setTextColor(if (selected) p.accentText else p.textSecondary)
-        view.background = ParentUi.roundedBg(activity, if (selected) p.accentSoft else p.surfaceAlt, radiusDp = 12, strokeColor = if (selected) p.accent else p.border, strokeWidthDp = if (selected) 2 else 1, clickable = true)
+        view.setTextColor(if (selected) p.primaryFg else p.textSecondary)
+        view.background = ParentUi.roundedBg(
+            activity,
+            if (selected) p.accent else p.surfaceAlt,
+            radiusDp = 11,
+            strokeColor = if (selected) null else p.border,
+            clickable = true
+        )
     }
 
     private fun applyChoiceStyle(view: TextView, selected: Boolean) {
-        val clean = view.text.toString().removePrefix("●  ").removePrefix("○  ")
-        view.text = (if (selected) "●  " else "○  ") + clean
+        val clean = view.text.toString().removePrefix("✓  ").removePrefix("●  ").removePrefix("○  ")
+        view.text = if (selected) "✓  $clean" else clean
         view.setTextColor(if (selected) p.accentText else p.textPrimary)
         view.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-        view.background = ParentUi.roundedBg(activity, if (selected) p.accentSoft else p.surfaceAlt, radiusDp = 10, strokeColor = if (selected) p.accent else p.border, clickable = true)
+        view.background = ParentUi.roundedBg(
+            activity,
+            if (selected) p.accentSoft else p.surfaceAlt,
+            radiusDp = 11,
+            strokeColor = if (selected) p.accent else p.border,
+            clickable = true
+        )
     }
 
     fun setScanningState(scanning: Boolean, statusText: String, clearCandidates: Boolean = false) {

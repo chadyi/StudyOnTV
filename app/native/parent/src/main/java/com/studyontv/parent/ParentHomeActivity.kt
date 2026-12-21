@@ -1,7 +1,6 @@
 package com.studyontv.parent
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -130,20 +129,24 @@ class ParentHomeActivity : Activity() {
 
     private fun showLanguageDialog() {
         val codes = listOf(ParentLocale.SYSTEM) + ParentLocale.OPTIONS.map { it.code }
-        val labels = (listOf(getString(R.string.lang_follow_system)) + ParentLocale.OPTIONS.map { it.nativeLabel }).toTypedArray()
+        val labels = listOf(getString(R.string.lang_follow_system)) + ParentLocale.OPTIONS.map { it.nativeLabel }
         val currentIdx = codes.indexOf(ParentLocale.getSetting(this)).coerceAtLeast(0)
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.lang_dialog_title))
-            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
-                val chosen = codes.getOrElse(which) { ParentLocale.SYSTEM }
-                dialog.dismiss()
+        val items = codes.indices.map { i ->
+            Triple(labels[i], "") {
+                val chosen = codes[i]
                 if (chosen != ParentLocale.getSetting(this)) {
                     ParentLocale.setSetting(this, chosen)
                     recreate()
                 }
             }
-            .setNegativeButton(getString(R.string.common_cancel), null)
-            .show()
+        }
+        ParentUi.showBottomSheet(
+            activity = this,
+            p = ParentUi.palette(this),
+            title = getString(R.string.lang_dialog_title),
+            items = items,
+            selectedIndex = currentIdx
+        )
     }
 
     private fun updateNetworkSubtitle() {

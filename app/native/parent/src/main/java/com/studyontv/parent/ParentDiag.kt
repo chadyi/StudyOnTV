@@ -1,7 +1,6 @@
 package com.studyontv.parent
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.os.Build
 import android.util.Base64
@@ -370,6 +369,7 @@ object ParentDiag {
         onChangeLanguage: (() -> Unit)? = null,
         onUpdateFound: ((ParentUpdater.UpdateInfo) -> Unit)? = null
     ) {
+        val p = ParentUi.palette(activity)
         if (BuildConfig.LOCAL_ONLY) {
             if (onChangeLanguage != null) {
                 onChangeLanguage()
@@ -378,12 +378,11 @@ object ParentDiag {
             }
             return
         }
-        val enabled = telemetryEnabled(activity)
-        val actions = ArrayList<Pair<String, () -> Unit>>()
+        val items = ArrayList<Triple<String, String, () -> Unit>>()
         if (onChangeLanguage != null) {
-            actions.add(activity.getString(R.string.lang_dialog_title) to onChangeLanguage)
+            items.add(Triple(activity.getString(R.string.lang_dialog_title), "", onChangeLanguage))
         }
-        actions.add("检查更新" to {
+        items.add(Triple("检查更新", "") {
             Toast.makeText(activity, "检查中…", Toast.LENGTH_SHORT).show()
             ParentRuntimeManager.startCheck(activity, forceRefresh = true) { hotVer ->
                 if (!hotVer.isNullOrBlank()) {
@@ -410,26 +409,12 @@ object ParentDiag {
                 }
             }
         })
-        actions.add("上报日志" to {
-            Toast.makeText(activity, "正在上报日志…", Toast.LENGTH_SHORT).show()
-            uploadRuntimeLogsIfDue(activity, force = true) { _, message ->
-                activity.runOnUiThread { Toast.makeText(activity, message, Toast.LENGTH_SHORT).show() }
-            }
-        })
-        actions.add((if (enabled) "自动上报日志：开" else "自动上报日志：关") to {
-            setTelemetryEnabled(activity, !enabled)
-            Toast.makeText(
-                activity,
-                if (!enabled) "已开启自动上报" else "已关闭自动上报",
-                Toast.LENGTH_SHORT
-            ).show()
-        })
-        AlertDialog.Builder(activity)
-            .setTitle("家长端 v${BuildConfig.VERSION_NAME} · 内核 v${ParentRuntimeManager.activeVersion()}")
-            .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
-                actions.getOrNull(which)?.second?.invoke()
-            }
-            .setNegativeButton("关闭", null)
-            .show()
+        ParentUi.showBottomSheet(
+            activity = activity,
+            p = p,
+            title = activity.getString(R.string.app_name),
+            subtitle = "v${BuildConfig.VERSION_NAME} · 内核 v${ParentRuntimeManager.activeVersion()}",
+            items = items
+        )
     }
 }

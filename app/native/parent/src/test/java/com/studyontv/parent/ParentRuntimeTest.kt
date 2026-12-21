@@ -8,6 +8,7 @@ import com.studyontv.parent.host.ParentHostWebSocketListener
 import com.studyontv.parent.host.ParentInstallParseData
 import com.studyontv.parent.host.ParentRuntimeModule
 import com.studyontv.parent.runtime.LanDeviceUpgrader
+import com.studyontv.parent.runtime.ParentHomeRuntimeView
 import com.studyontv.parent.runtime.ParentRuntimeEntryImpl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -510,5 +511,47 @@ class ParentRuntimeTest {
         )
         assertEquals(LanDeviceUpgrader.Stage.DONE_SILENT, rRace.stage)
         assertEquals(2, installPosts)
+    }
+
+    @Test
+    fun parentHomeRuntimeViewValidatesManualHostAndManifestUpdates() {
+        // 仅本地版严禁域名与公网/回环/前导零地址
+        assertEquals(Triple("192.168.1.20", 8099, "http"), ParentHomeRuntimeView.parseManualHost("192.168.1.20", localOnly = true))
+        assertEquals(Triple("10.0.0.5", 9000, "http"), ParentHomeRuntimeView.parseManualHost("10.0.0.5:9000", localOnly = true))
+        assertNull(ParentHomeRuntimeView.parseManualHost("tv.example.com", localOnly = true))
+        assertNull(ParentHomeRuntimeView.parseManualHost("8.8.8.8", localOnly = true))
+        assertNull(ParentHomeRuntimeView.parseManualHost("192.168.01.1", localOnly = true))
+        assertNull(ParentHomeRuntimeView.parseManualHost("127.0.0.1", localOnly = true))
+
+        // 标准版允许域名/HTTPS/Tailscale，仍拦截 localhost 与回环
+        assertEquals(Triple("tv.example.com", 443, "https"), ParentHomeRuntimeView.parseManualHost("https://tv.example.com", localOnly = false))
+        assertEquals(Triple("100.64.1.8", 8099, "http"), ParentHomeRuntimeView.parseManualHost("100.64.1.8", localOnly = false))
+        assertNull(ParentHomeRuntimeView.parseManualHost("localhost:8099", localOnly = false))
+        assertNull(ParentHomeRuntimeView.parseManualHost("127.0.0.1:8099", localOnly = false))
+        assertNull(ParentHomeRuntimeView.parseManualHost("[::1]:8099", localOnly = false))
+
+        val manifest = """
+            {
+              "version": "0.7.5",
+              "versionCode": 85,
+              "assets": {
+                "parent": {
+                  "version": "0.7.4",
+                  "versionCode": 84,
+                  "notes": "- 修复深色主题弹窗与按钮对比度",
+                  "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
+                  "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk"
+                }
+              }
+            }
+        """.trimIndent()
+        val (latestDev, parentUpd) = ParentHomeRuntimeView.parseManifestForHome(manifest, "0.7.3", 82)
+        assertEquals("0.7.5", latestDev)
+        assertNotNull(parentUpd)
+        assertEquals("0.7.4", parentUpd!!.version)
+        assertEquals("https://www.pgyer.com/tilegetijiazhangduan", parentUpd.url)
+
+        val (_, noUpd) = ParentHomeRuntimeView.parseManifestForHome(manifest, "0.7.4", 84)
+        assertNull(noUpd)
     }
 }

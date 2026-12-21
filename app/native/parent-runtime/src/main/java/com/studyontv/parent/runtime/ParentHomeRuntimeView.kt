@@ -1,0 +1,1640 @@
+package com.studyontv.parent.runtime
+
+import android.app.Activity
+import android.app.Dialog
+import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.text.InputType
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.Window
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import com.studyontv.parent.host.ParentHostBridge
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.SocketTimeoutException
+import java.util.Collections
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * 家长端热更首页视图（通过 `replaceHomeContentView` 接管 `ParentHomeActivity`，兼容 HOST_API_VERSION = 1）：
+ * - 隐藏「上报日志 / 自动上报日志」开发项，仅保留应用语言与检查更新；
+ * - 全面替换灰色原生 AlertDialog 为适配浅/深色主题的底部圆角菜单；
+ * - 修正深色模式主/次按钮对比度、顶栏对齐、未连 Wi-Fi 提示与设备行状态圆点层级；
+ * - 将旧版设备「局域网优先 -> 自动切无线 ADB」一键升级直接融进设备列表行内，零重复卡片、零弹窗。
+ */
+object ParentHomeRuntimeView {
+    private const val PREF_DEVICES = "sotv_parent_devices"
+    private const val KEY_DEVICES = "devices_v1"
+    private const val PREF_LOCALE = "sotv_parent_prefs"
+    private const val KEY_LANGUAGE = "language"
+    private const val PREF_UPDATE = "sotv_parent_update"
+    private const val KEY_LATEST_DEVICE_VER = "latest_device_version"
+    private const val KEY_DISMISSED_VER = "dismissed_version"
+    private const val DISCOVERY_PORT = 18099
+    private const val DEFAULT_HTTP_PORT = 8099
+    private const val MAGIC_DISCOVER = "SOTV_DISCOVER_V1"
+    private const val MAGIC_PEER = "SOTV_PEER_V1"
+    private const val RELEASES_FALLBACK_URL = "https://github.com/chadyi/StudyOnTV/releases/latest"
+
+    private val recreatedActivities = Collections.newSetFromMap(ConcurrentHashMap<Int, Boolean>())
+
+    private val LOCALE_OPTIONS = listOf(
+        "zh-CN" to "简体中文",
+        "zh-TW" to "繁體中文",
+        "en" to "English",
+        "vi" to "Tiếng Việt",
+        "ja" to "日本語",
+        "ko" to "한국어",
+        "es" to "Español",
+        "fr" to "Français",
+        "de" to "Deutsch",
+        "ru" to "Русский",
+        "th" to "ไทย",
+        "id" to "Bahasa Indonesia"
+    )
+
+    internal data class SavedDev(
+        val id: String,
+        val name: String,
+        val ip: String,
+        val port: Int,
+        val scheme: String,
+        val version: String,
+        val isTv: Boolean,
+        val questions: Int,
+        val pinned: Boolean,
+        val lastSeenAt: Long
+    ) {
+        val baseUrl: String get() = LanDeviceUpgrader.buildDeviceBaseUrl(scheme, ip, port)
+        val host: String
+            get() = if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) ip else "$ip:$port"
+
+        fun toJson(): JSONObject = JSONObject()
+            .put("id", id)
+            .put("name", name)
+            .put("ip", ip)
+            .put("port", port)
+            .put("scheme", scheme)
+            .put("version", version)
+            .put("isTv", isTv)
+            .put("questions", questions)
+            .put("pinned", pinned)
+            .put("lastSeenAt", lastSeenAt)
+
+        fun toUpgradeRecord(): LanDeviceUpgrader.DeviceRecord = LanDeviceUpgrader.DeviceRecord(
+            id = id,
+            name = name,
+            ip = ip,
+            port = port,
+            scheme = scheme,
+            version = version,
+            isTv = isTv,
+            lastSeenAt = lastSeenAt,
+            rawJson = toJson().toString()
+        )
+    }
+
+    data class ParentApkUpdate(
+        val version: String,
+        val notes: String,
+        val url: String
+    )
+
+    internal data class Palette(
+        val isDark: Boolean,
+        val bg: Int,
+        val surface: Int,
+        val surfaceAlt: Int,
+        val sheetBg: Int,
+        val border: Int,
+        val borderStrong: Int,
+        val textPrimary: Int,
+        val textSecondary: Int,
+        val textMuted: Int,
+        val accent: Int,
+        val primaryFg: Int,
+        val accentSoft: Int,
+        val accentText: Int,
+        val green: Int,
+        val greenSoft: Int,
+        val amber: Int,
+        val amberSoft: Int,
+        val offlineDot: Int
+    )
+
+    fun requestUpgradeToCustomHomeOnce(activity: Activity) {
+        val key = System.identityHashCode(activity)
+        if (!recreatedActivities.add(key)) return
+        activity.window?.decorView?.post {
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                activity.recreate()
+            }
+        }
+    }
+
+    fun resetState() {
+        recreatedActivities.clear()
+    }
+
+    fun build(
+        activity: Activity,
+        bridge: ParentHostBridge,
+        runtimeVersion: String,
+        manifestUrls: List<String>
+    ): View = HomeScreenController(activity, bridge, runtimeVersion, manifestUrls).rootView
+
+    internal fun readPalette(context: Context): Palette {
+        val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        return if (dark) {
+            Palette(
+                isDark = true,
+                bg = Color.parseColor("#0D1017"),
+                surface = Color.parseColor("#161B26"),
+                surfaceAlt = Color.parseColor("#212838"),
+                sheetBg = Color.parseColor("#1A202E"),
+                border = Color.argb(26, 255, 255, 255),
+                borderStrong = Color.argb(42, 255, 255, 255),
+                textPrimary = Color.parseColor("#F5F7FA"),
+                textSecondary = Color.parseColor("#CBD5E1"),
+                textMuted = Color.parseColor("#8B96A9"),
+                accent = Color.parseColor("#2563EB"),
+                primaryFg = Color.WHITE,
+                accentSoft = Color.parseColor("#1B2D52"),
+                accentText = Color.parseColor("#93C5FD"),
+                green = Color.parseColor("#34D399"),
+                greenSoft = Color.parseColor("#0D3329"),
+                amber = Color.parseColor("#FBBF24"),
+                amberSoft = Color.parseColor("#36260A"),
+                offlineDot = Color.parseColor("#525E73")
+            )
+        } else {
+            Palette(
+                isDark = false,
+                bg = Color.parseColor("#F5F7FA"),
+                surface = Color.parseColor("#FFFFFF"),
+                surfaceAlt = Color.parseColor("#EEF2F7"),
+                sheetBg = Color.parseColor("#FFFFFF"),
+                border = Color.parseColor("#E5E9F0"),
+                borderStrong = Color.parseColor("#D5DCE6"),
+                textPrimary = Color.parseColor("#141821"),
+                textSecondary = Color.parseColor("#475467"),
+                textMuted = Color.parseColor("#6B778C"),
+                accent = Color.parseColor("#2563EB"),
+                primaryFg = Color.WHITE,
+                accentSoft = Color.parseColor("#EFF6FF"),
+                accentText = Color.parseColor("#1D4ED8"),
+                green = Color.parseColor("#10B981"),
+                greenSoft = Color.parseColor("#ECFDF5"),
+                amber = Color.parseColor("#D97706"),
+                amberSoft = Color.parseColor("#FFFBEB"),
+                offlineDot = Color.parseColor("#CBD5E1")
+            )
+        }
+    }
+
+    internal fun isPrivateLanIp(ip: String): Boolean {
+        if (ip.isEmpty() || ip.length > 15) return false
+        val parts = ip.split('.')
+        if (parts.size != 4) return false
+        val octets = IntArray(4)
+        for (i in 0..3) {
+            val p = parts[i]
+            if (p.isEmpty() || p.length > 3 || (p.length > 1 && p[0] == '0') || p.any { it !in '0'..'9' }) return false
+            val v = p.toIntOrNull() ?: return false
+            if (v !in 0..255) return false
+            octets[i] = v
+        }
+        val a = octets[0]
+        val b = octets[1]
+        return a == 10 || (a == 172 && b in 16..31) || (a == 192 && b == 168)
+    }
+
+    fun parseManualHost(rawInput: String, localOnly: Boolean): Triple<String, Int, String>? {
+        var s = rawInput.trim()
+        if (s.isEmpty() || s.length > 300 || s.any { it.isWhitespace() || it.code < 0x20 }) return null
+        if (localOnly) {
+            val trimmed = s.removePrefix("http://").removePrefix("https://").substringBefore('/').trim()
+            if (trimmed.isEmpty() || trimmed.length > 21 || trimmed.any { it !in '0'..'9' && it != '.' && it != ':' }) return null
+            val colon = trimmed.indexOf(':')
+            if (colon < 0) return if (isPrivateLanIp(trimmed)) Triple(trimmed, DEFAULT_HTTP_PORT, "http") else null
+            if (trimmed.indexOf(':', colon + 1) >= 0) return null
+            val ip = trimmed.substring(0, colon)
+            val portStr = trimmed.substring(colon + 1)
+            val port = portStr.toIntOrNull() ?: return null
+            if (!isPrivateLanIp(ip) || portStr.startsWith("0") || port !in 1024..65535) return null
+            return Triple(ip, port, "http")
+        }
+        var scheme = "http"
+        var explicitHttps = false
+        val idx = s.indexOf("://")
+        if (idx >= 0) {
+            val rawScheme = s.substring(0, idx).lowercase(Locale.US)
+            if (rawScheme != "http" && rawScheme != "https") return null
+            scheme = rawScheme
+            explicitHttps = rawScheme == "https"
+            s = s.substring(idx + 3)
+        }
+        val auth = s.substringBefore('/')
+        if (auth.isEmpty() || auth.contains('@') || auth.contains('?') || auth.contains('#')) return null
+        val hostPart: String
+        val portPart: String?
+        if (auth.startsWith("[")) {
+            val close = auth.indexOf(']')
+            if (close <= 1) return null
+            hostPart = auth.substring(0, close + 1).lowercase(Locale.US)
+            val rest = auth.substring(close + 1)
+            portPart = when {
+                rest.isEmpty() -> null
+                rest.startsWith(":") -> rest.substring(1)
+                else -> return null
+            }
+            val inner = hostPart.substring(1, hostPart.length - 1)
+            if (inner.isEmpty() || inner == "::" || inner == "::1" || inner.startsWith("fe8") || inner.startsWith("ff")) return null
+        } else {
+            val colon = auth.indexOf(':')
+            if (colon < 0) {
+                hostPart = auth.lowercase(Locale.US)
+                portPart = null
+            } else {
+                if (auth.indexOf(':', colon + 1) >= 0) return null
+                hostPart = auth.substring(0, colon).lowercase(Locale.US)
+                portPart = auth.substring(colon + 1)
+            }
+            if (hostPart.all { it in '0'..'9' || it == '.' }) {
+                val parts = hostPart.split('.')
+                if (parts.size != 4) return null
+                val octets = IntArray(4)
+                for (i in 0..3) {
+                    val p = parts[i]
+                    if (p.isEmpty() || p.length > 3 || (p.length > 1 && p[0] == '0')) return null
+                    val v = p.toIntOrNull() ?: return null
+                    if (v !in 0..255) return null
+                    octets[i] = v
+                }
+                if (octets[0] == 0 || octets[0] == 127 || (octets[0] == 169 && octets[1] == 254) || octets[0] >= 224) return null
+            } else {
+                if (hostPart == "localhost" || hostPart.endsWith(".localhost")) return null
+                val labels = hostPart.split('.')
+                if (labels.any { it.isEmpty() || it.length > 63 || it.startsWith('-') || it.endsWith('-') }) return null
+                if (labels.any { l -> l.any { it !in 'a'..'z' && it !in '0'..'9' && it != '-' } }) return null
+                if (labels.all { l -> l.all { it in '0'..'9' } }) return null
+            }
+        }
+        val port = if (portPart == null) {
+            if (explicitHttps) 443 else DEFAULT_HTTP_PORT
+        } else {
+            if (portPart.isEmpty() || portPart.length > 5 || portPart[0] == '0' || portPart.any { it !in '0'..'9' }) return null
+            val p = portPart.toIntOrNull() ?: return null
+            if (p !in 1..65535) return null
+            p
+        }
+        return Triple(hostPart, port, scheme)
+    }
+
+    fun parseManifestForHome(
+        jsonText: String,
+        currentParentVersion: String,
+        currentParentCode: Int
+    ): Pair<String, ParentApkUpdate?> {
+        val root = JSONObject(jsonText)
+        val latestDevice = LanDeviceUpgrader.cleanVersion(root.optString("version"))
+        val parent = root.optJSONObject("assets")?.optJSONObject("parent")
+        val parentVer = LanDeviceUpgrader.cleanVersion(parent?.optString("version").orEmpty().ifBlank { latestDevice })
+        val parentCode = parent?.optInt("versionCode", 0)?.takeIf { it > 0 } ?: root.optInt("versionCode", 0)
+        val hasNewParent = parentVer.isNotEmpty() && (
+            LanDeviceUpgrader.isNewerVersion(parentVer, currentParentVersion) ||
+                (parentVer == LanDeviceUpgrader.cleanVersion(currentParentVersion) && parentCode > currentParentCode)
+            )
+        val update = if (hasNewParent) {
+            val pgyerUrl = parent?.optString("pgyerUrl").orEmpty().trim()
+            val assetUrl = parent?.optString("url").orEmpty().trim()
+            val targetUrl = when {
+                pgyerUrl.startsWith("https://") -> pgyerUrl
+                assetUrl.startsWith("https://") -> assetUrl
+                else -> RELEASES_FALLBACK_URL
+            }
+            val notes = parent?.optString("notes").orEmpty().trim().ifEmpty { root.optString("notes").trim() }
+            ParentApkUpdate(parentVer, notes, targetUrl)
+        } else null
+        return latestDevice to update
+    }
+
+    private fun localPrivateLanIps(): List<String> {
+        val out = ArrayList<String>()
+        try {
+            val ifaces = NetworkInterface.getNetworkInterfaces() ?: return out
+            while (ifaces.hasMoreElements()) {
+                val iface = ifaces.nextElement()
+                if (!iface.isUp || iface.isLoopback) continue
+                val addrs = iface.inetAddresses
+                while (addrs.hasMoreElements()) {
+                    val addr = addrs.nextElement()
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        val ip = addr.hostAddress.orEmpty()
+                        if (isPrivateLanIp(ip)) out.add(ip)
+                    }
+                }
+            }
+        } catch (_: Exception) { }
+        return out.distinct()
+    }
+
+    private class HomeScreenController(
+        private val activity: Activity,
+        private val bridge: ParentHostBridge,
+        private val runtimeVersion: String,
+        private val manifestUrls: List<String>
+    ) {
+        private val p = readPalette(activity)
+        private val io = Executors.newSingleThreadExecutor()
+        private val scanning = AtomicBoolean(false)
+        private val upgradeInFlight = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+        private val upgradeStates = ConcurrentHashMap<String, LanDeviceUpgrader.UpgradeUiState>()
+
+        private var devices: List<SavedDev> = emptyList()
+        private var onlineIds: Set<String> = emptySet()
+        private var latestDeviceVersion: String = ""
+        private var parentUpdate: ParentApkUpdate? = null
+        private var firstFocusSeen = false
+
+        private lateinit var pullRefresh: SimplePullRefresh
+        private lateinit var wifiBanner: LinearLayout
+        private lateinit var updateBannerSlot: LinearLayout
+        private lateinit var scanStatusView: TextView
+        private lateinit var deviceListContainer: LinearLayout
+        private lateinit var bottomBar: LinearLayout
+        private lateinit var bottomActionRow: LinearLayout
+        private lateinit var manualAddForm: LinearLayout
+        private lateinit var manualIpInput: EditText
+
+        val rootView: View
+
+        init {
+            applySystemBars()
+            latestDeviceVersion = readSavedLatestDeviceVersion()
+            devices = loadSavedDevices()
+            rootView = buildRoot()
+            updateWifiBanner()
+            renderDeviceList()
+        }
+
+        private fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density + 0.5f).toInt()
+
+        private fun str(name: String, fallback: String, vararg args: Any): String {
+            val id = activity.resources.getIdentifier(name, "string", activity.packageName)
+            if (id == 0) return fallback
+            return try {
+                if (args.isEmpty()) activity.getString(id) else activity.getString(id, *args)
+            } catch (_: Exception) {
+                fallback
+            }
+        }
+
+        @Suppress("DEPRECATION")
+        private fun applySystemBars() {
+            try {
+                activity.window.statusBarColor = p.bg
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    activity.window.navigationBarColor = p.bg
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    val decor = activity.window.decorView
+                    var flags = decor.systemUiVisibility
+                    flags = if (p.isDark) flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                    else flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        flags = if (p.isDark) flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                        else flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                    }
+                    decor.systemUiVisibility = flags
+                }
+            } catch (_: Exception) { }
+        }
+
+        private fun buildRoot(): View {
+            val scroll = ScrollView(activity).apply {
+                setBackgroundColor(p.bg)
+                isFillViewport = true
+                isVerticalScrollBarEnabled = false
+            }
+            val content = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(18), dp(14), dp(18), dp(24))
+            }
+            content.addView(buildHeader())
+
+            wifiBanner = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                visibility = View.GONE
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                background = roundedBg(p.amberSoft, radiusDp = 10, strokeColor = Color.argb(60, 217, 119, 6))
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+                    topMargin = dp(10)
+                }
+                addView(View(activity).apply {
+                    background = circleDrawable(p.amber)
+                    layoutParams = LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginEnd = dp(8) }
+                })
+                addView(TextView(activity).apply {
+                    text = str("home_no_wifi", "未连接 Wi-Fi")
+                    textSize = 12.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(p.amber)
+                })
+            }
+            content.addView(wifiBanner)
+
+            updateBannerSlot = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+                setPadding(0, dp(12), 0, 0)
+            }
+            content.addView(updateBannerSlot)
+
+            content.addView(buildListHeader())
+
+            deviceListContainer = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            content.addView(deviceListContainer)
+            scroll.addView(content)
+
+            val outer = object : LinearLayout(activity) {
+                override fun onAttachedToWindow() {
+                    super.onAttachedToWindow()
+                    triggerLanScan()
+                    checkUpdatesQuietly(forceUserFeedback = false)
+                }
+
+                override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+                    super.onWindowFocusChanged(hasWindowFocus)
+                    if (hasWindowFocus) {
+                        if (firstFocusSeen) {
+                            devices = loadSavedDevices()
+                            updateWifiBanner()
+                            for (dev in devices) {
+                                if (upgradeStates[dev.id]?.stage == LanDeviceUpgrader.Stage.NEEDS_LOGIN &&
+                                    bridge.getSessionToken(dev.id).isNotBlank()
+                                ) {
+                                    upgradeStates.remove(dev.id)
+                                }
+                            }
+                            renderDeviceList()
+                            triggerLanScan()
+                        } else {
+                            firstFocusSeen = true
+                        }
+                    }
+                }
+
+                override fun onDetachedFromWindow() {
+                    super.onDetachedFromWindow()
+                    io.shutdownNow()
+                }
+            }.apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(p.bg)
+                tag = "sotv_rt_home_root"
+            }
+
+            pullRefresh = SimplePullRefresh(activity, p, scroll) { triggerLanScan(fromPull = true) }.apply {
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)
+            }
+            outer.addView(pullRefresh)
+            outer.addView(hairline())
+            bottomBar = buildBottomBar()
+            outer.addView(bottomBar)
+            return outer
+        }
+
+        private fun buildHeader(): LinearLayout {
+            val header = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            header.addView(TextView(activity).apply {
+                text = str("brand_short", "题了个题")
+                textSize = 23f
+                isSingleLine = true
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textPrimary)
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            })
+
+            val menuPill = TextView(activity).apply {
+                text = "v${bridge.env.versionName}  ···"
+                textSize = 12.5f
+                isSingleLine = true
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textSecondary)
+                gravity = Gravity.CENTER
+                minHeight = dp(34)
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                background = roundedBg(p.surfaceAlt, radiusDp = 99, strokeColor = p.border, clickable = true)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showMenuSheet() }
+            }
+            header.addView(menuPill)
+            return header
+        }
+
+        private fun buildListHeader(): LinearLayout {
+            val row = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(2), dp(18), dp(2), dp(10))
+            }
+            row.addView(TextView(activity).apply {
+                text = str("home_section_devices", "设备")
+                textSize = 13.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textMuted)
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            })
+            scanStatusView = TextView(activity).apply {
+                textSize = 12.5f
+                setTextColor(p.textMuted)
+            }
+            row.addView(scanStatusView)
+            return row
+        }
+
+        private fun buildBottomBar(): LinearLayout {
+            val bar = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(p.bg)
+                setPadding(dp(18), dp(12), dp(18), dp(18))
+            }
+            bottomActionRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+            bottomActionRow.addView(secondaryButton(str("home_manual_ip_btn", "手动输入 IP")) {
+                setManualExpanded(true)
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            })
+            bottomActionRow.addView(spacer(1, 10))
+            bottomActionRow.addView(primaryButton(str("home_add_device", "添加设备")) {
+                bridge.openAdbWizard(activity, "", fixOnly = false, flavor = "tv")
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.15f)
+            })
+            bar.addView(bottomActionRow)
+
+            manualAddForm = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+            }
+            manualIpInput = EditText(activity).apply {
+                hint = str(
+                    if (bridge.env.localOnly) "home_manual_hint_local" else "home_manual_hint_any",
+                    if (bridge.env.localOnly) "192.168.1.88" else "IP 或域名，如 192.168.1.88"
+                )
+                isSingleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                textSize = 15f
+                setTextColor(p.textPrimary)
+                setHintTextColor(p.textMuted)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = roundedBg(p.surfaceAlt, radiusDp = 12, strokeColor = p.borderStrong)
+                imeOptions = EditorInfo.IME_ACTION_GO
+                setOnEditorActionListener { _, actionId, event ->
+                    val submit = actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE ||
+                        (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+                    if (submit) submitManualHost(text?.toString().orEmpty())
+                    submit
+                }
+            }
+            manualAddForm.addView(manualIpInput)
+            manualAddForm.addView(spacer(10))
+            val actions = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+            actions.addView(secondaryButton(str("common_cancel", "取消")) {
+                setManualExpanded(false)
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            })
+            actions.addView(spacer(1, 10))
+            actions.addView(primaryButton(str("home_manual_connect", "连接")) {
+                submitManualHost(manualIpInput.text?.toString().orEmpty())
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.35f)
+            })
+            manualAddForm.addView(actions)
+            bar.addView(manualAddForm)
+            return bar
+        }
+
+        private fun setManualExpanded(expanded: Boolean) {
+            bottomActionRow.visibility = if (expanded) View.GONE else View.VISIBLE
+            manualAddForm.visibility = if (expanded) View.VISIBLE else View.GONE
+            val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            if (expanded) {
+                manualIpInput.requestFocus()
+                manualIpInput.post { imm?.showSoftInput(manualIpInput, InputMethodManager.SHOW_IMPLICIT) }
+            } else {
+                manualIpInput.setText("")
+                imm?.hideSoftInputFromWindow(manualIpInput.windowToken, 0)
+            }
+        }
+
+        private fun updateWifiBanner() {
+            val hasLan = localPrivateLanIps().isNotEmpty()
+            wifiBanner.visibility = if (hasLan) View.GONE else View.VISIBLE
+        }
+
+        private fun renderUpdateBanner() {
+            updateBannerSlot.removeAllViews()
+            val info = parentUpdate
+            if (info == null || isDismissed(info.version)) {
+                updateBannerSlot.visibility = View.GONE
+                return
+            }
+            val card = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                background = roundedBg(p.surface, radiusDp = 16, strokeColor = p.border)
+            }
+            card.addView(TextView(activity).apply {
+                text = str("updater_new_version", "新版本 v${info.version}", info.version)
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textPrimary)
+            })
+            val summary = info.notes.lineSequence()
+                .map { it.trim().removePrefix("-").removePrefix("•").trim() }
+                .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+                .orEmpty()
+                .ifBlank { str("updater_default_notes", "体验优化与问题修复") }
+            card.addView(TextView(activity).apply {
+                text = summary
+                textSize = 13f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(p.textMuted)
+                setPadding(0, dp(4), 0, dp(12))
+            })
+            val btnRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+            btnRow.addView(primaryButton(str("updater_btn_download", "去下载"), minHeightDp = 40) {
+                bridge.openUrl(activity, info.url)
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.3f)
+            })
+            btnRow.addView(spacer(1, 8))
+            btnRow.addView(secondaryButton(str("updater_btn_dismiss", "忽略"), minHeightDp = 40) {
+                saveDismissedVersion(info.version)
+                parentUpdate = null
+                renderUpdateBanner()
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 0.8f)
+            })
+            card.addView(btnRow)
+            updateBannerSlot.addView(card)
+            updateBannerSlot.visibility = View.VISIBLE
+        }
+
+        private fun renderDeviceList() {
+            deviceListContainer.removeAllViews()
+            if (devices.isEmpty()) {
+                val empty = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(24), dp(32), dp(24), dp(32))
+                    background = roundedBg(p.surface, radiusDp = 16, strokeColor = p.border)
+                }
+                empty.addView(TextView(activity).apply {
+                    text = str(
+                        if (scanning.get()) "home_scanning" else "home_empty_title",
+                        if (scanning.get()) "寻找设备中…" else "暂未找到设备"
+                    )
+                    textSize = 15f
+                    gravity = Gravity.CENTER
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(if (scanning.get()) p.textSecondary else p.textPrimary)
+                })
+                deviceListContainer.addView(empty)
+                return
+            }
+
+            val group = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                background = roundedBg(p.surface, radiusDp = 16, strokeColor = p.border)
+            }
+            for ((idx, dev) in devices.withIndex()) {
+                if (idx > 0) group.addView(hairline(insetStartDp = 16))
+                group.addView(buildDeviceRow(dev, dev.id in onlineIds))
+            }
+            deviceListContainer.addView(group)
+        }
+
+        private fun buildDeviceRow(dev: SavedDev, isOnline: Boolean): View {
+            val rowRoot = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(14), dp(14), dp(14))
+                background = roundedBg(Color.TRANSPARENT, radiusDp = 12, clickable = true)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { bridge.openDeviceConsole(activity, dev.toJson().toString()) }
+            }
+
+            val mainLine = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+            }
+
+            mainLine.addView(View(activity).apply {
+                background = circleDrawable(if (isOnline) p.green else p.offlineDot)
+                layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(12) }
+            })
+
+            val infoCol = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            }
+            val titleRow = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(TextView(activity).apply {
+                text = dev.name
+                textSize = 15.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textPrimary)
+                layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+            })
+            if (dev.pinned) {
+                titleRow.addView(TextView(activity).apply {
+                    text = str("home_badge_pinned", "置顶")
+                    textSize = 10.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(p.amber)
+                    setPadding(dp(6), dp(2), dp(6), dp(2))
+                    background = roundedBg(p.amberSoft, radiusDp = 6)
+                    layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) }
+                })
+            }
+            infoCol.addView(titleRow)
+
+            val metaParts = ArrayList<String>()
+            metaParts.add(str(if (isOnline) "home_badge_online" else "home_badge_offline", if (isOnline) "在线" else "离线"))
+            metaParts.add(str(if (dev.isTv) "home_type_tv" else "home_type_mobile", if (dev.isTv) "电视" else "平板/手机"))
+            if (dev.version.isNotBlank()) metaParts.add("v${dev.version}")
+            if (dev.questions > 0) metaParts.add(str("home_questions_count", "${dev.questions} 题", dev.questions))
+            infoCol.addView(TextView(activity).apply {
+                text = metaParts.joinToString(" · ")
+                textSize = 12.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(if (isOnline) p.textSecondary else p.textMuted)
+                setPadding(0, dp(3), 0, 0)
+            })
+            mainLine.addView(infoCol)
+
+            val canUpgrade = !bridge.env.localOnly &&
+                isOnline &&
+                dev.version.isNotBlank() &&
+                latestDeviceVersion.isNotBlank() &&
+                LanDeviceUpgrader.isNewerVersion(latestDeviceVersion, dev.version)
+
+            val state = upgradeStates[dev.id]
+            if (canUpgrade) {
+                val busy = state?.stage == LanDeviceUpgrader.Stage.CHECKING || state?.stage == LanDeviceUpgrader.Stage.INSTALLING
+                val upgradeBtn = TextView(activity).apply {
+                    text = when {
+                        busy -> "升级中…"
+                        state?.stage == LanDeviceUpgrader.Stage.DONE_SILENT || state?.stage == LanDeviceUpgrader.Stage.DONE_CONFIRM -> str("common_retry", "重试")
+                        else -> str("home_upgrade_btn", "升级")
+                    }
+                    textSize = 12.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(if (busy) p.textMuted else p.accentText)
+                    gravity = Gravity.CENTER
+                    minHeight = dp(32)
+                    setPadding(dp(12), dp(5), dp(12), dp(5))
+                    background = roundedBg(if (busy) p.surfaceAlt else p.accentSoft, radiusDp = 8, clickable = !busy)
+                    layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(10) }
+                    isEnabled = !busy
+                    isClickable = !busy
+                    isFocusable = !busy
+                    setOnClickListener { startInlineUpgrade(dev) }
+                }
+                mainLine.addView(upgradeBtn)
+            }
+
+            mainLine.addView(TextView(activity).apply {
+                text = "›"
+                textSize = 19f
+                setTextColor(p.textMuted)
+                setPadding(dp(8), 0, dp(2), 0)
+            })
+            rowRoot.addView(mainLine)
+
+            if (canUpgrade && state != null && state.message.isNotEmpty()) {
+                val statusRow = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(20), dp(8), 0, 0)
+                }
+                statusRow.addView(TextView(activity).apply {
+                    text = state.message
+                    textSize = 12.5f
+                    setTextColor(
+                        when (state.stage) {
+                            LanDeviceUpgrader.Stage.DONE_SILENT, LanDeviceUpgrader.Stage.DONE_CONFIRM -> p.green
+                            LanDeviceUpgrader.Stage.NEEDS_LOGIN, LanDeviceUpgrader.Stage.FALLBACK_ADB -> p.amber
+                            else -> p.textMuted
+                        }
+                    )
+                })
+                val inlineBtns = LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(0, dp(8), 0, 0)
+                }
+                when (state.stage) {
+                    LanDeviceUpgrader.Stage.NEEDS_LOGIN -> {
+                        inlineBtns.addView(inlinePill("去登录后台", primary = true) {
+                            bridge.openDeviceConsole(activity, dev.toJson().toString())
+                        })
+                        inlineBtns.addView(inlinePill("无线 ADB 升级", primary = false, startMarginDp = 8) {
+                            bridge.openAdbWizard(activity, dev.ip, fixOnly = false, flavor = if (dev.isTv) "tv" else "mobile")
+                        })
+                        statusRow.addView(inlineBtns)
+                    }
+                    LanDeviceUpgrader.Stage.DONE_CONFIRM -> {
+                        inlineBtns.addView(inlinePill("屏幕没弹窗？改用无线 ADB", primary = false) {
+                            bridge.openAdbWizard(activity, dev.ip, fixOnly = false, flavor = if (dev.isTv) "tv" else "mobile")
+                        })
+                        statusRow.addView(inlineBtns)
+                    }
+                    LanDeviceUpgrader.Stage.FALLBACK_ADB -> {
+                        inlineBtns.addView(inlinePill("打开无线 ADB 向导", primary = false) {
+                            bridge.openAdbWizard(activity, dev.ip, fixOnly = false, flavor = if (dev.isTv) "tv" else "mobile")
+                        })
+                        statusRow.addView(inlineBtns)
+                    }
+                    else -> { }
+                }
+                rowRoot.addView(statusRow)
+            }
+            return rowRoot
+        }
+
+        private fun startInlineUpgrade(dev: SavedDev) {
+            if (!upgradeInFlight.add(dev.id)) return
+            val record = dev.toUpgradeRecord()
+            upgradeStates[dev.id] = LanDeviceUpgrader.UpgradeUiState(LanDeviceUpgrader.Stage.CHECKING, "正在连接 ${dev.name}…")
+            renderDeviceList()
+            Thread({
+                try {
+                    val finalState = LanDeviceUpgrader.executeLanFirstUpgrade(
+                        dev = record,
+                        latestVersion = latestDeviceVersion,
+                        bridge = bridge,
+                        onState = { st ->
+                            upgradeStates[dev.id] = st
+                            activity.runOnUiThread {
+                                if (!activity.isFinishing && !activity.isDestroyed) renderDeviceList()
+                            }
+                        }
+                    )
+                    if (finalState.stage == LanDeviceUpgrader.Stage.FALLBACK_ADB) {
+                        activity.runOnUiThread {
+                            if (!activity.isFinishing && !activity.isDestroyed) {
+                                Toast.makeText(activity, finalState.message, Toast.LENGTH_SHORT).show()
+                                bridge.openAdbWizard(activity, dev.ip, fixOnly = false, flavor = record.flavor)
+                            }
+                        }
+                    }
+                } finally {
+                    upgradeInFlight.remove(dev.id)
+                }
+            }, "sotv-parent-upgrade-${dev.id.take(8)}").apply { isDaemon = true }.start()
+        }
+
+        private fun showMenuSheet() {
+            val currentLang = readSavedLanguageLabel()
+            val sheet = createSheetDialog()
+            val card = buildSheetContainer()
+            card.addView(TextView(activity).apply {
+                text = str("app_name", "题了个题·家长端")
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textPrimary)
+                setPadding(dp(20), dp(6), dp(20), dp(2))
+            })
+            card.addView(TextView(activity).apply {
+                val suffix = if (bridge.env.localOnly) " · 仅本地版" else " · 内核 v$runtimeVersion"
+                text = "v${bridge.env.versionName}$suffix"
+                textSize = 12.5f
+                setTextColor(p.textMuted)
+                setPadding(dp(20), 0, dp(20), dp(14))
+            })
+            card.addView(hairline())
+
+            card.addView(buildSheetRow(str("lang_dialog_title", "应用语言"), currentLang) {
+                sheet.dismiss()
+                showLanguageSheet()
+            })
+
+            if (!bridge.env.localOnly) {
+                card.addView(hairline(insetStartDp = 20))
+                card.addView(buildSheetRow("检查更新", "") {
+                    sheet.dismiss()
+                    Toast.makeText(activity, "检查中…", Toast.LENGTH_SHORT).show()
+                    triggerHostRuntimeForceCheck()
+                    checkUpdatesQuietly(forceUserFeedback = true)
+                })
+            }
+
+            card.addView(hairline())
+            card.addView(TextView(activity).apply {
+                text = str("common_cancel", "取消")
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textSecondary)
+                gravity = Gravity.CENTER
+                minHeight = dp(50)
+                setPadding(dp(20), dp(12), dp(20), dp(16))
+                background = roundedBg(Color.TRANSPARENT, radiusDp = 0, clickable = true)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { sheet.dismiss() }
+            })
+            sheet.setContentView(card)
+            sheet.show()
+        }
+
+        private fun showLanguageSheet() {
+            val prefs = activity.getSharedPreferences(PREF_LOCALE, Context.MODE_PRIVATE)
+            val current = prefs.getString(KEY_LANGUAGE, "system").orEmpty().ifBlank { "system" }
+            val sheet = createSheetDialog()
+            val card = buildSheetContainer()
+            card.addView(TextView(activity).apply {
+                text = str("lang_dialog_title", "应用语言")
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textPrimary)
+                setPadding(dp(20), dp(6), dp(20), dp(12))
+            })
+            card.addView(hairline())
+
+            val scroll = ScrollView(activity).apply {
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(360))
+            }
+            val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+            val allOptions = listOf("system" to str("lang_follow_system", "跟随系统")) + LOCALE_OPTIONS
+            for ((idx, item) in allOptions.withIndex()) {
+                if (idx > 0) list.addView(hairline(insetStartDp = 20))
+                val selected = item.first.equals(current, ignoreCase = true)
+                list.addView(buildSheetRow(item.second, if (selected) "✓" else "", rightAccent = selected) {
+                    sheet.dismiss()
+                    if (!selected) {
+                        prefs.edit().putString(KEY_LANGUAGE, item.first).apply()
+                        activity.recreate()
+                    }
+                })
+            }
+            scroll.addView(list)
+            card.addView(scroll)
+            card.addView(hairline())
+            card.addView(TextView(activity).apply {
+                text = str("common_cancel", "取消")
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textSecondary)
+                gravity = Gravity.CENTER
+                minHeight = dp(50)
+                setPadding(dp(20), dp(12), dp(20), dp(16))
+                background = roundedBg(Color.TRANSPARENT, radiusDp = 0, clickable = true)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { sheet.dismiss() }
+            })
+            sheet.setContentView(card)
+            sheet.show()
+        }
+
+        private fun createSheetDialog(): Dialog = Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setCanceledOnTouchOutside(true)
+            window?.let { w ->
+                w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                w.setGravity(Gravity.BOTTOM)
+                w.setLayout(MATCH_PARENT, WRAP_CONTENT)
+                w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                w.setDimAmount(0.55f)
+            }
+        }
+
+        private fun buildSheetContainer(): LinearLayout = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            val bg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(p.sheetBg)
+                val r = dp(20).toFloat()
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                if (p.isDark) setStroke(1, p.border)
+            }
+            background = bg
+            setPadding(0, dp(10), 0, dp(6))
+            addView(View(activity).apply {
+                background = roundedBg(p.borderStrong, radiusDp = 99)
+                layoutParams = LinearLayout.LayoutParams(dp(36), dp(4)).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = dp(10)
+                }
+            })
+        }
+
+        private fun buildSheetRow(
+            title: String,
+            rightText: String,
+            rightAccent: Boolean = false,
+            onClick: () -> Unit
+        ): LinearLayout = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(52)
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            background = roundedBg(Color.TRANSPARENT, radiusDp = 0, clickable = true)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+            addView(TextView(activity).apply {
+                text = title
+                textSize = 15f
+                setTextColor(if (rightAccent) p.accentText else p.textPrimary)
+                if (rightAccent) setTypeface(typeface, Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            })
+            if (rightText.isNotEmpty()) {
+                addView(TextView(activity).apply {
+                    text = rightText
+                    textSize = if (rightAccent) 16f else 13f
+                    if (rightAccent) setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(if (rightAccent) p.accentText else p.textMuted)
+                })
+            }
+        }
+
+        private fun readSavedLanguageLabel(): String {
+            val code = activity.getSharedPreferences(PREF_LOCALE, Context.MODE_PRIVATE)
+                .getString(KEY_LANGUAGE, "system").orEmpty().ifBlank { "system" }
+            if (code.equals("system", ignoreCase = true)) return str("lang_follow_system", "跟随系统")
+            return LOCALE_OPTIONS.firstOrNull { it.first.equals(code, ignoreCase = true) }?.second ?: code
+        }
+
+        private fun triggerLanScan(fromPull: Boolean = false) {
+            if (!scanning.compareAndSet(false, true)) {
+                if (fromPull) activity.runOnUiThread { pullRefresh.setRefreshing(false) }
+                return
+            }
+            activity.runOnUiThread {
+                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                scanStatusView.text = str("home_scanning", "寻找设备中…")
+                if (devices.isEmpty()) renderDeviceList()
+            }
+            io.execute {
+                try {
+                    val savedSnapshot = loadSavedDevices()
+                    val foundMap = ConcurrentHashMap<String, SavedDev>()
+                    val probePool = Executors.newFixedThreadPool((2 + savedSnapshot.size.coerceAtMost(10)).coerceIn(4, 10))
+                    val latch = CountDownLatch(1 + savedSnapshot.take(10).size)
+
+                    fun recordHit(hit: SavedDev) {
+                        foundMap[hit.id] = hit
+                        val merged = mergeAndSaveDevices(foundMap.values.toList())
+                        val live = foundMap.keys.toSet()
+                        activity.runOnUiThread {
+                            if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                            devices = merged
+                            onlineIds = live
+                            scanStatusView.text = str("home_online_count", "在线 ${live.size} 台", live.size)
+                            renderDeviceList()
+                        }
+                    }
+
+                    probePool.execute {
+                        try {
+                            discoverViaUdp(1200L) { hit -> recordHit(hit) }
+                        } finally {
+                            latch.countDown()
+                        }
+                    }
+                    for (saved in savedSnapshot.take(10)) {
+                        probePool.execute {
+                            try {
+                                probeHello(saved.ip, saved.port, saved.scheme, 1200)?.let { hit -> recordHit(hit) }
+                            } finally {
+                                latch.countDown()
+                            }
+                        }
+                    }
+                    try { latch.await(2200L, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { }
+                    probePool.shutdownNow()
+
+                    val finalLive = foundMap.keys.toSet()
+                    val finalList = if (foundMap.isNotEmpty()) mergeAndSaveDevices(foundMap.values.toList()) else savedSnapshot
+                    activity.runOnUiThread {
+                        if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                        devices = finalList
+                        onlineIds = finalLive
+                        scanStatusView.text = when {
+                            finalLive.isNotEmpty() -> str("home_online_count", "在线 ${finalLive.size} 台", finalLive.size)
+                            finalList.isNotEmpty() -> str("home_total_count", "共 ${finalList.size} 台", finalList.size)
+                            else -> ""
+                        }
+                        updateWifiBanner()
+                        renderDeviceList()
+                        pullRefresh.setRefreshing(false)
+                    }
+                } catch (_: Throwable) {
+                    activity.runOnUiThread {
+                        if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                        scanStatusView.text = ""
+                        renderDeviceList()
+                        pullRefresh.setRefreshing(false)
+                    }
+                } finally {
+                    scanning.set(false)
+                }
+            }
+        }
+
+        private fun discoverViaUdp(timeoutMs: Long, onFound: (SavedDev) -> Unit) {
+            var socket: DatagramSocket? = null
+            try {
+                socket = DatagramSocket().apply {
+                    broadcast = true
+                    soTimeout = 250
+                }
+                val reqBytes = MAGIC_DISCOVER.toByteArray(Charsets.UTF_8)
+                val targets = LinkedHashSet<InetAddress>()
+                targets.add(InetAddress.getByName("255.255.255.255"))
+                try {
+                    val ifaces = NetworkInterface.getNetworkInterfaces()
+                    while (ifaces != null && ifaces.hasMoreElements()) {
+                        val iface = ifaces.nextElement()
+                        if (!iface.isUp || iface.isLoopback) continue
+                        for (ia in iface.interfaceAddresses) {
+                            val addr = ia.address
+                            if (addr is Inet4Address && isPrivateLanIp(addr.hostAddress.orEmpty())) {
+                                ia.broadcast?.let { targets.add(it) }
+                            }
+                        }
+                    }
+                } catch (_: Exception) { }
+                for (target in targets) {
+                    try {
+                        socket.send(DatagramPacket(reqBytes, reqBytes.size, target, DISCOVERY_PORT))
+                    } catch (_: Exception) { }
+                }
+                val buf = ByteArray(512)
+                val deadline = System.currentTimeMillis() + timeoutMs
+                while (System.currentTimeMillis() < deadline) {
+                    val pkt = DatagramPacket(buf, buf.size)
+                    try {
+                        socket.receive(pkt)
+                        val senderIp = pkt.address?.hostAddress.orEmpty()
+                        if (!isPrivateLanIp(senderIp)) continue
+                        val obj = JSONObject(String(pkt.data, 0, pkt.length, Charsets.UTF_8))
+                        if (obj.optString("magic") != MAGIC_PEER) continue
+                        val port = obj.optInt("port", -1)
+                        if (port !in 1024..65535) continue
+                        onFound(
+                            SavedDev(
+                                id = obj.optString("id").trim().take(32).ifEmpty { "$senderIp:$port" },
+                                name = obj.optString("name").trim().take(32).ifEmpty { senderIp },
+                                ip = senderIp,
+                                port = port,
+                                scheme = "http",
+                                version = LanDeviceUpgrader.cleanVersion(obj.optString("version")),
+                                isTv = obj.optBoolean("isTv", true),
+                                questions = obj.optInt("questions", 0).coerceAtLeast(0),
+                                pinned = false,
+                                lastSeenAt = System.currentTimeMillis()
+                            )
+                        )
+                    } catch (_: SocketTimeoutException) {
+                    } catch (_: Exception) { }
+                }
+            } catch (_: Exception) {
+            } finally {
+                try { socket?.close() } catch (_: Exception) { }
+            }
+        }
+
+        private fun probeHello(ip: String, port: Int, scheme: String, timeoutMs: Int): SavedDev? {
+            val base = LanDeviceUpgrader.buildDeviceBaseUrl(scheme, ip, port)
+            if (base.isEmpty()) return null
+            val req = JSONObject()
+                .put("method", "GET")
+                .put("url", "$base/api/hello")
+                .put("timeoutMs", timeoutMs)
+                .toString()
+            val raw = bridge.httpRequest(req)
+            val resp = try { JSONObject(raw) } catch (_: Exception) { return null }
+            if (!resp.optBoolean("ok", false)) return null
+            val obj = try { JSONObject(resp.optString("body")) } catch (_: Exception) { return null }
+            if (obj.optString("app") != "StudyOnTV" && obj.optString("deviceId").isEmpty() && obj.optString("version").isEmpty()) {
+                return null
+            }
+            val host = if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) ip else "$ip:$port"
+            return SavedDev(
+                id = obj.optString("deviceId").trim().ifEmpty { host },
+                name = obj.optString("deviceName").trim().ifEmpty { ip },
+                ip = ip,
+                port = port,
+                scheme = scheme,
+                version = LanDeviceUpgrader.cleanVersion(obj.optString("version")),
+                isTv = obj.optBoolean("isTv", true),
+                questions = obj.optInt("questions", 0).coerceAtLeast(0),
+                pinned = false,
+                lastSeenAt = System.currentTimeMillis()
+            )
+        }
+
+        private fun submitManualHost(raw: String) {
+            val parsed = parseManualHost(raw, bridge.env.localOnly)
+            if (parsed == null) {
+                val msg = str(
+                    if (bridge.env.localOnly) "home_manual_err_local" else "home_manual_err_any",
+                    if (bridge.env.localOnly) "仅支持局域网 IP" else "请输入有效 IP 或域名"
+                )
+                Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
+                return
+            }
+            val (ip, port, scheme) = parsed
+            val hostLabel = if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) ip else "$ip:$port"
+            setManualExpanded(false)
+            Toast.makeText(activity, str("home_connecting", "正在连接 $hostLabel…", hostLabel), Toast.LENGTH_SHORT).show()
+            io.execute {
+                val hit = probeHello(ip, port, scheme, 4_000)
+                activity.runOnUiThread {
+                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                    if (hit != null) {
+                        devices = mergeAndSaveDevices(listOf(hit))
+                        onlineIds = onlineIds + hit.id
+                        renderDeviceList()
+                        Toast.makeText(activity, str("home_connected", "已连上「${hit.name}」", hit.name), Toast.LENGTH_SHORT).show()
+                        devices.firstOrNull { it.id == hit.id }?.let {
+                            bridge.openDeviceConsole(activity, it.toJson().toString())
+                        }
+                    } else {
+                        Toast.makeText(
+                            activity,
+                            str("home_connect_failed", "连不上 $hostLabel，请确认设备已打开「题了个题」", hostLabel),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+
+        private fun triggerHostRuntimeForceCheck() {
+            runCatching {
+                val cls = Class.forName("com.studyontv.parent.ParentRuntimeManager", false, activity.classLoader)
+                val inst = cls.getField("INSTANCE").get(null)
+                val m = cls.getMethod("startCheck", Context::class.java, Boolean::class.javaPrimitiveType, Function1::class.java)
+                val cb: (String?) -> Unit = { hotVer ->
+                    if (!hotVer.isNullOrBlank()) {
+                        activity.runOnUiThread {
+                            if (!activity.isFinishing && !activity.isDestroyed) {
+                                Toast.makeText(activity, "已更新至内核 v$hotVer", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+                m.invoke(inst, activity, true, cb)
+            }
+        }
+
+        private fun checkUpdatesQuietly(forceUserFeedback: Boolean) {
+            if (bridge.env.localOnly) return
+            io.execute {
+                var parsedLatestDev = ""
+                var foundParent: ParentApkUpdate? = null
+                var okAny = false
+                for (url in manifestUrls) {
+                    val req = JSONObject().put("method", "GET").put("url", url).put("timeoutMs", 8_000).toString()
+                    val resp = try { JSONObject(bridge.httpRequest(req)) } catch (_: Exception) { continue }
+                    if (!resp.optBoolean("ok", false)) continue
+                    val body = resp.optString("body")
+                    try {
+                        val (devVer, upd) = parseManifestForHome(body, bridge.env.versionName, bridge.env.versionCode)
+                        parsedLatestDev = devVer
+                        foundParent = upd
+                        okAny = true
+                        if (devVer.isNotEmpty()) saveLatestDeviceVersion(devVer)
+                        break
+                    } catch (_: Exception) { }
+                }
+                activity.runOnUiThread {
+                    if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                    if (parsedLatestDev.isNotEmpty()) latestDeviceVersion = parsedLatestDev
+                    parentUpdate = foundParent
+                    renderUpdateBanner()
+                    renderDeviceList()
+                    if (forceUserFeedback) {
+                        when {
+                            foundParent != null -> Toast.makeText(
+                                activity,
+                                str("updater_new_version", "新版本 v${foundParent.version}", foundParent.version),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            okAny -> Toast.makeText(activity, "已是最新版", Toast.LENGTH_SHORT).show()
+                            else -> Toast.makeText(activity, "检查失败，请检查网络", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun loadSavedDevices(): List<SavedDev> {
+            val raw = bridge.devicesJson()
+            val arr = try { JSONArray(raw.ifBlank { "[]" }) } catch (_: Exception) { return emptyList() }
+            val out = ArrayList<SavedDev>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val ip = obj.optString("ip").trim()
+                if (ip.isEmpty()) continue
+                val scheme = obj.optString("scheme", "http").trim().lowercase(Locale.US).let { if (it == "https") "https" else "http" }
+                val port = obj.optInt("port", if (scheme == "https") 443 else DEFAULT_HTTP_PORT)
+                val host = if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) ip else "$ip:$port"
+                out.add(
+                    SavedDev(
+                        id = obj.optString("id").trim().ifEmpty { host },
+                        name = obj.optString("name").trim().ifEmpty { ip },
+                        ip = ip,
+                        port = port,
+                        scheme = scheme,
+                        version = LanDeviceUpgrader.cleanVersion(obj.optString("version")),
+                        isTv = obj.optBoolean("isTv", true),
+                        questions = obj.optInt("questions", 0).coerceAtLeast(0),
+                        pinned = obj.optBoolean("pinned", false),
+                        lastSeenAt = obj.optLong("lastSeenAt", 0L)
+                    )
+                )
+            }
+            return sortDevices(out)
+        }
+
+        private fun mergeAndSaveDevices(discovered: List<SavedDev>): List<SavedDev> {
+            val existing = loadSavedDevices()
+            val byId = LinkedHashMap<String, SavedDev>()
+            for (item in existing) byId[item.id] = item
+            for (d in discovered) {
+                val prevById = byId[d.id]
+                val prevByHost = byId.values.firstOrNull {
+                    it.ip == d.ip && it.port == d.port && it.scheme == d.scheme && it.id != d.id
+                }
+                if (prevByHost != null) byId.remove(prevByHost.id)
+                byId[d.id] = d.copy(
+                    name = d.name.ifBlank { prevById?.name ?: d.ip },
+                    version = d.version.ifBlank { prevById?.version.orEmpty() },
+                    pinned = prevById?.pinned ?: prevByHost?.pinned ?: false,
+                    lastSeenAt = maxOf(d.lastSeenAt, prevById?.lastSeenAt ?: 0L)
+                )
+            }
+            val sorted = sortDevices(byId.values.toList())
+            val arr = JSONArray()
+            for (item in sorted) arr.put(item.toJson())
+            activity.getSharedPreferences(PREF_DEVICES, Context.MODE_PRIVATE)
+                .edit().putString(KEY_DEVICES, arr.toString()).apply()
+            return sorted
+        }
+
+        private fun sortDevices(list: List<SavedDev>): List<SavedDev> =
+            list.sortedWith(
+                compareByDescending<SavedDev> { it.pinned }
+                    .thenByDescending { it.lastSeenAt }
+                    .thenBy { it.name.lowercase(Locale.ROOT) }
+            )
+
+        private fun readSavedLatestDeviceVersion(): String =
+            LanDeviceUpgrader.cleanVersion(
+                activity.getSharedPreferences(PREF_UPDATE, Context.MODE_PRIVATE)
+                    .getString(KEY_LATEST_DEVICE_VER, "").orEmpty()
+            )
+
+        private fun saveLatestDeviceVersion(ver: String) {
+            val clean = LanDeviceUpgrader.cleanVersion(ver)
+            if (clean.isEmpty()) return
+            activity.getSharedPreferences(PREF_UPDATE, Context.MODE_PRIVATE)
+                .edit().putString(KEY_LATEST_DEVICE_VER, clean).apply()
+        }
+
+        private fun isDismissed(ver: String): Boolean =
+            ver.isNotBlank() && activity.getSharedPreferences(PREF_UPDATE, Context.MODE_PRIVATE)
+                .getString(KEY_DISMISSED_VER, "") == ver.trim()
+
+        private fun saveDismissedVersion(ver: String) {
+            activity.getSharedPreferences(PREF_UPDATE, Context.MODE_PRIVATE)
+                .edit().putString(KEY_DISMISSED_VER, ver.trim()).apply()
+        }
+
+        private fun primaryButton(text: String, minHeightDp: Int = 48, onClick: () -> Unit): TextView =
+            TextView(activity).apply {
+                this.text = text
+                textSize = 14.5f
+                isSingleLine = true
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.primaryFg)
+                gravity = Gravity.CENTER
+                minHeight = dp(minHeightDp)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                background = roundedBg(p.accent, radiusDp = 12, clickable = true)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
+            }
+
+        private fun secondaryButton(text: String, minHeightDp: Int = 48, onClick: () -> Unit): TextView =
+            TextView(activity).apply {
+                this.text = text
+                textSize = 14.5f
+                isSingleLine = true
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textPrimary)
+                gravity = Gravity.CENTER
+                minHeight = dp(minHeightDp)
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+                background = roundedBg(
+                    if (p.isDark) p.surfaceAlt else p.surface,
+                    radiusDp = 12,
+                    strokeColor = p.borderStrong,
+                    clickable = true
+                )
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
+            }
+
+        private fun inlinePill(label: String, primary: Boolean, startMarginDp: Int = 0, onClick: () -> Unit): TextView =
+            TextView(activity).apply {
+                text = label
+                textSize = 12.5f
+                setTypeface(typeface, if (primary) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(if (primary) p.accentText else p.textSecondary)
+                gravity = Gravity.CENTER
+                minHeight = dp(32)
+                setPadding(dp(11), dp(5), dp(11), dp(5))
+                background = roundedBg(if (primary) p.accentSoft else p.surfaceAlt, radiusDp = 8, clickable = true)
+                layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+                    if (startMarginDp > 0) marginStart = dp(startMarginDp)
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
+            }
+
+        private fun hairline(insetStartDp: Int = 0): View = View(activity).apply {
+            setBackgroundColor(p.border)
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 1).apply {
+                if (insetStartDp > 0) marginStart = dp(insetStartDp)
+            }
+        }
+
+        private fun spacer(heightDp: Int = 10, widthDp: Int = 0): View = View(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                if (widthDp > 0) dp(widthDp) else MATCH_PARENT,
+                if (heightDp > 0) dp(heightDp) else 1
+            )
+        }
+
+        private fun circleDrawable(color: Int): Drawable = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+        }
+
+        private fun roundedBg(fill: Int, radiusDp: Int, strokeColor: Int? = null, clickable: Boolean = false): Drawable {
+            val base = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(radiusDp).toFloat()
+                setColor(fill)
+                if (strokeColor != null) setStroke(1, strokeColor)
+            }
+            return if (clickable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                RippleDrawable(ColorStateList.valueOf(Color.argb(30, 128, 138, 156)), base, null)
+            } else {
+                base
+            }
+        }
+    }
+
+    private class SimplePullRefresh(
+        context: Context,
+        p: Palette,
+        private val scrollView: ScrollView,
+        private val onRefresh: () -> Unit
+    ) : LinearLayout(context) {
+        private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+        private val maxPullPx = (72 * context.resources.displayMetrics.density + 0.5f).toInt()
+        private val triggerPx = (48 * context.resources.displayMetrics.density + 0.5f).toInt()
+        private val headerView: TextView
+        private var downY = 0f
+        private var refreshing = false
+
+        init {
+            orientation = VERTICAL
+            setBackgroundColor(p.bg)
+            headerView = TextView(context).apply {
+                text = "下拉刷新"
+                textSize = 12.5f
+                gravity = Gravity.CENTER
+                setTextColor(p.textMuted)
+                layoutParams = LayoutParams(MATCH_PARENT, 0)
+            }
+            addView(headerView)
+            addView(scrollView, LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+
+        fun setRefreshing(active: Boolean) {
+            refreshing = active
+            if (active) {
+                headerView.text = "正在扫描设备…"
+                setHeaderHeight((40 * context.resources.displayMetrics.density + 0.5f).toInt())
+            } else {
+                headerView.text = "下拉刷新"
+                setHeaderHeight(0)
+            }
+        }
+
+        private fun setHeaderHeight(px: Int) {
+            val lp = headerView.layoutParams as LayoutParams
+            if (lp.height != px) {
+                lp.height = px
+                headerView.layoutParams = lp
+            }
+        }
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            if (refreshing || scrollView.scrollY > 0) return false
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> downY = ev.y
+                MotionEvent.ACTION_MOVE -> if (ev.y - downY > touchSlop && scrollView.scrollY == 0) return true
+            }
+            return false
+        }
+
+        override fun onTouchEvent(ev: MotionEvent): Boolean {
+            if (refreshing) return false
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = ((ev.y - downY) * 0.5f).toInt().coerceIn(0, maxPullPx)
+                    setHeaderHeight(dy)
+                    headerView.text = if (dy >= triggerPx) "松开扫描设备" else "下拉刷新"
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val h = headerView.layoutParams.height
+                    if (ev.actionMasked == MotionEvent.ACTION_UP && h >= triggerPx) {
+                        setRefreshing(true)
+                        onRefresh()
+                    } else {
+                        setHeaderHeight(0)
+                    }
+                    return true
+                }
+            }
+            return super.onTouchEvent(ev)
+        }
+    }
+}

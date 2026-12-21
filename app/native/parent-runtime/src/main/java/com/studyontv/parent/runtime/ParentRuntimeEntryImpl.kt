@@ -29,6 +29,7 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
     override fun onStop() {
         bridge = null
         LanDeviceUpgrader.resetTransientState()
+        ParentHomeRuntimeView.resetState()
     }
 
     override fun describe(env: ParentHostEnv): String =
@@ -217,8 +218,14 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
         return ParentDeviceUpgradeHint(latestVersion = cleanLatest, shouldSuggestUpgrade = suggest && !handledByCard)
     }
 
-    override fun createHomeOverlayView(activity: Activity, bridge: ParentHostBridge, stateJson: String): View? =
-        LanDeviceUpgrader.buildHomeUpgradeCard(activity, bridge, stateJson)
+    override fun createHomeOverlayView(activity: Activity, bridge: ParentHostBridge, stateJson: String): View? {
+        // 旧宿主运行在内置首页时收到热更，触发一次 recreate 立即切入新版定制首页，无需重启 App
+        ParentHomeRuntimeView.requestUpgradeToCustomHomeOnce(activity)
+        return null
+    }
+
+    override fun replaceHomeContentView(activity: Activity, bridge: ParentHostBridge): View =
+        ParentHomeRuntimeView.build(activity, bridge, runtimeVersion, apkManifestUrls())
 
     override fun shouldTriggerSilentDeviceUpdateCheck(
         deviceVersion: String,

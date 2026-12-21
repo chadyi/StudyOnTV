@@ -126,19 +126,19 @@ internal class ParentHomeViews(
         titleCol.addView(subtitleView)
         header.addView(titleCol)
 
-        val versionBtn = LinearLayout(activity).apply {
+        val versionBtn = TextView(activity).apply {
+            text = "v${BuildConfig.VERSION_NAME}  ···"
+            textSize = 12.5f
+            isSingleLine = true
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(p.textSecondary)
             gravity = Gravity.CENTER
-            minimumWidth = dp(44)
-            minimumHeight = dp(44)
-            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, dp(44))
-            setPadding(dp(4), 0, dp(4), 0)
-            background = ParentUi.roundedBg(activity, Color.TRANSPARENT, radiusDp = 12, clickable = true)
+            minHeight = dp(34)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = ParentUi.roundedBg(activity, p.surfaceAlt, radiusDp = 99, strokeColor = p.border, clickable = true)
             isClickable = true
             isFocusable = true
             setOnClickListener { callbacks.onOpenMenu() }
-            addView(ParentUi.badge(activity, "v${BuildConfig.VERSION_NAME} ▾", p.surfaceAlt, p.textMuted).apply {
-                isSingleLine = true
-            })
         }
         header.addView(versionBtn)
         return header
@@ -333,6 +333,15 @@ internal class ParentHomeViews(
             setOnClickListener { callbacks.onOpenDevice(dev) }
         }
 
+        val statusDot = View(activity).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(if (isOnline) p.green else if (p.isDark) Color.parseColor("#525E73") else Color.parseColor("#CBD5E1"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(12) }
+        }
+        row.addView(statusDot)
+
         val titleWrap = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
@@ -349,32 +358,26 @@ internal class ParentHomeViews(
             ellipsize = TextUtils.TruncateAt.END
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(p.textPrimary)
-            layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
         })
-        nameLine.addView(ParentUi.spacer(activity, 1, 8))
-        nameLine.addView(
-            ParentUi.badge(
-                activity,
-                activity.getString(if (isOnline) R.string.home_badge_online else R.string.home_badge_offline),
-                if (isOnline) p.greenSoft else p.surfaceAlt,
-                if (isOnline) p.green else p.textMuted
-            )
-        )
         if (dev.pinned) {
-            nameLine.addView(ParentUi.spacer(activity, 1, 6))
+            nameLine.addView(ParentUi.spacer(activity, 1, 8))
             nameLine.addView(ParentUi.badge(activity, activity.getString(R.string.home_badge_pinned), p.amberSoft, p.amber))
         }
         titleWrap.addView(nameLine)
 
         val metaParts = ArrayList<String>()
+        metaParts.add(activity.getString(if (isOnline) R.string.home_badge_online else R.string.home_badge_offline))
         metaParts.add(activity.getString(if (dev.isTv) R.string.home_type_tv else R.string.home_type_mobile))
         if (dev.version.isNotBlank()) metaParts.add("v${dev.version}")
         if (dev.questions > 0) metaParts.add(activity.getString(R.string.home_questions_count, dev.questions))
         titleWrap.addView(TextView(activity).apply {
             text = metaParts.joinToString(" · ")
             textSize = 12.5f
-            setTextColor(p.textMuted)
-            setPadding(0, dp(4), 0, 0)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setTextColor(if (isOnline) p.textSecondary else p.textMuted)
+            setPadding(0, dp(3), 0, 0)
         })
         row.addView(titleWrap)
 
