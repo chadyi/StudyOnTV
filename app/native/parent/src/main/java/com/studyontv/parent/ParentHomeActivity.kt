@@ -22,7 +22,17 @@ class ParentHomeActivity : Activity() {
     private var devices: List<DeviceStore.SavedDevice> = emptyList()
     private var onlineIds: Set<String> = emptySet()
     private var pendingRefreshDevice: DeviceStore.SavedDevice? = null
+    private var lastUpdateInfo: ParentUpdater.UpdateInfo? = null
     private var usingCustomRuntimeRoot = false
+    private val onSelfApkReady: (String) -> Unit = {
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed && !usingCustomRuntimeRoot) {
+                lastUpdateInfo?.let { info ->
+                    if (!ParentUpdater.isDismissed(this, info.version)) showUpdateBanner(info)
+                }
+            }
+        }
+    }
     private val onRuntimeChanged: () -> Unit = {
         runOnUiThread {
             if (!isFinishing && !isDestroyed) {
@@ -39,15 +49,18 @@ class ParentHomeActivity : Activity() {
         super.onCreate(savedInstanceState)
         ParentDiag.init(this)
         ParentRuntimeManager.init(this)
+        ParentApkPreloader.cleanupObsoleteSelfApk(this)
         val palette = ParentUi.palette(this)
         ParentUi.applySystemBars(this, palette)
         devices = DeviceStore.load(this)
         ParentRuntimeManager.addChangedListener(onRuntimeChanged)
+        ParentApkPreloader.addSelfReadyListener(onSelfApkReady)
         val customRoot = ParentRuntimeManager.withFallback { it.replaceHomeContentView(this, ParentHostBridgeImpl(this)) }
         if (customRoot != null) {
             usingCustomRuntimeRoot = true
             setContentView(customRoot)
             ParentRuntimeManager.startCheck(this)
+            ParentApkPreloader.preDownloadTargetApksIfNeeded(this)
             return
         }
         views = ParentHomeViews(
@@ -123,6 +136,7 @@ class ParentHomeActivity : Activity() {
 
     override fun onDestroy() {
         ParentRuntimeManager.removeChangedListener(onRuntimeChanged)
+        ParentApkPreloader.removeSelfReadyListener(onSelfApkReady)
         io.shutdownNow()
         super.onDestroy()
     }
@@ -156,8 +170,10 @@ class ParentHomeActivity : Activity() {
 
     private fun checkAppUpdate() {
         ParentUpdater.check(this, forceRefresh = false) { info, _ ->
+            ParentApkPreloader.preDownloadTargetApksIfNeeded(this)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                lastUpdateInfo = info
                 refreshHomeViews()
                 if (info != null && !ParentUpdater.isDismissed(this, info.version)) {
                     showUpdateBanner(info)

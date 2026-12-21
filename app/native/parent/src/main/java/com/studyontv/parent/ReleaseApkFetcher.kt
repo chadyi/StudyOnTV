@@ -135,6 +135,53 @@ object ReleaseApkFetcher {
         }
     }
 
+    /** 构造受控端 APK 的标准缓存路径（供预下载与无线 ADB 命中同一缓存文件）。 */
+    fun cachedApkFile(context: Context, flavor: TvProvisioner.TargetFlavor, version: String): File {
+        val dir = File(context.cacheDir, "apks").apply { mkdirs() }
+        val safeVersion = version.trim().removePrefix("v").replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return File(dir, "studyontv-${flavor.manifestKey}-v$safeVersion.apk")
+    }
+
+    fun isCachedForVersion(
+        context: Context,
+        flavor: TvProvisioner.TargetFlavor,
+        version: String,
+        expectedSha256: String = "",
+        expectedSize: Long = 0L
+    ): Boolean {
+        val target = cachedApkFile(context, flavor, version)
+        return isValidCachedApk(target, expectedSha256, expectedSize)
+    }
+
+    /** 清理同一变体下过期的历史预下载缓存文件，仅保留当前最新版本。 */
+    fun cleanupStaleCachedApks(context: Context, flavor: TvProvisioner.TargetFlavor, keepFileName: String) {
+        val dir = File(context.cacheDir, "apks")
+        if (!dir.isDirectory) return
+        val prefix = "studyontv-${flavor.manifestKey}-v"
+        dir.listFiles()?.forEach { f ->
+            if (f.isFile && f.name.startsWith(prefix) && f.name.endsWith(".apk") && f.name != keepFileName) {
+                try { f.delete() } catch (_: Exception) { }
+            }
+        }
+    }
+
+    /** 断网或拉取清单失败时，查找本地已预下载且校验通过的最新受控端 APK。 */
+    fun findBestCachedApk(context: Context, flavor: TvProvisioner.TargetFlavor): Pair<File, String>? {
+        val dir = File(context.cacheDir, "apks")
+        if (!dir.isDirectory) return null
+        val prefix = "studyontv-${flavor.manifestKey}-v"
+        val candidates = dir.listFiles().orEmpty()
+            .filter { it.isFile && it.name.startsWith(prefix) && it.name.endsWith(".apk") && isValidCachedApk(it, "", 0L) }
+            .map { file ->
+                val ver = file.name.removePrefix(prefix).removeSuffix(".apk")
+                file to ver
+            }
+        if (candidates.isEmpty()) return null
+        return candidates.reduce { best, cur ->
+            if (ParentUpdater.isNewer(cur.second, best.second)) cur else best
+        }
+    }
+
     /**
      * 下载并缓存目标 APK，校验 ZIP 魔数与可选 SHA-256。
      */
@@ -144,8 +191,7 @@ object ReleaseApkFetcher {
         onProgress: (percent: Int) -> Unit
     ): File {
         val dir = File(context.cacheDir, "apks").apply { mkdirs() }
-        val safeVersion = meta.version.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val target = File(dir, "studyontv-${meta.flavor.manifestKey}-v$safeVersion.apk")
+        val target = cachedApkFile(context, meta.flavor, meta.version)
 
         if (isValidCachedApk(target, meta.sha256, meta.expectedSize)) {
             onProgress(100)

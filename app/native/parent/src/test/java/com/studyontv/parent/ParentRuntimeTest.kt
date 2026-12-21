@@ -10,6 +10,7 @@ import com.studyontv.parent.host.ParentRuntimeModule
 import com.studyontv.parent.runtime.LanDeviceUpgrader
 import com.studyontv.parent.runtime.ParentHomeRuntimeView
 import com.studyontv.parent.runtime.ParentRuntimeEntryImpl
+import com.studyontv.parent.runtime.TargetApkPreloader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -535,12 +536,23 @@ class ParentRuntimeTest {
               "version": "0.7.5",
               "versionCode": 85,
               "assets": {
+                "tv": {
+                  "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.5/StudyOnTV-Android-TV-v0.7.5.apk",
+                  "sha256": "${"a".repeat(64)}",
+                  "size": 4454273
+                },
+                "mobile": {
+                  "url": "http://insecure.example.com/mobile.apk",
+                  "sha256": "${"b".repeat(64)}",
+                  "size": 4455001
+                },
                 "parent": {
                   "version": "0.7.4",
                   "versionCode": 84,
                   "notes": "- 修复深色主题弹窗与按钮对比度",
                   "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
-                  "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk"
+                  "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk",
+                  "sha256": "${"c".repeat(64)}"
                 }
               }
             }
@@ -550,8 +562,134 @@ class ParentRuntimeTest {
         assertNotNull(parentUpd)
         assertEquals("0.7.4", parentUpd!!.version)
         assertEquals("https://www.pgyer.com/tilegetijiazhangduan", parentUpd.url)
+        assertEquals("https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk", parentUpd.apkUrl)
+        assertEquals("c".repeat(64), parentUpd.sha256)
 
         val (_, noUpd) = ParentHomeRuntimeView.parseManifestForHome(manifest, "0.7.4", 84)
         assertNull(noUpd)
+
+        // parseTargetAssets 仅接收 HTTPS 资源，丢弃 HTTP 明文下载链接
+        val targetAssets = TargetApkPreloader.parseTargetAssets(manifest)
+        assertEquals(setOf("tv"), targetAssets.keys)
+        assertEquals("0.7.5", targetAssets["tv"]!!.version)
+        assertEquals("a".repeat(64), targetAssets["tv"]!!.sha256)
+        assertEquals(4454273L, targetAssets["tv"]!!.size)
+
+        // ParentUpdater.parseManifestUpdate 同步提取直连 apkUrl 与 sha256
+        val hostUpd = ParentUpdater.parseManifestUpdate(manifest, "0.7.3", 82)
+        assertNotNull(hostUpd)
+        assertEquals("https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk", hostUpd!!.apkUrl)
+        assertEquals("c".repeat(64), hostUpd.sha256)
+    }
+
+    @Test
+    fun parentApkProviderAndPreloaderEnforceSecurityAndCacheInvariants() {
+        // 1. ParentApkProvider 文件名白名单：严防路径穿越与非 APK 访问
+        assertTrue(ParentApkProvider.isSafeApkFileName("parent-update.apk"))
+        assertTrue(ParentApkProvider.isSafeApkFileName("StudyOnTV-Parent-v0.7.4.apk"))
+        assertFalse(ParentApkProvider.isSafeApkFileName(""))
+        assertFalse(ParentApkProvider.isSafeApkFileName("../parent-update.apk"))
+        assertFalse(ParentApkProvider.isSafeApkFileName("sub/parent-update.apk"))
+        assertFalse(ParentApkProvider.isSafeApkFileName("sub\\parent-update.apk"))
+        assertFalse(ParentApkProvider.isSafeApkFileName("parent..apk"))
+        assertFalse(ParentApkProvider.isSafeApkFileName("secret.db"))
+        assertFalse(ParentApkProvider.isSafeApkFileName("a".repeat(95) + ".apk"))
+
+        // 2. 自身 APK 预下载就绪校验：版本、ZIP 头、大小、SHA-256 全量约束
+        val shaOk = "a".repeat(64)
+        val shaBad = "b".repeat(64)
+        assertTrue(ParentApkPreloader.checkSelfApkReady(true, 4096L, true, "0.7.4", shaOk, "0.7.4", shaOk))
+        assertTrue(ParentApkPreloader.checkSelfApkReady(true, 4096L, true, "v0.7.4", "", "0.7.4", shaOk))
+        assertFalse(ParentApkPreloader.checkSelfApkReady(false, 4096L, true, "0.7.4", shaOk, "0.7.4", shaOk))
+        assertFalse(ParentApkPreloader.checkSelfApkReady(true, 512L, true, "0.7.4", shaOk, "0.7.4", shaOk))
+        assertFalse(ParentApkPreloader.checkSelfApkReady(true, 4096L, false, "0.7.4", shaOk, "0.7.4", shaOk))
+        assertFalse(ParentApkPreloader.checkSelfApkReady(true, 4096L, true, "0.7.5", shaOk, "0.7.4", shaOk))
+        assertFalse(ParentApkPreloader.checkSelfApkReady(true, 4096L, true, "0.7.4", shaOk, "0.7.4", shaBad))
+
+        // 3. 候选下载源构造：优先蒲公英 + 镜像，再 GitHub Release，过滤一切非 HTTPS
+        val upd = ParentUpdater.UpdateInfo(
+            version = "0.7.4",
+            versionCode = 84,
+            notes = "",
+            pageUrl = "https://www.pgyer.com/tilegetijiazhangduan",
+            fallbackUrl = "http://evil.example.com/fake.apk",
+            apkUrl = "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk",
+            sha256 = shaOk
+        )
+        val candidates = ParentApkPreloader.buildSelfDownloadCandidates(upd, "https://www.pgyer.com/app/installUpdate/abc123")
+        assertEquals(
+            listOf(
+                "https://www.pgyer.com/app/installUpdate/abc123",
+                "https://api.pgyer.com/app/installUpdate/abc123",
+                "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk"
+            ),
+            candidates
+        )
+        assertTrue(candidates.all { it.startsWith("https://") })
+
+        // 4. 受控端预下载变体决策：空设备预下 TV；有旧版 TV/平板按需预下；全最新则不下载
+        assertEquals(listOf(TvProvisioner.TargetFlavor.TV), ParentApkPreloader.resolveTargetFlavorsToPreload(emptyList(), "0.7.3"))
+        assertEquals(listOf("tv"), TargetApkPreloader.selectFlavorsToPreload(emptyList(), "0.7.3"))
+
+        val devTvOld = DeviceStore.SavedDevice("1", "电视", "192.168.1.2", 8099, "0.6.8", true, 10, false, 1L)
+        val devMobNew = DeviceStore.SavedDevice("2", "平板", "192.168.1.3", 8099, "0.7.3", false, 10, false, 1L)
+        val devMobOld = DeviceStore.SavedDevice("3", "旧平板", "192.168.1.4", 8099, "0.7.1", false, 10, false, 1L)
+        assertEquals(
+            listOf(TvProvisioner.TargetFlavor.TV),
+            ParentApkPreloader.resolveTargetFlavorsToPreload(listOf(devTvOld, devMobNew), "0.7.3")
+        )
+        assertEquals(
+            listOf(TvProvisioner.TargetFlavor.TV, TvProvisioner.TargetFlavor.MOBILE),
+            ParentApkPreloader.resolveTargetFlavorsToPreload(listOf(devTvOld, devMobOld), "0.7.3")
+        )
+        assertTrue(ParentApkPreloader.resolveTargetFlavorsToPreload(listOf(devMobNew), "0.7.3").isEmpty())
+        assertEquals(listOf("tv"), TargetApkPreloader.selectFlavorsToPreload(listOf(true to "0.6.8", false to "0.7.3"), "0.7.3"))
+        assertTrue(TargetApkPreloader.selectFlavorsToPreload(listOf(false to "0.7.3"), "0.7.3").isEmpty())
+
+        // 5. 预下载缓存校验、旧缓存清理与 HTTPS 强制拦截
+        val workDir = File.createTempFile("sotv-preload-cache", "").apply { delete(); mkdirs() }
+        try {
+            val fOld = TargetApkPreloader.cachedApkFile(workDir, "tv", "0.7.2")
+            val fNew = TargetApkPreloader.cachedApkFile(workDir, "tv", "0.7.3")
+            val fMob = TargetApkPreloader.cachedApkFile(workDir, "mobile", "0.7.2")
+            fun writeFakeApk(file: File, payload: String) {
+                ZipOutputStream(file.outputStream()).use { zos ->
+                    zos.setLevel(java.util.zip.Deflater.NO_COMPRESSION)
+                    zos.putNextEntry(ZipEntry("AndroidManifest.xml"))
+                    zos.write(payload.repeat(250).toByteArray())
+                    zos.closeEntry()
+                }
+            }
+            writeFakeApk(fOld, "old-tv-")
+            writeFakeApk(fNew, "new-tv-")
+            writeFakeApk(fMob, "old-mob-")
+            assertTrue(fNew.length() >= 1024L)
+            assertTrue(TargetApkPreloader.isValidCachedApk(fNew, "", fNew.length()))
+            assertFalse(TargetApkPreloader.isValidCachedApk(fNew, shaBad, 0L))
+            assertFalse(TargetApkPreloader.isValidCachedApk(fNew, "", fNew.length() + 1))
+
+            TargetApkPreloader.cleanupStaleCachedApks(workDir, "tv", keepFileName = fNew.name)
+            assertFalse(fOld.exists())
+            assertTrue(fNew.exists())
+            assertTrue(fMob.exists())
+
+            var hostRejectedHttp = false
+            try {
+                ParentApkPreloader.downloadVerifiedApk(listOf("http://127.0.0.1:9/a.apk"), File(workDir, "x.apk"), "", 1024L * 1024L) {}
+            } catch (e: IllegalArgumentException) {
+                hostRejectedHttp = e.message.orEmpty().contains("HTTPS")
+            }
+            assertTrue(hostRejectedHttp)
+
+            var rtRejectedHttp = false
+            try {
+                TargetApkPreloader.downloadVerifiedApk(listOf("http://127.0.0.1:9/a.apk"), File(workDir, "y.apk"), "")
+            } catch (e: IllegalArgumentException) {
+                rtRejectedHttp = e.message.orEmpty().contains("HTTPS")
+            }
+            assertTrue(rtRejectedHttp)
+        } finally {
+            workDir.deleteRecursively()
+        }
     }
 }

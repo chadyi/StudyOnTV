@@ -310,18 +310,35 @@ class AdbWizardActivity : Activity() {
             TvProvisioner.TargetFlavor.MOBILE
         }
         postStep(TvProvisioner.StepUpdate("download", "获取最新版本", TvProvisioner.StepState.RUNNING))
-        val meta = ReleaseApkFetcher.fetchLatestMeta(flavor)
-        postStep(TvProvisioner.StepUpdate("download", "下载 v${meta.version}", TvProvisioner.StepState.RUNNING, "0%"))
-        val downloaded = ReleaseApkFetcher.downloadApk(this, meta) { pct ->
-            postStep(TvProvisioner.StepUpdate("download", "下载 v${meta.version}", TvProvisioner.StepState.RUNNING, "$pct%"))
+        val meta = try {
+            ReleaseApkFetcher.fetchLatestMeta(flavor)
+        } catch (e: Exception) {
+            val cached = ReleaseApkFetcher.findBestCachedApk(this, flavor)
+            if (cached != null) {
+                val (file, ver) = cached
+                val sizeMb = String.format(Locale.US, "%.1f MB", file.length() / (1024.0 * 1024.0))
+                postStep(TvProvisioner.StepUpdate("download", "已命中本地预下载 v$ver（$sizeMb）", TvProvisioner.StepState.OK, "离线缓存"))
+                return file to flavor
+            }
+            throw e
         }
+        val hitCache = ReleaseApkFetcher.isCachedForVersion(this, flavor, meta.version, meta.sha256, meta.expectedSize)
+        if (!hitCache) {
+            postStep(TvProvisioner.StepUpdate("download", "下载 v${meta.version}", TvProvisioner.StepState.RUNNING, "0%"))
+        }
+        val downloaded = ReleaseApkFetcher.downloadApk(this, meta) { pct ->
+            if (!hitCache) {
+                postStep(TvProvisioner.StepUpdate("download", "下载 v${meta.version}", TvProvisioner.StepState.RUNNING, "$pct%"))
+            }
+        }
+        ReleaseApkFetcher.cleanupStaleCachedApks(this, flavor, keepFileName = downloaded.name)
         val sizeMb = String.format(Locale.US, "%.1f MB", downloaded.length() / (1024.0 * 1024.0))
         postStep(
             TvProvisioner.StepUpdate(
                 "download",
-                "已下载 v${meta.version}（$sizeMb）",
+                if (hitCache) "已命中预下载 v${meta.version}（$sizeMb）" else "已下载 v${meta.version}（$sizeMb）",
                 TvProvisioner.StepState.OK,
-                meta.source
+                if (hitCache) "本地预下载" else meta.source
             )
         )
         return downloaded to flavor

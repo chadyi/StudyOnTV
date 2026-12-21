@@ -129,7 +129,9 @@ object ParentHomeRuntimeView {
     data class ParentApkUpdate(
         val version: String,
         val notes: String,
-        val url: String
+        val url: String,
+        val apkUrl: String = "",
+        val sha256: String = ""
     )
 
     internal data class Palette(
@@ -346,7 +348,9 @@ object ParentHomeRuntimeView {
                 else -> RELEASES_FALLBACK_URL
             }
             val notes = parent?.optString("notes").orEmpty().trim().ifEmpty { root.optString("notes").trim() }
-            ParentApkUpdate(parentVer, notes, targetUrl)
+            val sha256 = parent?.optString("sha256").orEmpty().trim().lowercase(Locale.US)
+            val apkUrl = if (assetUrl.startsWith("https://")) assetUrl else ""
+            ParentApkUpdate(parentVer, notes, targetUrl, apkUrl, sha256)
         } else null
         return latestDevice to update
     }
@@ -388,6 +392,14 @@ object ParentHomeRuntimeView {
         private var latestDeviceVersion: String = ""
         private var parentUpdate: ParentApkUpdate? = null
         private var firstFocusSeen = false
+        private val hostPreloaderClass: Class<*>? by lazy {
+            runCatching { Class.forName("com.studyontv.parent.ParentApkPreloader", false, activity.classLoader) }.getOrNull()
+        }
+        private val onHostSelfApkReady: (String) -> Unit = {
+            activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) renderUpdateBanner()
+            }
+        }
 
         private lateinit var pullRefresh: SimplePullRefresh
         private lateinit var wifiBanner: LinearLayout
@@ -493,6 +505,7 @@ object ParentHomeRuntimeView {
             val outer = object : LinearLayout(activity) {
                 override fun onAttachedToWindow() {
                     super.onAttachedToWindow()
+                    registerHostSelfReadyListener(true)
                     triggerLanScan()
                     checkUpdatesQuietly(forceUserFeedback = false)
                 }
@@ -510,6 +523,7 @@ object ParentHomeRuntimeView {
                                     upgradeStates.remove(dev.id)
                                 }
                             }
+                            renderUpdateBanner()
                             renderDeviceList()
                             triggerLanScan()
                         } else {
@@ -520,6 +534,7 @@ object ParentHomeRuntimeView {
 
                 override fun onDetachedFromWindow() {
                     super.onDetachedFromWindow()
+                    registerHostSelfReadyListener(false)
                     io.shutdownNow()
                 }
             }.apply {
@@ -706,11 +721,34 @@ object ParentHomeRuntimeView {
                 setPadding(0, dp(4), 0, dp(12))
             })
             val btnRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-            btnRow.addView(primaryButton(str("updater_btn_download", "去下载"), minHeightDp = 40) {
-                bridge.openUrl(activity, info.url)
+            val selfReady = isHostSelfApkReady(info)
+            lateinit var actionBtn: TextView
+            actionBtn = primaryButton(
+                if (selfReady) "立即安装" else str("updater_btn_download", "去下载"),
+                minHeightDp = 40
+            ) {
+                if (hostPreloaderClass != null) {
+                    actionBtn.isEnabled = false
+                    val handled = triggerHostSelfInstall(
+                        info = info,
+                        onProgress = { msg -> actionBtn.text = msg },
+                        onFinished = {
+                            actionBtn.isEnabled = true
+                            actionBtn.text = if (isHostSelfApkReady(info)) "立即安装"
+                            else str("updater_btn_download", "去下载")
+                        }
+                    )
+                    if (!handled) {
+                        actionBtn.isEnabled = true
+                        bridge.openUrl(activity, info.url)
+                    }
+                } else {
+                    bridge.openUrl(activity, info.url)
+                }
             }.apply {
                 layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.3f)
-            })
+            }
+            btnRow.addView(actionBtn)
             btnRow.addView(spacer(1, 8))
             btnRow.addView(secondaryButton(str("updater_btn_dismiss", "忽略"), minHeightDp = 40) {
                 saveDismissedVersion(info.version)
@@ -1342,11 +1380,85 @@ object ParentHomeRuntimeView {
             }
         }
 
+        private fun registerHostSelfReadyListener(register: Boolean) {
+            val cls = hostPreloaderClass ?: return
+            runCatching {
+                val name = if (register) "addSelfReadyListener" else "removeSelfReadyListener"
+                cls.getMethod(name, Function1::class.java).invoke(null, onHostSelfApkReady)
+            }
+        }
+
+        private fun isHostSelfApkReady(info: ParentApkUpdate): Boolean {
+            if (bridge.env.localOnly) return false
+            val cls = hostPreloaderClass ?: return false
+            return runCatching {
+                cls.getMethod("isSelfApkReadyForVersion", Context::class.java, String::class.java, String::class.java)
+                    .invoke(null, activity, info.version, info.sha256) as? Boolean == true
+            }.getOrDefault(false)
+        }
+
+        private fun triggerHostSelfPreDownload(info: ParentApkUpdate) {
+            if (bridge.env.localOnly) return
+            val cls = hostPreloaderClass ?: return
+            runCatching {
+                cls.getMethod(
+                    "preDownloadSelfFromRuntime",
+                    Context::class.java,
+                    String::class.java,
+                    String::class.java,
+                    String::class.java,
+                    String::class.java
+                ).invoke(null, activity, info.version, info.apkUrl, info.url, info.sha256)
+            }
+        }
+
+        private fun triggerHostSelfInstall(
+            info: ParentApkUpdate,
+            onProgress: (String) -> Unit,
+            onFinished: () -> Unit
+        ): Boolean {
+            val cls = hostPreloaderClass ?: return false
+            return runCatching {
+                cls.getMethod(
+                    "installFromRuntime",
+                    Activity::class.java,
+                    String::class.java,
+                    String::class.java,
+                    String::class.java,
+                    String::class.java,
+                    String::class.java,
+                    Function1::class.java,
+                    Function0::class.java
+                ).invoke(null, activity, info.version, info.apkUrl, info.url, info.sha256, info.notes, onProgress, onFinished)
+                true
+            }.getOrDefault(false)
+        }
+
+        private fun triggerTargetPreDownload(assets: Map<String, TargetApkPreloader.TargetApkAsset>, latestDevVer: String) {
+            if (bridge.env.localOnly) return
+            val cls = hostPreloaderClass
+            if (cls != null) {
+                runCatching {
+                    cls.getMethod("preDownloadTargetsFromRuntime", Context::class.java).invoke(null, activity)
+                }
+                return
+            }
+            TargetApkPreloader.preDownloadIfNeeded(
+                ctx = activity,
+                localOnly = bridge.env.localOnly,
+                devices = devices.map { it.isTv to it.version },
+                latestVersion = latestDevVer,
+                assets = assets,
+                log = { level, msg -> bridge.log(level, "TargetPreload", msg) }
+            )
+        }
+
         private fun checkUpdatesQuietly(forceUserFeedback: Boolean) {
             if (bridge.env.localOnly) return
             io.execute {
                 var parsedLatestDev = ""
                 var foundParent: ParentApkUpdate? = null
+                var targetAssets: Map<String, TargetApkPreloader.TargetApkAsset> = emptyMap()
                 var okAny = false
                 for (url in manifestUrls) {
                     val req = JSONObject().put("method", "GET").put("url", url).put("timeoutMs", 8_000).toString()
@@ -1357,11 +1469,14 @@ object ParentHomeRuntimeView {
                         val (devVer, upd) = parseManifestForHome(body, bridge.env.versionName, bridge.env.versionCode)
                         parsedLatestDev = devVer
                         foundParent = upd
+                        targetAssets = TargetApkPreloader.parseTargetAssets(body)
                         okAny = true
                         if (devVer.isNotEmpty()) saveLatestDeviceVersion(devVer)
                         break
                     } catch (_: Exception) { }
                 }
+                foundParent?.let { triggerHostSelfPreDownload(it) }
+                triggerTargetPreDownload(targetAssets, parsedLatestDev.ifBlank { latestDeviceVersion })
                 activity.runOnUiThread {
                     if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                     if (parsedLatestDev.isNotEmpty()) latestDeviceVersion = parsedLatestDev

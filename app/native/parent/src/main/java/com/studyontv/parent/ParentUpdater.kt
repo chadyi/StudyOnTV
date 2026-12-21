@@ -17,8 +17,8 @@ import java.net.URLEncoder
 import java.util.Locale
 
 /**
- * 家长端独立 App 自动检查更新（零新增权限，保持 INTERNET + ACCESS_NETWORK_STATE 红线）：
- * 发现新版本后在首页弹出轻提示卡片，点击跳转到蒲公英（或 GitHub Release）由手机浏览器手动下载覆盖安装。
+ * 家长端独立 App 自动检查更新（允许 REQUEST_INSTALL_PACKAGES，仍严守零无障碍/悬浮窗/设备管理员/常驻服务红线）：
+ * Wi-Fi 下静默预下载并校验新版 APK，点击「立即安装」直接拉起系统安装器，失败自动回退浏览器下载页。
  */
 object ParentUpdater {
     private const val PREFS = "sotv_parent_update"
@@ -49,7 +49,9 @@ object ParentUpdater {
         val pageUrl: String,
         val fallbackUrl: String,
         val pgyerKey: String = "",
-        val source: String = ""
+        val source: String = "",
+        val apkUrl: String = "",
+        val sha256: String = ""
     ) {
         val isPgyerPage: Boolean get() = pageUrl.startsWith("https://www.pgyer.com/")
     }
@@ -83,11 +85,13 @@ object ParentUpdater {
         if (!forceRefresh && System.currentTimeMillis() - prefs.getLong(KEY_CHECKED_AT, 0L) < CACHE_MS) {
             val cached = readCached(app)
             val newer = cached?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
+            if (newer != null) ParentApkPreloader.preDownloadSelfApkIfNeeded(app, newer)
             onResult(newer, null)
             return
         }
         Thread {
             val (info, err) = checkNow(app)
+            if (info != null) ParentApkPreloader.preDownloadSelfApkIfNeeded(app, info)
             onResult(info, err)
         }.apply { name = "parent-update-check"; isDaemon = true }.start()
     }
@@ -137,6 +141,23 @@ object ParentUpdater {
         return null to errors.firstOrNull().orEmpty().ifBlank { "检查失败，请检查网络" }
     }
 
+    internal fun fetchPgyerDirectApkUrl(context: Context, expectedVersion: String): String? {
+        if (BuildConfig.LOCAL_ONLY) return null
+        val target = expectedVersion.trim().removePrefix("v")
+        if (target.isEmpty()) return null
+        return try {
+            val prefs = sp(context)
+            val key = prefs.getString(KEY_PGYER_KEY, "").orEmpty().trim().ifEmpty { DEFAULT_PGYER_KEY }
+            val page = prefs.getString(KEY_PGYER_URL, "").orEmpty().trim().ifEmpty { DEFAULT_PGYER_URL }
+            val hit = fetchFromPgyer(key, page, currentVersion = "0.0.0", currentVersionCode = 0)
+            if (hit != null && hit.version.equals(target, ignoreCase = true) && hit.apkUrl.startsWith("https://")) {
+                hit.apkUrl
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun fetchFromPgyer(
         appKey: String,
         savedPageUrl: String,
@@ -181,7 +202,9 @@ object ParentUpdater {
                 pageUrl = page,
                 fallbackUrl = RELEASES_FALLBACK_URL,
                 pgyerKey = appKey,
-                source = "蒲公英"
+                source = "蒲公英",
+                apkUrl = if (dl.startsWith("https://")) dl else "",
+                sha256 = data.optString("sha256").trim().lowercase(Locale.US)
             )
         } finally {
             conn.disconnect()
@@ -240,6 +263,8 @@ object ParentUpdater {
                 .put("fallbackUrl", info.fallbackUrl)
                 .put("pgyerKey", info.pgyerKey)
                 .put("source", info.source)
+                .put("apkUrl", info.apkUrl)
+                .put("sha256", info.sha256)
             edit.putString(KEY_CACHED_JSON, obj.toString())
         }
         edit.apply()
@@ -257,7 +282,9 @@ object ParentUpdater {
                 pageUrl = o.optString("pageUrl"),
                 fallbackUrl = o.optString("fallbackUrl", RELEASES_FALLBACK_URL),
                 pgyerKey = o.optString("pgyerKey"),
-                source = o.optString("source")
+                source = o.optString("source"),
+                apkUrl = o.optString("apkUrl"),
+                sha256 = o.optString("sha256")
             )
         } catch (_: Exception) {
             null
@@ -290,6 +317,7 @@ object ParentUpdater {
         val primary = resolveDownloadUrl(pgyerUrl, assetUrl)
         val fallback = if (assetUrl.startsWith("https://") && assetUrl != primary) assetUrl else RELEASES_FALLBACK_URL
         val notes = parent?.optString("notes")?.trim().orEmpty().ifEmpty { root.optString("notes").trim() }
+        val sha256 = parent?.optString("sha256")?.trim()?.lowercase(Locale.US).orEmpty()
         return UpdateInfo(
             version = ver,
             versionCode = code,
@@ -297,7 +325,9 @@ object ParentUpdater {
             pageUrl = primary,
             fallbackUrl = fallback,
             pgyerKey = pgyerKey,
-            source = if (primary.startsWith("https://www.pgyer.com/")) "蒲公英" else "GitHub Release"
+            source = if (primary.startsWith("https://www.pgyer.com/")) "蒲公英" else "GitHub Release",
+            apkUrl = if (assetUrl.startsWith("https://")) assetUrl else "",
+            sha256 = sha256
         )
     }
 
@@ -383,12 +413,29 @@ object ParentUpdater {
         }
         card.addView(notesView)
 
+        val ready = ParentApkPreloader.isSelfApkReady(activity, info)
         val actions = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-        actions.addView(ParentUi.primaryButton(activity, p, activity.getString(R.string.updater_btn_download)) {
-            openDownloadPage(activity, info)
+        lateinit var installBtn: TextView
+        installBtn = ParentUi.primaryButton(
+            activity,
+            p,
+            if (ready) "立即安装" else activity.getString(R.string.updater_btn_download)
+        ) {
+            installBtn.isEnabled = false
+            ParentApkPreloader.installOrDownloadSelfApk(
+                activity = activity,
+                info = info,
+                onProgress = { msg -> installBtn.text = msg },
+                onFinished = {
+                    installBtn.isEnabled = true
+                    installBtn.text = if (ParentApkPreloader.isSelfApkReady(activity, info)) "立即安装"
+                    else activity.getString(R.string.updater_btn_download)
+                }
+            )
         }.apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f)
-        })
+        }
+        actions.addView(installBtn)
         if (cleanNotes.contains('\n') || cleanNotes.length > 40) {
             actions.addView(ParentUi.spacer(activity, 1, 8))
             val baseDetails = activity.getString(R.string.updater_btn_details)
