@@ -204,14 +204,14 @@ class ParentHomeActivity : Activity() {
                         }
                     )
                     updateNetworkSubtitle()
-                    views.renderDevices(devices, onlineIds, isScanning = false, latestDeviceVersion = ParentUpdater.knownLatestDeviceVersion(this), force = true)
+                    refreshHomeViews(force = true)
                     views.setRefreshing(false)
                 }
             } catch (e: Exception) {
                 ParentDiag.warn("LanScan", "scan failed: ${e.javaClass.simpleName} ${e.message}")
                 runOnUiThread {
                     views.setScanStatus("")
-                    views.renderDevices(devices, onlineIds, isScanning = false, latestDeviceVersion = ParentUpdater.knownLatestDeviceVersion(this), force = true)
+                    refreshHomeViews(force = true)
                     views.setRefreshing(false)
                 }
             } finally {

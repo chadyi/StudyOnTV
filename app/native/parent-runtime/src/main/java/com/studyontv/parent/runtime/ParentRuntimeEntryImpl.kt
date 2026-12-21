@@ -1,5 +1,7 @@
 package com.studyontv.parent.runtime
 
+import android.app.Activity
+import android.view.View
 import com.studyontv.parent.host.ParentBrandGuideData
 import com.studyontv.parent.host.ParentDeviceUpgradeHint
 import com.studyontv.parent.host.ParentHostBridge
@@ -26,6 +28,7 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
 
     override fun onStop() {
         bridge = null
+        LanDeviceUpgrader.resetTransientState()
     }
 
     override fun describe(env: ParentHostEnv): String =
@@ -204,11 +207,18 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
         isOnline: Boolean,
         localOnly: Boolean
     ): ParentDeviceUpgradeHint {
-        val cleanDev = deviceVersion.trim().removePrefix("v").removePrefix("V")
-        val cleanLatest = latestDeviceVersion.trim().removePrefix("v").removePrefix("V")
+        val cleanDev = LanDeviceUpgrader.cleanVersion(deviceVersion)
+        val cleanLatest = LanDeviceUpgrader.cleanVersion(latestDeviceVersion)
         val suggest = !localOnly && isOnline && cleanDev.isNotEmpty() && cleanLatest.isNotEmpty() && isNewer(cleanLatest, cleanDev)
-        return ParentDeviceUpgradeHint(latestVersion = cleanLatest, shouldSuggestUpgrade = suggest)
+        // 已由首页顶部局域网优先升级卡接管的在线设备，隐藏旧宿主行内纯 ADB 按钮避免重复入口
+        val handledByCard = suggest && bridge?.let {
+            LanDeviceUpgrader.isHandledByHomeCard(it, cleanDev, cleanLatest, isOnline, localOnly)
+        } == true
+        return ParentDeviceUpgradeHint(latestVersion = cleanLatest, shouldSuggestUpgrade = suggest && !handledByCard)
     }
+
+    override fun createHomeOverlayView(activity: Activity, bridge: ParentHostBridge, stateJson: String): View? =
+        LanDeviceUpgrader.buildHomeUpgradeCard(activity, bridge, stateJson)
 
     override fun shouldTriggerSilentDeviceUpdateCheck(
         deviceVersion: String,
@@ -216,9 +226,9 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
         localOnly: Boolean
     ): Boolean {
         if (localOnly) return false
-        val cleanDev = deviceVersion.trim().removePrefix("v").removePrefix("V")
+        val cleanDev = LanDeviceUpgrader.cleanVersion(deviceVersion)
         if (cleanDev.isEmpty()) return false
-        val cleanLatest = latestDeviceVersion.trim().removePrefix("v").removePrefix("V")
+        val cleanLatest = LanDeviceUpgrader.cleanVersion(latestDeviceVersion)
         return cleanLatest.isEmpty() || isNewer(cleanLatest, cleanDev)
     }
 
@@ -242,18 +252,6 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
         return null
     }
 
-    internal fun isNewer(latest: String, current: String): Boolean {
-        val remoteCore = latest.substringBefore('+').substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
-        val localCore = current.substringBefore('+').substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
-        for (i in 0 until maxOf(remoteCore.size, localCore.size)) {
-            val x = remoteCore.getOrElse(i) { 0 }
-            val y = localCore.getOrElse(i) { 0 }
-            if (x != y) return x > y
-        }
-        val remotePre = latest.substringBefore('+').substringAfter('-', "")
-        val localPre = current.substringBefore('+').substringAfter('-', "")
-        if (remotePre.isEmpty() && localPre.isNotEmpty()) return true
-        if (remotePre.isNotEmpty() && localPre.isEmpty()) return false
-        return false
-    }
+    internal fun isNewer(latest: String, current: String): Boolean =
+        LanDeviceUpgrader.isNewerVersion(latest, current)
 }

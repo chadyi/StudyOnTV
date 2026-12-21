@@ -1,10 +1,13 @@
 package com.studyontv.parent
 
 import com.studyontv.parent.host.ParentBrandGuideData
+import com.studyontv.parent.host.ParentHostBridge
 import com.studyontv.parent.host.ParentHostContract
+import com.studyontv.parent.host.ParentHostEnv
 import com.studyontv.parent.host.ParentHostWebSocketListener
 import com.studyontv.parent.host.ParentInstallParseData
 import com.studyontv.parent.host.ParentRuntimeModule
+import com.studyontv.parent.runtime.LanDeviceUpgrader
 import com.studyontv.parent.runtime.ParentRuntimeEntryImpl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -334,5 +337,178 @@ class ParentRuntimeTest {
             assertFalse(wsRaw.get().contains("X-Injected"))
             assertFalse(wsRaw.get().contains("X-Bad"))
         }
+    }
+
+    @Test
+    fun lanDeviceUpgraderRoutesHttpInstallAndFallsBackToAdbOnLegacyDnsOrError() {
+        // 1. 版本分界：v0.5.16 起支持 /api/update/install，更早直接走无线 ADB
+        assertFalse(LanDeviceUpgrader.supportsLanRemoteInstall(""))
+        assertFalse(LanDeviceUpgrader.supportsLanRemoteInstall("0.5.1"))
+        assertFalse(LanDeviceUpgrader.supportsLanRemoteInstall("0.5.15"))
+        assertTrue(LanDeviceUpgrader.supportsLanRemoteInstall("0.5.16"))
+        assertTrue(LanDeviceUpgrader.supportsLanRemoteInstall("v0.6.8"))
+        assertTrue(LanDeviceUpgrader.supportsLanRemoteInstall("1.0.0"))
+
+        val now = 1_700_000_000_000L
+        val devicesJson = org.json.JSONArray()
+            .put(org.json.JSONObject().put("id", "tv-old").put("name", "客厅电视").put("ip", "192.168.1.20").put("port", 8099).put("scheme", "http").put("version", "0.6.8").put("isTv", true).put("lastSeenAt", now - 30_000L))
+            .put(org.json.JSONObject().put("id", "tv-stale").put("name", "卧室电视").put("ip", "192.168.1.21").put("port", 8099).put("scheme", "http").put("version", "0.6.8").put("isTv", true).put("lastSeenAt", now - 3_600_000L))
+            .put(org.json.JSONObject().put("id", "tv-latest").put("name", "书房平板").put("ip", "192.168.1.22").put("port", 8099).put("scheme", "http").put("version", "0.7.3").put("isTv", false).put("lastSeenAt", now - 5_000L))
+            .toString()
+
+        // 2. 候选设备过滤：仅选中最近在线且低于最新版的设备；LOCAL_ONLY 或 onlineCount=0 返回空
+        val candidates = LanDeviceUpgrader.selectUpgradeCandidates(devicesJson, "0.7.3", onlineCount = 1, localOnly = false, nowMs = now)
+        assertEquals(listOf("tv-old"), candidates.map { it.id })
+        assertTrue(LanDeviceUpgrader.selectUpgradeCandidates(devicesJson, "0.7.3", onlineCount = 0, localOnly = false, nowMs = now).isEmpty())
+        assertTrue(LanDeviceUpgrader.selectUpgradeCandidates(devicesJson, "0.7.3", onlineCount = 1, localOnly = true, nowMs = now).isEmpty())
+
+        fun makeBridge(
+            localOnly: Boolean = false,
+            token: String = "a".repeat(64),
+            handler: (method: String, url: String, auth: String) -> String
+        ): ParentHostBridge = object : ParentHostBridge {
+            override val env = ParentHostEnv("0.7.3", 82, localOnly, debug = true)
+            override fun log(level: String, tag: String, message: String) {}
+            override fun devicesJson(): String = devicesJson
+            override fun getSessionToken(deviceId: String): String = token
+            override fun httpRequest(reqJson: String): String {
+                val req = org.json.JSONObject(reqJson)
+                val auth = req.optJSONObject("headers")?.optString("Authorization").orEmpty()
+                return handler(req.optString("method"), req.optString("url"), auth)
+            }
+        }
+
+        fun resp(status: Int, body: org.json.JSONObject = org.json.JSONObject()): String =
+            org.json.JSONObject().put("ok", status in 200..299).put("status", status).put("body", body.toString()).toString()
+
+        val devV68 = candidates.first()
+        val devV51 = devV68.copy(id = "tv-v51", version = "0.5.1")
+
+        // 3. v0.5.1 不发任何 HTTP，直接切 ADB
+        var called = 0
+        val rV51 = LanDeviceUpgrader.executeLanFirstUpgrade(
+            devV51, "0.7.3", makeBridge { _, _, _ -> called++; resp(200) }, {}, sleepMs = {}
+        )
+        assertEquals(LanDeviceUpgrader.Stage.FALLBACK_ADB, rV51.stage)
+        assertEquals(0, called)
+
+        // 4. EU LOCAL_ONLY 严禁发起任何请求
+        val rLocal = LanDeviceUpgrader.executeLanFirstUpgrade(
+            devV68, "0.7.3", makeBridge(localOnly = true) { _, _, _ -> called++; resp(200) }, {}, sleepMs = {}
+        )
+        assertEquals(LanDeviceUpgrader.Stage.LOCAL_ONLY_DEVICE, rLocal.stage)
+        assertEquals(0, called)
+
+        // 5. v0.6.8 已预下载 + device_owner 静默更新成功，且带 Bearer 令牌
+        val seenReqs = ArrayList<String>()
+        var pollStep = 0
+        val rSilent = LanDeviceUpgrader.executeLanFirstUpgrade(
+            devV68, "0.7.3",
+            makeBridge { method, url, auth ->
+                seenReqs.add("$method $url")
+                assertEquals("Bearer ${"a".repeat(64)}", auth)
+                when {
+                    method == "GET" && pollStep == 0 -> {
+                        pollStep++
+                        resp(200, org.json.JSONObject().put("hasUpdate", true).put("latest", "0.7.3").put("silentCapability", "device_owner").put("installState", "idle"))
+                    }
+                    method == "POST" && url.endsWith("/api/update/install") ->
+                        resp(200, org.json.JSONObject().put("hasUpdate", true).put("latest", "0.7.3").put("silentCapability", "device_owner").put("installState", "downloading").put("installProgress", 50))
+                    else ->
+                        resp(200, org.json.JSONObject().put("hasUpdate", true).put("latest", "0.7.3").put("silentCapability", "device_owner").put("installState", "installing"))
+                }
+            },
+            {},
+            sleepMs = {}
+        )
+        assertEquals(LanDeviceUpgrader.Stage.DONE_SILENT, rSilent.stage)
+        assertEquals(
+            listOf(
+                "GET http://192.168.1.20:8099/api/update",
+                "POST http://192.168.1.20:8099/api/update/install",
+                "GET http://192.168.1.20:8099/api/update"
+            ),
+            seenReqs
+        )
+
+        // 6. v0.6.8 普通机型（confirm）拉起电视安装确认页
+        var confirmStep = 0
+        val rConfirm = LanDeviceUpgrader.executeLanFirstUpgrade(
+            devV68, "0.7.3",
+            makeBridge { method, _, _ ->
+                if (method == "POST") resp(200, org.json.JSONObject().put("installState", "installing").put("silentCapability", "confirm"))
+                else {
+                    confirmStep++
+                    resp(200, org.json.JSONObject().put("hasUpdate", true).put("installState", "idle").put("silentCapability", "confirm"))
+                }
+            },
+            {},
+            sleepMs = {}
+        )
+        assertEquals(LanDeviceUpgrader.Stage.DONE_CONFIRM, rConfirm.stage)
+
+        // 7. v0.6.8 未查出新版 -> 触发 /api/update/check 后仍无新版（蒲公英 DNS 失败）-> 自动回退无线 ADB
+        val dnsReqs = ArrayList<String>()
+        val rDnsFail = LanDeviceUpgrader.executeLanFirstUpgrade(
+            devV68, "0.7.3",
+            makeBridge { method, url, _ ->
+                dnsReqs.add("$method ${url.substringAfter("8099")}")
+                if (method == "POST") resp(200, org.json.JSONObject().put("hasUpdate", false).put("checking", true))
+                else resp(200, org.json.JSONObject().put("hasUpdate", false).put("checking", false))
+            },
+            {},
+            sleepMs = {}
+        )
+        assertEquals(LanDeviceUpgrader.Stage.FALLBACK_ADB, rDnsFail.stage)
+        assertTrue(dnsReqs.contains("POST /api/update/check"))
+        assertFalse(dnsReqs.contains("POST /api/update/install"))
+
+        // 8. 触发 /api/update/install 后设备下载报错 -> 自动回退无线 ADB
+        val rDlError = LanDeviceUpgrader.executeLanFirstUpgrade(
+            devV68, "0.7.3",
+            makeBridge { method, _, _ ->
+                if (method == "POST") resp(200, org.json.JSONObject().put("installState", "downloading"))
+                else resp(200, org.json.JSONObject().put("hasUpdate", true).put("installState", "error").put("installMessage", "下载失败"))
+            },
+            {},
+            sleepMs = {}
+        )
+        assertEquals(LanDeviceUpgrader.Stage.FALLBACK_ADB, rDlError.stage)
+
+        // 9. 401 未登录 -> 提示去登录或改用 ADB；403 纯本地设备 -> 直接停止不切 ADB；404 -> 自动切 ADB
+        assertEquals(
+            LanDeviceUpgrader.Stage.NEEDS_LOGIN,
+            LanDeviceUpgrader.executeLanFirstUpgrade(devV68, "0.7.3", makeBridge { _, _, _ -> resp(401) }, {}, sleepMs = {}).stage
+        )
+        assertEquals(
+            LanDeviceUpgrader.Stage.LOCAL_ONLY_DEVICE,
+            LanDeviceUpgrader.executeLanFirstUpgrade(devV68, "0.7.3", makeBridge { _, _, _ -> resp(403) }, {}, sleepMs = {}).stage
+        )
+        assertEquals(
+            LanDeviceUpgrader.Stage.FALLBACK_ADB,
+            LanDeviceUpgrader.executeLanFirstUpgrade(devV68, "0.7.3", makeBridge { _, _, _ -> resp(404) }, {}, sleepMs = {}).stage
+        )
+
+        // 10. 预下载并发占位竞态：首次 POST install 撞上预下载中，预下载结束回到 idle+apkReady 后自动补发一次 install 并成功
+        var installPosts = 0
+        var raceGets = 0
+        val rRace = LanDeviceUpgrader.executeLanFirstUpgrade(
+            devV68, "0.7.3",
+            makeBridge { method, url, _ ->
+                if (method == "POST" && url.endsWith("/api/update/install")) {
+                    installPosts++
+                    if (installPosts == 1) resp(200, org.json.JSONObject().put("hasUpdate", true).put("installState", "downloading").put("installProgress", 80))
+                    else resp(200, org.json.JSONObject().put("hasUpdate", true).put("installState", "installing").put("silentCapability", "self_update"))
+                } else {
+                    raceGets++
+                    if (raceGets == 1) resp(200, org.json.JSONObject().put("hasUpdate", true).put("installState", "downloading").put("apkReady", false))
+                    else resp(200, org.json.JSONObject().put("hasUpdate", true).put("installState", "idle").put("apkReady", true))
+                }
+            },
+            {},
+            sleepMs = {}
+        )
+        assertEquals(LanDeviceUpgrader.Stage.DONE_SILENT, rRace.stage)
+        assertEquals(2, installPosts)
     }
 }
