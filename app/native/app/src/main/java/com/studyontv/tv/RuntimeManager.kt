@@ -58,6 +58,7 @@ internal object RuntimeManager {
     fun accessibility(): AccessibilityPolicy = activeModule.accessibility
     fun gate(): GatePolicy = activeModule.gate
     fun accessControl(): AccessControlPolicy = activeModule.accessControl
+    fun lan(): com.studyontv.host.LanServerPolicy = activeModule.lan
 
     /** 兜底执行热更策略：若动态模块抛异常，自动降级回主包内置实现，绝不拖垮无障碍或门卫服务。 */
     internal inline fun <T> withFallback(block: (RuntimeModule) -> T): T = try {

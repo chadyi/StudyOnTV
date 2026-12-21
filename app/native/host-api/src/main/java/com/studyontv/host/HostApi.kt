@@ -7,7 +7,7 @@ package com.studyontv.host
  * 上层策略（无障碍、锁屏、访问控制、出题判分、外部服务协议及扩展路由）全部在 `:runtime` 实现并支持原地热切换。
  */
 object HostContract {
-    const val HOST_API_VERSION = 4
+    const val HOST_API_VERSION = 5
     const val ENTRY_CLASS = "com.studyontv.runtime.RuntimeEntryImpl"
 }
 
@@ -19,7 +19,7 @@ data class HostEnv(
     val debug: Boolean
 )
 
-/** 经宿主 LanServer.checkApiAccess() 鉴权放行后转交热更内核处理的动态 API 请求。 */
+/** 转交热更内核前置拦截或扩展处理的 API 请求。 */
 data class RuntimeApiRequest(
     val method: String,
     val path: String,
@@ -27,12 +27,18 @@ data class RuntimeApiRequest(
     val body: String,
     val isParent: Boolean,
     val isDevice: Boolean,
-    val isLocal: Boolean
+    val isLocal: Boolean,
+    val headers: Map<String, String> = emptyMap(),
+    val token: String = "",
+    val integrationRead: Boolean = false,
+    val integrationControl: Boolean = false
 )
 
 data class RuntimeApiResponse(
     val statusCode: Int,
-    val jsonBody: String
+    val jsonBody: String,
+    val contentType: String = "application/json; charset=utf-8",
+    val extraHeaders: Map<String, String> = emptyMap()
 )
 
 /** 宿主代热更内核建立的受控 WebSocket 句柄（统一经 LocalOnlyGuard 守卫）。 */
@@ -82,8 +88,8 @@ interface HostBridge {
     fun httpRequest(reqJson: String): String = """{"ok":false,"status":0,"error":"unsupported"}"""
     fun openWebSocket(url: String, headersJson: String = "{}", listener: HostWebSocketListener): HostWebSocket? = null
 
-    // 4. 进程内回环调用本机 LanServer（供外网远程控制复用全部现有 API）
-    fun localApi(method: String, path: String, bodyJson: String = "", asParent: Boolean = true): String =
+    // 4. 进程内回环调用本机 LanServer（供外网远程控制或热更包装原路由；bypassIntercept=true 直达宿主内置路由防递归）
+    fun localApi(method: String, path: String, bodyJson: String = "", asParent: Boolean = true, bypassIntercept: Boolean = false): String =
         """{"status":501,"body":"{}"}"""
 
     // 5. 设备观察、播报提醒与安全受控动作
@@ -106,6 +112,7 @@ interface RuntimeModule {
     val accessControl: AccessControlPolicy
     val learning: LearningPolicy
     val protocols: ServiceProtocolPolicy
+    val lan: LanServerPolicy
 
     fun handleApi(request: RuntimeApiRequest): RuntimeApiResponse? = null
     fun handleBridge(action: String, payloadJson: String): String? = null

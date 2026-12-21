@@ -23,10 +23,11 @@ class LanServer(
     private val port: Int = 8099
 ) {
     companion object {
-        private const val MAX_UNAUTH_BODY = 4_096
-        private const val MAX_INTEGRATION_BODY = 65_536
-        private const val MAX_DEVICE_BODY = 3_000_000
-        private const val MAX_PARENT_BODY = 24_000_000
+        private const val MAX_UNAUTH_BODY = 4_096L
+        private const val MAX_PARENT_BODY = 24_000_000L
+
+        internal fun isRescueRollbackRoute(method: String, path: String): Boolean =
+            method == "POST" && path == "/api/runtime/rollback"
 
         internal data class ChildSwitchDecision(
             val allowed: Boolean,
@@ -145,9 +146,8 @@ class LanServer(
                 val deviceAccess = local && headers["x-device-token"] == AdminAuth.deviceToken
                 val token = headers["authorization"]?.removePrefix("Bearer ") ?: headers["x-admin-token"]
 
-                val isPublicApi = path == "/api/hello" ||
-                    (path == "/api/auth" && method == "POST") ||
-                    (method == "GET" && path.startsWith(MediaStore.PREFIX))
+                val isRescue = isRescueRollbackRoute(method, path)
+                val isPublicApi = !isRescue && LanAccessPolicy.isPublicApi(method, path)
 
                 var parent = false
                 var integration: IntegrationAuth.Scope? = null
@@ -167,12 +167,8 @@ class LanServer(
                 }
 
                 // 在真正分配缓冲区读请求体之前先按身份卡死体积上限，防止未登录连接用 24MB 请求打爆内存
-                val maxBody = when {
-                    !path.startsWith("/api/") || isPublicApi -> MAX_UNAUTH_BODY
-                    parent -> MAX_PARENT_BODY
-                    deviceAccess -> MAX_DEVICE_BODY
-                    else -> MAX_INTEGRATION_BODY
-                }
+                val maxBody = LanAccessPolicy.maxRequestBodyBytes(path, isPublicApi, parent, deviceAccess)
+                    .coerceIn(MAX_UNAUTH_BODY, MAX_PARENT_BODY)
                 if (contentLength > maxBody) {
                     return json(out, 413, err("payload_too_large").put("message", "请求内容过大"), origin)
                 }
@@ -207,45 +203,70 @@ class LanServer(
             return json(out, 400, err("bad_request").put("message", "请求参数格式错误"), origin)
         }
 
-        if (path == "/api/auth" && method == "POST") {
-            val input = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
-            val remember = input.optBoolean("remember")
-            val session = AdminAuth.login(context, input.optString("passphrase"), remember)
-            return if (session == null) json(out, 401, err("管理密码错误，连续错误 5 次后需等待一分钟"), origin)
-            else json(out, 200, JSONObject().put("token", session).put("expiresIn", if (remember) 30 * 86400 else 43200), origin)
+        val isRescue = isRescueRollbackRoute(method, path)
+        if (!(isRescue && parent)) {
+            checkApiAccess(method, path, deviceAccess, parent, integration)?.let { (code, message) ->
+                val payload = if (code == 401) err("unauthorized")
+                else if (message == "forbidden") err("forbidden")
+                else err("forbidden").put("message", message)
+                return json(out, code, payload, origin)
+            }
         }
 
-        checkApiAccess(method, path, deviceAccess, parent, integration)?.let { (code, message) ->
-            val payload = if (code == 401) err("unauthorized")
-            else if (message == "forbidden") err("forbidden")
-            else err("forbidden").put("message", message)
-            return json(out, code, payload, origin)
-        }
+        val runtimeReq = if (path.startsWith("/api/")) {
+            com.studyontv.host.RuntimeApiRequest(
+                method = method,
+                path = path,
+                query = q,
+                body = body,
+                isParent = parent,
+                isDevice = deviceAccess,
+                isLocal = local,
+                headers = headers,
+                token = token.orEmpty(),
+                integrationRead = integration?.read == true,
+                integrationControl = integration?.control == true
+            )
+        } else null
+
+        // 应急自救路由（POST /api/runtime/rollback）与本机受信任内部回环显式旁路绝不被热更拦截
+        val bypassIntercept = isRescue ||
+            (local && (AdminAuth.isInternalParentToken(token) || deviceAccess) && headers["x-sotv-host-route"] == "1")
 
         if (method != "GET") Diag.info("HTTP", "$method $path")
         val ctx = RouteContext(method, path, q, headers, body, out, local, deviceAccess, parent, token, integration)
         try {
-            if (router.dispatch(ctx)) return
-            if (path.startsWith("/api/")) {
-                val ext = RuntimeManager.withFallback {
-                    it.handleApi(
-                        com.studyontv.host.RuntimeApiRequest(
-                            method = method,
-                            path = path,
-                            query = q,
-                            body = body,
-                            isParent = parent,
-                            isDevice = deviceAccess,
-                            isLocal = local
-                        )
+            if (runtimeReq != null && !bypassIntercept) {
+                val intercepted = RuntimeManager.withFallback { it.lan.interceptApi(runtimeReq) }
+                if (intercepted != null) {
+                    return reply(
+                        out,
+                        intercepted.statusCode,
+                        intercepted.contentType,
+                        intercepted.jsonBody.toByteArray(Charsets.UTF_8),
+                        extra = intercepted.extraHeaders,
+                        origin = origin
                     )
                 }
+            }
+            if (path == "/api/auth" && method == "POST") {
+                val input = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
+                val remember = input.optBoolean("remember")
+                val session = AdminAuth.login(context, input.optString("passphrase"), remember)
+                val expiresSec = AdminAuth.sessionTtlMs(remember) / 1000L
+                return if (session == null) json(out, 401, err("管理密码错误，连续错误 5 次后需等待一分钟"), origin)
+                else json(out, 200, JSONObject().put("token", session).put("expiresIn", expiresSec), origin)
+            }
+            if (router.dispatch(ctx)) return
+            if (runtimeReq != null) {
+                val ext = RuntimeManager.withFallback { it.handleApi(runtimeReq) }
                 if (ext != null) {
                     return reply(
                         out,
                         ext.statusCode,
-                        "application/json; charset=utf-8",
+                        ext.contentType,
                         ext.jsonBody.toByteArray(Charsets.UTF_8),
+                        extra = ext.extraHeaders,
                         origin = origin
                     )
                 }

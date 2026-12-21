@@ -1,6 +1,13 @@
 package com.studyontv.tv
 
+import com.studyontv.host.HostContract
 import com.studyontv.host.HostWebSocketListener
+import com.studyontv.host.LanAccessCheckRequest
+import com.studyontv.host.LanServerPolicy
+import com.studyontv.host.RuntimeApiRequest
+import com.studyontv.host.RuntimeApiResponse
+import com.studyontv.host.RuntimeModule
+import com.studyontv.runtime.RuntimeEntryImpl
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,6 +86,7 @@ class RuntimeSecurityHardeningTest {
                 RuntimeVerify.sha256Hex(store.getCertificate("rt").encoded)
             }
 
+            val hostApi = HostContract.HOST_API_VERSION
             val dexBytes = "dex\n035\u0000authentic-payload-1234567890".toByteArray()
             val signedApk = File(workDir, "signed.apk")
             ZipOutputStream(signedApk.outputStream()).use { zos ->
@@ -89,7 +97,7 @@ class RuntimeSecurityHardeningTest {
                 zos.write(dexBytes)
                 zos.closeEntry()
                 zos.putNextEntry(ZipEntry(RuntimeVerify.MANIFEST_ENTRY))
-                zos.write("""{"runtimeVersion":"1.3.1","runtimeCode":8,"minHostApi":4,"maxHostApi":4}""".toByteArray())
+                zos.write("""{"runtimeVersion":"1.4.1","runtimeCode":9,"minHostApi":$hostApi,"maxHostApi":$hostApi}""".toByteArray())
                 zos.closeEntry()
             }
             runTool(
@@ -100,18 +108,18 @@ class RuntimeSecurityHardeningTest {
             )
 
             // 1. 合法签名包应校验通过
-            val ok = RuntimeVerify.verifySignedRuntimeApk(signedApk, setOf(certSha), hostApi = 4)
+            val ok = RuntimeVerify.verifySignedRuntimeApk(signedApk, setOf(certSha), hostApi = hostApi)
             assertNotNull(ok)
-            assertEquals("1.3.1", ok!!.runtimeVersion)
-            assertEquals(8, ok.runtimeCode)
+            assertEquals("1.4.1", ok!!.runtimeVersion)
+            assertEquals(9, ok.runtimeCode)
 
             // 2. 错误证书指纹必须拒绝
-            assertNull(RuntimeVerify.verifySignedRuntimeApk(signedApk, setOf("0".repeat(64)), hostApi = 4))
+            assertNull(RuntimeVerify.verifySignedRuntimeApk(signedApk, setOf("0".repeat(64)), hostApi = hostApi))
 
             // 3. 构造同名重复 classes.dex 条目（不改内容只改同名），必须直接拒绝
             val dupApk = File(workDir, "dup.apk")
             dupApk.writeBytes(replaceAsciiBytes(signedApk.readBytes(), "claxses.dex", "classes.dex"))
-            assertNull(RuntimeVerify.verifySignedRuntimeApk(dupApk, setOf(certSha), hostApi = 4))
+            assertNull(RuntimeVerify.verifySignedRuntimeApk(dupApk, setOf(certSha), hostApi = hostApi))
 
             // 4. 保留原签名 META-INF 但篡改 classes.dex 内容，必须被 JarFile 摘要验签拒绝
             val tamperedApk = File(workDir, "tampered.apk")
@@ -133,7 +141,7 @@ class RuntimeSecurityHardeningTest {
                     }
                 }
             }
-            assertNull(RuntimeVerify.verifySignedRuntimeApk(tamperedApk, setOf(certSha), hostApi = 4))
+            assertNull(RuntimeVerify.verifySignedRuntimeApk(tamperedApk, setOf(certSha), hostApi = hostApi))
 
             // 5. 非 HTTPS 下载地址必须直接拒绝
             val dlDest = File(workDir, "dl.apk")
@@ -271,6 +279,106 @@ class RuntimeSecurityHardeningTest {
             assertTrue(raw.contains("X-Safe: ws-ok"))
             assertFalse(raw.contains("X-Injected"))
             assertFalse(raw.contains("X-Bad"))
+        }
+    }
+
+    @Test
+    fun hotSwappableAuthLanPolicyAndRouteInterceptTakeEffectAndFallbackOnCrash() {
+        val base = RuntimeEntryImpl()
+        val patched = object : RuntimeModule by base {
+            override val runtimeVersion = "9.9.9"
+            override val runtimeCode = 99
+            override fun hostApiVersion() = HostContract.HOST_API_VERSION
+            override val lan: LanServerPolicy = object : LanServerPolicy by base.lan {
+                override fun lockoutDurationMs(cumulativeFailures: Int): Long =
+                    if (cumulativeFailures >= 3) 45_000L else 0L
+                override fun sessionTtlMs(remember: Boolean): Long =
+                    if (remember) 7L * 86_400_000L else 3_600_000L
+                override fun validatePassword(password: String): String? =
+                    if (password.length in 8..64) null else "至少 8 位"
+                override fun isDeviceRouteAllowed(method: String, path: String): Boolean =
+                    (method == "GET" && path == "/api/custom/device-quiz") || base.lan.isDeviceRouteAllowed(method, path)
+                override fun integrationRequiredScope(method: String, path: String): String? =
+                    if (method == "GET" && path == "/api/custom/ha-status") "read" else base.lan.integrationRequiredScope(method, path)
+                override fun checkApiAccess(request: LanAccessCheckRequest) =
+                    if (request.isDevice && request.path == "/api/custom/device-quiz") null
+                    else if (request.hasIntegration && request.integrationRead && request.path == "/api/custom/ha-status") null
+                    else base.lan.checkApiAccess(request)
+                override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? =
+                    if (request.method == "GET" && request.path == "/api/config") {
+                        RuntimeApiResponse(200, """{"patched":true}""", extraHeaders = mapOf("X-Hot-Patched" to "1"))
+                    } else null
+            }
+        }
+        val crashing = object : RuntimeModule by base {
+            override val runtimeVersion = "9.9.8"
+            override val runtimeCode = 98
+            override val lan: LanServerPolicy = object : LanServerPolicy by base.lan {
+                override fun lockoutDurationMs(cumulativeFailures: Int): Long = error("boom")
+                override fun checkApiAccess(request: LanAccessCheckRequest) = error("boom")
+                override fun allowedCorsOrigin(origin: String?) = error("boom")
+                override fun interceptApi(request: RuntimeApiRequest) = error("boom")
+            }
+        }
+        try {
+            // 默认内置策略
+            assertEquals(0L, AdminAuth.lockoutDurationMs(3))
+            assertEquals(60_000L, AdminAuth.lockoutDurationMs(5))
+            assertNull(AdminAuth.validatePasswordFormat("123456"))
+            assertFalse(LanAccessPolicy.isDeviceRouteAllowed("GET", "/api/custom/device-quiz"))
+            assertTrue(LanServer.isRescueRollbackRoute("POST", "/api/runtime/rollback"))
+            assertFalse(LanServer.isRescueRollbackRoute("GET", "/api/runtime/rollback"))
+
+            // 原地热切后：认证锁定、密码强度、会话时长、设备/集成白名单与全量 /api/ 前置拦截立即生效
+            RuntimeManager.overrideForTest(patched)
+            assertEquals(45_000L, AdminAuth.lockoutDurationMs(3))
+            assertEquals(3_600_000L, AdminAuth.sessionTtlMs(false))
+            assertEquals("至少 8 位", AdminAuth.validatePasswordFormat("123456"))
+            assertTrue(LanAccessPolicy.isDeviceRouteAllowed("GET", "/api/custom/device-quiz"))
+            assertNull(LanServer.checkApiAccess("GET", "/api/custom/device-quiz", deviceAccess = true, parent = false, integration = null))
+            assertNull(LanServer.checkApiAccess("GET", "/api/custom/ha-status", deviceAccess = false, parent = false, integration = IntegrationAuth.Scope(read = true, control = false)))
+
+            val intercepted = RuntimeManager.withFallback {
+                it.lan.interceptApi(RuntimeApiRequest("GET", "/api/config", emptyMap(), "", isParent = true, isDevice = false, isLocal = true))
+            }
+            assertNotNull(intercepted)
+            assertEquals(200, intercepted!!.statusCode)
+            assertEquals("""{"patched":true}""", intercepted.jsonBody)
+            assertEquals("1", intercepted.extraHeaders["X-Hot-Patched"])
+
+            // bypassIntercept 标志通过本机回环传递 X-Sotv-Host-Route: 1，防止热更包包装原路由时递归
+            val bypassSeen = AtomicReference("")
+            ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { server ->
+                val port = server.localPort
+                val t = Thread {
+                    server.accept().use { sock ->
+                        val reader = BufferedReader(InputStreamReader(sock.getInputStream()))
+                        val sb = StringBuilder()
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                            sb.append(line).append("\n")
+                        }
+                        bypassSeen.set(sb.toString())
+                        sock.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}".toByteArray())
+                        sock.getOutputStream().flush()
+                    }
+                }.apply { isDaemon = true; start() }
+                assertEquals(200, JSONObject(RuntimeHostNet.localApiToPort(port, "GET", "/api/config", "", asParent = true, bypassIntercept = true)).optInt("status"))
+                t.join(3_000)
+                assertTrue(bypassSeen.get().contains("X-Sotv-Host-Route: 1"))
+            }
+
+            // 热更策略异常时自动降级回内置实现，不拖垮认证与局域网服务
+            RuntimeManager.overrideForTest(crashing)
+            assertEquals(60_000L, AdminAuth.lockoutDurationMs(5))
+            assertEquals("http://192.168.1.10:8099", LanAccessPolicy.allowedCorsOrigin("http://192.168.1.10:8099"))
+            assertEquals(401, LanServer.checkApiAccess("GET", "/api/config", false, false, null)?.first)
+            assertNull(RuntimeManager.withFallback {
+                it.lan.interceptApi(RuntimeApiRequest("GET", "/api/config", emptyMap(), "", isParent = true, isDevice = false, isLocal = true))
+            })
+        } finally {
+            RuntimeManager.overrideForTest(null)
         }
     }
 }

@@ -74,8 +74,8 @@ internal class RuntimeHostBridge(private val appCtx: Context) : HostBridge {
     override fun openWebSocket(url: String, headersJson: String, listener: HostWebSocketListener): HostWebSocket? =
         RuntimeHostNet.openWebSocket(url, headersJson, listener)
 
-    override fun localApi(method: String, path: String, bodyJson: String, asParent: Boolean): String =
-        RuntimeHostNet.localApi(appCtx, method, path, bodyJson, asParent)
+    override fun localApi(method: String, path: String, bodyJson: String, asParent: Boolean, bypassIntercept: Boolean): String =
+        RuntimeHostNet.localApi(appCtx, method, path, bodyJson, asParent, bypassIntercept)
 
     override fun deviceSnapshotJson(): String = try {
         val status = DeviceRuntime.learning.status()

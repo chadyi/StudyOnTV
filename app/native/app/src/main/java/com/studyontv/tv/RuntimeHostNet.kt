@@ -110,10 +110,23 @@ internal object RuntimeHostNet {
     }
 
     /** 进程内回环调用本机 LanServer 任意 /api/ 接口，复用全部已有路由、校验与截屏能力。 */
-    fun localApi(appCtx: Context, method: String, path: String, bodyJson: String, asParent: Boolean): String =
-        localApiToPort(Prefs.localPort(appCtx), method, path, bodyJson, asParent)
+    fun localApi(
+        appCtx: Context,
+        method: String,
+        path: String,
+        bodyJson: String,
+        asParent: Boolean,
+        bypassIntercept: Boolean = false
+    ): String = localApiToPort(Prefs.localPort(appCtx), method, path, bodyJson, asParent, bypassIntercept)
 
-    internal fun localApiToPort(port: Int, method: String, path: String, bodyJson: String, asParent: Boolean): String {
+    internal fun localApiToPort(
+        port: Int,
+        method: String,
+        path: String,
+        bodyJson: String,
+        asParent: Boolean,
+        bypassIntercept: Boolean = false
+    ): String {
         val m = method.trim().uppercase(Locale.US)
         if (m !in ALLOWED_METHODS || !path.startsWith("/api/") || path.startsWith("//") ||
             path.any { it == '\r' || it == '\n' || it == ' ' || it == '\t' } || port !in 1..65535
@@ -133,6 +146,7 @@ internal object RuntimeHostNet {
                 instanceFollowRedirects = false
                 if (asParent) setRequestProperty("Authorization", "Bearer ${AdminAuth.internalParentToken}")
                 else setRequestProperty("X-Device-Token", AdminAuth.deviceToken)
+                if (bypassIntercept) setRequestProperty("X-Sotv-Host-Route", "1")
             }
             conn = c
             if (bodyJson.isNotEmpty() && m != "GET" && m != "HEAD") {
