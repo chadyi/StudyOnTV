@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.5",
-  "runtimeCode": 13,
+  "runtimeVersion": "1.4.6",
+  "runtimeCode": 14,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "- 远程控制开关点击即刻切换响应，后台异步建连并快速刷新连接状态\n- 管理首页在当前规则前新增设备状态行，实时查看亮屏、答题或息屏状态",
-  "publishedAt": "2026-12-21T16:28:58.099Z",
+  "notes": "- 重构设置页为 5 个清晰入口：孩子、设备与保活、AI 与题库、数据与安全、更新与关于，移除冗余的高级设置页\n- 原进阶规则迁回怎么管页，设备正常运行状态收拢为单行，异常时再展开详情\n- 统一全站设置卡片、字号与自动保存状态，优化桌面顶部分页签与移动端触控体验",
+  "publishedAt": "2026-12-21T17:22:10.369Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.5.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/50b8d22f9549b2c2bca0438755548f15e1608ef2/StudyOnTV-Runtime-v1.4.5.apk",
-    "sha256": "c0ba9549e7a4d795d3fecdb95b8456e52d8e741ecfde885f4b9e80a7dc3d36f8",
-    "size": 2169046,
+    "name": "StudyOnTV-Runtime-v1.4.6.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/f27f88e65fa69dafbdbdcee8483b1a20253f44ad/StudyOnTV-Runtime-v1.4.6.apk",
+    "sha256": "ab60413b0c1bb3c6aba9625a38c7627ac2949c68d4010939e50f66d2f9af8044",
+    "size": 2148390,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
