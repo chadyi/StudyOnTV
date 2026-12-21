@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import {
   Bot,
   ChevronRight,
+  Info,
   LoaderCircle,
   Tv,
   Users,
@@ -15,10 +16,11 @@ import ChildrenPanel from './ChildrenPanel';
 import AudioDisplaySettings from './components/settings/AudioDisplaySettings';
 import AiHubSettings from './components/settings/AiHubSettings';
 import DeviceCoreSettings from './components/settings/DeviceCoreSettings';
+import AboutUpdateSettings from './components/settings/AboutUpdateSettings';
 
 const AdvancedSettingsPage = lazy(() => import('./components/settings/AdvancedSettingsPage'));
 
-export type SectionId = 'children' | 'audio-display' | 'ai' | 'device' | 'advanced';
+export type SectionId = 'children' | 'audio-display' | 'ai' | 'device' | 'advanced' | 'about';
 
 export const sections: {
   id: SectionId;
@@ -31,6 +33,7 @@ export const sections: {
   { id: 'ai', get title() { return t('v4.settingsAiHub'); }, icon: Bot, group: 'daily' },
   { id: 'device', get title() { return t('v4.settingsDeviceCore'); }, icon: Tv, group: 'daily' },
   { id: 'advanced', get title() { return t('v4.settingsAdvanced'); }, icon: Wrench, group: 'advanced' },
+  { id: 'about', get title() { return t('v4.settingsAboutUpdate'); }, icon: Info, group: 'advanced' },
 ];
 
 const GROUP_ORDER: Array<{ key: 'daily' | 'advanced'; label: string }> = [
@@ -90,8 +93,16 @@ function renderSectionBody({
       <DeviceCoreSettings
         sessionId={sessionId}
         device={device}
-        localOnly={localOnly}
         onPasswordChanged={logout}
+      />
+    );
+  }
+  if (activeSection === 'about') {
+    return (
+      <AboutUpdateSettings
+        sessionId={sessionId}
+        device={device}
+        localOnly={localOnly}
       />
     );
   }
@@ -163,6 +174,7 @@ export function SettingsPage({
 
   const previewText = (id: SectionId): string => {
     if (id === 'device') return device?.name || '';
+    if (id === 'about') return device?.version ? `v${device.version}` : '';
     return '';
   };
 

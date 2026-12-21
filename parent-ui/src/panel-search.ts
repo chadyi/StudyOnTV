@@ -54,8 +54,9 @@ export const searchEntries: SearchEntry[] = [
   { id: 'set-device', page: 'settings', section: 'device', anchor: 'setting-device', get where() { return whereSettings('v4.settingsDeviceCore'); }, get title() { return t('app.t006'); }, get keywords() { return t('app.t007'); } },
   { id: 'set-keepalive', page: 'settings', section: 'device', anchor: 'setting-keepalive', get where() { return whereSettings('v4.settingsDeviceCore'); }, get title() { return t('app.t024'); }, get keywords() { return t('app.t025'); } },
   { id: 'set-security', page: 'settings', section: 'device', anchor: 'setting-security', get where() { return whereSettings('v4.settingsDeviceCore'); }, get title() { return t('app.t032'); }, get keywords() { return t('app.t033'); } },
-  { id: 'set-update', page: 'settings', section: 'device', anchor: 'setting-update', hideInLocalOnly: true, get where() { return whereSettings('v4.settingsDeviceCore'); }, get title() { return t('device.t191'); }, get keywords() { return t('app.t030'); } },
   { id: 'set-backup', page: 'settings', section: 'device', anchor: 'setting-backup', get where() { return whereSettings('v4.settingsDeviceCore'); }, get title() { return t('app.t008'); }, get keywords() { return t('app.t009'); } },
+  { id: 'set-update', page: 'settings', section: 'about', anchor: 'setting-update', hideInLocalOnly: true, get where() { return whereSettings('v4.settingsAboutUpdate'); }, get title() { return t('device.t191'); }, get keywords() { return t('app.t030'); } },
+  { id: 'set-about', page: 'settings', section: 'about', anchor: 'setting-about', get where() { return whereSettings('v4.settingsAboutUpdate'); }, get title() { return t('v4.settingsAboutCard'); }, get keywords() { return `${t('v4.settingsAboutUpdate')} ${t('device.apkVersion')} ${t('device.runtimeVersion')} 关于 版本 开源 about version`; } },
 
   // 设置 · 高级设置
   { id: 'adv-quiz', page: 'settings', section: 'advanced', anchor: 'setting-adv-quiz', get where() { return whereSettings('v4.settingsAdvanced'); }, get title() { return t('v4.advancedQuizRules'); }, get keywords() { return `${t('app.t056')} 难度 星级 开机免答 免费时长 错题倒计时`; } },

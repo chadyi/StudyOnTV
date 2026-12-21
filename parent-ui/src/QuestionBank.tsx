@@ -1,8 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Info } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { InlineConfirmBar } from '@/components/ui/inline-confirm';
 import { api } from './api';
@@ -14,6 +13,7 @@ import {
   defaultFilter,
   filterReducer,
   hasFilters,
+  normalizeFilter,
   PAGE_SIZE,
   type Filter,
 } from './components/bank/filters';
@@ -21,8 +21,9 @@ import BankActionsBar from './components/bank/BankActionsBar';
 import QuestionFilters from './components/bank/QuestionFilters';
 import QuestionList from './components/bank/QuestionList';
 import QuestionDetailSheet from './components/bank/QuestionDetailSheet';
+import { useBankMutations } from './components/bank/useBankMutations';
 import BankEntryDialogs from './components/study/BankEntryDialogs';
-import { answerOf, blank, download, MathText, questionImages } from './components/bank/shared';
+import { answerOf, blank, MathText, questionImages } from './components/bank/shared';
 
 // GradingPage 等页面仍在从这里取这两个工具
 export { answerOf, MathText };
@@ -46,12 +47,11 @@ export default function QuestionBank({
   onBackToBanks?: () => void;
   multiChild?: boolean;
 }) {
-  const client = useQueryClient();
   const [filter, dispatch] = useReducer(
     filterReducer,
     defaultFilter,
     () => {
-      const saved = loadViewPref('bank.filter', defaultFilter);
+      const saved = normalizeFilter(loadViewPref('bank.filter', defaultFilter));
       return lockedBank === undefined ? saved : { ...saved, bank: lockedBank || 'all' };
     },
   );
@@ -70,7 +70,6 @@ export default function QuestionBank({
   const [marketOpen, setMarketOpen] = useState(() => consumeOpenBankMarket());
   const [aiOpen, setAiOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<'clear' | 'bulkDelete' | null>(null);
-  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     saveViewPref('bank.filter', filter);
@@ -155,14 +154,17 @@ export default function QuestionBank({
     if (pageData && drawer && !items.some((q: any) => q.id === drawer)) setDrawer(null);
   }, [pageData, items, drawer]);
 
-  function invalidate() {
-    client.invalidateQueries({ queryKey: ['bank'] });
-    client.invalidateQueries({ queryKey: ['bank-meta'] });
-  }
   function goPage(next: number) { setPage(next); setSelected([]); setConfirmAction(null); }
-  function change(key: keyof Filter, value: string | boolean) { dispatch({ type: 'set', key, value }); goPage(0); }
+  function change(key: keyof Filter, value: string) { dispatch({ type: 'set', key, value }); goPage(0); }
+  function flushSearch(raw: string) {
+    lastSearchInput.current = raw;
+    setSearch(raw.trim());
+    goPage(0);
+  }
   function reset() {
     dispatch({ type: 'reset' });
+    lastSearchInput.current = '';
+    setSearch('');
     if (typeof lockedBank === 'string' && lockedBank) {
       dispatch({ type: 'set', key: 'bank', value: lockedBank });
     }
@@ -204,97 +206,51 @@ export default function QuestionBank({
   const toggle = (id: string) =>
     setSelected(list => (list.includes(id) ? list.filter(x => x !== id) : [...list, id]));
 
-  const bulkDelete = useMutation({
-    mutationFn: (ids: string[]) => api('/api/questions/delete' + mutationScope, 'POST', { ids }),
-    onSuccess: (r: any) => {
-      setConfirmAction(null);
-      setSelected([]);
-      invalidate();
-      toast.success(t('bank.t372', { p1: r.deleted }));
-    },
-    onError: (e: any) => toast.error(e.message),
+  const {
+    exporting,
+    exportBank,
+    bulkDelete,
+    bulkPause,
+    restoreAllPaused,
+    deleting,
+    deleteBank,
+    clearBank,
+  } = useBankMutations({
+    filter,
+    search,
+    mutationScope,
+    lockedBank,
+    dispatch,
+    goPage,
+    reset,
+    onBackToBanks,
+    setSelected,
+    setDrawer,
+    setConfirmAction,
   });
-  const bulkPause = useMutation({
-    mutationFn: ({ ids, enabled }: { ids: string[]; enabled: boolean }) =>
-      api('/api/questions/pause' + mutationScope, 'POST', { ids, enabled }),
-    onSuccess: (r: any, { enabled }) => {
-      setSelected([]);
-      invalidate();
-      toast.success(enabled ? t('bank.t373', { p1: r.updated }) : t('bank.t374', { p1: r.updated }));
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
-  const deleting = useMutation({
-    mutationFn: (id: string) => api('/api/questions/' + encodeURIComponent(id) + mutationScope, 'DELETE'),
-    onSuccess: (_r, id) => {
-      setSelected(list => list.filter(x => x !== id));
-      setDrawer(null);
-      invalidate();
-      toast.success(t('children.t015'));
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
-  const deleteBank = useMutation({
-    mutationFn: (bank: string) => api('/api/questions/bank', 'DELETE', { bank, confirm: true }),
-    onSuccess: (r: any, deletedBank: string) => {
-      setConfirmAction(null);
-      setSelected([]);
-      setDrawer(null);
-      dispatch({ type: 'set', key: 'bank', value: 'all' });
-      setPage(0);
-      invalidate();
-      toast.success(t('bank.t375', { p1: r.deleted }));
-      if (onBackToBanks && lockedBank && deletedBank === lockedBank) onBackToBanks();
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
-  const clearBank = useMutation({
-    mutationFn: () => api('/api/questions/clear', 'POST', { confirm: true }),
-    onSuccess: (r: any) => {
-      reset();
-      setDrawer(null);
-      setSearch('');
-      lastSearchInput.current = '';
-      invalidate();
-      toast.success(t('bank.t376', { p1: r.deleted }));
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
-
-  // 导出要的就是整份题库（含暂停题与内联本地配图）：单独请求全量，日常翻页仍然只取一页
-  async function exportBank() {
-    if (exporting) return;
-    setExporting(true);
-    try {
-      const result = await api(
-        '/api/questions?all=1&limit=50000&inlineMedia=1',
-        'GET',
-        undefined,
-        60000,
-      );
-      const exported = (result.items || []).map((q: any) => {
-        const item: any = { ...q };
-        const imgs = questionImages(q);
-        if (imgs.length) {
-          item.images = imgs;
-          item.image = imgs[0];
-        }
-        if (Array.isArray(q.optionImages) && q.optionImages.some(Boolean)) {
-          item.optionImages = q.optionImages;
-        }
-        item.enabled = q.enabled !== false;
-        return item;
-      });
-      download({ version: 2, items: exported }, 'studyontv-bank.json');
-    } catch (e: any) {
-      toast.error(e.message || t('bank.t377'));
-    } finally {
-      setExporting(false);
-    }
-  }
 
   const filterForBadge = lockedBank ? { ...filter, bank: 'all' } : filter;
   const activeBankTitle = lockedBank || (filter.bank !== 'all' ? filter.bank : t('v4.studyAllBanks'));
+  const scopedPausedCount = (() => {
+    if (filter.bank !== 'all' && meta.bankStats?.[filter.bank]) {
+      const s = meta.bankStats[filter.bank];
+      return Math.max(0, Number(s.total || 0) - Number(s.enabled || 0));
+    }
+    return Number(meta.paused || 0);
+  })();
+
+  function togglePausedOnly() {
+    if (filter.status === 'paused') {
+      change('status', 'enabled');
+      return;
+    }
+    if (scopedPausedCount === 0 && Number(meta.paused || 0) > 0 && filter.bank !== 'all') {
+      dispatch({ type: 'patch', patch: { bank: 'all', status: 'paused' } });
+      goPage(0);
+      return;
+    }
+    change('status', 'paused');
+  }
 
   return (
     <>
@@ -324,6 +280,7 @@ export default function QuestionBank({
       <QuestionFilters
         filter={filter}
         onChange={change}
+        onSearchNow={flushSearch}
         onReset={reset}
         meta={meta}
         activeCount={activeFilterCount(filterForBadge)}
@@ -333,7 +290,7 @@ export default function QuestionBank({
             totalCount={meta.total}
             loading={loading}
             exporting={exporting}
-            bulkPausePending={bulkPause.isPending}
+            bulkPausePending={bulkPause.isPending || restoreAllPaused.isPending}
             bulkDeletePending={bulkDelete.isPending}
             clearBankPending={clearBank.isPending}
             onCreate={() => startEdit()}
@@ -367,16 +324,18 @@ export default function QuestionBank({
         loading={loading}
         hasFilters={hasFilters(filterForBadge)}
         selected={selected}
-        pausedCount={meta.paused}
-        showAll={filter.showAll}
+        pausedCount={scopedPausedCount}
+        totalPausedCount={Number(meta.paused || 0)}
+        status={filter.status}
         bankFilter={filter.bank}
         banks={meta.banks}
-        bulkPending={bulkDelete.isPending || bulkPause.isPending}
+        bulkPending={bulkDelete.isPending || bulkPause.isPending || restoreAllPaused.isPending}
         deletePending={deleting.isPending}
         deleteBankPending={deleteBank.isPending}
         onPage={goPage}
         onToggle={toggle}
-        onToggleShowAll={() => change('showAll', !filter.showAll)}
+        onTogglePausedOnly={togglePausedOnly}
+        onRestoreAllPaused={() => restoreAllPaused.mutate()}
         onBank={bank => change('bank', bank)}
         onToggleEnabled={(id, enabled) => bulkPause.mutate({ ids: [id], enabled })}
         onSelectPage={() => setSelected(items.map((q: any) => q.id))}

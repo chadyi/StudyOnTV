@@ -259,11 +259,11 @@ class LocalStore(
     fun questionPage(
         subject: String? = null, level: String? = null, bank: String? = null, search: String? = null,
         type: String? = null, difficulty: Int? = null, answerStatus: QuestionAnswerStatus = QuestionAnswerStatus.ALL,
-        enabledOnly: Boolean = true,
+        enabledOnly: Boolean = true, pausedOnly: Boolean = false,
         sortBy: String = "newest", limit: Int = 50, offset: Int = 0, inlineMedia: Boolean = false,
         child: String = activeChild()
     ): JSONObject = questionPageImpl(
-        subject, level, bank, search, type, difficulty, answerStatus, enabledOnly, sortBy, limit, offset, inlineMedia, child
+        subject, level, bank, search, type, difficulty, answerStatus, enabledOnly, pausedOnly, sortBy, limit, offset, inlineMedia, child
     )
 
     fun questionMeta(child: String = activeChild()): JSONObject = questionMetaImpl(child)

@@ -126,7 +126,8 @@ const LEGACY_SETTINGS: Record<string, { section: SectionId; anchor?: string }> =
   display: { section: 'audio-display' },
   keepalive: { section: 'device', anchor: 'setting-keepalive' },
   security: { section: 'device', anchor: 'setting-security' },
-  update: { section: 'device', anchor: 'setting-update' },
+  update: { section: 'about', anchor: 'setting-update' },
+  about: { section: 'about', anchor: 'setting-about' },
   integration: { section: 'advanced', anchor: 'setting-adv-integration' },
   logs: { section: 'advanced', anchor: 'setting-adv-logs' },
 };

@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Globe,
   MoreHorizontal,
+  Play,
   Plus,
   Search,
   Sparkles,
@@ -24,6 +25,7 @@ import {
 import { FieldDescription } from '@/components/ui/field';
 import { InlineConfirm, InlineConfirmBar } from '@/components/ui/inline-confirm';
 import { Toolbar, ToolbarGroup, ToolbarSeparator } from '@/components/ui/toolbar';
+import type { QuestionStatusFilter } from './filters';
 import QuestionListRows from './QuestionListRows';
 import { Count } from './shared';
 
@@ -36,7 +38,8 @@ type Props = {
   hasFilters: boolean;
   selected: string[];
   pausedCount: number;
-  showAll: boolean;
+  totalPausedCount: number;
+  status: QuestionStatusFilter;
   bankFilter: string;
   banks: string[];
   bulkPending: boolean;
@@ -44,7 +47,8 @@ type Props = {
   deleteBankPending: boolean;
   onPage: (page: number) => void;
   onToggle: (id: string) => void;
-  onToggleShowAll: () => void;
+  onTogglePausedOnly: () => void;
+  onRestoreAllPaused: () => void;
   onBank: (bank: string) => void;
   onToggleEnabled: (id: string, enabled: boolean) => void;
   onSelectPage: () => void;
@@ -100,12 +104,15 @@ export default function QuestionList(props: Props) {
     hasFilters,
     selected,
     pausedCount,
-    showAll,
+    totalPausedCount,
+    status,
     bankFilter,
     bulkPending,
     deletePending,
     deleteBankPending,
   } = props;
+  const pausedOnly = status === 'paused';
+  const pillPausedCount = pausedOnly ? total : pausedCount > 0 ? pausedCount : totalPausedCount;
   const [confirmDeleteBank, setConfirmDeleteBank] = useState(false);
   useEffect(() => {
     setConfirmDeleteBank(false);
@@ -122,9 +129,24 @@ export default function QuestionList(props: Props) {
               <Button size="sm" variant="ghost" onClick={props.onClearSelection}>{t('bank.t286')}</Button>
             </ToolbarGroup>
             <ToolbarSeparator orientation="vertical" className="max-sm:hidden" />
-            <ToolbarGroup className="ms-auto">
-              <Button size="sm" variant="ghost" disabled={bulkPending} onClick={() => props.onBulkPause(false)}>{t('bank.t176')}</Button>
+            <ToolbarGroup className="ms-auto flex-wrap">
+              {!pausedOnly && (
+                <Button size="sm" variant="ghost" disabled={bulkPending} onClick={() => props.onBulkPause(false)}>{t('bank.t176')}</Button>
+              )}
               <Button size="sm" variant="ghost" disabled={bulkPending} onClick={() => props.onBulkPause(true)}>{t('bank.t175')}</Button>
+              {pausedOnly && total > selected.length && (
+                <InlineConfirm
+                  resetKey={total}
+                  pending={bulkPending}
+                  confirmLabel={t('bank.restoreAllPausedConfirm', { p1: total })}
+                  onConfirm={props.onRestoreAllPaused}
+                  trigger={open => (
+                    <Button size="sm" variant="secondary" disabled={bulkPending} onClick={open}>
+                      <Play className="size-3.5" />{t('bank.restoreAllPaused', { p1: total })}
+                    </Button>
+                  )}
+                />
+              )}
               <InlineConfirm
                 resetKey={selected.length}
                 pending={bulkPending}
@@ -145,15 +167,29 @@ export default function QuestionList(props: Props) {
           </>
         ) : (
           <>
-            {pausedCount > 0 && (
-              <ToolbarGroup>
+            {(totalPausedCount > 0 || pausedOnly) && (
+              <ToolbarGroup className="flex-wrap">
                 <Button
                   size="sm"
-                  variant={showAll ? 'secondary' : 'outline'}
-                  onClick={props.onToggleShowAll}
+                  variant={pausedOnly ? 'default' : 'outline'}
+                  aria-pressed={pausedOnly}
+                  onClick={props.onTogglePausedOnly}
                 >
-                  {showAll ? t('bank.t288', { p1: pausedCount }) : t('bank.t289', { p1: pausedCount })}
+                  {pausedOnly ? t('bank.t288', { p1: pillPausedCount }) : t('bank.t289', { p1: pillPausedCount })}
                 </Button>
+                {pausedOnly && total > 0 && (
+                  <InlineConfirm
+                    resetKey={`${bankFilter}-${total}`}
+                    pending={bulkPending}
+                    confirmLabel={t('bank.restoreAllPausedConfirm', { p1: total })}
+                    onConfirm={props.onRestoreAllPaused}
+                    trigger={open => (
+                      <Button size="sm" variant="secondary" disabled={bulkPending} onClick={open}>
+                        <Play className="size-3.5" />{t('bank.restoreAllPaused', { p1: total })}
+                      </Button>
+                    )}
+                  />
+                )}
               </ToolbarGroup>
             )}
             {/* 题库标签：点一下只看这个题库，和「筛选」里的题库条件共用同一个状态；题库会增减，所以横向滚动 */}
@@ -243,13 +279,13 @@ export default function QuestionList(props: Props) {
           <div className="px-6 py-16 text-center">
             <FieldDescription>{t('bank.t295')}</FieldDescription>
           </div>
-        ) : total === 0 && !hasFilters && pausedCount > 0 && !showAll ? (
+        ) : total === 0 && !hasFilters && totalPausedCount > 0 && status === 'enabled' ? (
           <EmptyState
             icon={BookOpen}
-            title={t('bank.t296', { p1: pausedCount })}
+            title={t('bank.t296', { p1: totalPausedCount })}
             description={t('bank.t297')}
             action={
-              <Button size="sm" onClick={props.onToggleShowAll}>{t('bank.t298')}</Button>
+              <Button size="sm" onClick={props.onTogglePausedOnly}>{t('bank.t298')}</Button>
             }
           />
         ) : total === 0 && !hasFilters ? (

@@ -17,7 +17,8 @@ internal fun LanServer.registerQuestionRoutes() {
     }
     router.get("/api/questions") { ctx ->
         val q = ctx.query
-        val all = q["all"] == "1" || q["enabledOnly"] == "false"
+        val pausedOnly = q["pausedOnly"] == "1" || q["status"] == "paused"
+        val all = pausedOnly || q["all"] == "1" || q["enabledOnly"] == "false"
         val answerStatus = when {
             q["answerStatus"] == "mastered" -> QuestionAnswerStatus.MASTERED
             q["wrong"] == "1" -> QuestionAnswerStatus.WRONG
@@ -27,7 +28,7 @@ internal fun LanServer.registerQuestionRoutes() {
         json(ctx, 200, store.questionPage(
             subject = q["subject"], level = q["level"], bank = q["bank"], search = q["search"],
             type = q["type"], difficulty = q["difficulty"]?.toIntOrNull(),
-            answerStatus = answerStatus, enabledOnly = !all,
+            answerStatus = answerStatus, enabledOnly = !all, pausedOnly = pausedOnly,
             sortBy = q["sort"] ?: "random",
             limit = q["limit"]?.toIntOrNull() ?: 500,
             offset = q["offset"]?.toIntOrNull() ?: 0,
@@ -83,13 +84,40 @@ internal fun LanServer.registerQuestionRoutes() {
     }
     router.post("/api/questions/pause") { ctx ->
         val input = JSONObject(ctx.body)
-        val ids = input.getJSONArray("ids")
-        val enabled = input.optBoolean("enabled", false)
-        require(ids.length() in 1..50000) { "请选择题目" }
-        val updated = DeviceRuntime.learning.setQuestionsEnabled(
-            (0 until ids.length()).map { ids.getString(it) }, enabled, ctx.query["expectedChild"]
+        val allPaused = input.optBoolean("allPaused", false)
+        val enabled = input.optBoolean("enabled", allPaused)
+        val idList = if (allPaused) {
+            val answerStatus = when {
+                input.optString("answerStatus") == "mastered" -> QuestionAnswerStatus.MASTERED
+                input.optString("answerStatus") == "wrong" || input.optBoolean("wrong", false) -> QuestionAnswerStatus.WRONG
+                else -> QuestionAnswerStatus.ALL
+            }
+            val matched = store.questionPage(
+                subject = input.optString("subject").ifBlank { null },
+                level = input.optString("level").ifBlank { null },
+                bank = input.optString("bank").ifBlank { null },
+                search = input.optString("search").ifBlank { null },
+                type = input.optString("type").ifBlank { null },
+                difficulty = input.optString("difficulty").toIntOrNull(),
+                answerStatus = answerStatus,
+                enabledOnly = false,
+                pausedOnly = true,
+                sortBy = "newest",
+                limit = 50000,
+                offset = 0,
+                inlineMedia = false,
+                child = store.activeChild()
+            ).optJSONArray("items") ?: JSONArray()
+            (0 until matched.length()).mapNotNull { matched.optJSONObject(it)?.optString("id")?.takeIf { id -> id.isNotEmpty() } }
+        } else {
+            val ids = input.getJSONArray("ids")
+            require(ids.length() in 1..50000) { "请选择题目" }
+            (0 until ids.length()).map { ids.getString(it) }
+        }
+        val updated = if (idList.isEmpty()) 0 else DeviceRuntime.learning.setQuestionsEnabled(
+            idList, enabled, ctx.query["expectedChild"]
         )
-        GateService.refreshNow()
+        if (updated > 0) GateService.refreshNow()
         json(ctx, 200, JSONObject().put("ok", true).put("updated", updated))
     }
     router.post("/api/questions") { ctx ->

@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import type { Filter } from './filters';
 
@@ -17,7 +16,7 @@ interface FilterSheetProps {
   subjects: string[];
   levels: string[];
   filters: BankFilterState;
-  onChange: (key: keyof BankFilterState, value: string | boolean) => void;
+  onChange: (key: keyof BankFilterState, value: string) => void;
   onReset: () => void;
 }
 
@@ -64,8 +63,6 @@ export function FilterSheet({
   onChange,
   onReset,
 }: FilterSheetProps) {
-  const showAllId = useId();
-
   return (
     <Sheet open={open} onOpenChange={onClose}>
       <SheetContent side="right" data-question-filter-sheet className="w-full gap-0">
@@ -78,6 +75,12 @@ export function FilterSheet({
             <FilterSelect label={t('common.t003')} value={filters.bank} onChange={v => onChange('bank', v)} className="col-span-full">
               <SelectItem value="all">{t('bank.t131')}</SelectItem>
               {banks.map(bank => <SelectItem key={bank} value={bank}>{bank}</SelectItem>)}
+            </FilterSelect>
+
+            <FilterSelect label={t('bank.statusLabel')} value={filters.status} onChange={v => onChange('status', v)}>
+              <SelectItem value="enabled">{t('bank.statusEnabled')}</SelectItem>
+              <SelectItem value="paused">{t('bank.statusPaused')}</SelectItem>
+              <SelectItem value="all">{t('bank.statusAll')}</SelectItem>
             </FilterSelect>
 
             <FilterSelect label={t('bank.t055')} value={filters.type} onChange={v => onChange('type', v)}>
@@ -119,11 +122,6 @@ export function FilterSheet({
               <SelectItem value="diff">{t('bank.t141')}</SelectItem>
               <SelectItem value="type">{t('bank.t142')}</SelectItem>
             </FilterSelect>
-
-            <Field orientation="horizontal" className="col-span-full border-t pt-4">
-              <FieldLabel htmlFor={showAllId}>{t('bank.t143')}</FieldLabel>
-              <Switch id={showAllId} checked={filters.showAll} onCheckedChange={v => onChange('showAll', v)} />
-            </Field>
           </div>
         </div>
 

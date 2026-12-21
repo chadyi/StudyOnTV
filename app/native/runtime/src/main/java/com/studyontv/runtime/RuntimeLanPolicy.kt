@@ -2,9 +2,12 @@ package com.studyontv.runtime
 
 import com.studyontv.host.ChildSwitchDecisionData
 import com.studyontv.host.ChildSwitchRequest
+import com.studyontv.host.HostBridge
 import com.studyontv.host.LanAccessCheckRequest
 import com.studyontv.host.LanAccessDecision
 import com.studyontv.host.LanServerPolicy
+import com.studyontv.host.RuntimeApiRequest
+import com.studyontv.host.RuntimeApiResponse
 import java.net.URI
 import java.util.Locale
 
@@ -12,7 +15,11 @@ import java.util.Locale
  * 热更内核默认的认证规则、局域网三类令牌隔离、CORS 与路由拦截实现。
  * 随主包内置作为离线兜底，也可通过 `runtime-v*` 原地热更新，无需重装主包。
  */
-internal class RuntimeLanPolicy : LanServerPolicy {
+internal class RuntimeLanPolicy(
+    private val bridgeProvider: () -> HostBridge? = { null }
+) : LanServerPolicy {
+    override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? =
+        RuntimeQuestionFilter.intercept(request, bridgeProvider())
     override fun lockoutDurationMs(cumulativeFailures: Int): Long = when {
         cumulativeFailures < 5 || cumulativeFailures % 5 != 0 -> 0L
         cumulativeFailures == 5 -> 60_000L

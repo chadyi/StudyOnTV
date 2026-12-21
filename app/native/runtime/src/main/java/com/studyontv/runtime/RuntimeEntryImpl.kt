@@ -29,7 +29,7 @@ class RuntimeEntryImpl : RuntimeModule {
     override val gate: GatePolicy = RuntimeGatePolicy()
     override val learning: LearningPolicy = RuntimeLearningPolicy()
     override val protocols: ServiceProtocolPolicy = RuntimeServiceProtocolPolicy()
-    override val lan: LanServerPolicy = RuntimeLanPolicy()
+    override val lan: LanServerPolicy = RuntimeLanPolicy { bridge }
 
     override fun onStart(bridge: HostBridge) {
         this.bridge = bridge

@@ -294,13 +294,20 @@ internal fun LocalStore.questionPageImpl(
     difficulty: Int?,
     answerStatus: QuestionAnswerStatus,
     enabledOnly: Boolean,
+    pausedOnly: Boolean = false,
     sortBy: String,
     limit: Int,
     offset: Int,
     inlineMedia: Boolean,
     child: String
 ): JSONObject {
-    val where = StringBuilder(if (enabledOnly) "questions.enabled=1" else "1=1")
+    val where = StringBuilder(
+        when {
+            pausedOnly -> "questions.enabled=0"
+            enabledOnly -> "questions.enabled=1"
+            else -> "1=1"
+        }
+    )
     val args = mutableListOf<String>()
     if (!subject.isNullOrEmpty()) { where.append(" AND questions.subject=?"); args.add(subject) }
     if (!level.isNullOrEmpty()) { where.append(" AND questions.level=?"); args.add(level) }

@@ -381,4 +381,95 @@ class RuntimeSecurityHardeningTest {
             RuntimeManager.overrideForTest(null)
         }
     }
+
+    @Test
+    fun runtimeQuestionFilterSupportsPausedOnlyPaginationAndRestoreAllAcrossChunks() {
+        val entry = RuntimeEntryImpl()
+        val allItems = (1..600).map { i ->
+            JSONObject()
+                .put("id", "q$i")
+                .put("bank", if (i % 2 == 0) "AI补充" else "英语")
+                .put("enabled", i % 5 != 0) // 120 道已暂停（q5, q10, ..., q600）
+        }
+        val pauseCalls = ArrayList<Pair<String, String>>()
+        val fakeBridge = object : com.studyontv.host.HostBridge {
+            override val env = com.studyontv.host.HostEnv("tv", "0.7.3", 82, localOnly = false, debug = true)
+            override fun log(level: String, tag: String, message: String) {}
+            override fun configJson(): String = "{}"
+            override fun isTv(): Boolean = true
+            override fun showGate(reason: String): Boolean = false
+            override fun hideGates() {}
+            override fun refreshGateNow() {}
+            override fun localApi(method: String, path: String, bodyJson: String, asParent: Boolean, bypassIntercept: Boolean): String {
+                assertTrue(asParent)
+                assertTrue(bypassIntercept)
+                if (method == "GET" && path.startsWith("/api/questions?")) {
+                    val qs = path.substringAfter("?").split("&").associate {
+                        val kv = it.split("=", limit = 2)
+                        java.net.URLDecoder.decode(kv[0], "UTF-8") to java.net.URLDecoder.decode(kv.getOrElse(1) { "" }, "UTF-8")
+                    }
+                    assertEquals("false", qs["enabledOnly"])
+                    assertFalse(qs["sort"] == "random")
+                    val bank = qs["bank"]
+                    val filtered = if (bank.isNullOrEmpty()) allItems else allItems.filter { it.optString("bank") == bank }
+                    val limit = qs["limit"]?.toInt() ?: 500
+                    val offset = qs["offset"]?.toInt() ?: 0
+                    val slice = org.json.JSONArray()
+                    for (j in offset until minOf(filtered.size, offset + limit)) slice.put(filtered[j])
+                    val body = JSONObject()
+                        .put("items", slice)
+                        .put("total", filtered.size)
+                        .put("offset", offset)
+                        .put("limit", limit)
+                        .put("activeChild", "c1")
+                        .toString()
+                    return JSONObject().put("status", 200).put("body", body).toString()
+                }
+                if (method == "POST" && path.startsWith("/api/questions/pause")) {
+                    pauseCalls.add(path to bodyJson)
+                    val ids = JSONObject(bodyJson).getJSONArray("ids")
+                    return JSONObject().put("status", 200).put("body", JSONObject().put("ok", true).put("updated", ids.length()).toString()).toString()
+                }
+                return JSONObject().put("status", 404).put("body", "{}").toString()
+            }
+        }
+        entry.onStart(fakeBridge)
+
+        // 1. 非家长请求不拦截
+        assertNull(entry.lan.interceptApi(RuntimeApiRequest("GET", "/api/questions", mapOf("pausedOnly" to "1"), "", isParent = false, isDevice = true, isLocal = true)))
+
+        // 2. 跨 500 题分块扫描并精准切片第 2 页（offset=50, limit=50），只返回 enabled=false 的 120 题
+        val listResp = entry.lan.interceptApi(
+            RuntimeApiRequest("GET", "/api/questions", mapOf("pausedOnly" to "1", "limit" to "50", "offset" to "50", "sort" to "random"), "", isParent = true, isDevice = false, isLocal = true)
+        )
+        assertNotNull(listResp)
+        assertEquals(200, listResp!!.statusCode)
+        val listJson = JSONObject(listResp.jsonBody)
+        assertEquals(120, listJson.getInt("total"))
+        assertEquals("c1", listJson.getString("activeChild"))
+        val pageItems = listJson.getJSONArray("items")
+        assertEquals(50, pageItems.length())
+        assertEquals("q255", pageItems.getJSONObject(0).getString("id"))
+        assertFalse(pageItems.getJSONObject(0).getBoolean("enabled"))
+
+        // 3. 按题库一键恢复全部已暂停（60 道：10, 20, ..., 600）并透传 expectedChild
+        val restoreResp = entry.lan.interceptApi(
+            RuntimeApiRequest(
+                "POST",
+                "/api/questions/pause",
+                mapOf("expectedChild" to "c1"),
+                JSONObject().put("allPaused", true).put("enabled", true).put("bank", "AI补充").toString(),
+                isParent = true,
+                isDevice = false,
+                isLocal = true
+            )
+        )
+        assertNotNull(restoreResp)
+        assertEquals(200, restoreResp!!.statusCode)
+        assertEquals(60, JSONObject(restoreResp.jsonBody).getInt("updated"))
+        assertEquals(1, pauseCalls.size)
+        assertEquals("/api/questions/pause?expectedChild=c1", pauseCalls[0].first)
+        assertEquals(60, JSONObject(pauseCalls[0].second).getJSONArray("ids").length())
+        assertTrue(JSONObject(pauseCalls[0].second).getBoolean("enabled"))
+    }
 }
