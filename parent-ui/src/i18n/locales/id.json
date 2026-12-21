@@ -1932,5 +1932,19 @@
   "wrong.t030": "Saat ini tidak ada soal salah yang perlu dituntaskan",
   "wrong.t031": "Coba ganti mata pelajaran, tingkat, atau hapus kata kunci.",
   "wrong.t032": "Soal yang dijawab salah oleh anak otomatis terkumpul di sini agar mudah dimasukkan ke latihan tambahan atau ditinjau.",
-  "wrong.t033": "Hapus Filter"
+  "wrong.t033": "Hapus Filter",
+  "wrong.t034": "Cakupan salah",
+  "wrong.t035": "Belum dikuasai",
+  "wrong.t036": "Semua riwayat salah",
+  "wrong.t037": "Baru saja benar",
+  "wrong.t038": "Tidak ada soal salah untuk diekstrak",
+  "wrong.t039": "{p1} soal salah & prompt analisis AI disalin",
+  "wrong.t040": "Salin otomatis diblokir — salin manual di bawah",
+  "wrong.t041": "Gagal mengekstrak soal salah",
+  "wrong.t042": "{p1} soal salah diekspor ke Markdown",
+  "wrong.t043": "Salin {p1} pilihan untuk AI",
+  "wrong.t044": "Salin untuk analisis AI",
+  "wrong.t045": "Ekspor .md",
+  "wrong.t046": "Semua salah",
+  "app.t145": "Berhasil diperbarui ke versi terbaru 🎉"
 }

@@ -57,7 +57,8 @@ internal fun LanServer.registerQuestionRoutes() {
             subject = q["subject"],
             level = q["level"],
             bank = q["bank"],
-            q = q["q"]
+            q = q["q"],
+            scope = q["scope"] ?: "current"
         ))
     }
     router.post("/api/wrong-questions/master") { ctx ->

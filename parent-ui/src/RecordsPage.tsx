@@ -3,6 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 import { useViewPref } from './lib/view-prefs';
+import type { WrongScope } from './lib/wrong-export';
 import type { AiGeneratePreset } from './components/bank/AiGenerateDialog';
 import CoverageCard from './components/records/CoverageCard';
 import LearningDiagnosisSection from './components/records/LearningDiagnosisSection';
@@ -14,7 +15,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const AiGenerateDialog = lazy(() => import('./components/bank/AiGenerateDialog'));
 
-export default function RecordsPage({ sessionId, activeChild }: { sessionId: number; activeChild?: string }) {
+export default function RecordsPage({
+  sessionId,
+  activeChild,
+  childName,
+  onOpenWrongBook,
+}: {
+  sessionId: number;
+  activeChild?: string;
+  childName?: string;
+  onOpenWrongBook: (opts?: { subject?: string; scope?: WrongScope }) => void;
+}) {
   const [aiPreset, setAiPreset] = useState<AiGeneratePreset | null>(null);
   const [tab, setTab] = useViewPref<'learning' | 'usage'>(
     'records.tab',
@@ -139,6 +150,7 @@ export default function RecordsPage({ sessionId, activeChild }: { sessionId: num
         wrongCount={wrongCount}
         onRefresh={refreshAll}
         onPracticeWrong={() => setAiPreset({ fromWrongBook: true })}
+        onOpenWrongBook={() => onOpenWrongBook({ scope: wrongCount > 0 ? 'current' : 'ever' })}
       />
 
       <Tabs value={tab} onValueChange={v => setTab(v as 'learning' | 'usage')} className="space-y-4">
@@ -157,10 +169,12 @@ export default function RecordsPage({ sessionId, activeChild }: { sessionId: num
           <LearningDiagnosisSection
             sessionId={sessionId}
             activeChild={activeChild}
+            childName={childName}
             maturity={maturityStats}
             bySubject={bySubject}
             hardQuestions={hardQuestions}
             onSelectAiPreset={setAiPreset}
+            onOpenWrongBook={onOpenWrongBook}
           />
           <LearningTrendsSection daily14={daily14} forecast={forecast} />
           <CoverageCard sessionId={sessionId} />

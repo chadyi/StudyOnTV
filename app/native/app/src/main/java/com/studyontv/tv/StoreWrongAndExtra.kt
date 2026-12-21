@@ -65,19 +65,29 @@ internal fun LocalStore.clearExtraQueueImpl(child: String) {
     rawSet(scoped("extra_queue", child), "[]")
 }
 
-/** 错题库查询（ST-601 / #159）：以 question_stats.last_correct=0 为唯一真源，按孩子隔离。 */
+/** 错题库查询（ST-601 / #159）：默认仅当前未掌握（last_correct=0），scope=ever 含历史曾错题，按孩子隔离。 */
 internal fun LocalStore.listWrongQuestionsImpl(
     subject: String?,
     level: String?,
     bank: String?,
     q: String?,
-    child: String
+    child: String,
+    scope: String = "current"
 ): JSONObject {
-    val where = StringBuilder("questions.enabled=1 AND stats.last_correct=0")
+    val ever = scope == "ever"
+    val where = StringBuilder(
+        if (ever) "questions.enabled=1 AND (stats.last_correct=0 OR COALESCE(stats.answered,0)>COALESCE(stats.correct,0))"
+        else "questions.enabled=1 AND stats.last_correct=0"
+    )
     val args = mutableListOf(child)
     if (!subject.isNullOrBlank()) {
-        where.append(" AND questions.subject=?")
-        args.add(subject.trim())
+        val subj = subject.trim()
+        if (subj == "__uncategorized__") {
+            where.append(" AND (TRIM(COALESCE(questions.subject,''))='' OR questions.subject='未分类')")
+        } else {
+            where.append(" AND questions.subject=?")
+            args.add(subj)
+        }
     }
     if (!level.isNullOrBlank()) {
         where.append(" AND questions.level=?")
@@ -104,7 +114,7 @@ internal fun LocalStore.listWrongQuestionsImpl(
             "COALESCE(stats.correct,0) AS correct_count,COALESCE(stats.last_at,0) AS last_at," +
             "COALESCE(stats.last_correct,-1) AS last_correct " +
             "FROM questions JOIN question_stats stats ON questions.id=stats.qid AND stats.child=? " +
-            "WHERE $where ORDER BY stats.last_at DESC, (stats.answered - stats.correct) DESC, questions.rowid DESC LIMIT 500",
+            "WHERE $where ORDER BY CASE WHEN stats.last_correct=0 THEN 0 ELSE 1 END, stats.last_at DESC, (stats.answered - stats.correct) DESC, questions.rowid DESC LIMIT 5000",
         args.toTypedArray()
     ).use { c ->
         while (c.moveToNext()) {
@@ -151,6 +161,7 @@ internal fun LocalStore.listWrongQuestionsImpl(
         .put("total", items.length())
         .put("extraPool", extraPool)
         .put("extraQueueIds", JSONArray(extraQueueIds))
+        .put("scope", if (ever) "ever" else "current")
 }
 
 /** 非破坏性“标为已掌握”：仅重置统计并移出 extra_queue，不删除原题目。 */

@@ -1932,5 +1932,19 @@
   "wrong.t030": "Derzeit keine offenen Fehlerfragen",
   "wrong.t031": "Anderes Fach, andere Klassenstufe wählen oder Stichwort leeren.",
   "wrong.t032": "Falsch beantwortete Fragen des Kindes werden hier automatisch gesammelt, um sie gezielt zu wiederholen oder Erklärungen anzusehen.",
-  "wrong.t033": "Filter leeren"
+  "wrong.t033": "Filter leeren",
+  "wrong.t034": "Fehlerbereich",
+  "wrong.t035": "Noch offen",
+  "wrong.t036": "Alle bisherigen Fehler",
+  "wrong.t037": "Zuletzt richtig",
+  "wrong.t038": "Keine passenden Fehler zum Exportieren",
+  "wrong.t039": "{p1} Fehler samt KI-Analyse-Prompt kopiert",
+  "wrong.t040": "Automatisches Kopieren blockiert — unten manuell kopieren",
+  "wrong.t041": "Fehler konnten nicht extrahiert werden",
+  "wrong.t042": "{p1} Fehler als Markdown exportiert",
+  "wrong.t043": "{p1} ausgewählte für KI kopieren",
+  "wrong.t044": "Für KI-Analyse kopieren",
+  "wrong.t045": "Exportieren",
+  "wrong.t046": "Alle Fehler",
+  "app.t145": "Auf die neueste Version aktualisiert 🎉"
 }

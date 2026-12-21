@@ -1,10 +1,9 @@
 import { Component, useCallback, useEffect, useRef, useState, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { root } from './react-root';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, Gamepad2, LoaderCircle, LockKeyhole, Monitor, MoreHorizontal, RefreshCw, Search, X } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, Gamepad2, LoaderCircle, LockKeyhole, Monitor, MoreHorizontal, RefreshCw } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -21,9 +20,13 @@ import { I18nProvider, useI18n, t } from './i18n';
 import { LanguageSelect } from './components/LanguageSelect';
 import ChildSwitcherBar from './components/ChildSwitcherBar';
 import TvRemoteSheet from './components/remote/TvRemoteSheet';
-import { searchHits, type SearchEntry } from './panel-search';
+import PanelSearchDialog from './PanelSearchDialog';
+import type { SearchEntry } from './panel-search';
 import type { RulesJumpTarget } from './RulesPage';
 import type { StudyTab } from './StudyPage';
+import type { WrongJumpPreset } from './WrongBookPage';
+import type { WrongScope } from './lib/wrong-export';
+import { consumeUpgradeNotice } from './lib/upgrade-notice';
 import './styles.css';
 
 const StudyPage = lazy(() => import('./StudyPage'));
@@ -286,33 +289,6 @@ function Login({ onLogin }: { onLogin: () => void }) {
   </main>;
 }
 
-/** 面板全局搜索：设置分区、其它页面和常用功能都在里面，选中后跳过去并按需滚动到具体设置项 */
-function GlobalSearch({ onJump, localOnly }: { onJump: (entry: SearchEntry) => void; localOnly: boolean }) {
-  const [open, setOpen] = useState(false), [query, setQuery] = useState('');
-  const jumpingRef = useRef(false);
-  const hits = searchHits(query, localOnly);
-  const jump = (entry: SearchEntry) => { jumpingRef.current = true; setOpen(false); setQuery(''); onJump(entry); };
-  return <>
-    <Button variant="ghost" size="icon" aria-label={t('app.t127')} onClick={() => setOpen(true)}><Search className="size-[18px]" /></Button>
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="top-20 bottom-auto my-0 max-h-[70vh] gap-3 sm:max-w-lg" onCloseAutoFocus={(e) => { if (jumpingRef.current) { e.preventDefault(); jumpingRef.current = false; } }}>
-        <DialogHeader><DialogTitle>{t('app.t128')}</DialogTitle></DialogHeader>
-        <InputGroup className="h-10">
-          <InputGroupAddon><Search /></InputGroupAddon>
-          <InputGroupInput aria-label={t('app.t129')} placeholder={t('app.t130')} value={query} autoFocus onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && hits[0]) { e.preventDefault(); jump(hits[0]); } else if (e.key === 'Escape') setOpen(false); }} />
-          {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t('common.t016')} onClick={() => setQuery('')}><X /></InputGroupButton></InputGroupAddon>}
-        </InputGroup>
-        {query.trim() && <div role="listbox" aria-label={t('app.t131')} className="max-h-72 overflow-y-auto rounded-xl border border-border/70">
-          {hits.length ? hits.map((entry) => <button key={entry.id} type="button" role="option" aria-selected={false} className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-accent" onClick={() => jump(entry)}>
-            <span className="min-w-0 truncate">{entry.title}</span><span className="ms-auto shrink-0 text-xs text-muted-foreground">{entry.where}</span>
-          </button>) : <p className="px-3 py-6 text-center text-xs text-muted-foreground">{t('app.t132')}</p>}
-        </div>}
-      </DialogContent>
-    </Dialog>
-  </>;
-}
-
 function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; logout: () => void; onSwitchHost: (host: string, name?: string) => void }) {
   const { syncFromDevice } = useI18n();
   useUnifiedParentTopBar();
@@ -320,8 +296,13 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
   const { page, section, studyTab, anchor, seq, go, goStudyTab, clearAnchor } = useRoute();
   const [remoteOpen, setRemoteOpen] = useState(false), [switchingChild, setSwitchingChild] = useState(false);
   const [rulesJump, setRulesJump] = useState<RulesJumpTarget | null>(null);
+  const [wrongJump, setWrongJump] = useState<WrongJumpPreset | null>(null);
   const jumpSeq = useRef(0);
   useEffect(() => { if (page !== 'rules') setRulesJump(null); }, [page]);
+  const openWrongBook = useCallback((opts?: { subject?: string; scope?: WrongScope }) => {
+    setWrongJump({ subject: opts?.subject, scope: opts?.scope, seq: ++jumpSeq.current });
+    goStudyTab('wrong');
+  }, [goStudyTab]);
   const handleSearchJump = (entry: SearchEntry) => {
     if (entry.page === 'bank' && entry.studyTab) return goStudyTab(entry.studyTab);
     if (entry.page === 'rules') {
@@ -338,6 +319,9 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
   // 安装更新时设备端进程会重启约十秒，/api/state 会短暂失败；读取安装状态，把「安装中短暂离线」和真的连不上设备区分开。
   const updateSnapshot = useQuery({ queryKey: ['update', sessionId], queryFn: () => api('/api/update'), enabled: false });
   const device = useQuery({ queryKey: ['device', sessionId], queryFn: () => api('/api/device') });
+  useEffect(() => {
+    if (consumeUpgradeNotice(getHost(), device.data)) toast.success(t('app.t145'));
+  }, [device.data?.versionCode, device.data?.runtimeCode, device.data?.runtimeSource, sessionId]);
   const reviews = useQuery({ queryKey: ['reviews', sessionId], queryFn: () => api('/api/reviews'), refetchInterval: 15000 });
   const pending = reviews.data?.items?.length || 0;
   const installingNow = !!updateSnapshot.data && (updateSnapshot.data.installState === 'downloading' || updateSnapshot.data.installState === 'installing') && Date.now() - updateSnapshot.dataUpdatedAt < 120000;
@@ -385,7 +369,7 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
           <span className={`size-2 rounded-full ${connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
           {connected ? t('devices.t035') : reconnecting ? t('app.t137') : t('app.t138')}
         </span>
-        <GlobalSearch onJump={handleSearchJump} localOnly={localOnly} />
+        <PanelSearchDialog onJump={handleSearchJump} localOnly={localOnly} />
         <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 rounded-full px-2.5 text-xs font-medium" onClick={() => setRemoteOpen(true)}>
           <Gamepad2 className="size-4" /><span>{t('app.t139')}</span>
         </Button>
@@ -399,9 +383,9 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
         <ErrorBoundary resetKey={`${page}-${section ?? ''}`}>
           {page === 'remote' && <RemotePage state={state.data} sessionId={sessionId} device={device.data} update={updateSnapshot.data} localOnly={localOnly} />}
           <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{t('app.t144')}</div>}>
-            {page === 'bank' && <StudyPage sessionId={sessionId} state={state.data} activeChild={state.data?.activeChild} answerRevision={answerRevision} pendingReviews={pending} initialTab={studyTab} onTabChange={goStudyTab} onOpenAdvanced={() => go('settings', 'advanced', 'setting-adv-scope')} />}
+            {page === 'bank' && <StudyPage sessionId={sessionId} state={state.data} activeChild={state.data?.activeChild} answerRevision={answerRevision} pendingReviews={pending} initialTab={studyTab} onTabChange={goStudyTab} onOpenAdvanced={() => go('settings', 'advanced', 'setting-adv-scope')} wrongJump={wrongJump} onWrongJumpHandled={() => setWrongJump(null)} />}
             {page === 'rules' && <RulesPage key={`${sessionId}-${state.data?.activeChild ?? ''}`} state={state.data} sessionId={sessionId} device={device.data} switchingChild={switchingChild} jumpTarget={rulesJump} onJumpHandled={() => setRulesJump(null)} onOpenAdvanced={(targetAnchor) => go('settings', 'advanced', targetAnchor)} />}
-            {page === 'records' && <RecordsPage sessionId={sessionId} activeChild={state.data?.activeChild} />}
+            {page === 'records' && <RecordsPage sessionId={sessionId} activeChild={state.data?.activeChild} childName={(state.data?.children || []).find((c: any) => c.id === state.data?.activeChild || c.active)?.name} onOpenWrongBook={openWrongBook} />}
           </Suspense>
           {page === 'settings' && <SettingsPage section={section} go={go} sessionId={sessionId} state={state.data} device={device.data} switchingChild={switchingChild} logout={logout} localOnly={localOnly} onSwitchHost={onSwitchHost} focusAnchor={anchor} focusSeq={seq} onAnchorFocused={clearAnchor} />}
         </ErrorBoundary>

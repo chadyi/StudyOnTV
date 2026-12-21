@@ -16,6 +16,7 @@ type Props = {
   wrongCount: number;
   onRefresh: () => void;
   onPracticeWrong: () => void;
+  onOpenWrongBook: () => void;
 };
 
 export default function RecordsOverviewCard({
@@ -29,6 +30,7 @@ export default function RecordsOverviewCard({
   wrongCount,
   onRefresh,
   onPracticeWrong,
+  onOpenWrongBook,
 }: Props) {
   return (
     <section
@@ -125,7 +127,11 @@ export default function RecordsOverviewCard({
             {pending ? (
               <Skeleton className="h-7 w-12" />
             ) : (
-              <div className="flex items-baseline gap-1">
+              <button
+                type="button"
+                onClick={onOpenWrongBook}
+                className="flex items-baseline gap-1 rounded-md text-left transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <span
                   className={`text-2xl font-semibold leading-none tracking-tight ${
                     wrongCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
@@ -134,7 +140,7 @@ export default function RecordsOverviewCard({
                   {wrongCount}
                 </span>
                 <span className="text-xs text-muted-foreground">{t('records.t078')}</span>
-              </div>
+              </button>
             )}
             {wrongCount > 0 && (
               <Button

@@ -1932,5 +1932,19 @@
   "wrong.t030": "Aucune erreur à travailler pour le moment",
   "wrong.t031": "Essayez une autre matière, un autre niveau ou effacez les mots-clés.",
   "wrong.t032": "Les questions ratées par l'enfant apparaissent ici automatiquement pour être revues ou ajoutées au renforcement.",
-  "wrong.t033": "Effacer les filtres"
+  "wrong.t033": "Effacer les filtres",
+  "wrong.t034": "Portée des erreurs",
+  "wrong.t035": "Non maîtrisées",
+  "wrong.t036": "Toutes les erreurs",
+  "wrong.t037": "Réussie récemment",
+  "wrong.t038": "Aucune erreur à extraire avec ce filtre",
+  "wrong.t039": "{p1} erreurs copiées avec prompt d’analyse IA",
+  "wrong.t040": "Copie bloquée — sélectionnez et copiez ci-dessous",
+  "wrong.t041": "Échec de l’extraction des erreurs",
+  "wrong.t042": "{p1} erreurs exportées en Markdown",
+  "wrong.t043": "Copier {p1} sélectionnées pour l’IA",
+  "wrong.t044": "Copier pour analyse IA",
+  "wrong.t045": "Exporter .md",
+  "wrong.t046": "Toutes les erreurs",
+  "app.t145": "Mis à jour vers la dernière version 🎉"
 }

@@ -1932,5 +1932,19 @@
   "wrong.t030": "No hay errores pendientes por superar",
   "wrong.t031": "Prueba a cambiar la materia, el nivel o limpiar la búsqueda.",
   "wrong.t032": "Las preguntas falladas se guardan aquí automáticamente para repasarlas o enviarlas a práctica extra.",
-  "wrong.t033": "Limpiar filtros"
+  "wrong.t033": "Limpiar filtros",
+  "wrong.t034": "Alcance de errores",
+  "wrong.t035": "Sin dominar",
+  "wrong.t036": "Todos los errores",
+  "wrong.t037": "Acertada recientemente",
+  "wrong.t038": "No hay errores que extraer con este filtro",
+  "wrong.t039": "Se copiaron {p1} errores con prompt de análisis para IA",
+  "wrong.t040": "Copia bloqueada — selecciona y copia manualmente abajo",
+  "wrong.t041": "No se pudieron extraer los errores",
+  "wrong.t042": "Se exportaron {p1} errores a Markdown",
+  "wrong.t043": "Copiar {p1} seleccionadas para IA",
+  "wrong.t044": "Copiar para analizar con IA",
+  "wrong.t045": "Exportar .md",
+  "wrong.t046": "Todos los errores",
+  "app.t145": "Actualizado a la última versión 🎉"
 }

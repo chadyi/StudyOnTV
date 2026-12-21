@@ -1932,5 +1932,19 @@
   "wrong.t030": "Hiện không có câu sai nào cần xử lý",
   "wrong.t031": "Hãy thử đổi môn học, cấp lớp hoặc xóa từ khóa tìm kiếm.",
   "wrong.t032": "Các câu bé làm sai sẽ tự động được gom tại đây để tiện đưa vào luyện thêm hoặc xem lại giải thích.",
-  "wrong.t033": "Xóa bộ lọc"
+  "wrong.t033": "Xóa bộ lọc",
+  "wrong.t034": "Phạm vi câu sai",
+  "wrong.t035": "Chưa nắm vững",
+  "wrong.t036": "Tất cả từng sai",
+  "wrong.t037": "Vừa trả lời đúng",
+  "wrong.t038": "Không có câu sai phù hợp để trích xuất",
+  "wrong.t039": "Đã sao chép {p1} câu sai kèm lời nhắc phân tích AI",
+  "wrong.t040": "Trình duyệt chặn sao chép — hãy sao chép thủ công bên dưới",
+  "wrong.t041": "Trích xuất câu sai thất bại",
+  "wrong.t042": "Đã xuất {p1} câu sai ra tệp Markdown",
+  "wrong.t043": "Chép {p1} câu đã chọn cho AI",
+  "wrong.t044": "Chép để AI phân tích",
+  "wrong.t045": "Xuất .md",
+  "wrong.t046": "Tất cả câu sai",
+  "app.t145": "Đã cập nhật lên phiên bản mới nhất 🎉"
 }

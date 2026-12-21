@@ -241,8 +241,8 @@ class LocalStore(
 
     fun listWrongQuestions(
         subject: String? = null, level: String? = null, bank: String? = null,
-        q: String? = null, child: String = activeChild()
-    ): JSONObject = listWrongQuestionsImpl(subject, level, bank, q, child)
+        q: String? = null, child: String = activeChild(), scope: String = "current"
+    ): JSONObject = listWrongQuestionsImpl(subject, level, bank, q, child, scope)
 
     fun markWrongMastered(ids: List<String> = emptyList(), all: Boolean = false, child: String = activeChild()): Int =
         markWrongMasteredImpl(ids, all, child)

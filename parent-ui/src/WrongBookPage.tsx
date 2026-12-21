@@ -14,8 +14,10 @@ import {
 import { toast } from 'sonner';
 import { api } from './api';
 import { useViewPref } from './lib/view-prefs';
+import type { WrongScope } from './lib/wrong-export';
 import { ClearExtraPoolButton } from './components/ClearExtraPoolButton';
 import { FilterSelect } from './components/bank/shared';
+import WrongExtractBar from './components/wrong-book/WrongExtractBar';
 import WrongQuestionCard, { type WrongQuestionItem } from './components/wrong-book/WrongQuestionCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -29,19 +31,52 @@ interface WrongQuestionsResponse {
   extraQueueIds: string[];
 }
 
-export default function WrongBookPage({ sessionId, state }: { sessionId: number; state?: any }) {
+export interface WrongJumpPreset {
+  subject?: string;
+  scope?: WrongScope;
+  seq: number;
+}
+
+export default function WrongBookPage({
+  sessionId,
+  state,
+  initialPreset,
+  onPresetApplied,
+}: {
+  sessionId: number;
+  state?: any;
+  initialPreset?: WrongJumpPreset | null;
+  onPresetApplied?: () => void;
+}) {
   const client = useQueryClient();
   const [filter, setFilter] = useViewPref('wrongbook.filter', {
     subject: '__all__',
     level: '__all__',
     keyword: '',
+    scope: 'current' as WrongScope,
   });
   const { subject, level, keyword } = filter;
+  const scope: WrongScope = filter.scope === 'ever' ? 'ever' : 'current';
   const setSubject = (next: string) => setFilter(prev => ({ ...prev, subject: next }));
   const setLevel = (next: string) => setFilter(prev => ({ ...prev, level: next }));
   const setKeyword = (next: string) => setFilter(prev => ({ ...prev, keyword: next }));
+  const setScope = (next: WrongScope) => setFilter(prev => ({ ...prev, scope: next }));
   const [debouncedKeyword, setDebouncedKeyword] = useState(() => keyword.trim());
   const [selected, setSelected] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!initialPreset) return;
+    setFilter(prev => ({
+      ...prev,
+      subject: initialPreset.subject ?? '__all__',
+      level: '__all__',
+      keyword: '',
+      scope: initialPreset.scope ?? 'current',
+    }));
+    setDebouncedKeyword('');
+    setSelected([]);
+    onPresetApplied?.();
+  }, [initialPreset?.seq]);
 
   useEffect(() => {
     const trimmed = keyword.trim();
@@ -57,16 +92,22 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams();
+    if (scope === 'ever') params.set('scope', 'ever');
     if (subject !== '__all__') params.set('subject', subject);
     if (level !== '__all__') params.set('level', level);
     if (debouncedKeyword) params.set('q', debouncedKeyword);
     const qs = params.toString();
     return qs ? `?${qs}` : '';
-  }, [subject, level, debouncedKeyword]);
+  }, [scope, subject, level, debouncedKeyword]);
 
   const activeChild: string | undefined = state?.activeChild;
+  const activeChildName: string | undefined = useMemo(() => {
+    const list: any[] = Array.isArray(state?.children) ? state.children : [];
+    const hit = list.find(c => c.id === activeChild) || list.find(c => c.active);
+    return typeof hit?.name === 'string' ? hit.name : undefined;
+  }, [state?.children, activeChild]);
   const wrongQuery = useQuery<WrongQuestionsResponse>({
-    queryKey: ['wrong-questions', sessionId, activeChild, subject, level, debouncedKeyword],
+    queryKey: ['wrong-questions', sessionId, activeChild, scope, subject, level, debouncedKeyword],
     queryFn: () => api(`/api/wrong-questions${queryString}`),
   });
 
@@ -97,8 +138,11 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
     items.forEach(it => {
       if (it.subject) set.add(it.subject);
     });
-    return [['__all__', t('common.t014')], ...Array.from(set).map(s => [s, s] as [string, string])];
-  }, [bankMeta.data?.subjects, items]);
+    const out: [string, string][] = [['__all__', t('common.t014')]];
+    if (subject === '__uncategorized__') out.push(['__uncategorized__', t('bank.t318')]);
+    Array.from(set).forEach(s => out.push([s, s]));
+    return out;
+  }, [bankMeta.data?.subjects, items, subject]);
 
   const levelOptions = useMemo<[string, string][]>(() => {
     const set = new Set<string>(bankMeta.data?.levels || []);
@@ -168,8 +212,30 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
 
   return (
     <div className="space-y-3 pb-6">
-      <div className="rounded-2xl bg-card px-4 py-3 dark:border dark:border-border">
+      <div className="space-y-3 rounded-2xl bg-card px-4 py-3 dark:border dark:border-border">
         <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-lg bg-secondary p-0.5 text-xs" role="tablist" aria-label={t('wrong.t034')}>
+            {(['current', 'ever'] as const).map(mode => {
+              const active = scope === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setScope(mode);
+                    setSelected([]);
+                  }}
+                  className={`rounded-md px-2.5 py-1 transition-colors ${
+                    active ? 'bg-card font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {mode === 'current' ? t('wrong.t035') : t('wrong.t036')}
+                </button>
+              );
+            })}
+          </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="inline-flex items-baseline gap-1.5">
               <span className="text-xs text-muted-foreground">{t('common.t004')}</span>
@@ -184,6 +250,20 @@ export default function WrongBookPage({ sessionId, state }: { sessionId: number;
               )}
             </span>
           </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+          <WrongExtractBar
+            sessionId={sessionId}
+            items={items}
+            selectedIds={selected}
+            total={total}
+            scope={scope}
+            subject={subject}
+            level={level}
+            keyword={debouncedKeyword}
+            childName={activeChildName}
+            disabled={busy || wrongQuery.isLoading}
+          />
           <div className="flex items-center gap-2">
             {extraPool > 0 && <ClearExtraPoolButton sessionId={sessionId} count={extraPool} />}
             <Button

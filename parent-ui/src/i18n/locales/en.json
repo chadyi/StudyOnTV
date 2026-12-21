@@ -1932,5 +1932,19 @@
   "wrong.t030": "No active mistakes right now",
   "wrong.t031": "Try another subject, grade, or clear your search.",
   "wrong.t032": "Missed questions appear here so you can add them to extra practice or review explanations.",
-  "wrong.t033": "Clear Filters"
+  "wrong.t033": "Clear Filters",
+  "wrong.t034": "Mistake scope",
+  "wrong.t035": "Unmastered",
+  "wrong.t036": "All past mistakes",
+  "wrong.t037": "Answered right recently",
+  "wrong.t038": "No matching mistakes to export",
+  "wrong.t039": "Copied {p1} mistakes with AI analysis prompt — paste into any AI chat",
+  "wrong.t040": "Copy blocked — select and copy manually below",
+  "wrong.t041": "Failed to extract mistakes, please retry",
+  "wrong.t042": "Exported {p1} mistakes as Markdown",
+  "wrong.t043": "Copy {p1} selected for AI",
+  "wrong.t044": "Copy for AI analysis",
+  "wrong.t045": "Export .md",
+  "wrong.t046": "All mistakes",
+  "app.t145": "Updated to the latest version 🎉"
 }

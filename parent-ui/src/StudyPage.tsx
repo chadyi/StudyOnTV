@@ -5,6 +5,7 @@ import { api } from './api';
 import { t } from './i18n';
 import BankScopeList from './components/study/BankScopeList';
 import type { StudyBankMeta } from './components/study/bank-scope';
+import type { WrongJumpPreset } from './WrongBookPage';
 
 const QuestionBank = lazy(() => import('./QuestionBank'));
 const WrongBookPage = lazy(() => import('./WrongBookPage'));
@@ -38,6 +39,8 @@ export default function StudyPage({
   initialTab = 'banks',
   onTabChange,
   onOpenAdvanced,
+  wrongJump,
+  onWrongJumpHandled,
 }: {
   sessionId: number;
   state: any;
@@ -47,6 +50,8 @@ export default function StudyPage({
   initialTab?: StudyTab;
   onTabChange?: (tab: StudyTab) => void;
   onOpenAdvanced?: () => void;
+  wrongJump?: WrongJumpPreset | null;
+  onWrongJumpHandled?: () => void;
 }) {
   const [tab, setTab] = useState<StudyTab>(initialTab);
   // undefined = 题库总览；string = 限定单个题库下钻；null = 查看全部题目下钻
@@ -148,7 +153,12 @@ export default function StudyPage({
         )
       ) : tab === 'wrong' ? (
         <Suspense fallback={<StudyLoading />}>
-          <WrongBookPage sessionId={sessionId} state={state} />
+          <WrongBookPage
+            sessionId={sessionId}
+            state={state}
+            initialPreset={wrongJump}
+            onPresetApplied={onWrongJumpHandled}
+          />
         </Suspense>
       ) : (
         <Suspense fallback={<StudyLoading />}>

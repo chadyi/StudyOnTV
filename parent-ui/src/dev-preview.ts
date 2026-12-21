@@ -94,13 +94,16 @@ export async function previewApi(path:string,method:string,body:any){
  }
  if(route==='/api/wrong-questions'){
   const query=new URLSearchParams(path.split('?')[1]||'');
+  const scope=query.get('scope')==='ever'?'ever':'current';
+  const reqSubject=query.get('subject')||'';
   const kw=(query.get('q')||'').trim().toLowerCase();
-  const items=questions.filter(q=>q.enabled!==false&&q.stats?.lastCorrect===false
-   &&(!query.get('subject')||(q.subject||'')===query.get('subject'))
+  const items=questions.filter(q=>q.enabled!==false
+   &&(scope==='ever'?(q.stats?.lastCorrect===false||Number(q.stats?.answered||0)>Number(q.stats?.correct||0)):q.stats?.lastCorrect===false)
+   &&(!reqSubject||(reqSubject==='__uncategorized__'?(!q.subject||q.subject==='未分类'):(q.subject||'')===reqSubject))
    &&(!query.get('level')||(q.level||'')===query.get('level'))
    &&(!kw||(q.q+' '+(q.tip||'')+' '+(q.a||[]).join(' ')).toLowerCase().includes(kw)))
-   .map((q,idx)=>({id:q.id,q:q.q,type:q.type||'single',subject:q.subject,level:q.level,bank:q.bank||'默认题库',options:q.a,answer:Array.isArray(q.a)?String(q.a[q.k||0]??''):'',explain:q.tip||'',answered:Number(q.stats?.answered||1),correct:Number(q.stats?.correct||0),wrongCount:Math.max(1,Number(q.stats?.answered||1)-Number(q.stats?.correct||0)),lastAt:Date.now()-(idx+1)*3600000,lastCorrect:0}));
-  return structuredClone({items,total:items.length,extraPool:learning.extraPool,extraQueueIds});
+   .map((q,idx)=>({id:q.id,q:q.q,type:q.type||'single',subject:q.subject,level:q.level,bank:q.bank||'默认题库',options:q.a,answer:Array.isArray(q.a)?String(q.a[q.k||0]??''):'',explain:q.tip||'',answered:Number(q.stats?.answered||1),correct:Number(q.stats?.correct||0),wrongCount:Math.max(1,Number(q.stats?.answered||1)-Number(q.stats?.correct||0)),lastAt:Date.now()-(idx+1)*3600000,lastCorrect:q.stats?.lastCorrect===true}));
+  return structuredClone({items,total:items.length,extraPool:learning.extraPool,extraQueueIds,scope});
  }
  if(route==='/api/wrong-questions/extra-pool'&&method==='POST'){
   const ids:string[]=Array.isArray(body?.ids)?body.ids:[];

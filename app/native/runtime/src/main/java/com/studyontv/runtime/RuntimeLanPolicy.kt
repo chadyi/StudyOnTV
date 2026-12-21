@@ -20,6 +20,7 @@ internal class RuntimeLanPolicy(
 ) : LanServerPolicy {
     override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? =
         RuntimeQuestionFilter.intercept(request, bridgeProvider())
+            ?: RuntimeWrongBook.intercept(request, bridgeProvider())
     override fun lockoutDurationMs(cumulativeFailures: Int): Long = when {
         cumulativeFailures < 5 || cumulativeFailures % 5 != 0 -> 0L
         cumulativeFailures == 5 -> 60_000L
