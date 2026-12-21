@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.2",
-  "runtimeCode": 3,
+  "runtimeVersion": "1.0.3",
+  "runtimeCode": 4,
   "minHostApi": 1,
   "maxHostApi": 1,
-  "notes": "- 隐藏菜单中的日志上报选项，界面更简洁\n- 优化深色模式按钮对比度、设备列表与底部菜单排版",
-  "publishedAt": "2026-12-21T05:22:15.912Z",
+  "notes": "- Wi-Fi 下自动预下载电视与平板新版安装包，无线装机和升级旧设备更快\n- 支持衔接新版家长端应用内直装更新",
+  "publishedAt": "2026-12-21T06:00:41.914Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.2.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e6204f8496ff33522ff69d19b40f1d787e357f89/StudyOnTV-ParentRuntime-v1.0.2.apk",
-    "sha256": "e5ed6189cb7573aa90f39da6d7f9fa074a9ac0e70a539c5c95d0e32400725cae",
-    "size": 74244,
+    "name": "StudyOnTV-ParentRuntime-v1.0.3.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/7f65954bd6450a926df355ffe893a7503eca569b/StudyOnTV-ParentRuntime-v1.0.3.apk",
+    "sha256": "ec15c09c1d32bf5aa107a14cba4575dc09c3ea8bb8a0b40c6e81e1261c679b40",
+    "size": 85133,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
