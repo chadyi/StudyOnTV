@@ -264,6 +264,9 @@ class LearningEngine(
 
     @Synchronized fun videoProgress(id: String, playing: Boolean): JSONObject = videoProgressImpl(id, playing)
 
+    @Synchronized fun advanceVideo(id: String, nextUrl: String, playOrder: String = VideoLessons.ORDER_SEQUENCE) =
+        videos.advanceUrl(id, nextUrl, playOrder)
+
     @Synchronized fun completeVideo(id: String): JSONObject = completeVideoImpl(id)
 
     @Synchronized fun continueFeedback(): JSONObject = continueFeedbackImpl()

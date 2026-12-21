@@ -55,24 +55,28 @@ internal object RuntimeWrongBook {
         return parts.joinToString("&")
     }
 
-    private fun fetchCurrentMeta(bridge: HostBridge): Triple<Long, JSONArray, Map<String, Long>> {
+    private fun fetchCurrentMeta(bridge: HostBridge): Pair<Pair<Long, JSONArray>, Pair<Map<String, Long>, Map<String, String>>> {
+        val empty = (0L to JSONArray()) to (emptyMap<String, Long>() to emptyMap<String, String>())
         val raw = bridge.localApi("GET", "/api/wrong-questions", "", asParent = true, bypassIntercept = true)
-        val env = try { JSONObject(raw) } catch (_: Exception) { return Triple(0L, JSONArray(), emptyMap()) }
-        if (env.optInt("status", 0) !in 200..299) return Triple(0L, JSONArray(), emptyMap())
-        val body = try { JSONObject(env.optString("body")) } catch (_: Exception) { return Triple(0L, JSONArray(), emptyMap()) }
+        val env = try { JSONObject(raw) } catch (_: Exception) { return empty }
+        if (env.optInt("status", 0) !in 200..299) return empty
+        val body = try { JSONObject(env.optString("body")) } catch (_: Exception) { return empty }
         val extraPool = body.optLong("extraPool", 0L)
         val extraQueueIds = body.optJSONArray("extraQueueIds") ?: JSONArray()
         val lastAtMap = HashMap<String, Long>()
+        val lastWrongMap = HashMap<String, String>()
         val items = body.optJSONArray("items")
         if (items != null) {
             for (i in 0 until items.length()) {
                 val it = items.optJSONObject(i) ?: continue
                 val id = it.optString("id")
                 val ts = it.optLong("lastAt", 0L)
+                val lw = it.optString("lastWrongAnswer").trim()
                 if (id.isNotEmpty() && ts > 0L) lastAtMap[id] = ts
+                if (id.isNotEmpty() && lw.isNotEmpty()) lastWrongMap[id] = lw
             }
         }
-        return Triple(extraPool, extraQueueIds, lastAtMap)
+        return (extraPool to extraQueueIds) to (lastAtMap to lastWrongMap)
     }
 
     private fun buildWrongList(
@@ -84,7 +88,9 @@ internal object RuntimeWrongBook {
         val level = query["level"]?.trim().orEmpty()
         val bank = query["bank"]?.trim().orEmpty()
         val keyword = query["q"]?.trim().orEmpty()
-        val (extraPool, extraQueueIds, lastAtById) = fetchCurrentMeta(bridge)
+        val (extraMeta, lookupMeta) = fetchCurrentMeta(bridge)
+        val (extraPool, extraQueueIds) = extraMeta
+        val (lastAtById, lastWrongById) = lookupMeta
 
         val rows = ArrayList<JSONObject>()
         var offset = 0
@@ -118,6 +124,7 @@ internal object RuntimeWrongBook {
                 val id = q.optString("id")
                 val wrongCount = (answered - correct).coerceAtLeast(if (lastCorrectIsFalse) 1 else 0)
                 val lastAt = lastAtById[id] ?: 0L
+                val lastWrongAnswer = stats.optString("lastWrongAnswer").trim().ifEmpty { lastWrongById[id].orEmpty() }
                 val options = q.optJSONArray("a") ?: JSONArray()
                 val answer = try { learningPolicy.formatAnswerDisplay(q.toString()) } catch (_: Exception) { "" }
                 rows.add(
@@ -136,6 +143,7 @@ internal object RuntimeWrongBook {
                         .put("wrongCount", wrongCount)
                         .put("lastAt", lastAt)
                         .put("lastCorrect", lastCorrectIsTrue)
+                        .apply { if (lastWrongAnswer.isNotEmpty()) put("lastWrongAnswer", lastWrongAnswer) }
                 )
             }
             val total = page.optInt("total", 0)

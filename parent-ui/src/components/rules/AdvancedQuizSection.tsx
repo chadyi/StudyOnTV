@@ -209,6 +209,26 @@ export function AdvancedRareSection({
                     </FieldContent>
                     {number('videoMinutes', 1, 30)}
                   </Field>
+                  <Field orientation="horizontal" className="items-center justify-between py-3.5">
+                    <FieldContent>
+                      <FieldTitle>{t('rules.t138')}</FieldTitle>
+                    </FieldContent>
+                    <Controller
+                      name="videoPlayOrder"
+                      control={form.control}
+                      render={({ field }) => (
+                        <Choice
+                          label={t('rules.t138')}
+                          value={field.value}
+                          onChange={field.onChange}
+                          options={[
+                            ['sequence', t('rules.t139')],
+                            ['random', t('rules.t140')],
+                          ]}
+                        />
+                      )}
+                    />
+                  </Field>
                   <Field className="py-3.5">
                     <FieldContent>
                       <FieldTitle>{t('rules.t100')}</FieldTitle>

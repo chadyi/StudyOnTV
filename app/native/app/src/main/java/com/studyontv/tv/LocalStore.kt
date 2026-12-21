@@ -21,7 +21,7 @@ class LocalStore(
         } catch (_: Exception) { -1 }
     },
     private val readClock: () -> DeviceClock.Reading = DeviceClock::read
-) : SQLiteOpenHelper(context, databaseName, null, 12) {
+) : SQLiteOpenHelper(context, databaseName, null, 13) {
     internal fun clockReading(): DeviceClock.Reading = readClock()
     internal fun bootCount(): Int = readBootCount()
 
@@ -156,7 +156,8 @@ class LocalStore(
     fun adminToken(): String = get("admin_token").ifEmpty { UUID.randomUUID().toString().also { set("admin_token", it) } }
 
     fun presented(id: String, child: String = activeChild()) = presentedImpl(id, child)
-    fun answered(id: String, correct: Boolean, child: String = activeChild()) = answeredImpl(id, correct, child)
+    fun answered(id: String, correct: Boolean, child: String = activeChild(), wrongAnswer: String = "") =
+        answeredImpl(id, correct, child, wrongAnswer)
     fun idsInBank(bank: String): List<String> = idsInBankImpl(bank)
     fun deleteBank(bank: String): Int = deleteQuestions(idsInBank(bank))
     fun allStems(): List<String> = allStemsImpl()

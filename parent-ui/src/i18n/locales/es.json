@@ -1946,5 +1946,18 @@
   "wrong.t044": "Copiar para analizar con IA",
   "wrong.t045": "Exportar .md",
   "wrong.t046": "Todos los errores",
-  "app.t145": "Actualizado a la última versión 🎉"
+  "app.t145": "Actualizado a la última versión 🎉",
+  "rules.t138": "Orden de varios videos",
+  "rules.t139": "En secuencia",
+  "rules.t140": "Aleatorio",
+  "wrong.t047": "Última respuesta incorrecta",
+  "device.t217": "Control remoto",
+  "device.t218": "Desactivado",
+  "device.t219": "Conectado",
+  "device.t220": "Conectando…",
+  "device.t221": "Reconectando…",
+  "device.t222": "Error de conexión",
+  "device.t223": "Error, inténtalo de nuevo",
+  "device.t224": "Por ahora solo está disponible en la app Android para padres.",
+  "device.t225": "Descargar app"
 }

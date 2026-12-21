@@ -89,6 +89,9 @@ function formatQuestionBlock(item: WrongQuestionItem, index: number): string {
     lines.push(...cleanedOpts);
   }
 
+  const wrongAns = cleanWrongText(item.lastWrongAnswer);
+  if (wrongAns) lines.push(`**孩子最近错答**：${wrongAns}`);
+
   const ans = cleanWrongText(item.answer);
   if (ans) lines.push(`**正确答案**：${ans}`);
 
@@ -130,7 +133,7 @@ export function buildWrongAiPrompt(opts: WrongExportOptions): string {
   const sections: string[] = [
     '下面是我家孩子在「题了个题」里的错题明细，请帮我做一份清晰、具体的错因分析报告：',
     '1. 按学科和知识点归类，找出最薄弱的 3–5 个核心知识点，并标出对应题号；',
-    '2. 分析高频失分原因（如概念混淆、审题漏条件、计算/拼写粗心、解题方法不熟等），结合具体题目说明容易错在哪里；',
+    '2. 分析高频失分原因（如概念混淆、审题漏条件、计算/拼写粗心、解题方法不熟等），如有「孩子最近错答」请结合与正确答案的偏差指出错在哪里；',
     '3. 对反复出错的题，给出通俗易懂的讲解思路或记忆口诀，方便家长口头辅导；',
     '4. 给出未来 1 周、每天 5–10 分钟可落地的针对性巩固建议。',
     '',

@@ -52,6 +52,10 @@ internal fun LocalStore.upgradeStoreSchema(db: SQLiteDatabase, oldVersion: Int, 
         // 第 12 版（hostApi=4）：热更内核通用文档集合表，后续新增业务实体免改主包表结构
         createRuntimeDocsTable(db)
     }
+    if (oldVersion < 13) {
+        // 第 13 版：记录孩子最近一次答错时的具体选项/作答文本，供错题本与 AI 错因分析使用
+        addColumn(db, "question_stats", "last_wrong_answer", "TEXT NOT NULL DEFAULT ''")
+    }
 }
 
 internal fun createQuestionIndexes(db: SQLiteDatabase) {
@@ -161,6 +165,7 @@ internal fun createQuestionStatsTable(db: SQLiteDatabase) {
             "correct INTEGER NOT NULL DEFAULT 0, " +
             "last_at INTEGER NOT NULL DEFAULT 0, " +
             "last_correct INTEGER NOT NULL DEFAULT -1, " +
+            "last_wrong_answer TEXT NOT NULL DEFAULT '', " +
             "PRIMARY KEY(qid, child))"
     )
 }

@@ -27,6 +27,7 @@ const sampleItems = [
     wrongCount: 3,
     lastAt: 1700000000000,
     lastCorrect: false,
+    lastWrongAnswer: 'A. 12 × 3',
   },
   {
     id: 'q2',
@@ -61,6 +62,7 @@ assert.ok(prompt.includes('共 2 道错题'));
 assert.ok(prompt.includes('数学 正确率 76%'));
 assert.ok(prompt.includes('### 1. [数学 · 三年级 · 单选题] 错 3 次 / 共答 4 次 · 尚未掌握'));
 assert.ok(prompt.includes('- B. 16 × 3'));
+assert.ok(prompt.includes('**孩子最近错答**：A. 12 × 3'));
 assert.ok(prompt.includes('**正确答案**：B. 16 × 3'));
 assert.ok(prompt.includes('### 2. [英语 · 三年级 · 填空题] 错 1 次 / 共答 3 次 · 最近已答对'));
 assert.ok(!prompt.includes('<b>'));

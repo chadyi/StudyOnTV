@@ -55,6 +55,7 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
         .put("watchWhitelist", JSONArray()).put("allowQuizUnlock", false)
         .put("appAccessMode", AppAccessPolicy.MODE_NONE).put("restrictedApps", JSONArray())
         .put("learningContent", "quiz").put("educationalVideos", JSONArray()).put("videoMinutes", 1)
+        .put("videoPlayOrder", VideoLessons.ORDER_SEQUENCE)
         .put("quizBanks", JSONArray())
         .put("quizSubjects", JSONArray()).put("quizLevels", JSONArray())
         .put("gradeSubjects", JSONObject())
@@ -201,6 +202,11 @@ internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
     if (input.has("learningContent")) {
         require(input.getString("learningContent") in listOf("quiz", "video", "alternate")) { "未知学习内容模式" }
         next.put("learningContent", input.getString("learningContent"))
+    }
+    if (input.has("videoPlayOrder")) {
+        val order = input.optString("videoPlayOrder").trim()
+        require(order in VideoLessons.VALID_ORDERS) { "未知视频播放顺序" }
+        next.put("videoPlayOrder", order)
     }
     if (input.has("educationalVideos")) {
         val urls = input.getJSONArray("educationalVideos")

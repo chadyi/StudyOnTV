@@ -112,7 +112,8 @@ internal fun LocalStore.listWrongQuestionsImpl(
     readableDatabase.rawQuery(
         "SELECT questions.*,COALESCE(stats.answered,0) AS answered_count," +
             "COALESCE(stats.correct,0) AS correct_count,COALESCE(stats.last_at,0) AS last_at," +
-            "COALESCE(stats.last_correct,-1) AS last_correct " +
+            "COALESCE(stats.last_correct,-1) AS last_correct," +
+            "COALESCE(stats.last_wrong_answer,'') AS last_wrong_answer " +
             "FROM questions JOIN question_stats stats ON questions.id=stats.qid AND stats.child=? " +
             "WHERE $where ORDER BY CASE WHEN stats.last_correct=0 THEN 0 ELSE 1 END, stats.last_at DESC, (stats.answered - stats.correct) DESC, questions.rowid DESC LIMIT 5000",
         args.toTypedArray()
@@ -134,6 +135,7 @@ internal fun LocalStore.listWrongQuestionsImpl(
             val correct = c.getInt(c.getColumnIndexOrThrow("correct_count"))
             val lastAt = c.getLong(c.getColumnIndexOrThrow("last_at"))
             val lastCorrect = c.getInt(c.getColumnIndexOrThrow("last_correct"))
+            val lastWrongAnswer = c.getString(c.getColumnIndexOrThrow("last_wrong_answer")) ?: ""
             val wrongCount = (answered - correct).coerceAtLeast(if (lastCorrect == 0) 1 else 0)
             items.put(
                 JSONObject()
@@ -151,6 +153,7 @@ internal fun LocalStore.listWrongQuestionsImpl(
                     .put("wrongCount", wrongCount)
                     .put("lastAt", lastAt)
                     .put("lastCorrect", lastCorrect == 1)
+                    .apply { if (lastWrongAnswer.isNotEmpty()) put("lastWrongAnswer", lastWrongAnswer) }
             )
         }
     }
@@ -179,7 +182,7 @@ internal fun LocalStore.markWrongMasteredImpl(ids: List<String>, all: Boolean, c
                 while (c.moveToNext()) c.getString(0)?.let { masteredIds.add(it) }
             }
             val stmt = db.compileStatement(
-                "UPDATE question_stats SET last_correct=1, correct=CASE WHEN correct<answered THEN answered ELSE correct END " +
+                "UPDATE question_stats SET last_correct=1, last_wrong_answer='', correct=CASE WHEN correct<answered THEN answered ELSE correct END " +
                     "WHERE child=? AND (last_correct=0 OR answered>correct)"
             )
             try {
@@ -196,7 +199,7 @@ internal fun LocalStore.markWrongMasteredImpl(ids: List<String>, all: Boolean, c
             val cleaned = ids.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             if (cleaned.isNotEmpty()) {
                 val stmt = db.compileStatement(
-                    "UPDATE question_stats SET last_correct=1, correct=CASE WHEN correct<answered THEN answered ELSE correct END " +
+                    "UPDATE question_stats SET last_correct=1, last_wrong_answer='', correct=CASE WHEN correct<answered THEN answered ELSE correct END " +
                         "WHERE qid=? AND child=? AND (last_correct=0 OR answered>correct)"
                 )
                 try {

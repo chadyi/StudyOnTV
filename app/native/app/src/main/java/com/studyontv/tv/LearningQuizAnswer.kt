@@ -98,6 +98,36 @@ internal fun LearningEngine.gradeImpl(reviewId: String, score: Double, feedback:
     } finally { db.endTransaction(); publishNavigation() }
 }
 
+internal fun formatChildWrongAnswer(question: JSONObject, input: JSONObject): String {
+    val type = question.optString("type", "single")
+    return when (type) {
+        "text" -> input.optString("text").trim()
+        "subjective" -> input.optString("text").trim().ifEmpty {
+            if (input.optString("drawing").isNotBlank()) "[手写/拍照作答]" else ""
+        }
+        "boolean" -> {
+            val opts = question.optJSONArray("a")
+            val sel = input.optJSONArray("selections")
+            val idx = sel?.optInt(0, -1) ?: -1
+            if (idx >= 0) opts?.optString(idx)?.trim()?.ifEmpty { if (idx == 0) "正确" else "错误" } ?: "" else ""
+        }
+        else -> {
+            val opts = question.optJSONArray("a")
+            val sel = input.optJSONArray("selections") ?: return ""
+            val seen = LinkedHashSet<Int>()
+            val parts = ArrayList<String>(sel.length())
+            for (i in 0 until sel.length()) {
+                val idx = sel.optInt(i, -1)
+                if (idx < 0 || !seen.add(idx)) continue
+                val label = ('A' + idx).toString()
+                val text = opts?.optString(idx)?.trim().orEmpty()
+                parts.add(if (text.isEmpty()) label else "$label. $text")
+            }
+            parts.joinToString(" / ")
+        }
+    }.trim().take(200)
+}
+
 internal fun LearningEngine.answerImpl(input: JSONObject, verdict: Boolean?, quality: Int?): JSONObject {
     day()
     val last = store.get("last_answer")
@@ -202,10 +232,15 @@ internal fun LearningEngine.answerImpl(input: JSONObject, verdict: Boolean?, qua
                 round.put("earnedMs", round.getLong("earnedMs") + (minutes * 60000).toLong())
             }
         }
+        val wrongAnswer = if (correct) "" else formatChildWrongAnswer(question, input)
         store.recordProgress(question.getString("id"), quality ?: if (correct) 4 else 1)
-        store.answered(question.getString("id"), correct)
-        store.logEvent("answer", JSONObject().put("qid", question.getString("id")).put("correct", correct)
-            .put("difficulty", question.optInt("difficulty", 2)).put("extra", wasExtra).put("mode", mode))
+        store.answered(question.getString("id"), correct, wrongAnswer = wrongAnswer)
+        store.logEvent(
+            "answer",
+            JSONObject().put("qid", question.getString("id")).put("correct", correct)
+                .put("difficulty", question.optInt("difficulty", 2)).put("extra", wasExtra).put("mode", mode)
+                .apply { if (wrongAnswer.isNotEmpty()) put("wrongAnswer", wrongAnswer) }
+        )
         val baseDone = LearningEngine.isBaseDone(round)
         val passed = mode in listOf("streak", "count") || round.getInt("correct") >= ceil(round.getInt("target") * rules.getDouble("passRatio")).toInt()
         val finished = mode != "practice" && baseDone && (!passed || !extraEnabled || number("extra_pool") == 0L)

@@ -302,6 +302,7 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
                         put("correct", s.optInt("correct", 0).coerceAtLeast(0))
                         put("last_at", s.optLong("lastAt", 0L))
                         put("last_correct", s.optInt("lastCorrect", -1).coerceIn(-1, 1))
+                        put("last_wrong_answer", s.optString("lastWrongAnswer", "").trim().take(200))
                     }, conflictPolicy)
                 }
             }

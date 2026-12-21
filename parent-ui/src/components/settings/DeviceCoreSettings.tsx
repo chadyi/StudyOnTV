@@ -4,15 +4,18 @@ import { api } from '@/api';
 import KeepAlivePanel from '@/KeepAlivePanel';
 import DeviceBackupSection from '@/components/device/DeviceBackupSection';
 import DeviceOverviewSection from '@/components/device/DeviceOverviewSection';
+import DeviceRemoteRelaySection from '@/components/device/DeviceRemoteRelaySection';
 import DeviceSecuritySection from '@/components/device/DeviceSecuritySection';
 
 export default function DeviceCoreSettings({
   sessionId,
   device,
+  localOnly = false,
   onPasswordChanged,
 }: {
   sessionId: number;
   device?: any;
+  localOnly?: boolean;
   onPasswordChanged: () => void;
 }) {
   const deviceQuery = useQuery({
@@ -21,6 +24,7 @@ export default function DeviceCoreSettings({
     refetchInterval: 15000,
   });
   const deviceData = deviceQuery.data ?? device;
+  const effectiveLocalOnly = localOnly || !!deviceData?.localOnly;
 
   const scrollToKeepAlive = () => {
     document.getElementById('setting-keepalive')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -35,6 +39,16 @@ export default function DeviceCoreSettings({
           onOpenKeepAlive={scrollToKeepAlive}
         />
       </div>
+
+      {!effectiveLocalOnly && (
+        <div id="setting-remote-relay" className="scroll-mt-20">
+          <DeviceRemoteRelaySection
+            sessionId={sessionId}
+            device={deviceData}
+            localOnly={effectiveLocalOnly}
+          />
+        </div>
+      )}
 
       <div id="setting-keepalive" className="scroll-mt-20">
         <KeepAlivePanel sessionId={sessionId} />

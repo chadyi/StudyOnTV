@@ -27,6 +27,7 @@ import type { StudyTab } from './StudyPage';
 import type { WrongJumpPreset } from './WrongBookPage';
 import type { WrongScope } from './lib/wrong-export';
 import { consumeUpgradeNotice } from './lib/upgrade-notice';
+import { useParentRemoteRelaySync } from './components/device/DeviceRemoteRelaySection';
 import './styles.css';
 
 const StudyPage = lazy(() => import('./StudyPage'));
@@ -322,6 +323,7 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
   useEffect(() => {
     if (consumeUpgradeNotice(getHost(), device.data)) toast.success(t('app.t145'));
   }, [device.data?.versionCode, device.data?.runtimeCode, device.data?.runtimeSource, sessionId]);
+  useParentRemoteRelaySync(sessionId, device.data);
   const reviews = useQuery({ queryKey: ['reviews', sessionId], queryFn: () => api('/api/reviews'), refetchInterval: 15000 });
   const pending = reviews.data?.items?.length || 0;
   const installingNow = !!updateSnapshot.data && (updateSnapshot.data.installState === 'downloading' || updateSnapshot.data.installState === 'installing') && Date.now() - updateSnapshot.dataUpdatedAt < 120000;

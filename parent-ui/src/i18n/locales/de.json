@@ -1946,5 +1946,18 @@
   "wrong.t044": "Für KI-Analyse kopieren",
   "wrong.t045": "Exportieren",
   "wrong.t046": "Alle Fehler",
-  "app.t145": "Auf die neueste Version aktualisiert 🎉"
+  "app.t145": "Auf die neueste Version aktualisiert 🎉",
+  "rules.t138": "Mehrere Videos abspielen",
+  "rules.t139": "Der Reihe nach",
+  "rules.t140": "Zufällig",
+  "wrong.t047": "Letzte falsche Antwort",
+  "device.t217": "Fernzugriff",
+  "device.t218": "Aus",
+  "device.t219": "Verbunden",
+  "device.t220": "Verbindet…",
+  "device.t221": "Verbindet neu…",
+  "device.t222": "Verbindungsfehler",
+  "device.t223": "Aktion fehlgeschlagen",
+  "device.t224": "Derzeit nur in der Android-Eltern-App verfügbar.",
+  "device.t225": "Eltern-App laden"
 }

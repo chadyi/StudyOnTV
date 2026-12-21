@@ -19,6 +19,7 @@ let device:any={name:'客厅电视 · 开发预览',flavor:'tv',version:'0.6.10'
   brandTip:'小米电视：设置 → 应用 → 应用管理 → 题了个题 → 自启动，开启；省电策略设为「无限制」'}};
 let grading:any={mode:'manual',passScore:60,provider:'deepseek',endpoint:'https://api.deepseek.com/v1',model:'deepseek-flash',vision:false,temperature:0,hasKey:false,providers:builtinProviders};
 let integration:any={enabled:false,read:true,control:false,hasToken:false};
+let remoteRelay:any={localOnly:false,enabled:false,relayUrl:'wss://relay.example.com/ws',defaultRelayUrl:'wss://relay.example.com/ws',pairCode:'',status:'disabled',connectedAt:0,lastError:'',onlineParents:0};
 let dailyReport:any={enabled:false,channel:'auto',detectedChannel:'',hasUrl:false,urlHint:'',hasSecret:false,hour:21,minute:0,skipIfIdle:false,status:{}};
 let speech:any={mode:'system',autoRead:false,readLanguage:'',readScope:'question',azureKeySet:false,aliyunSecretSet:false};
 let children:any[]=[{id:'',name:'孩子1',createdAt:Date.now()-86400000,active:true},{id:'c2',name:'小红',createdAt:Date.now(),active:false}];
@@ -102,7 +103,7 @@ export async function previewApi(path:string,method:string,body:any){
    &&(!reqSubject||(reqSubject==='__uncategorized__'?(!q.subject||q.subject==='未分类'):(q.subject||'')===reqSubject))
    &&(!query.get('level')||(q.level||'')===query.get('level'))
    &&(!kw||(q.q+' '+(q.tip||'')+' '+(q.a||[]).join(' ')).toLowerCase().includes(kw)))
-   .map((q,idx)=>({id:q.id,q:q.q,type:q.type||'single',subject:q.subject,level:q.level,bank:q.bank||'默认题库',options:q.a,answer:Array.isArray(q.a)?String(q.a[q.k||0]??''):'',explain:q.tip||'',answered:Number(q.stats?.answered||1),correct:Number(q.stats?.correct||0),wrongCount:Math.max(1,Number(q.stats?.answered||1)-Number(q.stats?.correct||0)),lastAt:Date.now()-(idx+1)*3600000,lastCorrect:q.stats?.lastCorrect===true}));
+   .map((q,idx)=>({id:q.id,q:q.q,type:q.type||'single',subject:q.subject,level:q.level,bank:q.bank||'默认题库',options:q.a,answer:Array.isArray(q.a)?String(q.a[q.k||0]??''):'',explain:q.tip||'',answered:Number(q.stats?.answered||1),correct:Number(q.stats?.correct||0),wrongCount:Math.max(1,Number(q.stats?.answered||1)-Number(q.stats?.correct||0)),lastAt:Date.now()-(idx+1)*3600000,lastCorrect:q.stats?.lastCorrect===true,lastWrongAnswer:Array.isArray(q.a)&&q.a.length>1?`${String.fromCharCode(65+((Number(q.k||0)+1)%q.a.length))}. ${String(q.a[(Number(q.k||0)+1)%q.a.length]??'')}`:''}));
   return structuredClone({items,total:items.length,extraPool:learning.extraPool,extraQueueIds,scope});
  }
  if(route==='/api/wrong-questions/extra-pool'&&method==='POST'){
@@ -262,6 +263,7 @@ export async function previewApi(path:string,method:string,body:any){
  if(route==='/api/update'||route==='/api/update/check')return structuredClone(update);
  if(route==='/api/runtime'||route==='/api/runtime/check'||route==='/api/runtime/update'||route==='/api/runtime/rollback')return structuredClone(update.runtime);
  if(route==='/api/integration'){if(method==='PUT')integration={...integration,...body};return structuredClone(integration);}
+ if(route==='/api/remote-relay'){if(method==='PUT'){const en='enabled' in body?!!body.enabled:remoteRelay.enabled;const url=body?.relayUrl?String(body.relayUrl).trim():remoteRelay.relayUrl;const code=en?(body?.resetKey||!remoteRelay.pairCode?'sotv1:PREVIEW_REMOTE_KEY_'+Date.now().toString(36):remoteRelay.pairCode):'';remoteRelay={...remoteRelay,enabled:en,relayUrl:url,pairCode:code,status:en?'connected':'disabled',connectedAt:en?Date.now():0};}return structuredClone(remoteRelay);}
  if(route==='/api/daily-report'){
   if(method==='PUT'){
    const nextUrl=(body?.url||'').trim();

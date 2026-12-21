@@ -256,6 +256,48 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
                 .put("hostApi", hostApiVersion())
                 .toString()
         }
+        val b = bridge ?: return null
+        if (action == "saveRemotePair") {
+            if (b.env.localOnly) return """{"ok":false,"error":"local_only"}"""
+            val payload = try { JSONObject(payloadJson.ifBlank { "{}" }) } catch (_: Exception) { return """{"ok":false}""" }
+            val devObj = try { JSONObject(deviceJson.ifBlank { "{}" }) } catch (_: Exception) { JSONObject() }
+            val parsed = ParentRemoteCrypto.parsePairCode(payload.optString("pairCode"))
+                ?: return """{"ok":false,"error":"invalid_pair_code"}"""
+            val keys = ParentRemoteCrypto.deriveKeys(parsed.rawKey)
+            val id = devObj.optString("id").trim().ifEmpty {
+                payload.optString("deviceId").trim().ifEmpty { "remote:${keys.roomId.take(12)}" }
+            }
+            val name = devObj.optString("name").trim().ifEmpty {
+                payload.optString("name").trim().ifEmpty { "远程设备" }
+            }
+            val version = LanDeviceUpgrader.cleanVersion(
+                devObj.optString("version").ifBlank { payload.optString("version") }
+            )
+            val isTv = if (devObj.has("isTv")) devObj.optBoolean("isTv", true) else payload.optBoolean("isTv", true)
+            val questions = devObj.optInt("questions", payload.optInt("questions", 0)).coerceAtLeast(0)
+            ParentRemoteTunnel.saveOrUpdate(
+                b,
+                ParentRemoteTunnel.RemoteDevice(
+                    id = id,
+                    name = name,
+                    pairCode = parsed.normalizedCode,
+                    relayUrl = parsed.relayUrl,
+                    roomId = keys.roomId,
+                    version = version,
+                    isTv = isTv,
+                    questions = questions,
+                    lastSeenAt = System.currentTimeMillis()
+                )
+            )
+            return """{"ok":true}"""
+        }
+        if (action == "removeRemotePair") {
+            val payload = try { JSONObject(payloadJson.ifBlank { "{}" }) } catch (_: Exception) { JSONObject() }
+            val devObj = try { JSONObject(deviceJson.ifBlank { "{}" }) } catch (_: Exception) { JSONObject() }
+            val id = devObj.optString("id").trim().ifEmpty { payload.optString("deviceId").trim() }
+            if (id.isNotEmpty()) ParentRemoteTunnel.removeByRoomOrId(b, id)
+            return """{"ok":true}"""
+        }
         return null
     }
 

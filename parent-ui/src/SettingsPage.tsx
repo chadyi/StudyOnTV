@@ -93,6 +93,7 @@ function renderSectionBody({
       <DeviceCoreSettings
         sessionId={sessionId}
         device={device}
+        localOnly={localOnly}
         onPasswordChanged={logout}
       />
     );

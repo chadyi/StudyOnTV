@@ -389,6 +389,8 @@ object ParentHomeRuntimeView {
 
         private var devices: List<SavedDev> = emptyList()
         private var onlineIds: Set<String> = emptySet()
+        private var remoteDevices: List<ParentRemoteTunnel.RemoteDevice> = emptyList()
+        private var remoteOnlineIds: Set<String> = emptySet()
         private var latestDeviceVersion: String = ""
         private var parentUpdate: ParentApkUpdate? = null
         private var firstFocusSeen = false
@@ -417,6 +419,7 @@ object ParentHomeRuntimeView {
             applySystemBars()
             latestDeviceVersion = readSavedLatestDeviceVersion()
             devices = loadSavedDevices()
+            remoteDevices = ParentRemoteTunnel.loadSaved(bridge)
             rootView = buildRoot()
             updateWifiBanner()
             renderDeviceList()
@@ -515,6 +518,7 @@ object ParentHomeRuntimeView {
                     if (hasWindowFocus) {
                         if (firstFocusSeen) {
                             devices = loadSavedDevices()
+                            remoteDevices = ParentRemoteTunnel.loadSaved(bridge)
                             updateWifiBanner()
                             for (dev in devices) {
                                 if (upgradeStates[dev.id]?.stage == LanDeviceUpgrader.Stage.NEEDS_LOGIN &&
@@ -686,7 +690,7 @@ object ParentHomeRuntimeView {
 
         private fun updateWifiBanner() {
             val hasLan = localPrivateLanIps().isNotEmpty()
-            wifiBanner.visibility = if (hasLan) View.GONE else View.VISIBLE
+            wifiBanner.visibility = if (hasLan || remoteDevices.isNotEmpty()) View.GONE else View.VISIBLE
         }
 
         private fun renderUpdateBanner() {
@@ -764,7 +768,10 @@ object ParentHomeRuntimeView {
 
         private fun renderDeviceList() {
             deviceListContainer.removeAllViews()
-            if (devices.isEmpty()) {
+            val remoteById = remoteDevices.associateBy { it.id }
+            val lanIds = devices.map { it.id }.toSet()
+            val remoteOnly = remoteDevices.filter { it.id !in lanIds }
+            if (devices.isEmpty() && remoteOnly.isEmpty()) {
                 val empty = LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
@@ -789,21 +796,163 @@ object ParentHomeRuntimeView {
                 orientation = LinearLayout.VERTICAL
                 background = roundedBg(p.surface, radiusDp = 16, strokeColor = p.border)
             }
-            for ((idx, dev) in devices.withIndex()) {
-                if (idx > 0) group.addView(hairline(insetStartDp = 16))
-                group.addView(buildDeviceRow(dev, dev.id in onlineIds))
+            var rowCount = 0
+            for (dev in devices) {
+                if (rowCount > 0) group.addView(hairline(insetStartDp = 16))
+                val remotePair = remoteById[dev.id]
+                group.addView(buildDeviceRow(dev, dev.id in onlineIds, remotePair, dev.id in remoteOnlineIds))
+                rowCount++
+            }
+            for (rem in remoteOnly) {
+                if (rowCount > 0) group.addView(hairline(insetStartDp = 16))
+                group.addView(buildRemoteOnlyRow(rem, rem.id in remoteOnlineIds))
+                rowCount++
             }
             deviceListContainer.addView(group)
         }
 
-        private fun buildDeviceRow(dev: SavedDev, isOnline: Boolean): View {
+        private fun openRemoteDevice(rem: ParentRemoteTunnel.RemoteDevice) {
+            ParentRemoteConsoleDialog.open(activity, bridge, rem) {
+                remoteDevices = ParentRemoteTunnel.loadSaved(bridge)
+                remoteOnlineIds = remoteOnlineIds - rem.id
+                updateWifiBanner()
+                renderDeviceList()
+            }
+        }
+
+        private fun showRemoteManageSheet(rem: ParentRemoteTunnel.RemoteDevice) {
+            val sheet = createSheetDialog()
+            val card = buildSheetContainer()
+            card.addView(TextView(activity).apply {
+                text = rem.name
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textPrimary)
+                setPadding(dp(20), dp(6), dp(20), dp(12))
+            })
+            card.addView(hairline())
+            card.addView(buildSheetRow("远程连接", "") {
+                sheet.dismiss()
+                openRemoteDevice(rem)
+            })
+            card.addView(hairline(insetStartDp = 20))
+            card.addView(buildSheetRow("移除远程配对", "") {
+                sheet.dismiss()
+                remoteDevices = ParentRemoteTunnel.removeByRoomOrId(bridge, rem.roomId)
+                remoteOnlineIds = remoteOnlineIds - rem.id
+                updateWifiBanner()
+                renderDeviceList()
+                Toast.makeText(activity, "已移除远程配对", Toast.LENGTH_SHORT).show()
+            })
+            card.addView(hairline())
+            card.addView(TextView(activity).apply {
+                text = str("common_cancel", "取消")
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textSecondary)
+                gravity = Gravity.CENTER
+                minHeight = dp(50)
+                setPadding(dp(20), dp(12), dp(20), dp(16))
+                background = roundedBg(Color.TRANSPARENT, radiusDp = 0, clickable = true)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { sheet.dismiss() }
+            })
+            sheet.setContentView(card)
+            sheet.show()
+        }
+
+        private fun buildRemoteOnlyRow(rem: ParentRemoteTunnel.RemoteDevice, isOnline: Boolean): View {
+            val rowRoot = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(14), dp(14), dp(14))
+                background = roundedBg(Color.TRANSPARENT, radiusDp = 12, clickable = true)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { openRemoteDevice(rem) }
+                setOnLongClickListener {
+                    showRemoteManageSheet(rem)
+                    true
+                }
+            }
+            rowRoot.addView(View(activity).apply {
+                background = circleDrawable(if (isOnline) p.green else p.offlineDot)
+                layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(12) }
+            })
+            val infoCol = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+            }
+            val titleRow = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(TextView(activity).apply {
+                text = rem.name
+                textSize = 15.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textPrimary)
+            })
+            titleRow.addView(TextView(activity).apply {
+                text = "远程"
+                textSize = 10.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.accentText)
+                setPadding(dp(6), dp(2), dp(6), dp(2))
+                background = roundedBg(p.accentSoft, radiusDp = 6)
+                layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) }
+            })
+            infoCol.addView(titleRow)
+            val meta = ArrayList<String>()
+            meta.add(if (isOnline) "远程在线" else "离线")
+            meta.add(str(if (rem.isTv) "home_type_tv" else "home_type_mobile", if (rem.isTv) "电视" else "平板/手机"))
+            if (rem.version.isNotBlank()) meta.add("v${rem.version}")
+            if (rem.questions > 0) meta.add(str("home_questions_count", "${rem.questions} 题", rem.questions))
+            infoCol.addView(TextView(activity).apply {
+                text = meta.joinToString(" · ")
+                textSize = 12.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(if (isOnline) p.textSecondary else p.textMuted)
+                setPadding(0, dp(3), 0, 0)
+            })
+            rowRoot.addView(infoCol)
+            rowRoot.addView(TextView(activity).apply {
+                text = "›"
+                textSize = 19f
+                setTextColor(p.textMuted)
+                setPadding(dp(8), 0, dp(2), 0)
+            })
+            return rowRoot
+        }
+
+        private fun buildDeviceRow(
+            dev: SavedDev,
+            isLanOnline: Boolean,
+            remotePair: ParentRemoteTunnel.RemoteDevice?,
+            isRemoteOnline: Boolean
+        ): View {
+            val useRemote = !isLanOnline && remotePair != null
+            val isOnline = isLanOnline || isRemoteOnline
             val rowRoot = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), dp(14), dp(14), dp(14))
                 background = roundedBg(Color.TRANSPARENT, radiusDp = 12, clickable = true)
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { bridge.openDeviceConsole(activity, dev.toJson().toString()) }
+                setOnClickListener {
+                    if (useRemote && remotePair != null) openRemoteDevice(remotePair)
+                    else bridge.openDeviceConsole(activity, dev.toJson().toString())
+                }
+                if (remotePair != null) {
+                    setOnLongClickListener {
+                        showRemoteManageSheet(remotePair)
+                        true
+                    }
+                }
             }
 
             val mainLine = LinearLayout(activity).apply {
@@ -845,10 +994,27 @@ object ParentHomeRuntimeView {
                     layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) }
                 })
             }
+            if (remotePair != null && !isLanOnline) {
+                titleRow.addView(TextView(activity).apply {
+                    text = "远程"
+                    textSize = 10.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(p.accentText)
+                    setPadding(dp(6), dp(2), dp(6), dp(2))
+                    background = roundedBg(p.accentSoft, radiusDp = 6)
+                    layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) }
+                })
+            }
             infoCol.addView(titleRow)
 
             val metaParts = ArrayList<String>()
-            metaParts.add(str(if (isOnline) "home_badge_online" else "home_badge_offline", if (isOnline) "在线" else "离线"))
+            metaParts.add(
+                when {
+                    isLanOnline -> str("home_badge_online", "在线")
+                    isRemoteOnline -> "远程在线"
+                    else -> str("home_badge_offline", "离线")
+                }
+            )
             metaParts.add(str(if (dev.isTv) "home_type_tv" else "home_type_mobile", if (dev.isTv) "电视" else "平板/手机"))
             if (dev.version.isNotBlank()) metaParts.add("v${dev.version}")
             if (dev.questions > 0) metaParts.add(str("home_questions_count", "${dev.questions} 题", dev.questions))
@@ -863,7 +1029,7 @@ object ParentHomeRuntimeView {
             mainLine.addView(infoCol)
 
             val canUpgrade = !bridge.env.localOnly &&
-                isOnline &&
+                isLanOnline &&
                 dev.version.isNotBlank() &&
                 latestDeviceVersion.isNotBlank() &&
                 LanDeviceUpgrader.isNewerVersion(latestDeviceVersion, dev.version)
@@ -1168,19 +1334,23 @@ object ParentHomeRuntimeView {
             io.execute {
                 try {
                     val savedSnapshot = loadSavedDevices()
+                    val remoteSnapshot = ParentRemoteTunnel.loadSaved(bridge)
                     val foundMap = ConcurrentHashMap<String, SavedDev>()
-                    val probePool = Executors.newFixedThreadPool((2 + savedSnapshot.size.coerceAtMost(10)).coerceIn(4, 10))
-                    val latch = CountDownLatch(1 + savedSnapshot.take(10).size)
+                    val remoteLiveMap = ConcurrentHashMap<String, ParentRemoteTunnel.RemoteDevice>()
+                    val remoteProbeTargets = if (bridge.env.localOnly) emptyList() else remoteSnapshot.take(6)
+                    val probePool = Executors.newFixedThreadPool((2 + savedSnapshot.size.coerceAtMost(10) + remoteProbeTargets.size).coerceIn(4, 14))
+                    val latch = CountDownLatch(1 + savedSnapshot.take(10).size + remoteProbeTargets.size)
 
                     fun recordHit(hit: SavedDev) {
                         foundMap[hit.id] = hit
                         val merged = mergeAndSaveDevices(foundMap.values.toList())
                         val live = foundMap.keys.toSet()
+                        val totalOnline = (live + remoteLiveMap.keys).size
                         activity.runOnUiThread {
                             if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                             devices = merged
                             onlineIds = live
-                            scanStatusView.text = str("home_online_count", "在线 ${live.size} 台", live.size)
+                            scanStatusView.text = str("home_online_count", "在线 $totalOnline 台", totalOnline)
                             renderDeviceList()
                         }
                     }
@@ -1201,18 +1371,45 @@ object ParentHomeRuntimeView {
                             }
                         }
                     }
-                    try { latch.await(2200L, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { }
+                    for (rem in remoteProbeTargets) {
+                        probePool.execute {
+                            try {
+                                val res = ParentRemoteTunnel.probeRemote(bridge, rem.pairCode, 2_800L)
+                                if (res.ok && res.online && res.device != null) {
+                                    remoteLiveMap[res.device.id] = res.device
+                                    val updatedRemotes = ParentRemoteTunnel.saveOrUpdate(bridge, res.device)
+                                    val totalOnline = (foundMap.keys + remoteLiveMap.keys).size
+                                    activity.runOnUiThread {
+                                        if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                                        remoteDevices = updatedRemotes
+                                        remoteOnlineIds = remoteLiveMap.keys.toSet()
+                                        scanStatusView.text = str("home_online_count", "在线 $totalOnline 台", totalOnline)
+                                        renderDeviceList()
+                                    }
+                                }
+                            } finally {
+                                latch.countDown()
+                            }
+                        }
+                    }
+                    try { latch.await(3_200L, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { }
                     probePool.shutdownNow()
 
                     val finalLive = foundMap.keys.toSet()
+                    val finalRemoteLive = remoteLiveMap.keys.toSet()
                     val finalList = if (foundMap.isNotEmpty()) mergeAndSaveDevices(foundMap.values.toList()) else savedSnapshot
+                    val finalRemotes = ParentRemoteTunnel.loadSaved(bridge)
+                    val uniqueIds = (finalList.map { it.id } + finalRemotes.map { it.id }).toSet()
+                    val uniqueOnline = finalLive + finalRemoteLive
                     activity.runOnUiThread {
                         if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                         devices = finalList
                         onlineIds = finalLive
+                        remoteDevices = finalRemotes
+                        remoteOnlineIds = finalRemoteLive
                         scanStatusView.text = when {
-                            finalLive.isNotEmpty() -> str("home_online_count", "在线 ${finalLive.size} 台", finalLive.size)
-                            finalList.isNotEmpty() -> str("home_total_count", "共 ${finalList.size} 台", finalList.size)
+                            uniqueOnline.isNotEmpty() -> str("home_online_count", "在线 ${uniqueOnline.size} 台", uniqueOnline.size)
+                            uniqueIds.isNotEmpty() -> str("home_total_count", "共 ${uniqueIds.size} 台", uniqueIds.size)
                             else -> ""
                         }
                         updateWifiBanner()
@@ -1326,11 +1523,45 @@ object ParentHomeRuntimeView {
         }
 
         private fun submitManualHost(raw: String) {
+            if (ParentRemoteCrypto.isPairCodeCandidate(raw)) {
+                if (bridge.env.localOnly) {
+                    Toast.makeText(activity, "仅本地隐私版不支持远程连接", Toast.LENGTH_SHORT).show()
+                    return
+                }
+                val parsedPair = ParentRemoteCrypto.parsePairCode(raw)
+                if (parsedPair == null) {
+                    Toast.makeText(activity, "配对码格式无效", Toast.LENGTH_SHORT).show()
+                    return
+                }
+                setManualExpanded(false)
+                Toast.makeText(activity, "正在连接远程设备…", Toast.LENGTH_SHORT).show()
+                io.execute {
+                    val res = ParentRemoteTunnel.probeRemote(bridge, parsedPair.normalizedCode, 6_000L)
+                    activity.runOnUiThread {
+                        if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+                        if (res.ok && res.device != null) {
+                            remoteDevices = ParentRemoteTunnel.saveOrUpdate(bridge, res.device)
+                            if (res.online) remoteOnlineIds = remoteOnlineIds + res.device.id
+                            updateWifiBanner()
+                            renderDeviceList()
+                            if (res.online) {
+                                Toast.makeText(activity, str("home_connected", "已连上「${res.device.name}」", res.device.name), Toast.LENGTH_SHORT).show()
+                                openRemoteDevice(res.device)
+                            } else {
+                                Toast.makeText(activity, "已保存远程配对，设备当前离线", Toast.LENGTH_LONG).show()
+                            }
+                        } else {
+                            Toast.makeText(activity, "远程连接失败：${res.error.ifBlank { "请检查配对码或网络" }}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                return
+            }
             val parsed = parseManualHost(raw, bridge.env.localOnly)
             if (parsed == null) {
                 val msg = str(
                     if (bridge.env.localOnly) "home_manual_err_local" else "home_manual_err_any",
-                    if (bridge.env.localOnly) "仅支持局域网 IP" else "请输入有效 IP 或域名"
+                    if (bridge.env.localOnly) "仅支持局域网 IP" else "请输入有效 IP、域名或远程配对码"
                 )
                 Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
                 return

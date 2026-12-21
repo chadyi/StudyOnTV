@@ -1946,5 +1946,18 @@
   "wrong.t044": "Copy for AI analysis",
   "wrong.t045": "Export .md",
   "wrong.t046": "All mistakes",
-  "app.t145": "Updated to the latest version 🎉"
+  "app.t145": "Updated to the latest version 🎉",
+  "rules.t138": "Multi-video playback",
+  "rules.t139": "In order",
+  "rules.t140": "Shuffle",
+  "wrong.t047": "Last wrong answer",
+  "device.t217": "Remote Control",
+  "device.t218": "Off",
+  "device.t219": "Connected",
+  "device.t220": "Connecting…",
+  "device.t221": "Reconnecting…",
+  "device.t222": "Connection error",
+  "device.t223": "Action failed, please retry",
+  "device.t224": "Currently supported in the Android Parent App only.",
+  "device.t225": "Download Parent App"
 }

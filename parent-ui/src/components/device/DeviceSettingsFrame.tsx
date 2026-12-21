@@ -31,7 +31,7 @@ export function SettingItem({
   children,
   wideControl = false,
 }: {
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   children?: ReactNode;
   wideControl?: boolean;

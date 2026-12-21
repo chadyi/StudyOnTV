@@ -1946,5 +1946,18 @@
   "wrong.t044": "Copier pour analyse IA",
   "wrong.t045": "Exporter .md",
   "wrong.t046": "Toutes les erreurs",
-  "app.t145": "Mis à jour vers la dernière version 🎉"
+  "app.t145": "Mis à jour vers la dernière version 🎉",
+  "rules.t138": "Lecture multi-vidéos",
+  "rules.t139": "Dans l’ordre",
+  "rules.t140": "Aléatoire",
+  "wrong.t047": "Dernière mauvaise réponse",
+  "device.t217": "Contrôle à distance",
+  "device.t218": "Désactivé",
+  "device.t219": "Connecté",
+  "device.t220": "Connexion…",
+  "device.t221": "Reconnexion…",
+  "device.t222": "Erreur de connexion",
+  "device.t223": "Échec, veuillez réessayer",
+  "device.t224": "Disponible uniquement dans l’application Android parents pour le moment.",
+  "device.t225": "Télécharger l’app"
 }

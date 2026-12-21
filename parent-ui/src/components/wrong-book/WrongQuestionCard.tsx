@@ -22,6 +22,7 @@ export interface WrongQuestionItem {
   wrongCount: number;
   lastAt?: number;
   lastCorrect?: boolean | number;
+  lastWrongAnswer?: string;
 }
 
 function formatLastAt(ts?: number): string {
@@ -152,6 +153,15 @@ export default function WrongQuestionCard({
                         </div>
                       ))}
                     </div>
+                  </div>
+                )}
+                {item.lastWrongAnswer && (
+                  <div className="space-y-1">
+                    <div className="font-medium text-rose-600 dark:text-rose-400">{t('wrong.t047')}</div>
+                    <MathText
+                      text={item.lastWrongAnswer}
+                      className="leading-relaxed text-foreground break-words"
+                    />
                   </div>
                 )}
                 <div className="space-y-1">

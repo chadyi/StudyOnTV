@@ -49,6 +49,7 @@ class RuntimeWrongBookTest {
                         .put("answered", answered)
                         .put("correct", correct)
                         .put("lastCorrect", lastCorrect)
+                        .apply { if (i == 6) put("lastWrongAnswer", "A. 选项1") }
                 )
         }
 
@@ -126,6 +127,7 @@ class RuntimeWrongBookTest {
         assertEquals("q6", everItems.getJSONObject(0).getString("id"))
         assertEquals(1_700_000_999_000L, everItems.getJSONObject(0).getLong("lastAt"))
         assertEquals("B. 选项2", everItems.getJSONObject(0).getString("answer"))
+        assertEquals("A. 选项1", everItems.getJSONObject(0).getString("lastWrongAnswer"))
         assertFalse(everItems.getJSONObject(0).getBoolean("lastCorrect"))
         // 排在后面的历史曾错题 lastCorrect 应为 true
         assertTrue(everItems.getJSONObject(206).getBoolean("lastCorrect"))
