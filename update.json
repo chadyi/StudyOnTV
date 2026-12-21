@@ -18,14 +18,14 @@
       "size": 4508325
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.7.4.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk",
-      "sha256": "cefcd2670ff894753392203655ff720dd20e2ee2bc14a2e809156ab41596e385",
-      "size": 941776,
-      "version": "0.7.4",
-      "versionCode": 83,
-      "notes": "- Wi-Fi 下自动预下载家长端新版安装包，点一下即可直接安装，无需跳转浏览器\n- Wi-Fi 下提前预下载电视与平板安装包，无线装机和升级旧设备更快\n- 优化深色模式界面、底部菜单与设备列表排版，隐藏菜单中的日志上报选项",
-      "publishedAt": "2026-12-21T06:03:57.512Z",
+      "name": "StudyOnTV-Parent-v0.7.5.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.5/StudyOnTV-Parent-v0.7.5.apk",
+      "sha256": "ba2279842e0ed4adbc3de8f5894e0b37e3731e89f28aa7fa1cb6e023671db2db",
+      "size": 1081154,
+      "version": "0.7.5",
+      "versionCode": 84,
+      "notes": "- 更换全新家长端应用图标\n- 新增远程控制 Beta，在家打开设备远程控制开关后自动绑定，外出使用移动网络也可直接连接管理",
+      "publishedAt": "2026-12-21T15:43:52.846Z",
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
       "pgyerKey": "cf1fecd88600b38eeea69bea4cc8d1e1"
     }
