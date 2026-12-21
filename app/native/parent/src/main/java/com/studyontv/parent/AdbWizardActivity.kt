@@ -76,6 +76,13 @@ class AdbWizardActivity : Activity() {
             callbacks = object : AdbWizardViews.Callbacks {
                 override fun onBack() = finish()
                 override fun onScanAdb() = triggerAdbScan()
+                override fun onSelectCandidate(candidate: LanNet.AdbCandidate) {
+                    if (!running.get() && apkSource != ApkSource.LOCAL_FILE) {
+                        val isTv = candidate.studyOnTvIsTv ?: return
+                        apkSource = if (isTv) ApkSource.AUTO_TV else ApkSource.AUTO_MOBILE
+                        syncModeAndSource()
+                    }
+                }
                 override fun onSelectMode(mode: TvProvisioner.Mode) {
                     if (!running.get()) {
                         this@AdbWizardActivity.mode = mode
@@ -235,7 +242,12 @@ class AdbWizardActivity : Activity() {
         worker.execute {
             ParentDiag.info("AdbWizard", "start mode=$activeMode source=$activeSource target=${parsed.host}")
             try {
-                val (apkToInstall, preferredFlavor) = resolveInstallArtifact(activeMode, activeSource, chosenLocal)
+                val useAutoResolver = activeMode == TvProvisioner.Mode.INSTALL_AND_CONFIGURE && activeSource != ApkSource.LOCAL_FILE
+                val (apkToInstall, preferredFlavor) = if (useAutoResolver) {
+                    null to null
+                } else {
+                    resolveInstallArtifact(activeMode, activeSource, chosenLocal)
+                }
                 val crypto = AdbCrypto.loadOrCreate(this)
                 val result = TvProvisioner.provision(
                     ip = parsed.ip.trim('[', ']'),
@@ -255,7 +267,21 @@ class AdbWizardActivity : Activity() {
                         override fun onWaitingForTvApproval(ip: String) {
                             runOnUiThread { views.setApprovalBannerVisible(true, scroll = true) }
                         }
-                    }
+                    },
+                    apkResolver = if (useAutoResolver) { info ->
+                        val requested = if (activeSource == ApkSource.AUTO_TV) {
+                            TvProvisioner.TargetFlavor.TV
+                        } else {
+                            TvProvisioner.TargetFlavor.MOBILE
+                        }
+                        val effective = TvProvisioner.resolveAutoFlavor(requested, info)
+                        val resolvedSource = if (effective == TvProvisioner.TargetFlavor.TV) {
+                            ApkSource.AUTO_TV
+                        } else {
+                            ApkSource.AUTO_MOBILE
+                        }
+                        resolveInstallArtifact(activeMode, resolvedSource, null)
+                    } else null
                 )
 
                 result.discoveredDevice?.let { found ->

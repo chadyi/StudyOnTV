@@ -140,8 +140,20 @@ object RuntimeRemoteRelay {
                 config = updated
                 val respBody = statusJson(hostBridge).toString()
                 if (updated.enabled && updated.keyBase64Url.isNotEmpty()) {
-                    connectLocked(resetBackoff = true)
-                    return RuntimeApiResponse(200, statusJson(hostBridge).toString())
+                    // 先立刻置为连接中并返回 200，建连放到后台线程，避免开关点击后等待握手卡顿
+                    state = "connecting"
+                    lastError = ""
+                    val okBody = statusJson(hostBridge).toString()
+                    val expectedKey = updated.keyBase64Url
+                    val expectedUrl = updated.relayUrl
+                    workerPool.execute {
+                        synchronized(lock) {
+                            if (config.enabled && config.keyBase64Url == expectedKey && config.relayUrl == expectedUrl) {
+                                connectLocked(resetBackoff = true)
+                            }
+                        }
+                    }
+                    return RuntimeApiResponse(200, okBody)
                 } else {
                     // 若家长正经远程隧道关闭开关，留 300ms 让 200 响应先发回再断线
                     val hadWs = activeWs != null

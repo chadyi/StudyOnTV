@@ -442,4 +442,61 @@ class TvProvisionerAndLanTest {
         assertEquals("https", reloaded!!.scheme)
         assertEquals(443, reloaded.port)
     }
+
+    @Test
+    fun adbProbeAcceptsRealAdbHeaderAndRejectsSilentVpnFakeConnectOrHttp() {
+        // 1. 真实 ADB 服务回 A_AUTH 帧 -> 通过
+        java.net.ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val t = Thread {
+                server.accept().use { sock ->
+                    val req = AdbClient.readPacket(sock.getInputStream(), AdbClient.ADB_VERSION)
+                    if (req.command == AdbClient.A_CNXN) {
+                        AdbClient.writePacket(
+                            sock.getOutputStream(),
+                            AdbClient.Packet(AdbClient.A_AUTH, AdbClient.AUTH_TOKEN, 0, ByteArray(20) { 7 })
+                        )
+                    }
+                }
+            }.apply { isDaemon = true; start() }
+            assertTrue(AdbClient.probeAdbSocket("127.0.0.1", server.localPort, 400, 600, allowLoopback = true))
+            t.join(1_500)
+        }
+
+        // 2. 模拟 VPN/Clash TUN 假建连（TCP 握手成功但不回任何 ADB 数据） -> 必须拒绝
+        java.net.ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val t = Thread {
+                try {
+                    server.accept().use { Thread.sleep(600) }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            assertFalse(AdbClient.probeAdbSocket("127.0.0.1", server.localPort, 300, 150, allowLoopback = true))
+            t.join(1_500)
+        }
+
+        // 3. 普通 HTTP 服务端口（非 ADB 魔数） -> 必须拒绝
+        java.net.ServerSocket(0, 4, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+            val t = Thread {
+                try {
+                    server.accept().use { sock ->
+                        sock.getOutputStream().write("HTTP/1.1 400 Bad Request\r\n\r\n".toByteArray())
+                        sock.getOutputStream().flush()
+                    }
+                } catch (_: Exception) { }
+            }.apply { isDaemon = true; start() }
+            assertFalse(AdbClient.probeAdbSocket("127.0.0.1", server.localPort, 300, 300, allowLoopback = true))
+            t.join(1_500)
+        }
+
+        // 4. 默认入口严格拒绝回环与公网地址
+        assertFalse(AdbClient.probeAdbEndpoint("127.0.0.1", 5555))
+        assertFalse(AdbClient.probeAdbEndpoint("8.8.8.8", 5555))
+
+        // 5. 自动形态决策：已装平板版时强制原地覆盖平板版，避免同机双图标
+        val tabletWithMobile = TvProvisioner.DeviceInfo("HUAWEI", "DBY-W09", 31, isTv = false, tvInstalled = false, mobileInstalled = true)
+        assertEquals(TvProvisioner.TargetFlavor.MOBILE, TvProvisioner.resolveAutoFlavor(TvProvisioner.TargetFlavor.TV, tabletWithMobile))
+        val tvWithTv = TvProvisioner.DeviceInfo("Xiaomi", "MiTV", 28, isTv = true, tvInstalled = true, mobileInstalled = false)
+        assertEquals(TvProvisioner.TargetFlavor.TV, TvProvisioner.resolveAutoFlavor(TvProvisioner.TargetFlavor.MOBILE, tvWithTv))
+        val freshTv = TvProvisioner.DeviceInfo("Xiaomi", "MiTV", 28, isTv = true, tvInstalled = false, mobileInstalled = false)
+        assertEquals(TvProvisioner.TargetFlavor.TV, TvProvisioner.resolveAutoFlavor(TvProvisioner.TargetFlavor.TV, freshTv))
+    }
 }

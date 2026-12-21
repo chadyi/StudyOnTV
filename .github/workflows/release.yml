@@ -277,6 +277,8 @@ jobs:
           git add update.json
           git diff --staged --quiet || git commit -m "release: ${TAG} 更新清单 [skip ci]"
           git push origin main
+          sleep 2
+          curl -fsS --max-time 15 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/update.json" || true
 
       # ── 9. 清理签名密钥与临时配置 ────────────────────────────────────
       - name: 清理签名密钥与 local.properties
@@ -383,6 +385,8 @@ jobs:
           git add update.json
           git diff --staged --quiet || git commit -m "release: ${TAG} 更新清单 [skip ci]"
           git push origin main
+          sleep 2
+          curl -fsS --max-time 15 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/update.json" || true
 
   build-runtime:
     name: 构建并发布热更内核 APK
@@ -567,6 +571,8 @@ jobs:
           git add runtime.json
           git diff --staged --quiet || git commit -m "release: ${TAG} 热更内核清单 [skip ci]"
           git push origin main
+          sleep 2
+          curl -fsS --max-time 15 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/runtime.json" || true
 
       - name: 清理签名密钥与 local.properties
         if: always()
@@ -745,6 +751,8 @@ jobs:
           git add parent-runtime.json
           git diff --staged --quiet || git commit -m "release: ${TAG} 家长端热更内核清单 [skip ci]"
           git push origin main
+          sleep 2
+          curl -fsS --max-time 15 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/parent-runtime.json" || true
 
       - name: 清理签名密钥与 local.properties
         if: always()
@@ -926,6 +934,8 @@ jobs:
           git add update.json
           git diff --staged --quiet || git commit -m "release: ${TAG} 家长端更新清单 [skip ci]"
           git push origin main
+          sleep 2
+          curl -fsS --max-time 15 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/update.json" || true
 
       - name: 清理签名密钥与 local.properties
         if: always()

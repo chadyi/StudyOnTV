@@ -580,6 +580,58 @@ class ParentRuntimeTest {
         assertNotNull(hostUpd)
         assertEquals("https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.4/StudyOnTV-Parent-v0.7.4.apk", hostUpd!!.apkUrl)
         assertEquals("c".repeat(64), hostUpd.sha256)
+
+        // 蒲公英直查解析与多源合并：旧 CDN 缓存不可覆盖更高版本，同版本保留清单 sha256
+        val pgyerJson = """
+            {
+              "code": 0,
+              "data": {
+                "haveNewVersion": true,
+                "version": "0.7.5",
+                "build": "84",
+                "downloadURL": "http://www.pgyer.com/app/installUpdate/abc123",
+                "appUrl": "https://www.pgyer.com/tilegetijiazhangduan",
+                "releaseNote": "- 更换新图标"
+              }
+            }
+        """.trimIndent()
+        val (pgyerOk, pgyerUpd) = ParentHomeRuntimeView.parsePgyerUpdate(pgyerJson, "0.7.3", 82)
+        assertTrue(pgyerOk)
+        assertNotNull(pgyerUpd)
+        assertEquals("0.7.5", pgyerUpd!!.version)
+        assertEquals("https://www.pgyer.com/app/installUpdate/abc123", pgyerUpd.apkUrl)
+
+        val mergedHigher = ParentHomeRuntimeView.pickNewerParentUpdate(pgyerUpd, parentUpd)
+        assertEquals("0.7.5", mergedHigher!!.version)
+        val sameVerManifest = parentUpd.copy(version = "0.7.5")
+        val mergedSame = ParentHomeRuntimeView.pickNewerParentUpdate(pgyerUpd, sameVerManifest)
+        assertEquals("0.7.5", mergedSame!!.version)
+        assertEquals("https://www.pgyer.com/app/installUpdate/abc123", mergedSame.apkUrl)
+        assertEquals("c".repeat(64), mergedSame.sha256)
+
+        val (pgyerNoNewOk, pgyerNoNew) = ParentHomeRuntimeView.parsePgyerUpdate(
+            """{"code":0,"data":{"haveNewVersion":false}}""",
+            "0.7.5",
+            84
+        )
+        assertTrue(pgyerNoNewOk)
+        assertNull(pgyerNoNew)
+
+        // UDP 发现包必须为标准 JSON 格式，/api/hello 解析必须优先读取 id 与 name 字段
+        val discoverObj = org.json.JSONObject(String(ParentHomeRuntimeView.buildDiscoverPacketBytes(), Charsets.UTF_8))
+        assertEquals("SOTV_DISCOVER_V1", discoverObj.optString("magic"))
+        val helloDev = ParentHomeRuntimeView.parseHelloJson(
+            """{"app":"StudyOnTV","id":"5e1a50a3ea3a4832","name":"DBY-W09","version":"0.7.4","isTv":false,"questions":31}""",
+            "192.168.31.152",
+            8099,
+            "http"
+        )
+        assertNotNull(helloDev)
+        assertEquals("5e1a50a3ea3a4832", helloDev!!.id)
+        assertEquals("DBY-W09", helloDev.name)
+        assertEquals("0.7.4", helloDev.version)
+        assertFalse(helloDev.isTv)
+        assertEquals(31, helloDev.questions)
     }
 
     @Test

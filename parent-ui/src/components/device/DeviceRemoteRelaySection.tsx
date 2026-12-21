@@ -77,28 +77,62 @@ export default function DeviceRemoteRelaySection({
   const { locale } = useI18n();
   const inParentApp = !!parentBridge();
   const downloadUrl = locale.startsWith('zh') ? PARENT_APP_ZH_URL : PARENT_APP_GLOBAL_URL;
+  const reqSeqRef = useRef(0);
+  const inFlightRef = useRef(0);
 
   const query = useQuery<RelayState>({
     queryKey: ['remote-relay', sessionId],
     queryFn: async () => {
       const res: RelayState = await api('/api/remote-relay');
-      syncRemoteRelayToParentApp(res, device);
+      if (inFlightRef.current === 0) {
+        syncRemoteRelayToParentApp(res, device);
+      }
       return res;
     },
     enabled: !localOnly,
-    refetchInterval: q => (q.state.data?.enabled ? 5000 : false),
+    refetchInterval: q => {
+      if (inFlightRef.current > 0) return false;
+      const state = q.state.data;
+      if (!state?.enabled) return false;
+      return state.status === 'connected' ? 5000 : 1500;
+    },
     retry: false,
   });
 
   const data = query.data;
 
   const update = useMutation({
-    mutationFn: (enabled: boolean) => api('/api/remote-relay', 'PUT', { enabled }),
-    onSuccess: (next: RelayState) => {
+    mutationFn: async ({ enabled }: { enabled: boolean; seq: number }) =>
+      api('/api/remote-relay', 'PUT', { enabled }),
+    onMutate: async ({ enabled, seq }) => {
+      inFlightRef.current += 1;
+      await queryClient.cancelQueries({ queryKey: ['remote-relay', sessionId] });
+      const prev = queryClient.getQueryData<RelayState>(['remote-relay', sessionId]);
+      if (seq === reqSeqRef.current) {
+        queryClient.setQueryData<RelayState>(['remote-relay', sessionId], old => ({
+          ...(old || {}),
+          enabled,
+          status: enabled ? 'connecting' : 'disabled',
+          lastError: '',
+        }));
+      }
+      return { prev, seq };
+    },
+    onSuccess: (next: RelayState, vars) => {
+      if (vars.seq !== reqSeqRef.current) return;
       queryClient.setQueryData(['remote-relay', sessionId], next);
       syncRemoteRelayToParentApp(next, device);
     },
-    onError: (err: any) => toast.error(err?.message || t('device.t223')),
+    onError: (err: any, vars, ctx) => {
+      if (vars.seq !== reqSeqRef.current) return;
+      if (ctx?.prev !== undefined) {
+        queryClient.setQueryData(['remote-relay', sessionId], ctx.prev);
+      }
+      toast.error(err?.message || t('device.t223'));
+    },
+    onSettled: () => {
+      inFlightRef.current = Math.max(0, inFlightRef.current - 1);
+    },
   });
 
   if (localOnly || data?.localOnly || query.isError) return null;
@@ -161,9 +195,11 @@ export default function DeviceRemoteRelaySection({
       >
         <Switch
           checked={enabled}
-          disabled={!inParentApp || query.isLoading || update.isPending}
+          disabled={!inParentApp || query.isLoading}
           onCheckedChange={checked => {
-            if (inParentApp) update.mutate(checked);
+            if (!inParentApp) return;
+            const seq = ++reqSeqRef.current;
+            update.mutate({ enabled: checked, seq });
           }}
         />
       </SettingItem>

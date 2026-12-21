@@ -184,7 +184,8 @@ object TvProvisioner {
         apkFile: File?,
         preferredFlavor: TargetFlavor?,
         crypto: AdbCrypto,
-        listener: Listener
+        listener: Listener,
+        apkResolver: ((DeviceInfo) -> Pair<File?, TargetFlavor?>)? = null
     ): ProvisionResult {
         var deviceInfo: DeviceInfo? = null
         var okCount = 0
@@ -214,7 +215,14 @@ object TvProvisioner {
             // 1. 探测设备型号、SDK 与已安装形态
             emit(listener, "probe", "识别设备", StepState.RUNNING)
             deviceInfo = probeDeviceInfo(client)
-            val targetPkg = resolveTargetPackage(mode, preferredFlavor, deviceInfo)
+            val resolvedPair = if (mode == Mode.INSTALL_AND_CONFIGURE && apkFile == null && apkResolver != null) {
+                apkResolver(deviceInfo)
+            } else {
+                apkFile to preferredFlavor
+            }
+            val effectiveApk = resolvedPair.first
+            val effectiveFlavor = resolvedPair.second
+            val targetPkg = resolveTargetPackage(mode, effectiveFlavor, deviceInfo)
             if (targetPkg == null) {
                 val msg = "设备未安装「题了个题」，请选「安装并配权限」"
                 emit(listener, "probe", "未找到应用", StepState.FAIL, msg)
@@ -225,7 +233,7 @@ object TvProvisioner {
 
             // 2. 推送并安装 APK（安装/升级模式）
             if (mode == Mode.INSTALL_AND_CONFIGURE) {
-                val localApk = apkFile ?: throw IOException("缺少安装包")
+                val localApk = effectiveApk ?: throw IOException("缺少安装包")
                 val sizeMb = String.format(Locale.US, "%.1f MB", localApk.length() / (1024.0 * 1024.0))
                 emit(listener, "push", "传送安装包（$sizeMb）", StepState.RUNNING, "0%")
                 client.pushFile(localApk, REMOTE_TMP_APK) { pct ->
@@ -327,6 +335,13 @@ object TvProvisioner {
 
     private fun emit(listener: Listener, id: String, title: String, state: StepState, detail: String = "") {
         listener.onStep(StepUpdate(id, title, state, detail))
+    }
+
+    /** 自动下载形态决策：目标设备若已单装手机/平板版或电视版，优先原地覆盖升级，避免同机装出双图标。 */
+    internal fun resolveAutoFlavor(requested: TargetFlavor, info: DeviceInfo): TargetFlavor = when {
+        info.mobileInstalled && !info.tvInstalled -> TargetFlavor.MOBILE
+        info.tvInstalled && !info.mobileInstalled -> TargetFlavor.TV
+        else -> requested
     }
 
     internal fun resolveTargetPackage(

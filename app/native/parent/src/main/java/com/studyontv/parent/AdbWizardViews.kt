@@ -33,6 +33,7 @@ internal class AdbWizardViews(
     interface Callbacks {
         fun onBack()
         fun onScanAdb()
+        fun onSelectCandidate(candidate: LanNet.AdbCandidate) {}
         fun onSelectMode(mode: TvProvisioner.Mode)
         fun onSelectApkSource(source: ApkSource)
         fun onStartProvisioning()
@@ -395,6 +396,7 @@ internal class AdbWizardViews(
             val tag = if (item.studyOnTvName.isNotBlank()) " · ${item.studyOnTvName}" else activity.getString(R.string.adb_candidate_not_installed)
             candidatesContainer.addView(ParentUi.tintedButton(activity, p.greenSoft, p.green, "$addr$tag") {
                 ipInput.setText(addr)
+                callbacks.onSelectCandidate(item)
                 Toast.makeText(activity, activity.getString(R.string.adb_toast_filled, addr), Toast.LENGTH_SHORT).show()
             })
         }

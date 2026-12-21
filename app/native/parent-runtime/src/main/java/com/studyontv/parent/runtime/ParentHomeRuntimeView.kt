@@ -37,8 +37,12 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.Proxy
+import java.net.Socket
 import java.net.SocketTimeoutException
+import java.net.URLEncoder
 import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -62,11 +66,17 @@ object ParentHomeRuntimeView {
     private const val PREF_UPDATE = "sotv_parent_update"
     private const val KEY_LATEST_DEVICE_VER = "latest_device_version"
     private const val KEY_DISMISSED_VER = "dismissed_version"
+    private const val KEY_PGYER_KEY = "pgyer_key"
+    private const val KEY_PGYER_URL = "pgyer_url"
     private const val DISCOVERY_PORT = 18099
     private const val DEFAULT_HTTP_PORT = 8099
     private const val MAGIC_DISCOVER = "SOTV_DISCOVER_V1"
     private const val MAGIC_PEER = "SOTV_PEER_V1"
     private const val RELEASES_FALLBACK_URL = "https://github.com/chadyi/StudyOnTV/releases/latest"
+    private const val PGYER_CHECK_URL = "https://www.pgyer.com/apiv1/update/check"
+    private const val PGYER_SDK_API_KEY = "305092bc73c180b55c26012a94809131"
+    private const val DEFAULT_PGYER_KEY = "cf1fecd88600b38eeea69bea4cc8d1e1"
+    private const val DEFAULT_PGYER_URL = "https://www.pgyer.com/tilegetijiazhangduan"
 
     private val recreatedActivities = Collections.newSetFromMap(ConcurrentHashMap<Int, Boolean>())
 
@@ -85,7 +95,7 @@ object ParentHomeRuntimeView {
         "id" to "Bahasa Indonesia"
     )
 
-    internal data class SavedDev(
+    data class SavedDev(
         val id: String,
         val name: String,
         val ip: String,
@@ -355,13 +365,89 @@ object ParentHomeRuntimeView {
         return latestDevice to update
     }
 
+    fun parsePgyerUpdate(
+        jsonText: String,
+        currentParentVersion: String,
+        currentParentCode: Int,
+        savedPageUrl: String = DEFAULT_PGYER_URL
+    ): Pair<Boolean, ParentApkUpdate?> {
+        val root = try { JSONObject(jsonText) } catch (_: Exception) { return false to null }
+        if (root.optInt("code", -1) != 0) return false to null
+        val data = root.optJSONObject("data") ?: return true to null
+        if (!data.optBoolean("haveNewVersion", false)) return true to null
+        val ver = LanDeviceUpgrader.cleanVersion(data.optString("version"))
+        val buildCode = data.optString("build").toIntOrNull() ?: 0
+        val hasNew = ver.isNotEmpty() && (
+            LanDeviceUpgrader.isNewerVersion(ver, currentParentVersion) ||
+                (ver == LanDeviceUpgrader.cleanVersion(currentParentVersion) && buildCode > currentParentCode)
+            )
+        if (!hasNew) return true to null
+        val dl = data.optString("downloadURL").trim().replaceFirst("http://", "https://")
+        val appUrl = data.optString("appUrl").trim().replaceFirst("http://", "https://")
+        val pageUrl = savedPageUrl.trim().takeIf { it.startsWith("https://www.pgyer.com/") }
+            ?: appUrl.takeIf { it.startsWith("https://www.pgyer.com/") }
+            ?: dl.takeIf { it.startsWith("https://") }
+            ?: DEFAULT_PGYER_URL
+        val apkUrl = dl.takeIf { it.startsWith("https://") }.orEmpty()
+        val notes = data.optString("releaseNote").trim()
+        val sha256 = data.optString("sha256").trim().lowercase(Locale.US)
+        return true to ParentApkUpdate(ver, notes, pageUrl, apkUrl, sha256)
+    }
+
+    fun pickNewerParentUpdate(a: ParentApkUpdate?, b: ParentApkUpdate?): ParentApkUpdate? {
+        if (a == null) return b
+        if (b == null) return a
+        if (LanDeviceUpgrader.isNewerVersion(b.version, a.version)) return b
+        if (LanDeviceUpgrader.isNewerVersion(a.version, b.version)) return a
+        return ParentApkUpdate(
+            version = a.version,
+            notes = a.notes.ifBlank { b.notes },
+            url = a.url.ifBlank { b.url },
+            apkUrl = a.apkUrl.ifBlank { b.apkUrl },
+            sha256 = a.sha256.ifBlank { b.sha256 }
+        )
+    }
+
+    private val EXCLUDED_IFACE_PREFIXES = listOf("tun", "tap", "wg", "ppp", "rmnet", "ccmni", "pdp", "wwan", "clat", "v4-")
+
+    fun buildDiscoverPacketBytes(): ByteArray =
+        JSONObject().put("magic", MAGIC_DISCOVER).toString().toByteArray(Charsets.UTF_8)
+
+    fun parseHelloJson(body: String, ip: String, port: Int, scheme: String): SavedDev? {
+        val obj = try { JSONObject(body) } catch (_: Exception) { return null }
+        val app = obj.optString("app").trim()
+        val idRaw = obj.optString("id").trim().ifEmpty { obj.optString("deviceId").trim() }
+        val ver = LanDeviceUpgrader.cleanVersion(obj.optString("version"))
+        if (app != "StudyOnTV" && idRaw.isEmpty() && ver.isEmpty()) return null
+        val host = if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) ip else "$ip:$port"
+        val name = obj.optString("name").trim().ifEmpty { obj.optString("deviceName").trim() }.ifEmpty { ip }
+        return SavedDev(
+            id = idRaw.take(32).ifEmpty { host },
+            name = name.take(32),
+            ip = ip,
+            port = port,
+            scheme = scheme,
+            version = ver,
+            isTv = obj.optBoolean("isTv", true),
+            questions = obj.optInt("questions", 0).coerceAtLeast(0),
+            pinned = false,
+            lastSeenAt = System.currentTimeMillis()
+        )
+    }
+
+    private fun isLanInterface(iface: NetworkInterface): Boolean {
+        if (!iface.isUp || iface.isLoopback || iface.isPointToPoint) return false
+        val lower = iface.name.orEmpty().lowercase(Locale.US)
+        return lower.isNotEmpty() && EXCLUDED_IFACE_PREFIXES.none { lower.startsWith(it) }
+    }
+
     private fun localPrivateLanIps(): List<String> {
         val out = ArrayList<String>()
         try {
             val ifaces = NetworkInterface.getNetworkInterfaces() ?: return out
             while (ifaces.hasMoreElements()) {
                 val iface = ifaces.nextElement()
-                if (!iface.isUp || iface.isLoopback) continue
+                if (!isLanInterface(iface)) continue
                 val addrs = iface.inetAddresses
                 while (addrs.hasMoreElements()) {
                     val addr = addrs.nextElement()
@@ -1395,6 +1481,14 @@ object ParentHomeRuntimeView {
                     try { latch.await(3_200L, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { }
                     probePool.shutdownNow()
 
+                    // UDP 广播被路由器/VPN 拦截或设备 IP 变动时，用 /24 私有子网直连 /api/hello 兜底发现
+                    val needSubnetFallback = foundMap.isEmpty() ||
+                        savedSnapshot.any { !foundMap.containsKey(it.id) && isPrivateLanIp(it.ip) }
+                    if (needSubnetFallback) {
+                        val skipIps = foundMap.values.map { it.ip }.toSet()
+                        scanSubnetHello(skipIps = skipIps) { hit -> recordHit(hit) }
+                    }
+
                     val finalLive = foundMap.keys.toSet()
                     val finalRemoteLive = remoteLiveMap.keys.toSet()
                     val finalList = if (foundMap.isNotEmpty()) mergeAndSaveDevices(foundMap.values.toList()) else savedSnapshot
@@ -1434,16 +1528,15 @@ object ParentHomeRuntimeView {
             try {
                 socket = DatagramSocket().apply {
                     broadcast = true
-                    soTimeout = 250
+                    soTimeout = 180
                 }
-                val reqBytes = MAGIC_DISCOVER.toByteArray(Charsets.UTF_8)
+                val reqBytes = buildDiscoverPacketBytes()
                 val targets = LinkedHashSet<InetAddress>()
-                targets.add(InetAddress.getByName("255.255.255.255"))
                 try {
                     val ifaces = NetworkInterface.getNetworkInterfaces()
                     while (ifaces != null && ifaces.hasMoreElements()) {
                         val iface = ifaces.nextElement()
-                        if (!iface.isUp || iface.isLoopback) continue
+                        if (!isLanInterface(iface)) continue
                         for (ia in iface.interfaceAddresses) {
                             val addr = ia.address
                             if (addr is Inet4Address && isPrivateLanIp(addr.hostAddress.orEmpty())) {
@@ -1452,14 +1545,30 @@ object ParentHomeRuntimeView {
                         }
                     }
                 } catch (_: Exception) { }
-                for (target in targets) {
-                    try {
-                        socket.send(DatagramPacket(reqBytes, reqBytes.size, target, DISCOVERY_PORT))
-                    } catch (_: Exception) { }
+                targets.add(InetAddress.getByName("255.255.255.255"))
+
+                fun sendPulse() {
+                    for (target in targets) {
+                        try {
+                            socket.send(DatagramPacket(reqBytes, reqBytes.size, target, DISCOVERY_PORT))
+                        } catch (_: Exception) { }
+                    }
                 }
+
+                val start = System.currentTimeMillis()
+                val deadline = start + timeoutMs
+                sendPulse()
+                var pulses = 1
+                var nextPulseAt = start + 380L
                 val buf = ByteArray(512)
-                val deadline = System.currentTimeMillis() + timeoutMs
-                while (System.currentTimeMillis() < deadline) {
+                while (true) {
+                    val now = System.currentTimeMillis()
+                    if (now >= deadline) break
+                    if (pulses < 3 && now >= nextPulseAt) {
+                        sendPulse()
+                        pulses++
+                        nextPulseAt = now + 380L
+                    }
                     val pkt = DatagramPacket(buf, buf.size)
                     try {
                         socket.receive(pkt)
@@ -1492,6 +1601,84 @@ object ParentHomeRuntimeView {
             }
         }
 
+        private fun scanSubnetHello(skipIps: Set<String>, onFound: (SavedDev) -> Unit) {
+            val localIps = localPrivateLanIps()
+            if (localIps.isEmpty()) return
+            val selfSet = localIps.toSet()
+            val prefixes = LinkedHashSet<String>()
+            for (ip in localIps) {
+                val dot = ip.lastIndexOf('.')
+                if (dot > 0) prefixes.add(ip.substring(0, dot))
+            }
+            val targets = ArrayList<String>(prefixes.size * 254)
+            for (prefix in prefixes) {
+                for (octet in 1..254) {
+                    val ip = "$prefix.$octet"
+                    if (ip !in selfSet && ip !in skipIps) targets.add(ip)
+                }
+            }
+            if (targets.isEmpty()) return
+            val deadline = System.currentTimeMillis() + 2_400L
+            val pool = Executors.newFixedThreadPool(48)
+            try {
+                for (ip in targets) {
+                    pool.execute {
+                        if (System.currentTimeMillis() >= deadline) return@execute
+                        probeHelloDirectSocket(ip, DEFAULT_HTTP_PORT, connectTimeoutMs = 240, readTimeoutMs = 450)?.let {
+                            onFound(it)
+                        }
+                    }
+                }
+                pool.shutdown()
+                pool.awaitTermination(2_900L, TimeUnit.MILLISECONDS)
+            } catch (_: Exception) {
+            } finally {
+                pool.shutdownNow()
+            }
+        }
+
+        private fun probeHelloDirectSocket(
+            ip: String,
+            port: Int,
+            connectTimeoutMs: Int,
+            readTimeoutMs: Int
+        ): SavedDev? {
+            if (!isPrivateLanIp(ip)) return null
+            val socket = Socket(Proxy.NO_PROXY)
+            return try {
+                socket.tcpNoDelay = true
+                socket.connect(InetSocketAddress(ip, port), connectTimeoutMs)
+                socket.soTimeout = readTimeoutMs
+                val req = "GET /api/hello HTTP/1.1\r\nHost: $ip:$port\r\nConnection: close\r\n\r\n"
+                socket.getOutputStream().write(req.toByteArray(Charsets.US_ASCII))
+                socket.getOutputStream().flush()
+                val raw = ByteArray(4096)
+                var total = 0
+                val inp = socket.getInputStream()
+                while (total < raw.size) {
+                    val n = inp.read(raw, total, raw.size - total)
+                    if (n <= 0) break
+                    total += n
+                }
+                if (total <= 0) return null
+                val text = String(raw, 0, total, Charsets.UTF_8)
+                val sep = text.indexOf("\r\n\r\n")
+                if (sep <= 0) return null
+                val statusLine = text.substring(0, text.indexOf("\r\n").coerceAtLeast(0))
+                if (!statusLine.contains(" 200 ")) return null
+                val body = text.substring(sep + 4).trim()
+                val jsonBody = if (body.startsWith("{")) body else body.indexOf('{').let { idx ->
+                    val end = body.lastIndexOf('}')
+                    if (idx >= 0 && end > idx) body.substring(idx, end + 1) else return null
+                }
+                parseHelloJson(jsonBody, ip, port, "http")
+            } catch (_: Exception) {
+                null
+            } finally {
+                try { socket.close() } catch (_: Exception) { }
+            }
+        }
+
         private fun probeHello(ip: String, port: Int, scheme: String, timeoutMs: Int): SavedDev? {
             val base = LanDeviceUpgrader.buildDeviceBaseUrl(scheme, ip, port)
             if (base.isEmpty()) return null
@@ -1503,23 +1690,7 @@ object ParentHomeRuntimeView {
             val raw = bridge.httpRequest(req)
             val resp = try { JSONObject(raw) } catch (_: Exception) { return null }
             if (!resp.optBoolean("ok", false)) return null
-            val obj = try { JSONObject(resp.optString("body")) } catch (_: Exception) { return null }
-            if (obj.optString("app") != "StudyOnTV" && obj.optString("deviceId").isEmpty() && obj.optString("version").isEmpty()) {
-                return null
-            }
-            val host = if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) ip else "$ip:$port"
-            return SavedDev(
-                id = obj.optString("deviceId").trim().ifEmpty { host },
-                name = obj.optString("deviceName").trim().ifEmpty { ip },
-                ip = ip,
-                port = port,
-                scheme = scheme,
-                version = LanDeviceUpgrader.cleanVersion(obj.optString("version")),
-                isTv = obj.optBoolean("isTv", true),
-                questions = obj.optInt("questions", 0).coerceAtLeast(0),
-                pinned = false,
-                lastSeenAt = System.currentTimeMillis()
-            )
+            return parseHelloJson(resp.optString("body"), ip, port, scheme)
         }
 
         private fun submitManualHost(raw: String) {
@@ -1684,6 +1855,47 @@ object ParentHomeRuntimeView {
             )
         }
 
+        private fun checkPgyerForParent(): Pair<Boolean, ParentApkUpdate?> {
+            val prefs = activity.getSharedPreferences(PREF_UPDATE, Context.MODE_PRIVATE)
+            val appKey = prefs.getString(KEY_PGYER_KEY, "").orEmpty().trim().ifEmpty { DEFAULT_PGYER_KEY }
+            val savedPage = prefs.getString(KEY_PGYER_URL, "").orEmpty().trim().ifEmpty { DEFAULT_PGYER_URL }
+            val form = listOf(
+                "_api_key" to PGYER_SDK_API_KEY,
+                "agKey" to appKey,
+                "version" to bridge.env.versionName,
+                "build" to bridge.env.versionCode.toString(),
+                "sdkapi" to Build.VERSION.SDK_INT.toString()
+            ).joinToString("&") { (k, v) -> "$k=${URLEncoder.encode(v, "UTF-8")}" }
+            val req = JSONObject()
+                .put("method", "POST")
+                .put("url", PGYER_CHECK_URL)
+                .put("timeoutMs", 6_000)
+                .put(
+                    "headers",
+                    JSONObject()
+                        .put("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                        .put("Accept", "application/json")
+                )
+                .put("body", form)
+                .toString()
+            val resp = try { JSONObject(bridge.httpRequest(req)) } catch (_: Exception) { return false to null }
+            if (!resp.optBoolean("ok", false)) return false to null
+            return parsePgyerUpdate(resp.optString("body"), bridge.env.versionName, bridge.env.versionCode, savedPage)
+        }
+
+        private fun cacheManifestPgyerMeta(jsonText: String) {
+            try {
+                val parent = JSONObject(jsonText).optJSONObject("assets")?.optJSONObject("parent") ?: return
+                val key = parent.optString("pgyerKey").trim()
+                val url = parent.optString("pgyerUrl").trim()
+                if (key.isEmpty() && !url.startsWith("https://www.pgyer.com/")) return
+                val edit = activity.getSharedPreferences(PREF_UPDATE, Context.MODE_PRIVATE).edit()
+                if (key.isNotEmpty()) edit.putString(KEY_PGYER_KEY, key)
+                if (url.startsWith("https://www.pgyer.com/")) edit.putString(KEY_PGYER_URL, url)
+                edit.apply()
+            } catch (_: Exception) { }
+        }
+
         private fun checkUpdatesQuietly(forceUserFeedback: Boolean) {
             if (bridge.env.localOnly) return
             io.execute {
@@ -1691,19 +1903,40 @@ object ParentHomeRuntimeView {
                 var foundParent: ParentApkUpdate? = null
                 var targetAssets: Map<String, TargetApkPreloader.TargetApkAsset> = emptyMap()
                 var okAny = false
+                // 优先直查蒲公英，避免 jsDelivr CDN 缓存滞后导致误报「已是最新版」
+                val (pgyerOk, pgyerUpd) = checkPgyerForParent()
+                if (pgyerOk) okAny = true
+                foundParent = pickNewerParentUpdate(foundParent, pgyerUpd)
+
                 for (url in manifestUrls) {
-                    val req = JSONObject().put("method", "GET").put("url", url).put("timeoutMs", 8_000).toString()
+                    val req = JSONObject().put("method", "GET").put("url", url).put("timeoutMs", 7_000).toString()
                     val resp = try { JSONObject(bridge.httpRequest(req)) } catch (_: Exception) { continue }
                     if (!resp.optBoolean("ok", false)) continue
                     val body = resp.optString("body")
                     try {
                         val (devVer, upd) = parseManifestForHome(body, bridge.env.versionName, bridge.env.versionCode)
-                        parsedLatestDev = devVer
-                        foundParent = upd
-                        targetAssets = TargetApkPreloader.parseTargetAssets(body)
+                        val manifestParentVer = try {
+                            val root = JSONObject(body)
+                            val pVer = LanDeviceUpgrader.cleanVersion(
+                                root.optJSONObject("assets")?.optJSONObject("parent")?.optString("version").orEmpty()
+                            )
+                            pVer.ifEmpty { devVer }
+                        } catch (_: Exception) { devVer }
+                        if (devVer.isNotEmpty() && (parsedLatestDev.isEmpty() || LanDeviceUpgrader.isNewerVersion(devVer, parsedLatestDev))) {
+                            parsedLatestDev = devVer
+                            targetAssets = TargetApkPreloader.parseTargetAssets(body)
+                            saveLatestDeviceVersion(devVer)
+                        } else if (targetAssets.isEmpty()) {
+                            targetAssets = TargetApkPreloader.parseTargetAssets(body)
+                        }
+                        cacheManifestPgyerMeta(body)
+                        foundParent = pickNewerParentUpdate(foundParent, upd)
                         okAny = true
-                        if (devVer.isNotEmpty()) saveLatestDeviceVersion(devVer)
-                        break
+                        val manifestStaleAgainstFound = foundParent != null &&
+                            manifestParentVer.isNotEmpty() &&
+                            LanDeviceUpgrader.isNewerVersion(foundParent.version, manifestParentVer)
+                        val shouldCheckFallbackSource = manifestStaleAgainstFound || (foundParent == null && !pgyerOk)
+                        if (!shouldCheckFallbackSource) break
                     } catch (_: Exception) { }
                 }
                 foundParent?.let { triggerHostSelfPreDownload(it) }

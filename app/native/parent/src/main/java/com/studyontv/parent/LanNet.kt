@@ -59,7 +59,8 @@ object LanNet {
         val ip: String,
         val port: Int = DEFAULT_ADB_PORT,
         val studyOnTvName: String = "",
-        val studyOnTvVersion: String = ""
+        val studyOnTvVersion: String = "",
+        val studyOnTvIsTv: Boolean? = null
     ) {
         val host: String get() = "$ip:$port"
     }
@@ -429,35 +430,34 @@ object LanNet {
 
     /**
      * 并发扫描本机所在 `/24` 局域网中开放无线 ADB（默认 TCP 5555）的设备，
-     * 每命中一台立即通过 [onFound] 流式回调上屏，不再让用户干等整段超时。
+     * 通过真实 ADB CNXN 协议头校验过滤 VPN/代理假建连，每命中一台立即流式回调上屏。
      */
     fun scanAdbDevices(
         port: Int = DEFAULT_ADB_PORT,
-        connectTimeoutMs: Int = 260,
+        connectTimeoutMs: Int = 300,
         onFound: ((AdbCandidate) -> Unit)? = null
     ): List<AdbCandidate> {
         val candidates = buildSubnetScanIps(localPrivateIpv4Addresses())
         if (candidates.isEmpty()) return emptyList()
         val found = CopyOnWriteArrayList<AdbCandidate>()
-        val pool = Executors.newFixedThreadPool(32)
+        val pool = Executors.newFixedThreadPool(48)
         try {
             for (ip in candidates) {
                 pool.execute {
-                    val open = try {
-                        Socket().use { s ->
-                            s.connect(InetSocketAddress(ip, port), connectTimeoutMs)
-                            true
-                        }
-                    } catch (_: Exception) {
-                        false
-                    }
-                    if (open) {
+                    val isAdb = AdbClient.probeAdbEndpoint(
+                        host = ip,
+                        port = port,
+                        connectTimeoutMs = connectTimeoutMs,
+                        readTimeoutMs = 450
+                    )
+                    if (isAdb) {
                         val hello = probeHello(ip, DEFAULT_HTTP_PORT, timeoutMs = 600)
                         val item = AdbCandidate(
                             ip = ip,
                             port = port,
                             studyOnTvName = hello?.name.orEmpty(),
-                            studyOnTvVersion = hello?.version.orEmpty()
+                            studyOnTvVersion = hello?.version.orEmpty(),
+                            studyOnTvIsTv = hello?.isTv
                         )
                         found.add(item)
                         onFound?.invoke(item)
@@ -465,7 +465,7 @@ object LanNet {
                 }
             }
             pool.shutdown()
-            pool.awaitTermination(8, TimeUnit.SECONDS)
+            pool.awaitTermination(12, TimeUnit.SECONDS)
         } catch (_: Exception) {
             pool.shutdownNow()
         }

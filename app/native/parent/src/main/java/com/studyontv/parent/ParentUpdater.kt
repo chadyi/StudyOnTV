@@ -118,19 +118,28 @@ object ParentUpdater {
             }
         }
 
-        // 回退读取 update.json（jsDelivr CDN -> raw.githubusercontent）
+        // 回退读取 update.json（jsDelivr CDN -> raw.githubusercontent）；首源无新版时继续核对源站防 CDN 缓存滞后
+        var manifestOkAny = false
         for (url in MANIFEST_URLS) {
             try {
                 val text = httpGet(url)
                 val parsed = parseManifestUpdate(text, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE)
                 cacheManifestPgyerMeta(context, text)
-                saveCheckResult(context, parsed)
-                ParentDiag.info("Update", "manifest ok host=${URL(url).host} newer=${parsed?.version ?: "none"}")
-                return parsed to null
+                manifestOkAny = true
+                if (parsed != null) {
+                    saveCheckResult(context, parsed)
+                    ParentDiag.info("Update", "manifest ok host=${URL(url).host} newer=${parsed.version}")
+                    return parsed to null
+                }
+                ParentDiag.info("Update", "manifest ok host=${URL(url).host} newer=none")
             } catch (e: Exception) {
                 errors.add("${URL(url).host}：${e.message}")
                 ParentDiag.warn("Update", "manifest failed url=$url err=${e.message}")
             }
+        }
+        if (manifestOkAny) {
+            saveCheckResult(context, null)
+            return null to null
         }
 
         // 若蒲公英接口已明确返回「无新版」且未抛错，则无需报失败
