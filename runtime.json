@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.4",
-  "runtimeCode": 12,
+  "runtimeVersion": "1.4.5",
+  "runtimeCode": 13,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "- 新增远程控制 Beta，在设置-设备开启后配合安卓家长端自动绑定\n- 错题列表与导出支持展示孩子最近一次错答内容",
-  "publishedAt": "2026-12-21T15:47:43.927Z",
+  "notes": "- 远程控制开关点击即刻切换响应，后台异步建连并快速刷新连接状态\n- 管理首页在当前规则前新增设备状态行，实时查看亮屏、答题或息屏状态",
+  "publishedAt": "2026-12-21T16:28:58.099Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.4.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/2ccb909ca9545d4977850d645e9578a0a6fdcfde/StudyOnTV-Runtime-v1.4.4.apk",
-    "sha256": "9f0eba17dd1727b59f71bd2cc3b454c1a71589c3795d2e63c1610b81ed785995",
-    "size": 2167778,
+    "name": "StudyOnTV-Runtime-v1.4.5.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/50b8d22f9549b2c2bca0438755548f15e1608ef2/StudyOnTV-Runtime-v1.4.5.apk",
+    "sha256": "c0ba9549e7a4d795d3fecdb95b8456e52d8e741ecfde885f4b9e80a7dc3d36f8",
+    "size": 2169046,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
