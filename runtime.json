@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.6",
-  "runtimeCode": 14,
+  "runtimeVersion": "1.4.7",
+  "runtimeCode": 15,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "- 重构设置页为 5 个清晰入口：孩子、设备与保活、AI 与题库、数据与安全、更新与关于，移除冗余的高级设置页\n- 原进阶规则迁回怎么管页，设备正常运行状态收拢为单行，异常时再展开详情\n- 统一全站设置卡片、字号与自动保存状态，优化桌面顶部分页签与移动端触控体验",
-  "publishedAt": "2026-12-21T17:22:10.369Z",
+  "notes": "- 管理首页设备状态行实时展示当前前台正在使用的应用名称（如视频软件、系统桌面等）",
+  "publishedAt": "2026-12-21T17:30:37.084Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.6.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/f27f88e65fa69dafbdbdcee8483b1a20253f44ad/StudyOnTV-Runtime-v1.4.6.apk",
-    "sha256": "ab60413b0c1bb3c6aba9625a38c7627ac2949c68d4010939e50f66d2f9af8044",
-    "size": 2148390,
+    "name": "StudyOnTV-Runtime-v1.4.7.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/2db85b051de3d3906ea9272b17b20f0c089a9053/StudyOnTV-Runtime-v1.4.7.apk",
+    "sha256": "0571c6c5806e8dfd2970deebea874c5801dcc2fe2516e4b459c057707dee23c2",
+    "size": 2149217,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
