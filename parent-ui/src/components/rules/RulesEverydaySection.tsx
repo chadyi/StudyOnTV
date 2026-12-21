@@ -9,16 +9,12 @@ import { Choice, FIELD_GROUP_CLASS, Panel } from './RulePrimitives';
 
 export function RulesEverydayCard({
   c,
-  studyOnly,
-  roundLabel,
   typeCounts,
   change,
   toggle,
   number,
 }: {
   c: Rules;
-  studyOnly: boolean;
-  roundLabel: string;
   typeCounts?: Record<string, number>;
   change: (key: any, value: any) => void;
   toggle: (key: any) => ReactNode;
@@ -28,15 +24,6 @@ export function RulesEverydayCard({
     <Panel title={t('v4.rulesEverydaySection')}>
       <FieldSet className="gap-0">
         <FieldGroup className={FIELD_GROUP_CLASS}>
-          {studyOnly && (
-            <Field orientation="horizontal" className="items-center justify-between py-3.5">
-              <FieldContent>
-                <FieldTitle>{roundLabel}</FieldTitle>
-              </FieldContent>
-              {number('questionsPerRound', 1, 100)}
-            </Field>
-          )}
-
           <QuestionTypeMixBar
             enabled={!!c.typeMixEnabled}
             questionsPerRound={Number(c.questionsPerRound) || 5}
