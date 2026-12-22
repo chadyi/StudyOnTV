@@ -1,7 +1,6 @@
 import { t } from '@/i18n';
 import { useEffect, useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Bot, Gamepad2, Info, MonitorSmartphone, ShieldCheck, Tv, Users, type LucideIcon } from 'lucide-react';
 import { api } from './api';
 import type { PageId, SectionId } from './app-route';
 import ChildrenPanel from './ChildrenPanel';
@@ -14,16 +13,16 @@ import SecuritySettings from './components/settings/SecuritySettings';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ListGroup, ListRow, ListFocusContext } from '@/components/ui/list';
 
-type Section = { id: SectionId; title: string; icon: LucideIcon };
+type Section = { id: SectionId; title: string };
 
-const CHILDREN_SECTION: Section = { id: 'children', get title() { return t('children.t023'); }, icon: Users };
+const CHILDREN_SECTION: Section = { id: 'children', get title() { return t('children.t023'); } };
 
-/** 设备首页列出的分区；孩子档案从顶栏的孩子菜单进入，不混在设备里。 */
+/** 设备相关分区；宽屏用页签互相直达。 */
 const DEVICE_SECTIONS: Section[] = [
-  { id: 'device', get title() { return t('v4.settingsDevice'); }, icon: Tv },
-  { id: 'ai', get title() { return t('v4.settingsAi'); }, icon: Bot },
-  { id: 'security', get title() { return t('v4.settingsSecurity'); }, icon: ShieldCheck },
-  { id: 'about', get title() { return t('v4.settingsAboutUpdate'); }, icon: Info },
+  { id: 'device', get title() { return t('v4.settingsDevice'); } },
+  { id: 'ai', get title() { return t('v4.settingsAi'); } },
+  { id: 'security', get title() { return t('v4.settingsSecurity'); } },
+  { id: 'about', get title() { return t('v4.settingsAboutUpdate'); } },
 ];
 
 export const sectionTitle = (id: SectionId) =>
@@ -113,21 +112,22 @@ export function SettingsPage({ section, go, onOpenRemote, sessionId, state, devi
   };
 
   if (!active) {
-    const row = ({ id, title, icon }: Pick<Section, 'title' | 'icon'> & { id: string }, onClick: () => void, value = '') => (
-      <ListRow key={id} icon={icon} title={title} value={value} onClick={onClick} />
+    const row = ({ id, title }: { id: string; title: string }, onClick: () => void, value = '') => (
+      <ListRow key={id} title={title} value={value} onClick={onClick} />
     );
     return (
-      <div className="grid gap-5 pb-6 lg:grid-cols-2 lg:items-start lg:gap-6">
-        <div className="space-y-5">
+      <div className="grid gap-6 pb-6 lg:grid-cols-2 lg:items-start lg:gap-6">
+        {/* 手机单列时退出登录要排到最后，所以左栏在窄屏拆开、用 order 排序 */}
+        <div className="contents lg:block lg:space-y-5">
           <ListGroup>
             <DeviceStatusRow sessionId={sessionId} device={liveDevice.data ?? device} />
-            {row({ id: 'remote', title: t('app.t139'), icon: Gamepad2 }, onOpenRemote)}
-            {row({ id: 'devices', title: t('nav.t035'), icon: MonitorSmartphone }, () => go('settings', 'security', 'setting-sync'))}
+            {row({ id: 'remote', title: t('app.t139') }, onOpenRemote)}
+            {row({ id: 'devices', title: t('nav.t035') }, () => go('settings', 'security', 'setting-sync'))}
           </ListGroup>
-          <DeviceActionRows logout={logout} />
+          <div className="order-last space-y-5"><DeviceActionRows logout={logout} /></div>
         </div>
         <ListGroup>
-          {DEVICE_SECTIONS.map(item => row(item, () => go('settings', item.id), preview(item.id)))}
+          {[CHILDREN_SECTION, ...DEVICE_SECTIONS].map(item => row(item, () => go('settings', item.id), preview(item.id)))}
         </ListGroup>
       </div>
     );
@@ -138,9 +138,9 @@ export function SettingsPage({ section, go, onOpenRemote, sessionId, state, devi
       <div className="mx-auto w-full max-w-3xl">
         {isWide && active !== 'children' && (
           <Tabs value={active} onValueChange={value => go('settings', value as SectionId)} className="mb-5">
-            <TabsList aria-label={t('v4.navSettings')} className="flex w-full flex-nowrap overflow-x-auto">
+            <TabsList variant="page" aria-label={t('v4.navSettings')}>
               {DEVICE_SECTIONS.map(({ id, title }) => (
-                <TabsTrigger key={id} value={id} className="flex-1">
+                <TabsTrigger key={id} value={id}>
                   {title}
                 </TabsTrigger>
               ))}

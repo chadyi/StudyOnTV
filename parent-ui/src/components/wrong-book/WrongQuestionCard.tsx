@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { CheckCircle2, ChevronDown, PlusCircle } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { MathText, labels } from '@/components/bank/shared';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -113,7 +113,6 @@ export default function WrongQuestionCard({
                     disabled={busy || inQueue}
                     onClick={() => onAddExtra(item.id)}
                   >
-                    <PlusCircle className="size-3.5" />
                     {inQueue ? t('wrong.t002') : t('wrong.t007')}
                   </Button>
                   <Button
@@ -123,7 +122,7 @@ export default function WrongQuestionCard({
                     disabled={busy}
                     onClick={() => onMarkMastered(item.id)}
                   >
-                    <CheckCircle2 className="size-3.5" />{t('wrong.t008')}</Button>
+                    {t('wrong.t008')}</Button>
                 </div>
               </div>
 

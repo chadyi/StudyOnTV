@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { Download, Globe, MoreHorizontal, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -32,7 +32,7 @@ export default function BankActionsBar(props: Props) {
   return (
     <>
       <Button size="sm" onClick={props.onCreate}>
-        <Plus />{t('bank.t095')}</Button>
+        {t('bank.t095')}</Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="icon" className="size-8" aria-label={t('bank.t099')}>
@@ -40,12 +40,11 @@ export default function BankActionsBar(props: Props) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuItem onSelect={props.onOpenMarket}><Globe />{t('bank.t098')}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={props.onOpenImport}><Upload />{t('bank.t096')}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={props.onOpenAi}><Sparkles />{t('bank.t097')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={props.onOpenMarket}>{t('bank.t098')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={props.onOpenImport}>{t('bank.t096')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={props.onOpenAi}>{t('bank.t097')}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem disabled={props.exporting} onSelect={props.onExport}>
-            <Download />
             {props.exporting ? t('bank.t101') : t('bank.t102')}
           </DropdownMenuItem>
           {props.selectedCount > 0 && (
@@ -58,7 +57,7 @@ export default function BankActionsBar(props: Props) {
                 disabled={props.loading || props.bulkDeletePending}
                 onSelect={props.onDeleteSelected}
               >
-                <Trash2 />{t('bank.t105')}</DropdownMenuItem>
+                {t('bank.t105')}</DropdownMenuItem>
             </>
           )}
           <DropdownMenuSeparator />
@@ -67,7 +66,7 @@ export default function BankActionsBar(props: Props) {
             disabled={props.loading || props.clearBankPending || !props.totalCount}
             onSelect={props.onClearBank}
           >
-            <Trash2 />{t('bank.t107')}</DropdownMenuItem>
+            {t('bank.t107')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </>

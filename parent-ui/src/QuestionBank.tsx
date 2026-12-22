@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InlineConfirmBar } from '@/components/ui/inline-confirm';
 import { api } from './api';
@@ -263,7 +263,6 @@ export default function QuestionBank({
             className="-ms-2 h-8 gap-1 px-2 text-sm text-muted-foreground hover:text-foreground"
             onClick={onBackToBanks}
           >
-            <ArrowLeft className="size-4" />
             <span>{t('v4.studyBackToBanks')}</span>
           </Button>
           <span className="truncate text-sm font-medium text-foreground">{activeBankTitle}</span>

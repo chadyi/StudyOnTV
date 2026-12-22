@@ -1,12 +1,11 @@
 import { useState } from 'react';
-import { Copy, LogOut, Pin, RefreshCw, ShieldCheck, Trash2, Wrench, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { t } from '@/i18n';
 import { copyText } from '@/lib/clipboard';
 import { getParentShell } from '@/parent-shell';
 import { ListGroup, ListRow } from '@/components/ui/list';
 
-type Action = { key: string; icon: LucideIcon; title: string; destructive?: boolean; onClick: () => void };
+type Action = { key: string; title: string; destructive?: boolean; onClick: () => void };
 
 /** 设备首页末尾的操作：家长端 App 专属能力、退出登录；浏览器里只剩退出登录。 */
 export default function DeviceActionRows({ logout }: { logout: () => void }) {
@@ -35,18 +34,18 @@ export default function DeviceActionRows({ logout }: { logout: () => void }) {
   };
 
   const shellActions: Action[] = [];
-  if (shell?.openAdbFix) shellActions.push({ key: 'fix', icon: ShieldCheck, title: t('nav.t029'), onClick: () => shell.openAdbFix?.() });
-  if (shell?.openAdbInstall) shellActions.push({ key: 'install', icon: Wrench, title: t('nav.t030'), onClick: () => shell.openAdbInstall?.() });
-  if (shell?.togglePin) shellActions.push({ key: 'pin', icon: Pin, title: pinned ? t('nav.t031') : t('nav.t032'), onClick: togglePin });
+  if (shell?.openAdbFix) shellActions.push({ key: 'fix', title: t('nav.t029'), onClick: () => shell.openAdbFix?.() });
+  if (shell?.openAdbInstall) shellActions.push({ key: 'install', title: t('nav.t030'), onClick: () => shell.openAdbInstall?.() });
+  if (shell?.togglePin) shellActions.push({ key: 'pin', title: pinned ? t('nav.t031') : t('nav.t032'), onClick: togglePin });
   if (shell) {
-    shellActions.push({ key: 'reload', icon: RefreshCw, title: t('nav.t033'), onClick: () => location.reload() });
-    shellActions.push({ key: 'copy', icon: Copy, title: t('nav.t034'), onClick: () => void copyUrl() });
+    shellActions.push({ key: 'reload', title: t('nav.t033'), onClick: () => location.reload() });
+    shellActions.push({ key: 'copy', title: t('nav.t034'), onClick: () => void copyUrl() });
   }
-  const exitActions: Action[] = [{ key: 'logout', icon: LogOut, title: t('nav.t036'), destructive: true, onClick: logout }];
-  if (shell?.removeDevice) exitActions.push({ key: 'remove', icon: Trash2, title: t('nav.t037'), destructive: true, onClick: () => shell.removeDevice?.() });
+  const exitActions: Action[] = [{ key: 'logout', title: t('nav.t036'), destructive: true, onClick: logout }];
+  if (shell?.removeDevice) exitActions.push({ key: 'remove', title: t('nav.t037'), destructive: true, onClick: () => shell.removeDevice?.() });
 
-  const renderRow = ({ key, icon, title, destructive, onClick }: Action) => (
-    <ListRow key={key} icon={icon} tone={destructive ? 'destructive' : 'default'} title={title} chevron={false} onClick={onClick} />
+  const renderRow = ({ key, title, destructive, onClick }: Action) => (
+    <ListRow key={key} tone={destructive ? 'destructive' : 'default'} title={title} chevron={false} onClick={onClick} />
   );
 
   return (

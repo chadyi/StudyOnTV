@@ -1,5 +1,5 @@
+import type { ComponentProps } from 'react';
 import { t } from '@/i18n';
-import { BookOpen, Clock3, Flame, LockKeyholeOpen, Pause, Play, Repeat2, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Stat, StatGroup } from '@/components/ui/stat';
@@ -26,22 +26,33 @@ type Props = {
   onOpenUnlock: () => void;
   onOpenLock: () => void;
   onOpenCredit: () => void;
+  onOpenReminder: () => void;
   onEnableQuickStudy: () => void;
   className?: string;
 };
 
-// 手机上图标在上、文字在下，长语言也能完整显示；宽屏回到一行
-const ACTION = 'h-auto min-h-14 min-w-0 flex-col gap-1 whitespace-normal px-2 py-2 text-center text-xs leading-tight sm:h-11 sm:min-h-0 sm:flex-row sm:gap-2 sm:text-[13px]';
-
+/** 手机上是表盘下方的三列，宽屏是表盘右侧的三行。 */
 function SummaryLine({ label, value, total }: { label: string; value: number; total: string }) {
   return (
-    <div className="flex flex-wrap items-baseline justify-between gap-x-2 py-2">
-      <dt className="min-w-0 text-muted-foreground">{label}</dt>
-      <dd className="ms-auto shrink-0 font-semibold tabular-nums">
+    <div className="flex min-w-0 flex-col-reverse items-center justify-end gap-1 text-center sm:flex-row sm:justify-between sm:gap-3 sm:py-3 sm:text-start">
+      <dt className="max-w-full hyphens-auto break-words text-xs leading-tight text-muted-foreground sm:text-[15px]">{label}</dt>
+      <dd className="shrink-0 text-lg font-semibold leading-6 tabular-nums">
         {value}
-        <span className="text-xs font-normal text-muted-foreground">{total}</span>
+        <span className="text-[13px] font-normal text-muted-foreground">{total}</span>
       </dd>
     </div>
+  );
+}
+
+/** 卡片底部的常用操作。文字长短差别大的语言允许换行，不截断。 */
+function CardAction({ primary = false, ...props }: ComponentProps<typeof Button> & { primary?: boolean }) {
+  return (
+    <Button
+      type="button"
+      variant={primary ? 'default' : 'tonal'}
+      className="h-auto min-h-12 min-w-0 whitespace-normal px-3 py-2 text-[15px] leading-tight"
+      {...props}
+    />
   );
 }
 
@@ -66,6 +77,7 @@ export default function RemoteSummaryCard({
   onOpenUnlock,
   onOpenLock,
   onOpenCredit,
+  onOpenReminder,
   onEnableQuickStudy,
   className = '',
 }: Props) {
@@ -81,59 +93,57 @@ export default function RemoteSummaryCard({
         ? t('remote.t027', { p1: minutesLeft })
         : t('remote.t029', { p1: minutesLeft });
   const streak = Number(study.streakDays) > 0 && (
-    <Badge variant="secondary" className="shrink-0 gap-1 font-normal">
-      <Flame className="size-3.5 text-status-warning" />{t('records.t070')} {study.streakDays} {t('records.t071')}</Badge>
+    <Badge variant="secondary" className="h-8 shrink-0 px-3 text-[13px]">
+      {t('records.t070')} {study.streakDays} {t('records.t071')}</Badge>
   );
   return (
     <section className={`surface p-5 sm:p-6 ${className}`}>
       {supervisionEnabled ? (
-        <div className="space-y-5">
-          <div className="flex items-center gap-5 sm:gap-8">
+        <div className="space-y-6">
+          <div className="flex min-h-8 items-center justify-between gap-3">
+            <h2 className={`min-w-0 text-xl font-semibold leading-snug ${blocked ? 'text-status-warning' : ''}`}>
+              {untilShutdown ? t('remote.t025') : statusLabel}
+            </h2>
+            {streak}
+          </div>
+          <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-10">
             <TimeDial used={mode === 'lock' ? 0 : used} left={open || mode === 'lock' ? 0 : minutesLeft} limit={limit} full={open} label={dialLabel}>
               {open ? (
-                <LockKeyholeOpen className="size-9 stroke-[1.5] text-chart-1" />
+                <span className="text-7xl font-medium leading-none text-chart-1">∞</span>
               ) : (
                 <>
-                  <span className={`font-semibold leading-none tracking-tight tabular-nums ${minutesLeft > 999 ? 'text-3xl' : 'text-[44px] sm:text-[56px]'}`}>{minutesLeft}</span>
-                  <span className="mt-1 text-xs text-muted-foreground">{t('common.t024')}</span>
+                  <span className={`font-semibold leading-none tracking-tight tabular-nums ${minutesLeft > 999 ? 'text-4xl' : 'text-[64px]'}`}>{minutesLeft}</span>
+                  <span className="mt-1.5 text-[15px] text-muted-foreground">{t('common.t024')}</span>
                 </>
               )}
             </TimeDial>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <h2 className={`text-lg font-semibold leading-snug sm:text-xl ${blocked ? 'text-status-warning' : ''}`}>
-                  {untilShutdown ? t('remote.t025') : statusLabel}
-                </h2>
-                {streak}
-              </div>
-              <dl className="mt-3 divide-y divide-border/60 text-sm">
-                <SummaryLine label={t('remote.t030')} value={Math.round(used)} total={limit !== null ? t('remote.t031', { p1: limit }) : t('grading.t002')} />
-                <SummaryLine label={t('remote.t032')} value={learning.roundsDoneToday || 0} total={`/${config?.roundsPerDay || 0}${t('records.t094')}`} />
-                <SummaryLine label={t('remote.t033')} value={learning.extraPool || 0} total={t('common.t009')} />
-              </dl>
-            </div>
+            <dl className="grid w-full min-w-0 grid-cols-3 gap-3 sm:flex-1 sm:grid-cols-1 sm:gap-0 sm:divide-y sm:divide-border/60">
+              <SummaryLine label={t('remote.t030')} value={Math.round(used)} total={limit !== null ? t('remote.t031', { p1: limit }) : t('grading.t002')} />
+              <SummaryLine label={t('remote.t032')} value={learning.roundsDoneToday || 0} total={`/${config?.roundsPerDay || 0}${t('records.t094')}`} />
+              <SummaryLine label={t('remote.t033')} value={learning.extraPool || 0} total={t('common.t009')} />
+            </dl>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
-            {mode ? (
-              <Button className={`col-span-2 ${ACTION}`} disabled={pending} onClick={onCancelOverride}>
-                <RotateCcw className="size-4 shrink-0" /><span className="line-clamp-2">{t('remote.t034')}</span></Button>
-            ) : (
+          {mode && (
+            <Button size="lg" className="h-auto min-h-12 w-full whitespace-normal py-2.5" disabled={pending} onClick={onCancelOverride}>
+              {t('remote.t034')}
+            </Button>
+          )}
+          <div className={`grid grid-cols-2 gap-2.5 border-t border-border/60 pt-5 ${mode ? '' : 'sm:grid-cols-4'}`}>
+            {!mode && (
               <>
-                <Button variant={blocked ? 'default' : 'secondary'} className={ACTION} disabled={pending} onClick={onOpenUnlock}>
-                  <Play className="size-4 shrink-0" /><span className="line-clamp-2">{t('remote.t003')}</span></Button>
-                <Button variant="secondary" className={ACTION} disabled={pending} onClick={onOpenLock}>
-                  <Pause className="size-4 shrink-0" /><span className="line-clamp-2">{t('remote.t002')}</span></Button>
+                <CardAction primary={blocked} disabled={pending} onClick={onOpenUnlock}>{t('remote.t003')}</CardAction>
+                <CardAction disabled={pending} onClick={onOpenLock}>{t('remote.t002')}</CardAction>
               </>
             )}
-            <Button variant="secondary" className={ACTION} disabled={pending} onClick={onOpenCredit}>
-              <Clock3 className="size-4 shrink-0" /><span className="line-clamp-2">{t('remote.t035')}</span></Button>
+            <CardAction disabled={pending} onClick={onOpenCredit}>{t('remote.t035')}</CardAction>
+            <CardAction onClick={onOpenReminder}>{t('v4.actionRemind')}</CardAction>
           </div>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">{t('remote.t036')}</h2>
+            <h2 className="text-xl font-semibold">{t('remote.t036')}</h2>
             {streak}
           </div>
           <StatGroup className="grid-cols-3">
@@ -150,11 +160,11 @@ export default function RemoteSummaryCard({
             <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
               {!questionCount && (
                 <Button size="sm" variant="secondary" onClick={() => (location.hash = '/bank')}>
-                  <BookOpen className="size-3.5" />{t('remote.t040')}</Button>
+                  {t('remote.t040')}</Button>
               )}
               {!quickStudy && (
                 <Button size="sm" variant="secondary" disabled={switching} onClick={onEnableQuickStudy}>
-                  <Repeat2 className="size-3.5" />{t('remote.t041')}</Button>
+                  {t('remote.t041')}</Button>
               )}
             </div>
           )}

@@ -82,7 +82,7 @@ export default function GradeSubjectsEditor({
             type="button"
             size="sm"
             variant="outline"
-            className="h-7 px-2 text-xs"
+            className="px-2.5"
             onClick={importFromFlatScope}
           >
             {t('rules.t075')}

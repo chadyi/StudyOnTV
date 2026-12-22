@@ -5,8 +5,8 @@ import {
   BookOpen,
   ChartColumn,
   ChevronLeft,
-  ChevronRight,
   House,
+  Settings,
   SlidersHorizontal,
   Smartphone,
   Tv,
@@ -14,7 +14,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import {
   Sidebar,
   SidebarContent,
@@ -36,12 +35,13 @@ import type { PageId } from './app-route';
 
 export type DeviceLinkState = 'online' | 'reconnecting' | 'offline';
 
-/** 主导航只放围绕孩子的四件事；设备本身的状态与设置从设备名进入，不占页签。 */
+/** 前四项围绕孩子，最后一项是设备与账号；设置必须叫「设置」并常驻导航，家长不会去点设备名找它。 */
 const NAV_ITEMS: { id: PageId; title: () => string; icon: LucideIcon }[] = [
   { id: 'remote', title: () => t('v4.navToday'), icon: House },
   { id: 'records', title: () => t('nav.t012'), icon: ChartColumn },
   { id: 'bank', title: () => t('v4.navStudy'), icon: BookOpen },
   { id: 'rules', title: () => t('v4.navRules'), icon: SlidersHorizontal },
+  { id: 'settings', title: () => t('v4.navSettings'), icon: Settings },
 ];
 
 export const navTitle = (page: PageId) => NAV_ITEMS.find(item => item.id === page)?.title() ?? t('v4.navSettings');
@@ -58,40 +58,23 @@ function LinkDot({ link }: { link: DeviceLinkState }) {
   );
 }
 
-/** 手机顶栏的设备入口：圆点说明连接状态，点进去是设备首页；宽屏由侧栏底部承担。 */
-export function DeviceEntry({ device, link, onOpen }: { device: any; link: DeviceLinkState; onOpen: () => void }) {
-  const DeviceIcon = device?.flavor === 'mobile' ? Smartphone : Tv;
-  const name = device?.name || t('nav.t020');
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="h-8 min-w-0 gap-1.5 rounded-full px-2.5 text-[13px] font-medium md:hidden"
-      aria-label={`${name} · ${linkText(link)}`}
-      onClick={onOpen}
-    >
-      <DeviceIcon className="size-4 shrink-0" />
-      <span className="max-w-28 truncate">{name}</span>
-      <LinkDot link={link} />
-    </Button>
-  );
-}
-
 export function AppSidebar({
   page,
   go,
   pending,
   device,
   link,
+  childMenu,
 }: {
   page: PageId;
   go: (p: PageId) => void;
   pending: number;
   device: any;
   link: DeviceLinkState;
+  childMenu?: ReactNode;
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
+  const deviceName = device?.name || t('nav.t020');
   const navigate = (p: PageId) => {
     go(p);
     if (isMobile) setOpenMobile(false);
@@ -99,15 +82,11 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon" variant="sidebar">
       <SidebarHeader>
+        <p className="truncate px-3 pb-3 pt-2 text-sm font-semibold group-data-[collapsible=icon]:hidden">
+          {t('brand.name')} <span className="font-normal text-muted-foreground">{t('nav.t019')}</span>
+        </p>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" onClick={() => navigate('remote')} tooltip={t('brand.name')}>
-              <div className="grid flex-1 text-start text-sm leading-tight">
-                <span className="truncate font-semibold">{t('brand.name')}</span>
-                <span className="truncate text-xs text-muted-foreground">{t('nav.t019')}</span>
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          <SidebarMenuItem>{childMenu}</SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
@@ -130,23 +109,16 @@ export function AppSidebar({
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              isActive={page === 'settings'}
-              tooltip={device?.name || t('nav.t020')}
-              onClick={() => navigate('settings')}
-            >
-              <span className="flex size-6 shrink-0 items-center justify-center text-muted-foreground">
-                <Tv className="size-[18px]" />
-              </span>
-              <div className="grid min-w-0 flex-1 text-start text-sm leading-tight">
-                <span className="truncate font-semibold">{device?.name || t('nav.t020')}</span>
-                <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <SidebarMenuButton size="lg" tooltip={`${deviceName} · ${linkText(link)}`} onClick={() => { location.hash = '/settings/device'; }}>
+              {/* 只在侧栏收窄、看不到设备名时出现 */}
+              <span className="hidden group-data-[collapsible=icon]:inline-flex">{device?.flavor === 'mobile' ? <Smartphone /> : <Tv />}</span>
+              <div className="grid min-w-0 flex-1 text-start leading-tight group-data-[collapsible=icon]:hidden">
+                <span className="truncate text-[13px] font-medium text-foreground">{deviceName}</span>
+                <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
                   <LinkDot link={link} />
                   <span className="truncate" title={getHost()}>{linkText(link)} · {getHost()}</span>
                 </span>
               </div>
-              <ChevronRight className="ms-auto size-4" />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -160,22 +132,20 @@ export function Header({
   title,
   onBack,
   childMenu,
-  childMenuNamed = false,
   children,
 }: {
   title: string;
   onBack?: () => void;
+  /** 手机顶栏的孩子切换器，占住标题位置；当前页已由底部导航标明 */
   childMenu?: ReactNode;
-  /** 孩子菜单带名字时，手机上由它占住标题位置；当前页已由底部导航标明。 */
-  childMenuNamed?: boolean;
   children: ReactNode;
 }) {
   const isMobile = useIsMobile();
   const shell = getParentShell();
   const hasLeftControl = !!shell?.closeConsole || !isMobile;
   return (
-    <header className="app-header sticky top-0 z-30 h-11">
-      <div className="app-header-inner relative flex h-full items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3 md:px-5">
+    <header className="app-header sticky top-0 z-30 h-16">
+      <div className="app-header-inner relative flex h-full items-center gap-2 px-4 md:px-6">
         {hasLeftControl && (
           <div className={onBack ? 'hidden items-center gap-2 xl:flex' : 'flex items-center gap-2'}>
             {shell?.closeConsole ? (
@@ -191,7 +161,6 @@ export function Header({
             ) : (
               <>
                 <SidebarTrigger variant="ghost" />
-                <Separator orientation="vertical" className="h-5" />
               </>
             )}
           </div>
@@ -200,16 +169,17 @@ export function Header({
           <Button
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0 rounded-full bg-secondary/80"
+            className="size-10 shrink-0 bg-card hover:bg-card"
             aria-label={t('nav.t021')}
             onClick={onBack}
           >
             <ChevronLeft className="size-[18px]" />
           </Button>
         )}
-        <h2 className={`min-w-0 truncate text-[15px] font-semibold ${childMenuNamed ? 'sr-only md:not-sr-only' : ''}`}>{title}</h2>
+        <h2 className={`me-1 min-w-0 truncate text-lg font-semibold md:text-xl ${childMenu ? 'sr-only' : ''}`}>{title}</h2>
         {childMenu}
-        <div className="ms-auto flex shrink-0 items-center gap-0.5 sm:gap-1">{children}</div>
+        {/* 手机上搜索框占满孩子名或标题剩下的宽度，名字太长时先截名字 */}
+        <div className="ms-auto flex min-w-32 flex-1 items-center justify-end md:flex-none">{children}</div>
       </div>
     </header>
   );
@@ -219,10 +189,12 @@ export function BottomNav({
   page,
   go,
   pending,
+  link,
 }: {
   page: PageId;
   go: (p: PageId) => void;
   pending: number;
+  link: DeviceLinkState;
 }) {
   return (
     <nav className="bottom-nav" aria-label={t('nav.t022')}>
@@ -234,13 +206,14 @@ export function BottomNav({
           aria-current={page === id ? 'page' : undefined}
           onClick={() => go(id)}
         >
-          <Icon />
+          <span className="nav-icon"><Icon /></span>
           <span>{title()}</span>
           {id === 'records' && pending > 0 && (
             <Badge className="badge" variant="destructive">
               {pending > 99 ? '99+' : pending}
             </Badge>
           )}
+          {id === 'settings' && link !== 'online' && <span className="link-alert" role="img" aria-label={linkText(link)} />}
         </Button>
       ))}
     </nav>

@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Download, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Button } from '@/components/ui/button';
@@ -114,7 +114,7 @@ export default function RuntimeUpdateItem({
       <span className="text-sm tabular-nums text-muted-foreground">v{runtime.version || '-'}</span>
       {hasUpdate && (
         <Button size="sm" disabled={busy || !!runtime.checking} onClick={() => applyRuntime.mutate()}>
-          {busy ? <LoaderCircle className="animate-spin" /> : <Download />}
+          {busy ? <LoaderCircle className="animate-spin" /> : null}
           {busy ? t('device.runtimeUpdating') : t('device.runtimeUpdateNow', { p1: runtime.latestVersion })}
         </Button>
       )}

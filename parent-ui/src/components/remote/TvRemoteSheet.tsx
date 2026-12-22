@@ -1,26 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  FastForward,
-  Home,
-  LayoutGrid,
-  LoaderCircle,
-  Menu,
-  Moon,
-  Play,
-  Power,
-  RefreshCw,
-  Rewind,
-  Send,
-  Settings,
-  Trash2,
-  Tv,
-  Volume1,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import { LoaderCircle, Power, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { useViewPref } from '@/lib/view-prefs';
@@ -204,7 +185,7 @@ export default function TvRemoteSheet({
                     void reconnect(p >= 1024 && p <= 65535 ? p : 5555);
                   }}
                 >
-                  {connecting ? <LoaderCircle className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}{t('remote.t097')}</Button>
+                  {connecting ? <LoaderCircle className="size-3.5 animate-spin" /> : null}{t('remote.t097')}</Button>
               </div>
             </div>
           )}
@@ -217,31 +198,31 @@ export default function TvRemoteSheet({
 
               <div className="grid grid-cols-3 gap-2">
                 <Button type="button" variant="secondary" className="h-10 touch-manipulation select-none gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(4)}>
-                  <ArrowLeft className="size-4" />{t('remote.t098')}</Button>
+                  {t('remote.t098')}</Button>
                 <Button type="button" variant="secondary" className="h-10 touch-manipulation select-none gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(3)}>
-                  <Home className="size-4" />{t('remote.t099')}</Button>
+                  {t('remote.t099')}</Button>
                 <Button type="button" variant="secondary" className="h-10 touch-manipulation select-none gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(82)}>
-                  <Menu className="size-4" />{t('remote.t100')}</Button>
+                  {t('remote.t100')}</Button>
               </div>
               </>}
 
               <div className="grid grid-cols-3 gap-2">
                 <Button type="button" variant="outline" className="h-10 touch-manipulation select-none gap-1 rounded-xl" onClick={() => void sendKey(25)}>
-                  <Volume1 className="size-4" />{t('remote.t101')}</Button>
+                  {t('remote.t101')}</Button>
                 <Button type="button" variant="outline" className="h-10 touch-manipulation select-none gap-1 rounded-xl" onClick={() => void sendKey(164)}>
-                  <VolumeX className="size-4" />{t('remote.t102')}</Button>
+                  {t('remote.t102')}</Button>
                 <Button type="button" variant="outline" className="h-10 touch-manipulation select-none gap-1 rounded-xl" onClick={() => void sendKey(24)}>
-                  <Volume2 className="size-4" />{t('remote.t103')}</Button>
+                  {t('remote.t103')}</Button>
               </div>
 
               {connected && <>
               <div className="grid grid-cols-3 gap-2">
                 <Button type="button" variant="ghost" className="h-9 touch-manipulation select-none gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(89)}>
-                  <Rewind className="size-3.5" />{t('remote.t104')}</Button>
+                  {t('remote.t104')}</Button>
                 <Button type="button" variant="ghost" className="h-9 touch-manipulation select-none gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(85)}>
-                  <Play className="size-3.5" />{t('remote.t105')}</Button>
+                  {t('remote.t105')}</Button>
                 <Button type="button" variant="ghost" className="h-9 touch-manipulation select-none gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(90)}>
-                  <FastForward className="size-3.5" />{t('remote.t106')}</Button>
+                  {t('remote.t106')}</Button>
               </div>
 
               <div className="space-y-2 rounded-xl border border-border/70 bg-secondary/35 p-3">
@@ -283,13 +264,13 @@ export default function TvRemoteSheet({
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   <Button type="button" size="sm" variant="ghost" className="h-9 min-w-0 gap-1.5 px-2 text-xs sm:h-8 sm:gap-1 sm:px-1.5 sm:text-[11px]" disabled={!connected} onClick={() => void sendKey(187)}>
-                    <LayoutGrid className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t111')}</span></Button>
+                    <span className="truncate">{t('remote.t111')}</span></Button>
                   <Button type="button" size="sm" variant="ghost" className="h-9 min-w-0 gap-1.5 px-2 text-xs sm:h-8 sm:gap-1 sm:px-1.5 sm:text-[11px]" disabled={!connected} onClick={() => void runAction('open-settings')}>
-                    <Settings className="size-3.5 shrink-0" /><span className="truncate">{t('common.t007')}</span></Button>
+                    <span className="truncate">{t('common.t007')}</span></Button>
                   <Button type="button" size="sm" variant="ghost" className="h-9 min-w-0 gap-1.5 px-2 text-xs sm:h-8 sm:gap-1 sm:px-1.5 sm:text-[11px]" disabled={!connected} onClick={() => void runAction('open-self')}>
-                    <Tv className="size-3.5 shrink-0" /><span className="truncate">{t('brand.name')}</span></Button>
+                    <span className="truncate">{t('brand.name')}</span></Button>
                   <Button type="button" size="sm" variant="ghost" className="h-9 min-w-0 gap-1.5 px-2 text-xs sm:h-8 sm:gap-1 sm:px-1.5 sm:text-[11px]" disabled={!connected} onClick={() => void runAction('sleep', '', t('remote.t112'))}>
-                    <Moon className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t113')}</span></Button>
+                    <span className="truncate">{t('remote.t113')}</span></Button>
                 </div>
               </div>
               </>}

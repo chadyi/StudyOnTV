@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useQuery } from '@tanstack/react-query';
-import { LoaderCircle, Sparkles } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { api } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -158,7 +158,7 @@ export default function SubjectDetailDialog({
                 });
               }}
             >
-              <Sparkles className="size-3.5" />{t('records.t049')}</Button>
+              {t('records.t049')}</Button>
           )}
         </DialogFooter>
       </DialogContent>

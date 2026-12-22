@@ -1,19 +1,6 @@
 import { t } from '@/i18n';
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import {
-  BookOpen,
-  CheckSquare,
-  ChevronLeft,
-  ChevronRight,
-  Globe,
-  MoreHorizontal,
-  Play,
-  Plus,
-  Search,
-  Sparkles,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
@@ -68,21 +55,16 @@ type Props = {
 
 /** 空状态：没有题目、筛选没有结果时，给出下一步该做什么 */
 function EmptyState({
-  icon: Icon,
   title,
   description,
   action,
 }: {
-  icon: ComponentType<any>;
   title: string;
   description: string;
   action?: ReactNode;
 }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-      <div className="rounded-full bg-muted p-3">
-        <Icon className="size-6 text-muted-foreground" />
-      </div>
       <div>
         <p className="text-sm font-medium">{title}</p>
         <p className="mt-1 text-xs text-muted-foreground">{description}</p>
@@ -140,7 +122,7 @@ export default function QuestionList(props: Props) {
                   onConfirm={props.onRestoreAllPaused}
                   trigger={open => (
                     <Button size="sm" variant="secondary" disabled={bulkPending} onClick={open}>
-                      <Play className="size-3.5" />{t('bank.restoreAllPaused', { p1: total })}
+                      {t('bank.restoreAllPaused', { p1: total })}
                     </Button>
                   )}
                 />
@@ -157,7 +139,7 @@ export default function QuestionList(props: Props) {
                     disabled={bulkPending}
                     onClick={open}
                   >
-                    <Trash2 />{t('bank.t179')}
+                    {t('bank.t179')}
                   </Button>
                 )}
               />
@@ -183,7 +165,7 @@ export default function QuestionList(props: Props) {
                     onConfirm={props.onRestoreAllPaused}
                     trigger={open => (
                       <Button size="sm" variant="secondary" disabled={bulkPending} onClick={open}>
-                        <Play className="size-3.5" />{t('bank.restoreAllPaused', { p1: total })}
+                        {t('bank.restoreAllPaused', { p1: total })}
                       </Button>
                     )}
                   />
@@ -231,14 +213,14 @@ export default function QuestionList(props: Props) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem disabled={!items.length} onSelect={props.onSelectPage}>
-                    <CheckSquare className="size-4" />{t('bank.t285')}</DropdownMenuItem>
+                    {t('bank.t285')}</DropdownMenuItem>
                   {bankFilter !== 'all' && (
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={deleteBankPending}
                       onSelect={() => setConfirmDeleteBank(true)}
                     >
-                      <Trash2 className="size-4" />{t('bank.t294')}</DropdownMenuItem>
+                      {t('bank.t294')}</DropdownMenuItem>
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -280,7 +262,6 @@ export default function QuestionList(props: Props) {
           </div>
         ) : total === 0 && !hasFilters && totalPausedCount > 0 && status === 'enabled' ? (
           <EmptyState
-            icon={BookOpen}
             title={t('bank.t296', { p1: totalPausedCount })}
             description={t('bank.t297')}
             action={
@@ -289,25 +270,23 @@ export default function QuestionList(props: Props) {
           />
         ) : total === 0 && !hasFilters ? (
           <EmptyState
-            icon={BookOpen}
             title={t('bank.t299')}
             description={t('bank.t300')}
             action={
               <div className="flex flex-wrap justify-center gap-2">
                 <Button size="sm" onClick={props.onOpenMarket}>
-                  <Globe className="size-3.5" />{t('bank.t301')}</Button>
+                  {t('bank.t301')}</Button>
                 <Button variant="outline" size="sm" onClick={props.onOpenImport}>
-                  <Upload className="size-3.5" />{t('bank.t302')}</Button>
+                  {t('bank.t302')}</Button>
                 <Button variant="outline" size="sm" onClick={props.onOpenAi}>
-                  <Sparkles className="size-3.5" />{t('bank.t097')}</Button>
+                  {t('bank.t097')}</Button>
                 <Button variant="outline" size="sm" onClick={props.onCreate}>
-                  <Plus className="size-3.5" />{t('bank.t303')}</Button>
+                  {t('bank.t303')}</Button>
               </div>
             }
           />
         ) : (
           <EmptyState
-            icon={Search}
             title={t('bank.t304')}
             description={t('bank.t305')}
             action={
@@ -324,11 +303,11 @@ export default function QuestionList(props: Props) {
         </ToolbarGroup>
         <ToolbarGroup className="ms-auto">
           <Button size="sm" variant="outline" disabled={page === 0} onClick={() => props.onPage(page - 1)}>
-            <ChevronLeft />{t('bank.t308')}</Button>
+            {t('bank.t308')}</Button>
           <span className="px-1 text-xs tabular-nums text-muted-foreground">
             <b className="font-medium">{page + 1}</b> / {pages}
           </span>
-          <Button size="sm" variant="outline" disabled={page + 1 >= pages} onClick={() => props.onPage(page + 1)}>{t('bank.t309')}<ChevronRight />
+          <Button size="sm" variant="outline" disabled={page + 1 >= pages} onClick={() => props.onPage(page + 1)}>{t('bank.t309')}
           </Button>
         </ToolbarGroup>
       </Toolbar>

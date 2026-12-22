@@ -130,7 +130,7 @@ adb shell monkey -p com.studyontv.tv -c android.intent.category.LAUNCHER 1
 adb shell appops set com.studyontv.tv SYSTEM_ALERT_WINDOW allow
 ```
 
-调试包将包名替换为 `com.studyontv.tv.debug`。授权后重开一次 App，在家长面板点设备名进入「设备与保活」可查看服务、悬浮窗、使用情况和无障碍状态。Android 10+ 若系统拒绝悬浮窗，App 会尝试拉起全屏学习页并发送一条「到学习时间了」通知兜底。
+调试包将包名替换为 `com.studyontv.tv.debug`。授权后重开一次 App，在家长面板「设置 → 设备与保活」可查看服务、悬浮窗、使用情况和无障碍状态。Android 10+ 若系统拒绝悬浮窗，App 会尝试拉起全屏学习页并发送一条「到学习时间了」通知兜底。
 
 电视系统调大字体时，学习页不随系统字体放大，仅按家长面板「学习页字号」缩放；题干或选项超出单屏时自动收紧排版，仍放不下时允许整页滚动。系统无「无障碍」入口的电视，面板显示「未开启，可以忽略」，不影响悬浮窗与使用情况访问计时。
 
@@ -159,7 +159,7 @@ adb shell pm grant com.studyontv.tv android.permission.WRITE_SECURE_SETTINGS
 
 部分机型报告关闭悬浮窗、仅保留无障碍与使用情况访问后存活更稳，但依赖具体固件，且 Android 10+ 后台全屏启动可能受限，改动后需实测能否按时拦截视频应用。规则里的「显示剩余时间角标」仅控制角标显隐，不移除服务 anchor 窗口，也不等同于撤销悬浮窗权限。
 
-首次配置后建议分别测试遥控器待机唤醒与断电冷启动，再于家长端点设备名进入「设备与保活」核对状态。若无障碍已授权但未连接，在系统设置里关开一次；被系统撤销则需重新授权。开放问题见 [issue 排查记录](./issue-triage.md)，用常开电脑或 NAS 做外部 ADB 保活见 [外部看门狗与 tv-vigil 源码分析](./background-recovery.md)。
+首次配置后建议分别测试遥控器待机唤醒与断电冷启动，再于家长端「设置 → 设备与保活」核对状态。若无障碍已授权但未连接，在系统设置里关开一次；被系统撤销则需重新授权。开放问题见 [issue 排查记录](./issue-triage.md)，用常开电脑或 NAS 做外部 ADB 保活见 [外部看门狗与 tv-vigil 源码分析](./background-recovery.md)。
 
 ### 应用更新
 

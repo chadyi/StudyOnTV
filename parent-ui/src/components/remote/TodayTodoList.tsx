@@ -1,8 +1,8 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
-import { BookOpen, ClipboardCheck, CloudDownload, ShieldAlert, X, type LucideIcon } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ListGroup, ListRow, type IconTone } from '@/components/ui/list';
+import { ListGroup, ListRow, type RowTone } from '@/components/ui/list';
 
 const DISMISSED_UPDATE_KEY = 'sotv.home.dismissedUpdate';
 const DISMISSED_LOW_BANK_KEY = 'sotv.home.dismissedLowBank';
@@ -38,8 +38,8 @@ function writeSessionFlag(key: string, value: string) {
 
 type Todo = {
   key: string;
-  icon: LucideIcon;
-  tone: IconTone;
+  /** 会让管控失效的事标成警示色，与普通待办分开 */
+  tone?: RowTone;
   title: string;
   desc?: string;
   action: string;
@@ -56,6 +56,18 @@ type Props = {
   localOnly?: boolean;
   className?: string;
 };
+
+/** 管控会失效的权限问题；首页据此把待办提到最前。 */
+export function permissionIssues(device: any, supervisionEnabled: boolean): string[] {
+  const monitor = device?.monitor;
+  if (!supervisionEnabled || !monitor) return [];
+  const issues: string[] = [];
+  if (monitor.overlay === false) issues.push(t('home.permOverlay'));
+  if (monitor.usage === false) issues.push(t('home.permUsage'));
+  if (monitor.accessibilityLost === true) issues.push(t('home.permAccessibilityLost'));
+  else if (device?.flavor === 'tv' && monitor.accessibility === false) issues.push(t('home.permAccessibilityOff'));
+  return issues;
+}
 
 /** 今天要家长处理的事，按影响排序：管控失效、待批作业、题库偏少、新版本。没有待办时整块不出现。 */
 export default function TodayTodoList({
@@ -80,17 +92,7 @@ export default function TodayTodoList({
     latestVersion.length > 0 &&
     dismissedUpdate !== latestVersion;
 
-  const monitor = device?.monitor;
-  const permissionIssues: string[] = [];
-  if (supervisionEnabled && monitor) {
-    if (monitor.overlay === false) permissionIssues.push(t('home.permOverlay'));
-    if (monitor.usage === false) permissionIssues.push(t('home.permUsage'));
-    if (monitor.accessibilityLost === true) {
-      permissionIssues.push(t('home.permAccessibilityLost'));
-    } else if (device?.flavor === 'tv' && monitor.accessibility === false) {
-      permissionIssues.push(t('home.permAccessibilityOff'));
-    }
-  }
+  const issues = permissionIssues(device, supervisionEnabled);
 
   const showLowBank =
     !localOnly &&
@@ -99,12 +101,11 @@ export default function TodayTodoList({
     !dismissedLowBank;
 
   const todos: Todo[] = [];
-  if (permissionIssues.length > 0) {
+  if (issues.length > 0) {
     todos.push({
       key: 'permission',
-      icon: ShieldAlert,
       tone: 'warning',
-      title: t('home.permAlertTitle', { p1: permissionIssues.slice(0, 2).join('、') }),
+      title: t('home.permAlertTitle', { p1: issues.slice(0, 2).join('、') }),
       desc: t('home.permAlertDesc'),
       action: t('home.permRepairNow'),
       onOpen: () => { location.hash = '/settings/keepalive'; },
@@ -113,8 +114,6 @@ export default function TodayTodoList({
   if (pendingReviews > 0) {
     todos.push({
       key: 'grading',
-      icon: ClipboardCheck,
-      tone: 'warning',
       title: `${t('remote.t144')} · ${pendingReviews}`,
       action: t('v4.studyTabGrading'),
       onOpen: () => { location.hash = '/grading'; },
@@ -123,8 +122,6 @@ export default function TodayTodoList({
   if (showLowBank) {
     todos.push({
       key: 'low-bank',
-      icon: BookOpen,
-      tone: 'primary',
       title: t('home.lowBankTitle', { p1: questionCount }),
       desc: t('home.lowBankDesc'),
       action: t('home.lowBankAction'),
@@ -141,8 +138,6 @@ export default function TodayTodoList({
   if (showUpdateReady) {
     todos.push({
       key: 'update',
-      icon: CloudDownload,
-      tone: 'primary',
       title: t('home.updateReadyTitle', { p1: latestVersion }),
       desc: t('home.updateReadyDesc'),
       action: t('home.updateInstallNow'),
@@ -157,10 +152,10 @@ export default function TodayTodoList({
 
   return (
     <ListGroup className={className} title={t('v4.todayTodoTitle')} hint={<span className="tabular-nums">{todos.length}</span>}>
-      {todos.map(({ key, icon, tone, title, desc, action, onOpen, onDismiss }) => (
-        <ListRow key={key} icon={icon} iconTone={tone} title={title} hint={desc}>
+      {todos.map(({ key, tone, title, desc, action, onOpen, onDismiss }) => (
+        <ListRow key={key} tone={tone} title={title} hint={desc}>
           <div className="flex items-center">
-            <Button type="button" size="sm" variant="outline" onClick={onOpen}>{action}</Button>
+            <Button type="button" size="sm" variant="tonal" onClick={onOpen}>{action}</Button>
             {onDismiss && (
               <Button type="button" variant="ghost" size="icon" className="-me-2 text-muted-foreground" aria-label={t('common.t016')} onClick={onDismiss}>
                 <X className="size-3.5" />

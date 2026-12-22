@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { t } from './i18n';
 import { searchHits, type SearchEntry } from './panel-search';
+
+const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
 
 /** 面板全局搜索：设置分区、其它页面和常用功能都在里面，选中后跳过去并按需滚动到具体设置项。 */
 export default function PanelSearchDialog({
@@ -17,6 +19,16 @@ export default function PanelSearchDialog({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const jumpingRef = useRef(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const hits = searchHits(query, localOnly);
   const jump = (entry: SearchEntry) => {
     jumpingRef.current = true;
@@ -26,8 +38,15 @@ export default function PanelSearchDialog({
   };
   return (
     <>
-      <Button variant="ghost" size="icon" aria-label={t('app.t127')} onClick={() => setOpen(true)}>
+      {/* 手机上也要露出文字：只放一个放大镜，家长不知道这里能找功能 */}
+      <Button
+        variant="ghost"
+        className="h-11 w-full min-w-0 justify-start gap-2.5 bg-card px-4 font-normal text-muted-foreground hover:bg-card md:h-10 md:w-72"
+        onClick={() => setOpen(true)}
+      >
         <Search className="size-[18px]" />
+        <span className="min-w-0 flex-1 truncate text-start text-[15px] md:text-sm">{t('app.t127')}</span>
+        <kbd className="hidden font-sans text-xs md:inline">{SHORTCUT}</kbd>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent

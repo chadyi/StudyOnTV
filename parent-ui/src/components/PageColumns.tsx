@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
  */
 export default function PageColumns({ main, aside }: { main: ReactNode; aside: ReactNode }) {
   return (
-    <div className="grid grid-cols-1 gap-5 pb-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
+    <div className="grid grid-cols-1 gap-6 pb-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">{main}</div>
       <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">{aside}</div>
     </div>

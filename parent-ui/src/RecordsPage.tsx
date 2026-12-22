@@ -132,7 +132,7 @@ export default function RecordsPage({
   }
 
   return (
-    <div className="space-y-4 pb-6">
+    <div className="space-y-6 pb-6">
       {view === 'usage' ? (
         <UsageDetailsSection
           days={days}

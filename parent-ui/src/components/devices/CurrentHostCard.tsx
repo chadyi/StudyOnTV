@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { LoaderCircle, Plus, RefreshCw, Smartphone, Tv } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { GroupTitle } from '@/components/ui/list';
@@ -25,9 +25,6 @@ export default function CurrentHostCard({ selfInfo, scanning, onRescan, onOpenAd
       <GroupTitle className="px-1">{t('devices.t029')}</GroupTitle>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 p-4">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            {selfInfo.isTv ? <Tv className="size-5" /> : <Smartphone className="size-5" />}
-          </div>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="truncate text-sm font-semibold">{selfInfo.name}</span>
@@ -43,9 +40,9 @@ export default function CurrentHostCard({ selfInfo, scanning, onRescan, onOpenAd
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={onRescan} disabled={scanning}>
-            {scanning ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}{t('devices.t031')}</Button>
+            {scanning ? <LoaderCircle className="size-4 animate-spin" /> : null}{t('devices.t031')}</Button>
           <Button size="sm" onClick={onOpenAdd}>
-            <Plus className="size-4" />{t('devices.t001')}</Button>
+            {t('devices.t001')}</Button>
         </div>
       </div>
     </section>

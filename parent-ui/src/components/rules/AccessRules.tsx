@@ -56,7 +56,7 @@ export function ScheduleRules({ id, form, c, change, toggle, status }: ScheduleP
             </div>
           </>
         )}
-      <div className="py-3.5">
+      <div>
         <TimePoints
           points={c.timePoints}
           exempt={c.exemptWindows}

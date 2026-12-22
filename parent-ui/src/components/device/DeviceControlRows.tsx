@@ -1,7 +1,6 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Copy, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { getParentShell } from '@/parent-shell';
@@ -116,18 +115,15 @@ export default function DeviceControlRows({
                   </Button>
                 ) : deviceData?.deviceOwner ? (
                   <Button disabled={enableGuard.isPending} onClick={() => enableGuard.mutate()}>
-                    <ShieldCheck />
                     {t('device.t150')}
                   </Button>
                 ) : (
                   <>
                     <Button variant="outline" onClick={() => copyCommand(adbCmd)}>
-                      <Copy />
                       {t('device.guardCopyCmd')}
                     </Button>
                     {hasAdbBridge && (
                       <Button onClick={() => { setGuardOpen(false); shell?.openAdbFix?.(); }}>
-                        <ShieldCheck />
                         {t('device.guardAdbEnableBtn')}
                       </Button>
                     )}

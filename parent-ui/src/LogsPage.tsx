@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, RefreshCw, Trash2 } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { InlineConfirm } from '@/components/ui/inline-confirm';
@@ -45,11 +45,10 @@ export default function LogsPage({ sessionId }: { sessionId: number }) {
       <div className="flex flex-wrap items-center gap-2">
         <Input className="min-w-[140px] flex-1" aria-label={t('logs.t009')} placeholder={t('logs.t010')} value={query} onChange={event => setQuery(event.target.value)} />
         <Button size="sm" variant="outline" onClick={() => logs.refetch()} disabled={logs.isFetching}>
-          <RefreshCw className={logs.isFetching ? 'animate-spin' : ''} />
+          {logs.isFetching && <LoaderCircle className="animate-spin" />}
           {t('grading.t029')}
         </Button>
         <Button size="sm" variant="outline" onClick={exportLogs} disabled={busy}>
-          <Download />
           {t('logs.t008')}
         </Button>
         <InlineConfirm
@@ -59,7 +58,6 @@ export default function LogsPage({ sessionId }: { sessionId: number }) {
           onConfirm={() => clear.mutate()}
           trigger={open => (
             <Button size="sm" variant="ghost" className="text-destructive" disabled={clear.isPending} onClick={open}>
-              <Trash2 />
               {t('common.t019')}
             </Button>
           )}

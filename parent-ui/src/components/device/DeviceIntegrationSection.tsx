@@ -1,7 +1,6 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { copyText } from '@/lib/clipboard';
@@ -116,7 +115,6 @@ export default function DeviceIntegrationSection({ sessionId, deviceData }: { se
             <div className="flex shrink-0 items-center gap-1.5">
               <Button size="sm" variant="ghost" onClick={() => setIssued('')}>{t('bank.t094')}</Button>
               <Button size="sm" onClick={() => copy(issued)}>
-                <Copy />
                 {t('device.t101')}
               </Button>
             </div>
@@ -130,7 +128,6 @@ export default function DeviceIntegrationSection({ sessionId, deviceData }: { se
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-medium">{label}</span>
               <Button size="sm" variant="ghost" onClick={() => copy(value)}>
-                <Copy />
                 {t('bank.t177')}
               </Button>
             </div>

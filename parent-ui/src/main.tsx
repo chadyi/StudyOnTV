@@ -1,7 +1,7 @@
 import { Component, useEffect, useRef, useState, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { root } from './react-root';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Monitor, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { LoadingState } from '@/components/ui/loading-state';
 import { Toaster, toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { api, getHost, setHost, setToken, enablePreview } from './api';
 import { forgetHostSession, getRememberPreference, getSavedTokenForHost, restoreInitialSession, saveHostSession, setRememberPreference } from './session-storage';
 import RemotePage from './RemotePage';
-import { AppSidebar, BottomNav, DeviceEntry, Header, navTitle, type DeviceLinkState } from './AppNav';
+import { AppSidebar, BottomNav, Header, navTitle, type DeviceLinkState } from './AppNav';
 import { useUnifiedParentTopBar } from './parent-shell';
 import { SettingsPage, sectionTitle } from './SettingsPage';
 import { ruleTopicTitle } from './components/rules/rule-topics';
@@ -76,7 +76,7 @@ class ErrorBoundary extends Component<{ resetKey?: string; children: ReactNode }
       return <LoadingState className="py-16">{t('app.t144')}</LoadingState>;
     }
     const chunkErr = isChunkLoadError(this.state.error);
-    return <Card className="my-8 border-destructive/30 shadow-xs">
+    return <Card className="my-8 border-destructive/30">
       <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
         <AlertCircle className="size-8 text-destructive" />
         <div className="space-y-1">
@@ -84,7 +84,7 @@ class ErrorBoundary extends Component<{ resetKey?: string; children: ReactNode }
           <p className="max-w-md text-xs text-muted-foreground">{t('app.t002')}</p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-          <Button size="sm" variant="outline" onClick={() => (chunkErr ? location.reload() : this.setState({ error: null, reloading: false }))}><RefreshCw />{t('app.t003')}</Button>
+          <Button size="sm" variant="outline" onClick={() => (chunkErr ? location.reload() : this.setState({ error: null, reloading: false }))}>{t('app.t003')}</Button>
           <Button size="sm" onClick={() => location.reload()}>{t('app.t004')}</Button>
         </div>
       </CardContent>
@@ -189,7 +189,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
       <LanguageSelect compact />
     </header>
     <div className="mx-auto flex min-h-[calc(100svh-4rem)] w-full max-w-md items-center px-4 pb-12">
-      <Card className="w-full border-border bg-card shadow-sm" aria-labelledby="login-title">
+      <Card className="w-full" aria-labelledby="login-title">
         <CardHeader className="px-5 pb-4 pt-5"><CardTitle id="login-title" className="text-2xl tracking-tight">{t('app.t102')}</CardTitle></CardHeader>
         <CardContent className="px-5 pb-5">
           <form onSubmit={submit} className="flex flex-col gap-4">
@@ -197,14 +197,12 @@ function Login({ onLogin }: { onLogin: () => void }) {
               <Field>
                 <FieldLabel htmlFor="device-host">{t('devices.t003')}</FieldLabel>
                 <InputGroup>
-                  <InputGroupAddon><Monitor /></InputGroupAddon>
                   <InputGroupInput id="device-host" autoComplete="off" autoCapitalize="none" spellCheck={false} inputMode="url" required value={host} onChange={(e) => updateHost(e.target.value)} placeholder="192.168.1.20:8099" />
                 </InputGroup>
               </Field>
               <Field>
                 <FieldLabel htmlFor="management-secret">{t('app.t032')}</FieldLabel>
                 <InputGroup>
-                  <InputGroupAddon><LockKeyhole /></InputGroupAddon>
                   <InputGroupInput id="management-secret" type={visible ? 'text' : 'password'} autoComplete="current-password" required value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={t('app.t104')} />
                   <InputGroupAddon align="inline-end"><InputGroupButton size="icon-sm" onClick={() => setVisible((v) => !v)} aria-label={visible ? t('devices.t019') : t('devices.t020')}>{visible ? <EyeOff /> : <Eye />}</InputGroupButton></InputGroupAddon>
                 </InputGroup>
@@ -221,7 +219,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
               </FieldGroup>
             </FieldGroup>
             <FieldError>{error}</FieldError>
-            <Button className="w-full" type="submit" disabled={busy}>{busy ? t('app.t110') : t('app.t111')}<ArrowRight className="size-4" /></Button>
+            <Button size="lg" className="w-full" type="submit" disabled={busy}>{busy ? t('app.t110') : t('app.t111')}</Button>
           </form>
         </CardContent>
         {import.meta.env.DEV && <CardFooter className="border-t px-5 py-3"><Button type="button" variant="ghost" className="w-full text-xs text-muted-foreground" onClick={() => { enablePreview(); client.clear(); onLogin(); }}>{t('app.t112')}</Button></CardFooter>}
@@ -285,27 +283,23 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
   }, [device.data?.localOnly, !!device.data, go, sessionId]);
   const link: DeviceLinkState = connected ? 'online' : reconnecting ? 'reconnecting' : 'offline';
   const headerTitle = page === 'settings'
-    ? (section ? sectionTitle(section) : device.data?.name || t('app.t136'))
+    ? (section ? sectionTitle(section) : navTitle('settings'))
     : page === 'rules' && topic ? ruleTopicTitle(topic) : navTitle(page);
-  // 孩子档案从孩子菜单进来，返回今天；其余分区返回设备首页
   const headerBack = page === 'settings'
-    ? (section && section !== 'children' ? () => go('settings') : () => go('remote'))
+    ? (section ? () => go('settings') : undefined)
     : page === 'rules' && topic ? () => go('rules') : undefined;
-  const showChildMenu = page !== 'settings' && !headerBack;
-  const childMenuNamed = showChildMenu && (state.data?.children?.length || 0) > 1;
+  const childMenu = (placement: 'header' | 'sidebar') => <ChildMenu placement={placement} childrenList={state.data?.children} activeChild={state.data?.activeChild} sessionId={sessionId} onSwitchingChange={setSwitchingChild} onManage={() => go('settings', 'children')} />;
   return <SidebarProvider>
-    {!isMobile && <AppSidebar page={page} go={go} pending={pending} device={device.data} link={link} />}
+    {!isMobile && <AppSidebar page={page} go={go} pending={pending} device={device.data} link={link} childMenu={childMenu('sidebar')} />}
     <SidebarInset className="min-w-0">
       <Header
         title={headerTitle}
         onBack={headerBack}
-        childMenuNamed={childMenuNamed}
-        childMenu={showChildMenu && <ChildMenu childrenList={state.data?.children} activeChild={state.data?.activeChild} sessionId={sessionId} onSwitchingChange={setSwitchingChild} onManage={() => go('settings', 'children')} />}
+        childMenu={isMobile && page !== 'settings' && !headerBack && childMenu('header')}
       >
         <PanelSearchDialog onJump={handleSearchJump} localOnly={localOnly} />
-        {page !== 'settings' && <DeviceEntry device={device.data} link={link} onOpen={() => go('settings')} />}
       </Header>
-      <main className="page-content mx-auto w-full max-w-5xl px-4 pt-3 md:px-6 md:pt-5">
+      <main className="page-content mx-auto w-full max-w-5xl px-4 pt-3 md:px-6 md:pt-6">
         {offline && (reconnecting
           ? <Alert className="mb-4"><LoaderCircle className="animate-spin" /><AlertDescription>{installingNow ? t('app.t141') : t('app.t142')}</AlertDescription></Alert>
           : <Alert variant="destructive" className="mb-4"><AlertCircle /><AlertDescription>{t('app.t143')}</AlertDescription></Alert>)}
@@ -320,7 +314,7 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
         </ErrorBoundary>
       </main>
     </SidebarInset>
-    <BottomNav page={page} go={(p) => go(p)} pending={pending} />
+    <BottomNav page={page} go={(p) => go(p)} pending={pending} link={link} />
     <TvRemoteSheet open={remoteOpen} onOpenChange={setRemoteOpen} deviceName={device.data?.name} />
   </SidebarProvider>;
 }

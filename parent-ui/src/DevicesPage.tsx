@@ -1,11 +1,7 @@
 import { t } from '@/i18n';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertCircle,
-  LoaderCircle,
-  MonitorSmartphone,
-} from 'lucide-react';
+import { AlertCircle, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -325,7 +321,7 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
         <div className="flex items-center justify-between gap-2 px-1">
           <GroupTitle>{t('devices.t069')}</GroupTitle>
           {peers.length > 0 && (
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={toggleSelectAll}>
+            <Button variant="ghost" size="sm" className="px-2.5" onClick={toggleSelectAll}>
               {allSelected ? t('devices.t070') : t('devices.t071', { p1: peers.length })}
             </Button>
           )}
@@ -344,7 +340,6 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
             <LoaderCircle className="size-4 animate-spin" />{t('devices.t074')}</div>
         ) : peers.length === 0 ? (
           <div className="flex flex-col items-center gap-2 rounded-xl bg-muted/40 py-9 text-center">
-            <MonitorSmartphone className="size-8 text-muted-foreground/60" />
             <p className="text-sm font-medium text-muted-foreground">{t('devices.t075')}</p>
           </div>
         ) : (

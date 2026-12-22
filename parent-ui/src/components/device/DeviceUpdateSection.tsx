@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Download, LoaderCircle, RefreshCw } from 'lucide-react';
+import { Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Badge } from '@/components/ui/badge';
@@ -144,7 +144,7 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
         <span className="text-sm tabular-nums text-muted-foreground">v{deviceData?.version || '-'}</span>
         {!localOnly && (
           <Button variant="outline" size="sm" disabled={check.isPending || checkingNow || installingNow || !!info?.runtime?.updating} onClick={() => check.mutate()}>
-            <RefreshCw className={checkingNow ? 'animate-spin' : ''} />
+            {checkingNow && <LoaderCircle className="animate-spin" />}
             {checkingNow ? t('device.t190') : t('device.t191')}
           </Button>
         )}
@@ -156,7 +156,7 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
           hint={apkReady && readyVersion ? <Badge variant="outline"><Check />{t('device.t184')}{readyVersion}</Badge> : undefined}
         >
           <Button disabled={installUpdate.isPending || installingNow} onClick={() => installUpdate.mutate()}>
-            {installUpdate.isPending || installingNow ? <LoaderCircle className="animate-spin" /> : <Download />}
+            {installUpdate.isPending || installingNow ? <LoaderCircle className="animate-spin" /> : null}
             {installLabel}
           </Button>
         </ListRow>

@@ -1,7 +1,6 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { BellRing } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Button } from '@/components/ui/button';
@@ -66,7 +65,6 @@ export default function ReminderDialog({ open, onOpenChange }: Props) {
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <BellRing className="size-4 text-primary" />
             <span>{t('reminder.dialogTitle')}</span>
           </DialogTitle>
         </DialogHeader>
@@ -83,7 +81,7 @@ export default function ReminderDialog({ open, onOpenChange }: Props) {
                     key={key}
                     type="button"
                     size="sm"
-                    variant={selected ? 'secondary' : 'outline'}
+                    variant={selected ? 'selected' : 'outline'}
                     onClick={() => setMessage(label)}
                   >
                     {label}
@@ -119,7 +117,7 @@ export default function ReminderDialog({ open, onOpenChange }: Props) {
                   key={sec}
                   type="button"
                   size="sm"
-                  variant={durationSeconds === sec ? 'secondary' : 'outline'}
+                  variant={durationSeconds === sec ? 'selected' : 'outline'}
                   className="tabular-nums"
                   onClick={() => setDurationSeconds(sec)}
                 >

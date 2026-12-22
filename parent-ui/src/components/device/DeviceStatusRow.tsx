@@ -1,6 +1,5 @@
 import { t } from '@/i18n';
 import { useQuery } from '@tanstack/react-query';
-import { Smartphone, Tv } from 'lucide-react';
 import { api } from '@/api';
 import { ListRow } from '@/components/ui/list';
 
@@ -68,7 +67,6 @@ export default function DeviceStatusRow({
     staleTime: 5 * 60_000,
   });
 
-  const DeviceIcon = device?.flavor === 'tv' ? Tv : Smartphone;
   const deviceServiceOff = monitor?.service === false;
   const fgAppName = resolveForegroundAppName(
     monitor?.foregroundPackage,
@@ -100,13 +98,13 @@ export default function DeviceStatusRow({
   return (
     <ListRow
       onClick={() => (location.hash = deviceServiceOff ? '/settings/keepalive' : '/settings/device')}
-      icon={DeviceIcon}
-      title={t('v4.todayDeviceStatus')}
-    >
-      <span className="inline-flex max-w-44 items-center gap-1.5 text-sm text-muted-foreground sm:max-w-72">
-        <span className={`size-2 shrink-0 rounded-full ${statusDot}`} />
-        <span className="truncate">{statusText}</span>
-      </span>
-    </ListRow>
+      title={<span className="font-semibold">{device?.name || t('nav.t020')}</span>}
+      hint={
+        <span className="flex items-center gap-1.5">
+          <span className={`size-2 shrink-0 rounded-full ${statusDot}`} />
+          <span className="min-w-0 truncate">{statusText}</span>
+        </span>
+      }
+    />
   );
 }

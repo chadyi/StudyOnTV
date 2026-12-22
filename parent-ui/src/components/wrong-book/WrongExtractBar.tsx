@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Copy, Download, LoaderCircle } from 'lucide-react';
+import { Check, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { getParentShell } from '@/parent-shell';
@@ -167,7 +167,7 @@ export default function WrongExtractBar({
           ) : copied ? (
             <Check className="size-3.5 text-status-success" />
           ) : (
-            <Copy className="size-3.5" />
+            null
           )}
           {copyLabel}
         </Button>
@@ -183,7 +183,7 @@ export default function WrongExtractBar({
             {busyMode === 'export' ? (
               <LoaderCircle className="size-3.5 animate-spin" />
             ) : (
-              <Download className="size-3.5" />
+              null
             )}
             {t('wrong.t045')}
           </Button>
@@ -268,7 +268,7 @@ export function QuickCopyWrongButton({
 
   return (
     <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground" disabled={busy} onClick={run}>
-      {busy ? <LoaderCircle className="size-3 animate-spin" /> : done ? <Check className="size-3 text-status-success" /> : <Copy className="size-3" />}
+      {busy ? <LoaderCircle className="size-3 animate-spin" /> : done ? <Check className="size-3 text-status-success" /> : null}
       {t('wrong.t044')}
     </Button>
   );

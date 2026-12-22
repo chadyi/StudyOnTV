@@ -1,17 +1,12 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BellRing,
-  LockKeyhole,
-  LockKeyholeOpen,
-} from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from './api';
 import RemoteActionDialog, { type CustomRemoteAction } from './components/remote/RemoteActionDialog';
 import ReminderDialog from './components/remote/ReminderDialog';
 import RemoteSummaryCard from './components/remote/RemoteSummaryCard';
-import TodayTodoList from './components/remote/TodayTodoList';
+import TodayTodoList, { permissionIssues } from './components/remote/TodayTodoList';
 import WeekPractice from './components/remote/WeekPractice';
 import PageColumns from './components/PageColumns';
 import { defaults } from './schema';
@@ -198,7 +193,7 @@ export default function RemotePage({
         main={
           <>
             <RemoteSummaryCard
-              className="order-2"
+              className="order-1"
               supervisionEnabled={supervisionEnabled}
               quickStudy={quickStudy}
               questionCount={state?.questions}
@@ -222,12 +217,13 @@ export default function RemotePage({
                 setAdjustSign(1);
                 setCustom({ mode: 'credit', minutes: '15' });
               }}
+              onOpenReminder={() => setReminderOpen(true)}
               onEnableQuickStudy={() =>
                 switchMode.mutate({ memorizeFirst: true, spacedRepetitionEnabled: true })
               }
             />
             <WeekPractice
-              className="order-4"
+              className="order-3"
               days={history.data?.items || []}
               answered={Number(study.todayAnswered) || 0}
               accuracy={todayAccuracy}
@@ -237,7 +233,7 @@ export default function RemotePage({
         aside={
           <>
             <TodayTodoList
-              className="order-1"
+              className={permissionIssues(liveDevice, supervisionEnabled).length > 0 ? 'order-first' : 'order-2'}
               supervisionEnabled={supervisionEnabled}
               pendingReviews={pendingCount}
               questionCount={state?.questions}
@@ -245,10 +241,10 @@ export default function RemotePage({
               update={update}
               localOnly={localOnly}
             />
-            <ListGroup className="order-3">
-              <ListRow icon={BellRing} title={t('reminder.entryTitle')} hint={t('reminder.entryHint')} onClick={() => setReminderOpen(true)} />
-              {supervisionEnabled && mode === 'indefinite' && (
-                <ListRow icon={LockKeyhole} tone="primary" title={t('remote.t146')} disabled={run.isPending} onClick={() => go('cancel', 0, t('remote.t145'))} />
+            {/* 管控中时提醒在表盘卡片里；纯学习模式没有那排操作，单独给一行入口 */}
+            {(!supervisionEnabled || !mode) && <ListGroup className="order-4">
+              {!supervisionEnabled && (
+                <ListRow title={t('reminder.entryTitle')} hint={t('reminder.entryHint')} onClick={() => setReminderOpen(true)} />
               )}
               {supervisionEnabled && !mode && (confirmOpen ? (
               <div role="alert" className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -274,9 +270,9 @@ export default function RemotePage({
                 </div>
               </div>
               ) : (
-                <ListRow icon={LockKeyholeOpen} tone="destructive" title={t('remote.t147')} disabled={run.isPending} onClick={() => setConfirmOpen(true)} />
+                <ListRow title={t('remote.t147')} disabled={run.isPending} onClick={() => setConfirmOpen(true)} />
               ))}
-            </ListGroup>
+            </ListGroup>}
           </>
         }
       />
