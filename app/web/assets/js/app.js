@@ -224,8 +224,6 @@
     app.applyFont();
     window.addEventListener('load', function () { state.fontKey = ''; app.applyFont(); });
     if (typeof window.setTimeout === 'function') window.setTimeout(function () { state.fontKey = ''; app.applyFont(); }, 250);
-    // 先用上次的主题，避免加载配置前闪一下默认配色
-    try { app.applyTheme(window.localStorage.getItem('sotv_mode')); } catch (e) { app.applyTheme('dark'); }
     // 启动时显示已缓存的更新信息（原生层在页面加载前拿到结果时，回调会丢失）
     try { var cached = app.nativeCall('updateInfo'); if (cached) window.SOTV_UPDATE(JSON.parse(cached)); } catch (e) {}
     route();

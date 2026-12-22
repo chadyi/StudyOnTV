@@ -77,10 +77,6 @@
     return null;
   }
 
-  function supportsGrid() {
-    var style = document.documentElement.style;
-    return !!(style && (typeof style.grid !== 'undefined' || typeof style.gridTemplateColumns !== 'undefined'));
-  }
   function canVoice() { return !!(window.SOTVNative && typeof window.SOTVNative.answerVoice === 'function'); }
   function canRead() { return !!(window.SOTVNative && typeof window.SOTVNative.readInLanguage === 'function'); }
   function canReadRate() { return !!(window.SOTVNative && typeof window.SOTVNative.readWithRate === 'function'); }
@@ -260,20 +256,24 @@
       btn.style.display = 'none';
     }
   }
+  // 能回学习中心才给返回入口；锁屏必答题没有退路
+  function syncQuizExit() {
+    var canLeave = isHubAvailable();
+    setTopNav(canLeave ? T('common.back') : '', canLeave ? 'back-hub' : '');
+  }
   function show(screen) {
     clearResumeTimer(); state.choosingChild = false;
     setTopNav('', '');
-    if (screen === 'quiz' && isHubAvailable()) {
-      setTopNav(T('common.backHub'), 'back-hub');
-    }
+    if (screen === 'quiz') syncQuizExit();
     if (screen !== 'quiz') {
       clearNextTimer(); nativeCall('stopInlineVoice');
       if (screen !== 'dictation') nativeCall('stopReading');
     }
     if (screen === 'lock') {
-      if ($('lockIcon')) $('lockIcon').style.display = '';
-      if ($('lockDesc')) $('lockDesc').style.display = '';
-      if ($('lockNote')) $('lockNote').style.display = '';
+      if (app.clearResult) app.clearResult();
+      if ($('lockDesc')) { $('lockDesc').style.display = ''; $('lockDesc').className = 'lock-desc'; }
+      if ($('lockNote')) { $('lockNote').style.display = ''; $('lockNote').className = 'lock-note'; }
+      if ($('lockActions')) $('lockActions').className = 'lock-actions';
     }
     all('.screen').forEach(function (el) { el.className = 'screen'; });
     var target = $('screen-' + screen);
@@ -310,11 +310,10 @@
   }
   function pill() {
     var c = state.config || {}, st = state.learning || {};
-    var who = (state.children && state.children.length > 1) ? (childName() + ' · ') : '';
-    if (c.supervisionEnabled === false) {
-      setTopPill(state.children && state.children.length > 1 ? childName() : '');
-      return;
-    }
+    // 学习中心的标题就是孩子的名字，右上角不再重复
+    var named = state.children && state.children.length > 1 && state.screen !== 'hub';
+    var who = named ? (childName() + ' · ') : '';
+    if (c.supervisionEnabled === false) { setTopPill(named ? childName() : ''); return; }
     var left = Math.max(0, (c.roundsPerDay || 3) - (st.roundsDoneToday || 0));
     if (st.override && st.override.mode === 'unlock') { setTopPill(who + T('pill.parentUnlocked', { expiry: unlockExpiry(st.override) })); return; }
     if (st.override && st.override.mode === 'indefinite') { setTopPill(who + T('pill.supervisionOff')); return; }
@@ -382,20 +381,8 @@
     if (name === 'light' || name === 'daylight') name = 'light';
     else if (name === 'system') { var info = {}; try { info = JSON.parse(nativeCall('deviceInfo') || '{}'); } catch (e) {} name = info.night === false ? 'light' : 'dark'; }
     else name = 'dark';
-    if (document.documentElement.getAttribute('data-mode') === name) return;
-    document.documentElement.setAttribute('data-mode', name);
-    try { window.localStorage.setItem('sotv_mode', name); } catch (e) {}
-  }
-  // 用内联 SVG 代替 ⌛ 等字符：很多电视的字体里没有这些符号，会显示成空白
-  var ICONS = {
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    hourglass: '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>',
-    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
-    pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'
-  };
-  function icon(el, name) {
-    el.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>';
+    // 换主题会改排法，要重新量一遍放不放得下
+    if (window.SOTVColors && window.SOTVColors.paint(name, state.config.learningColor, state.config.learningStyle)) onViewportResize();
   }
   function isTv() { return document.documentElement.classList.contains('tv-device'); }
   function onViewportResize() {
@@ -410,7 +397,7 @@
   app.clearResumeTimer = clearResumeTimer; app.clearNextTimer = clearNextTimer;
   app.questionInputTime = questionInputTime; app.questionInputBlocked = questionInputBlocked; app.markQuestionRendered = markQuestionRendered;
   app.saveRound = saveRound; app.clearRound = clearRound; app.savedRound = savedRound;
-  app.supportsGrid = supportsGrid; app.canVoice = canVoice; app.canRead = canRead; app.canReadRate = canReadRate;
+  app.canVoice = canVoice; app.canRead = canRead; app.canReadRate = canReadRate;
   app.isPureStudyMode = isPureStudyMode; app.isHubAvailable = isHubAvailable; app.overrideKey = overrideKey;
   app.scheduleText = scheduleText; app.readScope = readScope; app.speakable = speakable;
   app.listenKey = listenKey; app.listenCap = listenCap; app.listenLeft = listenLeft; app.refundListen = refundListen;
@@ -420,6 +407,6 @@
   app.canUnlock = canUnlock; app.canUnlockSettings = canUnlockSettings; app.isSettingsLockActive = isSettingsLockActive;
   app.nativeCall = nativeCall; app.request = request; app.toast = toast; app.show = show;
   app.left2 = left2; app.unlockExpiry = unlockExpiry; app.childName = childName; app.findChild = findChild;
-  app.setTopPill = setTopPill; app.setTopNav = setTopNav; app.pill = pill; app.pollAllowed = pollAllowed; app.loadState = loadState;
-  app.applyFont = applyFont; app.applyTheme = applyTheme; app.icon = icon; app.isTv = isTv;
+  app.setTopPill = setTopPill; app.setTopNav = setTopNav; app.syncQuizExit = syncQuizExit; app.pill = pill; app.pollAllowed = pollAllowed; app.loadState = loadState;
+  app.applyFont = applyFont; app.applyTheme = applyTheme; app.isTv = isTv;
 })();

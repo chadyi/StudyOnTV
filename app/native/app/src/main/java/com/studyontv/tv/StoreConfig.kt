@@ -14,6 +14,12 @@ internal val CONFIG_INT_RANGES = mapOf(
     "wrongReviewSeconds" to 0..300, "fontScale" to 75..200, "videoMinutes" to 1..30
 )
 
+// 学习页主色，取值与 app/web 的 study-colors.js 一致；第一项是默认色
+internal val LEARNING_COLORS = listOf("green", "teal", "blue", "violet", "clay", "honey", "mono")
+
+// 学习页样式：细线留白、左题右答、彩底白卡、课本，取值与 study-colors.js 一致；第一项是默认样式
+internal val LEARNING_STYLES = listOf("lines", "split", "cards", "book")
+
 internal fun validateConfigIntField(input: JSONObject, key: String, range: IntRange, message: String = "$key 超出范围"): Int {
     val value = input.getDouble(key)
     require(value.isFinite() && value == value.toInt().toDouble() && value.toInt() in range) { message }
@@ -40,6 +46,7 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
         .put("difficultyRewards", JSONObject().put("1", 1).put("2", 2).put("3", 3).put("4", 4).put("5", 5))
         .put("praisePhrases", JSONArray()).put("encouragePhrases", JSONArray())
         .put("autoNextSeconds", 0).put("soundEffects", false).put("scheduleMode", "allow").put("blockSettingsDuringControl", true).put("theme", if (BuildConfig.FLAVOR == "tv") "dark" else "system")
+        .put("learningColor", LEARNING_COLORS.first()).put("learningStyle", LEARNING_STYLES.first())
         .put("language", Prefs.language(appContext))
         .put("holidayMode", "sunday")
         .put("bootFreeMinutes", 0).put("bootFreeIntervalMinutes", 0)
@@ -69,6 +76,8 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
     saved.keys().forEach { defaults.put(it, saved.get(it)) }
     defaults.put("autoRead", resolvedAutoRead).put("readScope", resolvedReadScope)
     defaults.put("theme", when (defaults.optString("theme")) { "light", "daylight" -> "light"; "system" -> "system"; "dark", "midnight", "nord", "amber" -> "dark"; else -> if (BuildConfig.FLAVOR == "tv") "dark" else "system" })
+    if (defaults.optString("learningColor") !in LEARNING_COLORS) defaults.put("learningColor", LEARNING_COLORS.first())
+    if (defaults.optString("learningStyle") !in LEARNING_STYLES) defaults.put("learningStyle", LEARNING_STYLES.first())
     defaults.put("language", AppLocale.normalizeSetting(defaults.optString("language", Prefs.language(appContext))))
     // 历史版本把中文默认鼓励语直接写进了 config：未改动的旧默认归一化为空数组，以便随界面语言自动切换
     for ((key, legacy) in listOf("praisePhrases" to LocalStore.DEFAULT_PRAISE, "encouragePhrases" to LocalStore.DEFAULT_ENCOURAGE)) {
@@ -320,6 +329,14 @@ internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
     if (input.has("theme")) {
         require(input.getString("theme") in listOf("dark", "light", "system")) { "外观需要为深色、浅色或跟随系统" }
         next.put("theme", input.getString("theme"))
+    }
+    if (input.has("learningColor")) {
+        require(input.getString("learningColor") in LEARNING_COLORS) { "未知的学习页颜色" }
+        next.put("learningColor", input.getString("learningColor"))
+    }
+    if (input.has("learningStyle")) {
+        require(input.getString("learningStyle") in LEARNING_STYLES) { "未知的学习页样式" }
+        next.put("learningStyle", input.getString("learningStyle"))
     }
     if (input.has("language")) {
         val rawLang = input.optString("language", AppLocale.SYSTEM).trim()

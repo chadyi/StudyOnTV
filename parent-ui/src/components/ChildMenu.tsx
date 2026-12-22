@@ -106,7 +106,7 @@ export default function ChildMenu({
   const label = `${t('children.switcherAria')} · ${current.name}`;
   const avatar = showSpinner
     ? <span className="inline-flex size-8 shrink-0 items-center justify-center"><Loader2 className="size-4 animate-spin" /></span>
-    : <ChildAvatar name={current.name} index={currentIndex} />;
+    : <ChildAvatar index={currentIndex} />;
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>

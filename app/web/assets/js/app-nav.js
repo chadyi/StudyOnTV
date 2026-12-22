@@ -12,13 +12,7 @@
     }
     var screen = document.querySelector('.screen.active');
     var list = screen ? Array.prototype.slice.call(screen.querySelectorAll('.focusable')) : [];
-    // 答题反馈面板弹出时遮挡了底部页脚，排除 .quiz-foot 里的按钮，防止遥控器焦点落到面板背后消失
-    var fb = $('qFeedback');
-    if (fb && fb.className.indexOf('show') >= 0 && screen) {
-      var foot = screen.querySelector('.quiz-foot');
-      if (foot) list = list.filter(function (el) { return !foot.contains(el); });
-    }
-    // 右上角顶部导航与更新提示也要能用遥控器选中
+    // 顶栏的返回按钮与更新提示也要能用遥控器选中
     var topNav = $('topNavBtn');
     if (topNav && topNav.style.display !== 'none') list.push(topNav);
     if ($('updateTip').className.indexOf('show') >= 0) list = list.concat(all('#updateTip .focusable'));
@@ -32,6 +26,7 @@
     var stage = $('stage');
     // #141：电视上 body 不滚动，放不下时滚动的是 #stage
     if (stage && stage.scrollHeight > stage.clientHeight + 1) {
+      if (!stage.contains(el)) { stage.scrollTop = 0; return; }
       var s = stage.getBoundingClientRect();
       if (r.top < s.top + 12) stage.scrollTop += r.top - s.top - 12;
       else if (r.bottom > s.bottom - 12) stage.scrollTop += r.bottom - s.bottom + 12;
@@ -57,11 +52,9 @@
     // 朗读按钮现位于题干末尾，电视端默认焦点仍落到第一个选项/主操作，避免误落在朗读按钮上
     if (state.screen === 'quiz') {
       var list = focusables();
-      var optionsBox = $('qOptions');
-      if (optionsBox) {
-        for (var i = 0; i < list.length; i++) {
-          if (optionsBox.contains(list[i])) { setFocus(i); return; }
-        }
+      var optionsBox = $('qOptions'), cardActions = $('qCardActions');
+      for (var i = 0; i < list.length; i++) {
+        if (optionsBox.contains(list[i]) || cardActions.contains(list[i])) { setFocus(i); return; }
       }
     }
     setFocus(0);
@@ -96,7 +89,15 @@
       }
     });
     if (best >= 0) { setFocus(best); return true; }
-    return false;
+    return scrollStage(dir);
+  }
+
+  // 长题干、长解析超出一屏又没有下一个按钮可选时，上下键用来滚动；滚到头才算「到边缘」
+  function scrollStage(dir) {
+    var stage = $('stage'), before = stage.scrollTop;
+    if (dir !== 'up' && dir !== 'down') return false;
+    stage.scrollTop += (dir === 'up' ? -0.4 : 0.4) * stage.clientHeight;
+    return stage.scrollTop !== before;
   }
 
   function activate(el) {
@@ -177,6 +178,8 @@
       var el = event.target;
       while (el && el !== document.body) {
         if (el.classList && el.classList.contains('focusable')) { activate(el); return; }
+        // 触屏上闪卡本身就能点着翻面，和「看答案」按钮等效
+        if (el.id === 'quizCard' && el.classList.contains('is-flash') && !el.classList.contains('is-back')) { app.revealCard(); return; }
         el = el.parentNode;
       }
     });

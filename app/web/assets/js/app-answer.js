@@ -115,13 +115,19 @@
       app.pill();
       all('#qOptions [data-opt]').forEach(function (el) {
         var i = +el.getAttribute('data-opt');
-        if (result.correctIndices.indexOf(i) >= 0) el.className += ' right';
-        else if (state.selected.indexOf(i) >= 0) el.className += ' wrong';
+        if (result.correctIndices.indexOf(i) >= 0) markOption(el, 'right');
+        else if (state.selected.indexOf(i) >= 0) markOption(el, 'wrong');
       });
       state.feedback = result;
       playSound(result.correct ? 'right' : 'wrong');
       showFeedback(result, item, written);
     });
+  }
+
+  // 对错不只靠颜色：行尾画勾或叉，色弱的孩子也分得清
+  function markOption(el, name) {
+    el.className += ' ' + name;
+    el.querySelector('.opt-check').innerHTML = app.MARKS[name];
   }
 
   // 新作答与重开页面恢复解析共用同一倒计时，不能因刷新丢失自动推进。
@@ -135,11 +141,11 @@
     if (result.repeatedQuestion) title += T('feedback.repeatedSuffix');
     var answer = '';
     if (!right) {
+      // 正确选项已经在原位点亮，再写一遍只会让孩子多读一行；选项多到可能滚出屏幕时才补文字
       if (written) answer = result.answerText;
-      else answer = (result.correctIndices || []).map(function (i) { return app.formatOptionAnswer(item, i); }).join('　');
+      else if ((item.a || []).length > 4) answer = (result.correctIndices || []).map(function (i) { return app.formatOptionAnswer(item, i); }).join('　');
     }
     box.className = 'feedback show ' + (right ? 'is-right' : 'is-wrong');
-    $('fbIcon').textContent = right ? '✓' : '!';
     $('fbTitle').textContent = title;
     if (answer) {
       if (window.SOTV_RICH) window.SOTV_RICH($('fbAnswer'), T('feedback.answerPrefix') + answer);
@@ -147,8 +153,8 @@
     } else {
       $('fbAnswer').innerHTML = '';
     }
-    if (window.SOTV_RICH && result.tip) window.SOTV_RICH($('fbTip'), T('feedback.tipPrefix') + result.tip);
-    else $('fbTip').textContent = result.tip ? T('feedback.tipPrefix') + result.tip : '';
+    if (window.SOTV_RICH && result.tip) window.SOTV_RICH($('fbTip'), result.tip);
+    else $('fbTip').textContent = result.tip || '';
     // 作答后自动朗读：按朗读范围读正确答案，并且只要有解析就统一朗读解析
     if (state.speech && state.speech.autoRead) {
       var fbParts = [];
@@ -169,9 +175,10 @@
     if (!right && result.wrongAnswerNext) state.feedbackAutoAt = Date.now();
     else if (auto > 0 && !result.finished) state.feedbackAutoAt = Date.now() + auto * 1000;
     updateFeedbackClock(true);
-    go.className = 'btn ' + (right ? 'btn-primary' : 'btn-danger') + ' focusable';
-    // 选项已经作答，焦点留在“继续”上（反馈层展开时跳过被遮挡的页脚按钮）
+    go.className = 'btn btn-primary focusable';
+    // 选项已经作答，焦点留在“继续”上。先让它显示出来，看不见的按钮不进焦点链
     all('#qOptions .focusable').forEach(function (el) { el.classList.remove('focusable'); el.classList.add('answered'); });
+    if (app.setAnswered) app.setAnswered(true);
     var list = app.focusables(); for (var i = 0; i < list.length; i++) if (list[i] === go) { app.setFocus(i); break; }
     if (!app.isTv()) go.focus();
     if (state.feedbackAutoAt !== null) {
@@ -182,6 +189,7 @@
   function hideFeedback() {
     app.clearNextTimer(); state.feedbackAutoAt = null; state.continuing = false;
     $('qFeedback').className = 'feedback'; state.feedback = null;
+    if (app.setAnswered) app.setAnswered(false);
   }
 
   function updateFeedbackClock(renderOnly) {
@@ -228,16 +236,12 @@
     state.busy = false;
     if (state.screen !== 'quiz') return;
     if (result.finished) {
-      var prevRound = state.round;
+      var prevRound = state.round, score = app.finalScore(prevRound, result);
       state.round = null; app.clearRound();
       if (result.passed !== false) playSound('clear');
       if (app.isPureStudyMode() || (state.learning && state.learning.free && !(result.rewardMinutes > 0))) {
         app.loadState();
-        app.show('lock');
-        app.icon($('lockIcon'), 'check');
-        $('lockTitle').textContent = result.passed === false ? T('feedback.roundEnded') : T('feedback.roundCompleted');
-        $('lockDesc').textContent = ''; $('lockDesc').style.display = 'none';
-        $('lockNote').textContent = ''; $('lockNote').style.display = 'none';
+        app.showRoundResult({ title: T(result.passed === false ? 'feedback.roundEnded' : 'feedback.roundCompleted'), done: score.done, total: score.total, passed: result.passed !== false });
         var againFocus = (prevRound && prevRound.focus) || 'quiz';
         var againMem = prevRound && prevRound.focus === 'wrong' ? ' data-memorize="1"' : '';
         $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="back-hub">' + T('common.backHub') + '</button>' +
@@ -250,8 +254,7 @@
         if (result.status && result.status.reason) { app.lock(result.status.reason); app.toast(T('feedback.rewardSavedToast')); return; }
         var reward = Math.round((result.rewardMinutes || 0) * 10) / 10;
         state.lockReason = '';
-        app.show('lock'); $('lockTitle').textContent = T('feedback.taskDoneTitle'); app.icon($('lockIcon'), 'check');
-        $('lockDesc').textContent = reward > 0 ? T('feedback.unlockedMinutes', { minutes: reward }) : T('feedback.quotaFullDesc'); $('lockNote').textContent = '';
+        app.showRoundResult({ title: T('feedback.taskDoneTitle'), done: score.done, total: score.total, passed: true, minutes: reward, desc: T('feedback.quotaFullDesc') });
         $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="resume">' + T('feedback.startUsing') + '</button>';
         app.focusDefault();
         // 解锁后回到解题前正在看的应用，不要跳回桌面（#68 / #74）
@@ -269,7 +272,7 @@
 
   function reviewed(result) {
     state.awaiting = false; state.reviewed = true; state.review = result;
-    app.show('lock'); app.icon($('lockIcon'), result.result.correct ? 'check' : 'pencil');
+    app.show('lock');
     $('lockTitle').textContent = T('review.gradedTitle', { score: result.score });
     $('lockDesc').textContent = result.feedback || T('review.gradedSaved');
     $('lockNote').textContent = result.result.correct ? T('review.passed') : T('review.continueAfterFeedback');
@@ -280,7 +283,7 @@
 
   function pending(id) {
     state.awaiting = true; state.reviewed = false;
-    app.show('lock'); app.icon($('lockIcon'), 'check'); $('lockTitle').textContent = T('review.savedTitle');
+    app.show('lock'); $('lockTitle').textContent = T('review.savedTitle');
     $('lockDesc').textContent = T('review.pendingDesc');
     $('lockNote').textContent = '';
     $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="retry">' + T('review.checkResult') + '</button><button class="btn btn-ghost focusable" data-action="skip-review">' + T('review.skip') + '</button>' +

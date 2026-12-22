@@ -43,7 +43,7 @@ const RULE_ANCHORS: Record<string, RuleTopicId | null> = {
   'setting-type-mix': 'quiz', 'setting-auto-next': 'quiz', 'setting-sound-effects': 'quiz', 'setting-auto-read': 'quiz',
   'setting-adv-quiz': 'quiz', 'setting-adv-rare': 'quiz',
   'setting-adv-memory': 'review',
-  'setting-child-display': 'look', 'setting-countdown': 'look', 'setting-font-scale': 'look', 'setting-theme': 'look', 'setting-phrases': 'look',
+  'setting-child-display': 'look', 'setting-countdown': 'look', 'setting-font-scale': 'look', 'setting-theme': 'look', 'setting-learning-color': 'look', 'setting-learning-style': 'look', 'setting-phrases': 'look',
 };
 
 /** 决定练哪些题的设置都在题库页；按年级选学科原先在进阶规则里。 */
