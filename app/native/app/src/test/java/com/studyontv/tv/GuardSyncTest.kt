@@ -60,4 +60,15 @@ class GuardSyncTest {
         assertTrue(GuardSync.shouldDisableAdbTimeout(enabled = true, hasPermission = true, currentTimeoutMs = -1L))
         assertTrue(GuardSync.shouldDisableAdbTimeout(enabled = true, hasPermission = true, currentTimeoutMs = 604_800_000L))
     }
+
+    @Test
+    fun revivalListenerRebindRequiresApi24EnabledDisconnectedAndCooldown() {
+        val t0 = 50_000L
+        assertFalse(RevivalListener.shouldRequestRebind(sdkInt = 23, enabled = true, connected = false, lastRebindAt = -1L, nowMs = t0))
+        assertFalse(RevivalListener.shouldRequestRebind(sdkInt = 28, enabled = false, connected = false, lastRebindAt = -1L, nowMs = t0))
+        assertFalse(RevivalListener.shouldRequestRebind(sdkInt = 28, enabled = true, connected = true, lastRebindAt = -1L, nowMs = t0))
+        assertTrue(RevivalListener.shouldRequestRebind(sdkInt = 28, enabled = true, connected = false, lastRebindAt = -1L, nowMs = t0))
+        assertFalse(RevivalListener.shouldRequestRebind(sdkInt = 28, enabled = true, connected = false, lastRebindAt = t0, nowMs = t0 + RevivalListener.REBIND_COOLDOWN_MS))
+        assertTrue(RevivalListener.shouldRequestRebind(sdkInt = 28, enabled = true, connected = false, lastRebindAt = t0, nowMs = t0 + RevivalListener.REBIND_COOLDOWN_MS + 1L))
+    }
 }

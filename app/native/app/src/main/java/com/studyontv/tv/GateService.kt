@@ -3,6 +3,7 @@ package com.studyontv.tv
 import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -172,6 +173,25 @@ class GateService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
+    /** 收到系统低内存回调时立即释放后台缓存的隐藏悬浮窗 WebView，绝不碰当前正在显示或等输入的锁屏。 */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::overlay.isInitialized && overlay.hasCachedWebView &&
+            shouldTrimHiddenOverlay(level, overlay.isShowing, InputSupport.active)
+        ) {
+            runCatching {
+                overlay.destroy()
+                Diag.info("Gate", "trimmed hidden overlay webview level=$level")
+            }
+        }
+        WatchAccessibilityService.trimHiddenGate(level)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+    }
+
     override fun onDestroy() {
         try { DeviceRuntime.learning.flushUsage() } catch (_: Exception) { }
         try { PeerDiscovery.stop() } catch (_: Exception) { }
@@ -239,6 +259,13 @@ class GateService : Service() {
         fun hasGate(): Boolean = WatchAccessibilityService.hasGate() || instance?.overlay?.isShowing == true
         fun presentedOverlay(): Boolean = instance?.overlay?.presenting() == true
         fun showNavigationBlocked(): Boolean = instance?.overlay?.showNavigationBlocked() == true
+
+        /** 仅在悬浮窗未显示且未挂起等待填空输入时，才允许在系统内存紧张阶段立即销毁缓存 WebView。 */
+        internal fun shouldTrimHiddenOverlay(
+            trimLevel: Int,
+            overlayShowing: Boolean,
+            inputActive: Boolean
+        ): Boolean = !overlayShowing && !inputActive && trimLevel >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
 
         /** 家长面板里的能力自检；不依赖服务是否在运行 */
         fun diagnostics(context: Context): org.json.JSONObject = buildGateDiagnostics(context, instance)

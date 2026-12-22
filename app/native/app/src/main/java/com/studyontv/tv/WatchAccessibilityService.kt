@@ -142,6 +142,16 @@ class WatchAccessibilityService : AccessibilityService() {
         keyFilterApplied = false
         setKeyFilter(LearningNavigation.shouldBlockHome())
     }
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        trimHiddenGate(level)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        trimHiddenGate(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+    }
+
     override fun onDestroy() {
         navigationKeys.reset()
         Diag.info("A11y", "service destroyed connected=$connected")
@@ -275,6 +285,14 @@ class WatchAccessibilityService : AccessibilityService() {
         fun showGate(reason: String): Boolean = instance?.gate?.show(reason) == true
         fun hideGate() { instance?.gate?.hide() }
         fun suspendGate() { instance?.gate?.suspend() }
+        fun trimHiddenGate(level: Int) {
+            val g = instance?.gate ?: return
+            if (!g.hasCachedWebView || !GateService.shouldTrimHiddenOverlay(level, g.isShowing, InputSupport.active)) return
+            runCatching {
+                g.destroy()
+                Diag.info("Gate", "trimmed hidden accessibility overlay webview level=$level")
+            }
+        }
         internal const val WINDOW_TYPE_APPLICATION = 1
 
         /** 从当前同屏可见窗口快照中识别浮在基准应用上方的第三方画中画 / 厂商小窗，策略由热更内核实现。 */

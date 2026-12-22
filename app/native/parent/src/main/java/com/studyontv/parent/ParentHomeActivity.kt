@@ -59,6 +59,7 @@ class ParentHomeActivity : Activity() {
         if (customRoot != null) {
             usingCustomRuntimeRoot = true
             setContentView(customRoot)
+            ParentRuntimeManager.markBootHealthy(this)
             ParentRuntimeManager.startCheck(this)
             ParentApkPreloader.preDownloadTargetApksIfNeeded(this)
             return

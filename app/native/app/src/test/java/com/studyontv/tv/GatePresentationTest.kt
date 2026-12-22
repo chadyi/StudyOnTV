@@ -190,4 +190,16 @@ class GatePresentationTest {
             GatePresentation.overlayPermissionAlertAction(supervisionEnabled = false, wasGranted = true, nowGranted = false)
         )
     }
+
+    @Test
+    fun trimHiddenOverlayNeverDestroysVisibleOrInputPendingGate() {
+        // 正在显示的锁屏或挂起等待填空输入时，即使收到最高级低内存也绝不可销毁
+        assertFalse(GateService.shouldTrimHiddenOverlay(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE, overlayShowing = true, inputActive = false))
+        assertFalse(GateService.shouldTrimHiddenOverlay(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE, overlayShowing = false, inputActive = true))
+        // 轻度内存提示不销毁
+        assertFalse(GateService.shouldTrimHiddenOverlay(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE, overlayShowing = false, inputActive = false))
+        // 隐藏且空闲时，从 RUNNING_LOW 起立即释放缓存 WebView
+        assertTrue(GateService.shouldTrimHiddenOverlay(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, overlayShowing = false, inputActive = false))
+        assertTrue(GateService.shouldTrimHiddenOverlay(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE, overlayShowing = false, inputActive = false))
+    }
 }

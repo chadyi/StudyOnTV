@@ -33,6 +33,7 @@ class GateOverlay(
     private var blankRetries = 0
     private val remote = RemoteKeys { Bridge().openParent() }
     val isShowing: Boolean get() = attached
+    val hasCachedWebView: Boolean get() = web != null
     @Volatile var lastError: String = ""
         private set
     /** 失败分类：permission / window / layout / ""（空=没失败）。诊断里直接可读。 */

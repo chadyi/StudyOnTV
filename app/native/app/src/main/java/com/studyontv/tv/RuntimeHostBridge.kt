@@ -215,3 +215,42 @@ internal object RuntimeStorage {
         }
     }
 }
+
+/** 热更内核启动守卫与异常归因：启动完成即清零计数，仅把源自热更包的未捕获崩溃计入回滚。 */
+internal object RuntimeBootGuard {
+    @Volatile private var pendingCode: Int = 0
+
+    fun reset() { pendingCode = 0 }
+    fun markPending(code: Int) { pendingCode = code }
+
+    fun markHealthy(ctx: Context, activeSource: String, activeCode: Int) {
+        val code = pendingCode
+        if (code <= 0 || activeSource != "hot" || activeCode != code) return
+        pendingCode = 0
+        val appCtx = ctx.applicationContext ?: ctx
+        Prefs.clearRuntimeBootGuard(appCtx)
+        Thread {
+            try { RuntimeStorage.cleanupOldDirs(appCtx, setOf(code)) } catch (_: Throwable) { }
+        }.apply { isDaemon = true; name = "sotv-runtime-clean" }.start()
+    }
+
+    internal fun isHotRuntimeCrash(throwable: Throwable?): Boolean {
+        var cur = throwable
+        var depth = 0
+        while (cur != null && depth < 8) {
+            if (cur.stackTrace.any { it.className.startsWith("com.studyontv.runtime.") }) return true
+            cur = cur.cause
+            depth++
+        }
+        return false
+    }
+
+    fun noteUncaughtCrash(ctx: Context, activeSource: String, activeCode: Int, throwable: Throwable?) {
+        if (activeSource != "hot" || activeCode <= BuildConfig.RUNTIME_CODE || !isHotRuntimeCrash(throwable)) return
+        // 启动阶段尚未清零的尝试已在 init() 里计过一次，这里不再重复加 1
+        if (pendingCode == activeCode) return
+        val appCtx = ctx.applicationContext ?: ctx
+        val prevCount = if (Prefs.runtimeBootPendingCode(appCtx) == activeCode) Prefs.runtimeBootFailCount(appCtx) else 0
+        Prefs.recordRuntimeBootAttempt(appCtx, activeCode, prevCount + 1)
+    }
+}

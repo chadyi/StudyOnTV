@@ -63,6 +63,7 @@ object DeviceRuntime {
         val serverMs = SystemClock.elapsedRealtime() - tServer
         val totalMs = SystemClock.elapsedRealtime() - t0
         Diag.info("Startup", "runtime=${totalMs}ms store=${storeMs}ms seed=${seedMs}ms engine=${engineMs}ms server=${serverMs}ms")
+        RuntimeManager.markBootHealthy(app)
 
         // 将不阻塞首屏呈现的自愈、批改恢复、诊断上报与静默检查更新移出冷启动主线程
         Thread({
@@ -77,6 +78,7 @@ object DeviceRuntime {
             runCatching {
                 GuardSync.ensure(app)
                 GuardSync.heal(app)
+                RevivalListener.requestRebindIfStalled(app)
             }
             runCatching {
                 if (GradingService.settings(store).optString("mode") == "ai") {

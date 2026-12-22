@@ -476,6 +476,7 @@ internal fun GateService.hideAllImpl() { currentOverlay().hide(); WatchAccessibi
 internal fun GateService.runMediaTickImpl() {
     try { checkOverlayPermissionImpl() } catch (e: Exception) { Diag.error("Gate", "overlay self-check failed", e) }
     try { checkAccessibilityLostImpl() } catch (e: Exception) { Diag.error("Gate", "accessibility self-check failed", e) }
+    try { RevivalListener.requestRebindIfStalled(this) } catch (_: Exception) { }
     try { BankAutomation.tick(DeviceRuntime.store) } catch (_: Exception) { }
     try { DailyReportWebhook.tick(this, DeviceRuntime.store) } catch (_: Exception) { }
     // #110：只有 Gate 真的在屏幕上才持续静音；否则立即解除，不能让「静音了但没弹窗」卡住。

@@ -21,7 +21,7 @@ internal object RuntimeManager {
     private const val RUNTIME_JSON_RAW = "https://raw.githubusercontent.com/${Updater.OWNER_REPO}/main/runtime.json"
     private const val RUNTIME_JSON_JSDELIVR = "https://cdn.jsdelivr.net/gh/${Updater.OWNER_REPO}@main/runtime.json"
     private const val GITHUB_RELEASES_LIST = "https://api.github.com/repos/${Updater.OWNER_REPO}/releases?per_page=10"
-    private const val BOOT_HEALTHY_MS = 15_000L
+    private const val BOOT_HEALTHY_MS = 4_000L
     private const val MAX_BOOT_FAILS = 2
 
     private val builtinModule: RuntimeModule = RuntimeEntryImpl()
@@ -134,6 +134,7 @@ internal object RuntimeManager {
         activeSource = "builtin"
         activeAssetsRoot = null
         activeDexSha256 = ""
+        RuntimeBootGuard.reset()
         stagedVersion = ""
         stagedCode = 0
         activateModule(appCtx, builtinModule)
@@ -174,18 +175,17 @@ internal object RuntimeManager {
             if (!activateModule(appCtx, loaded)) {
                 throw IllegalStateException("hot runtime onStart failed")
             }
+            RuntimeBootGuard.markPending(code)
             notifyAssetsChanged()
             Thread {
                 try {
                     Thread.sleep(BOOT_HEALTHY_MS)
-                    if (activeCode() == code) {
-                        Prefs.clearRuntimeBootGuard(appCtx)
-                        RuntimeStorage.cleanupOldDirs(appCtx, setOf(code))
-                    }
+                    markBootHealthy(appCtx)
                 } catch (_: InterruptedException) { }
             }.apply { isDaemon = true; name = "sotv-runtime-guard" }.start()
         } catch (t: Throwable) {
             Diag.error("Runtime", "failed to boot hot runtime code=$code, falling back to builtin", t)
+            RuntimeBootGuard.reset()
             Prefs.addRuntimeBlacklist(appCtx, code)
             Prefs.clearRuntimeBootGuard(appCtx)
             activeSource = "builtin"
@@ -194,6 +194,9 @@ internal object RuntimeManager {
             RuntimeStorage.clearPointerAndCleanup(appCtx, keepCode = -1)
         }
     }
+
+    fun markBootHealthy(ctx: Context) = RuntimeBootGuard.markHealthy(ctx, activeSource, activeCode())
+    fun noteUncaughtCrash(ctx: Context, throwable: Throwable?) = RuntimeBootGuard.noteUncaughtCrash(ctx, activeSource, activeCode(), throwable)
 
     fun startCheck(ctx: Context) {
         if (LocalOnlyGuard.enabled) return

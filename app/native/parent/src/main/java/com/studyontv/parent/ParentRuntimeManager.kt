@@ -23,7 +23,7 @@ internal object ParentRuntimeManager {
     private const val KEY_PGYER_KEY = "pgyer_app_key"
     private const val KEY_CHECKED_AT = "checked_at"
     private const val CHECK_CACHE_MS = 30L * 60L * 1000L
-    private const val BOOT_HEALTHY_MS = 12_000L
+    private const val BOOT_HEALTHY_MS = 3_000L
     private const val MAX_BOOT_FAILS = 2
 
     private const val MANIFEST_RAW = "https://raw.githubusercontent.com/chadyi/StudyOnTV/main/parent-runtime.json"
@@ -33,6 +33,7 @@ internal object ParentRuntimeManager {
     @Volatile private var activeModule: ParentRuntimeModule = builtinModule
     @Volatile private var activeSource: String = "builtin"
     @Volatile private var activeAssetsRoot: File? = null
+    @Volatile private var bootPendingCode: Int = 0
     @Volatile private var initialized = false
 
     private val checkingFlag = AtomicBoolean(false)
@@ -175,6 +176,7 @@ internal object ParentRuntimeManager {
         val appCtx = ctx.applicationContext ?: ctx
         activeSource = "builtin"
         activeAssetsRoot = null
+        bootPendingCode = 0
         activateModule(appCtx, builtinModule)
         if (BuildConfig.LOCAL_ONLY) return
 
@@ -210,18 +212,17 @@ internal object ParentRuntimeManager {
             activeSource = "hot"
             activeAssetsRoot = if (assetsDir.isDirectory) assetsDir else null
             if (!activateModule(appCtx, loaded)) throw IllegalStateException("hot onStart failed")
+            bootPendingCode = code
             notifyChanged()
             Thread {
                 try {
                     Thread.sleep(BOOT_HEALTHY_MS)
-                    if (activeCode() == code) {
-                        sp(appCtx).edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).commit()
-                        cleanupOldDirs(appCtx, setOf(code))
-                    }
+                    markBootHealthy(appCtx)
                 } catch (_: InterruptedException) { }
             }.apply { isDaemon = true; name = "sotv-parent-rt-guard" }.start()
         } catch (t: Throwable) {
             ParentDiag.error("ParentRuntime", "boot hot runtime code=$code failed, reverting", t)
+            bootPendingCode = 0
             addBlacklist(appCtx, code)
             prefs.edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).commit()
             activeSource = "builtin"
@@ -229,6 +230,20 @@ internal object ParentRuntimeManager {
             activateModule(appCtx, builtinModule)
             clearPointer(appCtx, keepCode = -1)
         }
+    }
+
+    /** 家长端首屏挂载成功后立即清零启动防崩计数，避免切后台被系统回收误拉黑正常内核。 */
+    fun markBootHealthy(ctx: Context) {
+        val code = bootPendingCode
+        if (code <= 0 || activeSource != "hot" || activeCode() != code) return
+        bootPendingCode = 0
+        val appCtx = ctx.applicationContext ?: ctx
+        sp(appCtx).edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).commit()
+        Thread {
+            try {
+                cleanupOldDirs(appCtx, setOf(code))
+            } catch (_: Throwable) { }
+        }.apply { isDaemon = true; name = "sotv-parent-rt-clean" }.start()
     }
 
     fun startCheck(ctx: Context, forceRefresh: Boolean = false, onDone: ((updatedVersion: String?) -> Unit)? = null) {

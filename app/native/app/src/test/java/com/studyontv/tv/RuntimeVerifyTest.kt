@@ -365,4 +365,23 @@ class RuntimeVerifyTest {
         assertFalse(isValidRuntimeKvKey("rt_"))
         assertFalse(isValidRuntimeKvKey("rt_bad/key"))
     }
+
+    @Test
+    fun hotRuntimeCrashAttributionOnlyCountsRuntimeFrames() {
+        val hostOnly = IllegalStateException("host failure").apply {
+            stackTrace = arrayOf(StackTraceElement("com.studyontv.tv.GateService", "onCreate", "GateService.kt", 100))
+        }
+        assertFalse(RuntimeBootGuard.isHotRuntimeCrash(hostOnly))
+        assertFalse(RuntimeBootGuard.isHotRuntimeCrash(null))
+
+        val directRuntime = RuntimeException("runtime bug").apply {
+            stackTrace = arrayOf(StackTraceElement("com.studyontv.runtime.RuntimeGatePolicy", "decide", "RuntimeGatePolicy.kt", 42))
+        }
+        assertTrue(RuntimeBootGuard.isHotRuntimeCrash(directRuntime))
+
+        val wrappedRuntime = RuntimeException("outer", directRuntime).apply {
+            stackTrace = arrayOf(StackTraceElement("com.studyontv.tv.LanServer", "handle", "LanServer.kt", 88))
+        }
+        assertTrue(RuntimeBootGuard.isHotRuntimeCrash(wrappedRuntime))
+    }
 }
