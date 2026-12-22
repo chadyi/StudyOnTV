@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.8",
-  "runtimeCode": 16,
+  "runtimeVersion": "1.4.9",
+  "runtimeCode": 17,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "- 修复管理后台在远程模式或首次打开时反复弹出已升级至最新版本提示的问题",
-  "publishedAt": "2026-12-22T01:10:27.956Z",
+  "notes": "- 管理面板导航重构为今天 / 学情 / 题库 / 规则，设备管理统一收归设备名称入口\n- 规则按日常使用问题拆分为五大主题，今天页新增时长表盘与近 7 天练习\n- 修复规则保存误覆盖显示设置，优化手机触控与多语言长文案排版",
+  "publishedAt": "2026-12-22T04:25:42.140Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.8.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/faf4377a1e59986c79dcd5334fec81cc0e9bf07e/StudyOnTV-Runtime-v1.4.8.apk",
-    "sha256": "991d7016c9f08a72d6fd99acc8e16376d0a7390064174f0e237ce384508aa48f",
-    "size": 2149154,
+    "name": "StudyOnTV-Runtime-v1.4.9.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/ff2362bee3f04a66013d8fec59610840c35344c6/StudyOnTV-Runtime-v1.4.9.apk",
+    "sha256": "dc6000dfb9edcab2cc55d851ec960c22341ba1c9e17c3b5f8aa300d90ec4b763",
+    "size": 2147186,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
