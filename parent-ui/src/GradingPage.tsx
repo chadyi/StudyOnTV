@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoadingState } from '@/components/ui/loading-state';
 import { toast } from 'sonner';
+import { useSaveOnLeave } from '@/hooks/use-save-on-leave';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -106,6 +107,9 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
     const timer = window.setTimeout(() => save.mutate(payload), 800);
     return () => window.clearTimeout(timer);
   }, [signature, dirty, valid, save.isPending, failedSignature]);
+
+  const saving = save.isPending && JSON.stringify(save.variables) === signature;
+  useSaveOnLeave(dirty && valid && !saving && failedSignature !== signature && (() => save.mutate(payload)));
 
   return (
     <div className="space-y-5">

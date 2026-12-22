@@ -49,6 +49,13 @@ assert.equal(ruleSchema.safeParse({...defaults,playMode:'count',dailyLimitEnable
 assert.equal(ruleSchema.safeParse({...defaults,restEnabled:true,restWatchMinutes:0}).success,false);
 assert.equal(ruleSchema.safeParse({...defaults,wrongReviewSeconds:301}).success,false);
 assert.equal(ruleSchema.safeParse({...defaults,fontScale:74}).success,false);
+// 旧配置里没有学习页颜色和样式，按默认绿色、细线留白读
+const oldColor={...defaults} as Record<string,unknown>;
+delete oldColor.learningColor;delete oldColor.learningStyle;
+assert.equal(ruleSchema.parse(oldColor).learningColor,'green');
+assert.equal(ruleSchema.parse(oldColor).learningStyle,'lines');
+assert.equal(ruleSchema.safeParse({...defaults,learningColor:'pink'}).success,false);
+assert.equal(ruleSchema.safeParse({...defaults,learningStyle:'neon'}).success,false);
 assert.equal(ruleSchema.safeParse({...defaults,learningContent:'video',educationalVideos:[]}).success,false);
 assert.equal(ruleSchema.safeParse({...defaults,learningContent:'video',educationalVideos:['https://example.test/video.mp4']}).success,true);
 assert.equal(ruleSchema.safeParse({...defaults,learningContent:'video',educationalVideos:['ftp://example.test/video.mp4']}).success,false);

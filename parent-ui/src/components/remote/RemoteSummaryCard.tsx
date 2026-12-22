@@ -123,7 +123,7 @@ export default function RemoteSummaryCard({
             </TimeDial>
             <dl className="grid w-full min-w-0 grid-cols-3 gap-3 sm:flex-1 sm:grid-cols-1 sm:gap-0 sm:divide-y sm:divide-border/60">
               <SummaryLine label={t('remote.t030')} value={Math.round(used)} total={limit !== null ? t('remote.t031', { p1: limit }) : t('grading.t002')} />
-              <SummaryLine label={t('remote.t032')} value={learning.roundsDoneToday || 0} total={`/${config?.roundsPerDay || 0}${t('records.t094')}`} />
+              <SummaryLine label={t('remote.t032')} value={learning.roundsDoneToday || 0} total={config?.roundsLimitEnabled === false ? t('records.t094') : `/${config?.roundsPerDay || 0}${t('records.t094')}`} />
               <SummaryLine label={t('remote.t033')} value={learning.extraPool || 0} total={t('common.t009')} />
             </dl>
           </div>

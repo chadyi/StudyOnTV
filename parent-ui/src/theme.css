@@ -42,7 +42,15 @@
   --avatar-rose: #BE3455;
   --avatar-violet: #6D4BE0;
   --avatar-teal: #0E7490;
-  --avatar-foreground: #FFFFFF;
+  /* 学习页颜色的色块：与 app/web 的 study-colors.js 主色一致，深浅主题通用 */
+  --study-green: #2F7A4E;
+  --study-teal: #22817E;
+  --study-blue: #4272CC;
+  --study-violet: #7E62AC;
+  --study-clay: #AA593C;
+  --study-honey: #EAB358;
+  --study-white: #FFFFFF;
+  --study-black: #000000;
 
   --sidebar: #EBF0F9;
   --sidebar-foreground: #161922;
@@ -88,13 +96,20 @@
   --chart-3: #FBBF24;
   --chart-4: #38BDF8;
   --chart-5: #FB7185;
-  --avatar-blue: #2F67E0;
-  --avatar-amber: #B45309;
-  --avatar-green: #15803D;
-  --avatar-rose: #BE3455;
-  --avatar-violet: #6D4BE0;
-  --avatar-teal: #0E7490;
-  --avatar-foreground: #FFFFFF;
+  --avatar-blue: #7BA4F7;
+  --avatar-amber: #E0A05A;
+  --avatar-green: #5FBF85;
+  --avatar-rose: #EE8BA3;
+  --avatar-violet: #A894F5;
+  --avatar-teal: #5FB6CC;
+  --study-green: #2F7A4E;
+  --study-teal: #22817E;
+  --study-blue: #4272CC;
+  --study-violet: #7E62AC;
+  --study-clay: #AA593C;
+  --study-honey: #EAB358;
+  --study-white: #FFFFFF;
+  --study-black: #000000;
 
   --sidebar: #0F1218;
   --sidebar-foreground: #F1F5F9;
@@ -154,7 +169,14 @@
   --color-avatar-rose: var(--avatar-rose);
   --color-avatar-violet: var(--avatar-violet);
   --color-avatar-teal: var(--avatar-teal);
-  --color-avatar-foreground: var(--avatar-foreground);
+  --color-study-green: var(--study-green);
+  --color-study-teal: var(--study-teal);
+  --color-study-blue: var(--study-blue);
+  --color-study-violet: var(--study-violet);
+  --color-study-clay: var(--study-clay);
+  --color-study-honey: var(--study-honey);
+  --color-study-white: var(--study-white);
+  --color-study-black: var(--study-black);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

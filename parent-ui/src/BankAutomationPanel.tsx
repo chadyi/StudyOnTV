@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from './api';
+import { useSaveOnLeave } from '@/hooks/use-save-on-leave';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
@@ -92,6 +93,9 @@ export default function BankAutomationPanel({ sessionId }: { sessionId: number }
     const timer = window.setTimeout(() => save.mutate(form), 800);
     return () => window.clearTimeout(timer);
   }, [signature, dirty, valid, save.isPending, failedSignature]);
+
+  const saving = save.isPending && JSON.stringify(save.variables) === signature;
+  useSaveOnLeave(dirty && valid && !saving && failedSignature !== signature && (() => save.mutate(form)));
 
   const sync = useMutation({
     mutationFn: () => api('/api/bank-automation/sync', 'POST', {}),

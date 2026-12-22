@@ -10,7 +10,6 @@ import RemoteSummaryCard from './components/remote/RemoteSummaryCard';
 import TodayTodoList, { permissionIssues } from './components/remote/TodayTodoList';
 import WeekPractice from './components/remote/WeekPractice';
 import PageColumns from './components/PageColumns';
-import { defaults } from './schema';
 import { Button } from '@/components/ui/button';
 import { FieldDescription } from '@/components/ui/field';
 import { ListGroup, ListRow } from '@/components/ui/list';
@@ -90,7 +89,8 @@ export default function RemotePage({
 
   const switchMode = useMutation({
     mutationFn: (patch: Record<string, any>) =>
-      api('/api/config', 'PUT', { ...defaults, ...(state?.config || {}), ...patch }),
+      // 只提交要改的字段：整份提交会把别处刚改的规则盖回旧值
+      api('/api/config', 'PUT', patch),
     onSuccess: (result, patch) => {
       client.setQueryData(['state', sessionId], (old: any) =>
         old ? { ...old, config: result.config } : old,
