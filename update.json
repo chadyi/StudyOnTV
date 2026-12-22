@@ -1,21 +1,21 @@
 {
-  "version": "0.7.4",
-  "versionCode": 83,
+  "version": "0.7.5",
+  "versionCode": 84,
   "force": false,
-  "notes": "- 更换全新应用图标与电视桌面横幅\n- 新增远程控制 Beta，在设置-设备开启后配合安卓家长端可在外远程管理\n- 公益视频支持多条顺序轮播与随机播放，损坏片段自动跳过\n- 错题本记录孩子最近一次错答内容，并支持在错题卡片与 AI 导出中查看",
-  "publishedAt": "2026-12-21T15:40:29.881Z",
+  "notes": "- 新增词句听写：家长端首页一键发起，听写过程电视和平板不显示答案，结束后自动展示编号答案\n- 公益视频支持全屏沉浸播放，倒计时悬浮在左上角，播完或出错自动浮出操作按钮\n- 学习页新增四种样式与七种配色，按孩子分别保存，孩子头像统一为线条图标\n- 家长面板视觉与设置结构精简，规则与设置离开页面自动补保存，数字选择器点外部直接生效\n- 修复部分场景下手动加时不生效的问题，加时同步抬高当日上限并在休息中立即解除休息\n- 修复创维等机型后台被清时热更内核被误回滚的问题，并优化后台保活与低内存回收",
+  "publishedAt": "2026-12-22T15:53:00.265Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.7.4.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.4/StudyOnTV-Android-TV-v0.7.4.apk",
-      "sha256": "99ff30628e4bd9f07ee0e3f11e39b5ce5d8aecddeddec8be841563af89656068",
-      "size": 4507400
+      "name": "StudyOnTV-Android-TV-v0.7.5.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.5/StudyOnTV-Android-TV-v0.7.5.apk",
+      "sha256": "ebcc8a8e23405dc0edf0f08565bb7a84e6e762975f73b185f990e4b54889097b",
+      "size": 4519881
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.7.4.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.4/StudyOnTV-Mobile-v0.7.4.apk",
-      "sha256": "8bb959b24e576f9163baf035cd81133ac79272ab887faced011d902f2529b8b1",
-      "size": 4508325
+      "name": "StudyOnTV-Mobile-v0.7.5.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.5/StudyOnTV-Mobile-v0.7.5.apk",
+      "sha256": "d7b9a2ddf608573b855151eefc748712f07daec2de486c5d3d16966e2ef47448",
+      "size": 4521285
     },
     "parent": {
       "name": "StudyOnTV-Parent-v0.7.6.apk",
