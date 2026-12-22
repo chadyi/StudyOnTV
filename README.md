@@ -21,6 +21,7 @@
 - [**GitHub Release**](https://github.com/chadyi/StudyOnTV/releases/latest)：首选，含全部安装包
 - [**Gitee 镜像**](https://gitee.com/chadyi/StudyOnTV)：代码、Tag 与安装包同步，适合国内下载；共享题库镜像见 [StudyOnTV-banks](https://gitee.com/chadyi/StudyOnTV-banks)
 - **蒲公英备用下载**：[家长管理端](https://www.pgyer.com/tilegetijiazhangduan) · [手机 / 平板版](https://www.pgyer.com/StudyOnTVMobile) · [TV 版](https://www.pgyer.com/StudyOnTVTV)
+- **官网下载页**：[tilegetitv.cn](https://www.tilegetitv.cn/)：国内直连，含 TV 版 APK、安装教程、题库格式与常见问题；GitHub Release 打不开时走这里
 
 | 版本 / 入口 | 安装位置 | 安装方式与所需权限 | 主要用途 | 联网策略 |
 |---|---|---|---|---|
