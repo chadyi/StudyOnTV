@@ -1,8 +1,6 @@
-import { t } from '@/i18n';
 import { lazy, Suspense, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
-import { useViewPref } from './lib/view-prefs';
 import type { WrongScope } from './lib/wrong-export';
 import type { AiGeneratePreset } from './components/bank/AiGenerateDialog';
 import CoverageCard from './components/records/CoverageCard';
@@ -11,7 +9,6 @@ import LearningTrendsSection, { type DailyPracticePoint } from './components/rec
 import RecordsOverviewCard from './components/records/RecordsOverviewCard';
 import UsageDetailsSection from './components/records/UsageDetailsSection';
 import { clampPercent, toNumber, type EventItem, type HistoryDay } from './components/records/record-metrics';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const AiGenerateDialog = lazy(() => import('./components/bank/AiGenerateDialog'));
 
@@ -19,19 +16,16 @@ export default function RecordsPage({
   sessionId,
   activeChild,
   childName,
+  view,
   onOpenWrongBook,
 }: {
   sessionId: number;
   activeChild?: string;
   childName?: string;
+  view: 'diagnosis' | 'usage';
   onOpenWrongBook: (opts?: { subject?: string; scope?: WrongScope }) => void;
 }) {
   const [aiPreset, setAiPreset] = useState<AiGeneratePreset | null>(null);
-  const [tab, setTab] = useViewPref<'learning' | 'usage'>(
-    'records.tab',
-    'learning',
-    (v): v is 'learning' | 'usage' => v === 'learning' || v === 'usage',
-  );
   const analytics = useQuery({
     queryKey: ['analytics', sessionId],
     queryFn: () => api('/api/analytics?days=14'),
@@ -139,33 +133,32 @@ export default function RecordsPage({
 
   return (
     <div className="space-y-4 pb-6">
-      <RecordsOverviewCard
-        pending={pending}
-        refreshing={refreshing}
-        streakDays={streakDays}
-        totalAnsweredAll={totalAnsweredAll}
-        overallAccuracy={overallAccuracy}
-        accuracyDelta={accuracyDelta}
-        dueCount={dueCount}
-        wrongCount={wrongCount}
-        onRefresh={refreshAll}
-        onPracticeWrong={() => setAiPreset({ fromWrongBook: true })}
-        onOpenWrongBook={() => onOpenWrongBook({ scope: wrongCount > 0 ? 'current' : 'ever' })}
-      />
-
-      <Tabs value={tab} onValueChange={v => setTab(v as 'learning' | 'usage')} className="space-y-4">
-        <TabsList className="grid h-auto w-full grid-cols-2 rounded-xl bg-secondary p-1 sm:inline-grid sm:w-auto">
-          <TabsTrigger
-            value="learning"
-            className="rounded-lg py-2 text-[13px] shadow-none data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-xs"
-          >{t('records.t099')}</TabsTrigger>
-          <TabsTrigger
-            value="usage"
-            className="rounded-lg py-2 text-[13px] shadow-none data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground data-[state=active]:shadow-xs"
-          >{t('records.t100')}</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="learning" className="m-0 space-y-4">
+      {view === 'usage' ? (
+        <UsageDetailsSection
+          days={days}
+          recentEvents={recentEvents}
+          totalWatch={totalWatch}
+          pending={pending}
+          historyPending={history.isPending}
+          historyError={history.isError}
+          eventsPending={events.isPending}
+          eventsError={events.isError}
+        />
+      ) : (
+        <>
+          <RecordsOverviewCard
+            pending={pending}
+            refreshing={refreshing}
+            streakDays={streakDays}
+            totalAnsweredAll={totalAnsweredAll}
+            overallAccuracy={overallAccuracy}
+            accuracyDelta={accuracyDelta}
+            dueCount={dueCount}
+            wrongCount={wrongCount}
+            onRefresh={refreshAll}
+            onPracticeWrong={() => setAiPreset({ fromWrongBook: true })}
+            onOpenWrongBook={() => onOpenWrongBook({ scope: wrongCount > 0 ? 'current' : 'ever' })}
+          />
           <LearningDiagnosisSection
             sessionId={sessionId}
             activeChild={activeChild}
@@ -178,21 +171,8 @@ export default function RecordsPage({
           />
           <LearningTrendsSection daily14={daily14} forecast={forecast} />
           <CoverageCard sessionId={sessionId} />
-        </TabsContent>
-
-        <TabsContent value="usage" className="m-0 space-y-4">
-          <UsageDetailsSection
-            days={days}
-            recentEvents={recentEvents}
-            totalWatch={totalWatch}
-            pending={pending}
-            historyPending={history.isPending}
-            historyError={history.isError}
-            eventsPending={events.isPending}
-            eventsError={events.isError}
-          />
-        </TabsContent>
-      </Tabs>
+        </>
+      )}
 
       {aiPreset && (
         <Suspense fallback={null}>

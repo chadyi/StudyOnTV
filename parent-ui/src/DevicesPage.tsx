@@ -34,6 +34,7 @@ import {
   type SyncScope,
   type SyncTargetResult,
 } from './peers';
+import { GroupTitle } from '@/components/ui/list';
 
 interface DevicesPageProps {
   sessionId: number;
@@ -322,7 +323,7 @@ export default function DevicesPage({ sessionId, device, questionCount, onSwitch
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2 px-1">
-          <p className="text-xs font-medium text-muted-foreground">{t('devices.t069')}</p>
+          <GroupTitle>{t('devices.t069')}</GroupTitle>
           {peers.length > 0 && (
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={toggleSelectAll}>
               {allSelected ? t('devices.t070') : t('devices.t071', { p1: peers.length })}

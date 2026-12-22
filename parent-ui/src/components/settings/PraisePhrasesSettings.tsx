@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { SaveStatus, type SaveState } from '@/components/ui/save-status';
 import { Textarea } from '@/components/ui/textarea';
-import { SettingsFold } from '@/components/settings/SettingsGroup';
+import { ListFold } from '@/components/ui/list';
 
 const LEGACY_ZH_PRAISE = ['太棒了！', '答对啦！', '完全正确！', '真厉害！', '好样的，继续保持！', '漂亮！你越来越熟练了'];
 const LEGACY_ZH_ENCOURAGE = ['没关系，记住正确答案就好', '差一点点，下一题加油！', '错误也是学习的一部分', '别灰心，再接再厉！'];
@@ -94,7 +94,7 @@ export default function PraisePhrasesSettings({ state, sessionId }: { state: any
 
   return (
     <>
-      <SettingsFold id="setting-phrases" title={`${t('feedback.t013')} / ${t('feedback.t014')}`}>
+      <ListFold id="setting-phrases" title={`${t('feedback.t013')} / ${t('feedback.t014')}`}>
         <div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field data-invalid={!!praiseError}>
@@ -113,7 +113,7 @@ export default function PraisePhrasesSettings({ state, sessionId }: { state: any
           <Button type="button" variant="ghost" size="sm" onClick={restoreDefaults}>{t('feedback.t015')}</Button>
         </div>
         </div>
-      </SettingsFold>
+      </ListFold>
     </>
   );
 }

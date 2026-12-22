@@ -11,8 +11,8 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { InlineConfirm } from '@/components/ui/inline-confirm';
 import { SaveStatus } from '@/components/ui/save-status';
 import { Switch } from '@/components/ui/switch';
-import { SettingsFold, SettingsRow } from '@/components/settings/SettingsGroup';
 import { mutationSaveState } from '@/components/settings/save-state';
+import { ListRow, ListFold } from '@/components/ui/list';
 
 /** 外部接入：开关与权限范围立即保存，调用令牌只在签发时显示一次。 */
 export default function DeviceIntegrationSection({ sessionId, deviceData }: { sessionId: number; deviceData: any }) {
@@ -76,10 +76,10 @@ export default function DeviceIntegrationSection({ sessionId, deviceData }: { se
 
   return (
     <>
-      <SettingsRow title={t('device.t081')}>
+      <ListRow title={t('device.t081')}>
         <Switch aria-label={t('device.t083')} checked={!!integration.data?.enabled} onCheckedChange={enabled => patch.mutate({ enabled })} />
-      </SettingsRow>
-      <SettingsRow title={t('device.t090')} stacked>
+      </ListRow>
+      <ListRow title={t('device.t090')} stacked>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <Field orientation="horizontal" className="w-auto">
             <Checkbox id="integration-read" checked={scope.read} onCheckedChange={value => setScopeKey('read', !!value)} />
@@ -90,8 +90,8 @@ export default function DeviceIntegrationSection({ sessionId, deviceData }: { se
             <FieldLabel htmlFor="integration-control" className="font-normal">{t('device.t094')}</FieldLabel>
           </Field>
         </div>
-      </SettingsRow>
-      <SettingsRow
+      </ListRow>
+      <ListRow
         title={t('device.t084')}
         hint={integration.data?.hasToken ? t('device.t085', { p1: integration.data.hint, p2: new Date(integration.data.createdAt).toLocaleString('zh-CN', { hour12: false }) }) : undefined}
       >
@@ -108,7 +108,7 @@ export default function DeviceIntegrationSection({ sessionId, deviceData }: { se
         <Button variant="outline" size="sm" onClick={() => issue.mutate()} disabled={issue.isPending || (!scope.read && !scope.control)}>
           {integration.data?.hasToken ? t('bank.t068') : t('device.t087')}
         </Button>
-      </SettingsRow>
+      </ListRow>
       {issued && (
         <div className="space-y-2 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -124,7 +124,7 @@ export default function DeviceIntegrationSection({ sessionId, deviceData }: { se
           <code className="block break-all rounded-md bg-muted px-2.5 py-2 font-mono text-xs text-foreground select-all">{issued}</code>
         </div>
       )}
-      <SettingsFold title={t('device.t095')} padded={false}>
+      <ListFold title={t('device.t095')} padded={false}>
         {examples.map(([label, value]) => (
           <div key={label} className="space-y-2 py-3.5">
             <div className="flex items-center justify-between gap-3">
@@ -137,7 +137,7 @@ export default function DeviceIntegrationSection({ sessionId, deviceData }: { se
             <pre className="overflow-x-auto rounded-lg bg-muted/45 p-3 text-xs">{value}</pre>
           </div>
         ))}
-      </SettingsFold>
+      </ListFold>
       {saveState !== 'idle' && (
         <div className="flex justify-end py-2">
           <SaveStatus state={saveState} />

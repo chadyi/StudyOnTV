@@ -1,7 +1,8 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ClipboardCheck, History, LoaderCircle, RefreshCw, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ClipboardCheck, History, RefreshCw, Sparkles } from 'lucide-react';
+import { LoadingState } from '@/components/ui/loading-state';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,10 +13,11 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { NumberValueButton } from '@/components/rules/RulePrimitives';
 import { api } from './api';
 import GradedReviewItem from './components/grading/GradedReviewItem';
 import PendingReviewCard from './components/grading/PendingReviewCard';
+import { NumberPicker } from '@/components/ui/number-picker';
+import { ListGroup, ListRow } from '@/components/ui/list';
 
 export default function GradingPage({ sessionId }: { sessionId: number }) {
   const settings = useQuery({ queryKey: ['grading', sessionId], queryFn: () => api('/api/grading') });
@@ -108,195 +110,146 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
 
   return (
     <div className="space-y-5">
-      <section className="space-y-2">
-        <p className="px-1 text-xs font-medium text-muted-foreground">{t('grading.t020')}</p>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border sm:px-5">
-          <div className="divide-y divide-border/60">
-            <div className="flex items-center justify-between gap-3 py-3.5">
-              <span className="text-sm font-medium">{t('grading.t021')}</span>
-              <Select value={config.mode || 'manual'} onValueChange={value => change('mode', value)}>
-                <SelectTrigger variant="inline" aria-label={t('grading.t021')}>
-                  <SelectValue>
-                    {config.mode === 'ai' ? t('grading.t022') : t('grading.t023')}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="manual">{t('grading.t023')}</SelectItem>
-                  <SelectItem value="ai">{t('grading.t022')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center justify-between gap-3 py-3.5">
-              <span className="text-sm font-medium">{t('grading.t024')}</span>
-              <NumberValueButton
-                label={t('grading.t024')}
-                value={Number.isFinite(passScoreNum) && passScoreNum >= 1 ? passScoreNum : 60}
-                min={1}
-                max={100}
-                unit={t('grading.t002')}
-                presets={[60, 70, 75, 80, 85, 90]}
-                onChange={v => change('passScore', v)}
-              />
-            </div>
-            {config.mode === 'ai' ? (
-              <button
-                type="button"
-                onClick={() => {
-                  location.hash = '/settings/ai';
-                }}
-                className="flex w-full items-center justify-between gap-3 py-3.5 text-left transition-opacity active:opacity-70"
+      <ListGroup title={<>{t('grading.t027')} <span className="tabular-nums">{pendingItems.length}</span> {t('grading.t028')}</>} hint={<>
+        <div className="flex items-center gap-1">
+          {pendingItems.length > 1 && (
+            <div className="me-1 inline-flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={t('bank.t173')}
+                disabled={safePendingIndex <= 0}
+                onClick={() => setPendingIndex(Math.max(0, safePendingIndex - 1))}
               >
-                <span className="text-sm font-medium text-foreground">{t('grading.t025')}</span>
-                <span className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-                  <span className="truncate">
-                    {aiConfigured ? settings.data?.model || t('grading.t026') : t('ai.t041')}
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-muted-foreground/70" />
-                </span>
-              </button>
-            ) : (
-              <div className="flex items-center justify-between gap-3 py-3.5">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                    <Sparkles className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                    <span>{aiConfigured ? t('grading.aiEnableAction') : t('grading.aiSetupAction')}</span>
-                  </div>
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    {aiConfigured ? t('grading.aiReadyHint') : t('grading.aiSetupHint')}
-                  </p>
-                </div>
-                {aiConfigured ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 shrink-0 rounded-full px-3 text-xs"
-                    disabled={save.isPending}
-                    onClick={() => change('mode', 'ai')}
-                  >
-                    {t('grading.aiEnableAction')}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 shrink-0 rounded-full px-3 text-xs"
-                    onClick={() => {
-                      location.hash = '/settings/ai';
-                    }}
-                  >
-                    {t('grading.t025')}
-                    <ChevronRight className="size-3.5" />
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className="space-y-2">
-        <div className="flex items-center justify-between px-1">
-          <p className="text-xs font-medium text-muted-foreground">{t('grading.t027')} <span className="tabular-nums">{pendingItems.length}</span> {t('grading.t028')}</p>
-          <div className="flex items-center gap-1">
-            {pendingItems.length > 1 && (
-              <div className="me-1 inline-flex items-center gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-7"
-                  aria-label={t('bank.t173')}
-                  disabled={safePendingIndex <= 0}
-                  onClick={() => setPendingIndex(Math.max(0, safePendingIndex - 1))}
-                >
-                  <ChevronLeft className="size-4" />
-                </Button>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {safePendingIndex + 1} / {pendingItems.length}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-7"
-                  aria-label={t('bank.t174')}
-                  disabled={safePendingIndex >= pendingItems.length - 1}
-                  onClick={() => setPendingIndex(Math.min(pendingItems.length - 1, safePendingIndex + 1))}
-                >
-                  <ChevronRight className="size-4" />
-                </Button>
-              </div>
-            )}
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => pending.refetch()}>
-              <RefreshCw className="size-3.5" />{t('grading.t029')}</Button>
-          </div>
-        </div>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border sm:px-5">
-          {pending.isLoading ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-              <LoaderCircle className="animate-spin" />{t('grading.t030')}</div>
-          ) : !activePending ? (
-            <Empty className="rounded-none border-0 py-12">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ClipboardCheck />
-                </EmptyMedia>
-                <EmptyTitle>{t('grading.t031')}</EmptyTitle>
-                <EmptyDescription>{t('grading.t032')}</EmptyDescription>
-              </EmptyHeader>
-              {config.mode !== 'ai' && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="mt-2 gap-1.5 rounded-full"
-                  disabled={save.isPending}
-                  onClick={() => {
-                    if (aiConfigured) change('mode', 'ai');
-                    else location.hash = '/settings/ai';
-                  }}
-                >
-                  <Sparkles className="size-3.5 text-primary" />
-                  {aiConfigured ? t('grading.aiEnableAction') : t('grading.aiSetupAction')}
-                </Button>
-              )}
-            </Empty>
-          ) : (
-            <PendingReviewCard
-              key={activePending.id}
-              review={activePending}
-              sessionId={sessionId}
-              ai={config.mode === 'ai'}
-            />
+                <ChevronLeft className="size-4" />
+              </Button>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {safePendingIndex + 1} / {pendingItems.length}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={t('bank.t174')}
+                disabled={safePendingIndex >= pendingItems.length - 1}
+                onClick={() => setPendingIndex(Math.min(pendingItems.length - 1, safePendingIndex + 1))}
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
           )}
-        </div>
-      </section>
-
-      <section className="space-y-2">
-        <div className="flex items-center justify-between px-1">
-          <p className="text-xs font-medium text-muted-foreground">{t('grading.t033')} <span className="tabular-nums">{gradedItems.length}</span> {t('grading.t028')}</p>
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => graded.refetch()}>
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => pending.refetch()}>
             <RefreshCw className="size-3.5" />{t('grading.t029')}</Button>
-        </div>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 dark:border dark:border-border sm:px-5">
-          {graded.isLoading ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-              <LoaderCircle className="animate-spin" />{t('grading.t034')}</div>
-          ) : !gradedItems.length ? (
-            <Empty className="rounded-none border-0 py-12">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <History />
-                </EmptyMedia>
-                <EmptyTitle>{t('grading.t035')}</EmptyTitle>
-                <EmptyDescription>{t('grading.t036')}</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            gradedItems.map((review: any) => <GradedReviewItem key={review.id} review={review} />)
-          )}
-        </div>
-      </section>
+        </div></>}>
+        {pending.isLoading ? (
+          <LoadingState>{t('grading.t030')}</LoadingState>
+        ) : !activePending ? (
+          <Empty className="rounded-none border-0 py-12">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <ClipboardCheck />
+              </EmptyMedia>
+              <EmptyTitle>{t('grading.t031')}</EmptyTitle>
+              <EmptyDescription>{t('grading.t032')}</EmptyDescription>
+            </EmptyHeader>
+            {config.mode !== 'ai' && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-2 gap-1.5 rounded-full"
+                disabled={save.isPending}
+                onClick={() => {
+                  if (aiConfigured) change('mode', 'ai');
+                  else location.hash = '/settings/ai';
+                }}
+              >
+                <Sparkles className="size-3.5 text-primary" />
+                {aiConfigured ? t('grading.aiEnableAction') : t('grading.aiSetupAction')}
+              </Button>
+            )}
+          </Empty>
+        ) : (
+          <PendingReviewCard
+            key={activePending.id}
+            review={activePending}
+            sessionId={sessionId}
+            ai={config.mode === 'ai'}
+          />
+        )}
+      </ListGroup>
+
+      <ListGroup title={<>{t('grading.t033')} <span className="tabular-nums">{gradedItems.length}</span> {t('grading.t028')}</>} hint={<>
+        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => graded.refetch()}>
+          <RefreshCw className="size-3.5" />{t('grading.t029')}</Button></>}>
+        {graded.isLoading ? (
+          <LoadingState>{t('grading.t034')}</LoadingState>
+        ) : !gradedItems.length ? (
+          <Empty className="rounded-none border-0 py-12">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <History />
+              </EmptyMedia>
+              <EmptyTitle>{t('grading.t035')}</EmptyTitle>
+              <EmptyDescription>{t('grading.t036')}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          gradedItems.map((review: any) => <GradedReviewItem key={review.id} review={review} />)
+        )}
+      </ListGroup>
+
+      <ListGroup title={t('grading.t020')}>
+        <ListRow title={t('grading.t021')}>
+          <Select value={config.mode || 'manual'} onValueChange={value => change('mode', value)}>
+            <SelectTrigger variant="inline" aria-label={t('grading.t021')}>
+              <SelectValue>{config.mode === 'ai' ? t('grading.t022') : t('grading.t023')}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="manual">{t('grading.t023')}</SelectItem>
+              <SelectItem value="ai">{t('grading.t022')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </ListRow>
+        <ListRow title={t('grading.t024')}>
+          <NumberPicker
+            label={t('grading.t024')}
+            value={Number.isFinite(passScoreNum) && passScoreNum >= 1 ? passScoreNum : 60}
+            min={1}
+            max={100}
+            unit={t('grading.t002')}
+            presets={[60, 70, 75, 80, 85, 90]}
+            onChange={v => change('passScore', v)}
+          />
+        </ListRow>
+        {config.mode === 'ai' ? (
+          <ListRow
+            title={t('grading.t025')}
+            value={aiConfigured ? settings.data?.model || t('grading.t026') : t('ai.t041')}
+            onClick={() => { location.hash = '/settings/ai'; }}
+          />
+        ) : (
+          <ListRow
+            icon={Sparkles}
+            title={aiConfigured ? t('grading.aiEnableAction') : t('grading.aiSetupAction')}
+            hint={aiConfigured ? t('grading.aiReadyHint') : t('grading.aiSetupHint')}
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={save.isPending}
+              onClick={() => {
+                if (aiConfigured) change('mode', 'ai');
+                else location.hash = '/settings/ai';
+              }}
+            >
+              {aiConfigured ? t('grading.aiEnableAction') : t('grading.t025')}
+            </Button>
+          </ListRow>
+        )}
+      </ListGroup>
     </div>
   );
 }

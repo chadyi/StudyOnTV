@@ -75,7 +75,7 @@ export default function UsageDetailsSection({
 
   return (
     <>
-      <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border">
+      <Card className="gap-0 overflow-hidden py-0">
         <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
           <CardTitle className="flex items-center gap-2 text-sm">
             <Clock3 className="size-4 text-muted-foreground" />{t('records.t080')}</CardTitle>
@@ -153,7 +153,7 @@ export default function UsageDetailsSection({
         </CardContent>
       </Card>
 
-      <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border">
+      <Card className="gap-0 overflow-hidden py-0">
         <Tabs value={detailTab} onValueChange={v => setDetailTab(v as 'answers' | 'activity')} className="gap-0">
           <CardHeader className="gap-2 border-b border-border/70 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
             <CardTitle className="flex items-center gap-2 text-sm">

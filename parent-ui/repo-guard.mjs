@@ -4,7 +4,8 @@
 // 3. 校验 app/web/assets/js/ 非 vendor 脚本严格符合 ES5（兼容 Android 5/6 老电视 WebView）；
 // 4. 校验 :parent 家长端清单严格遵守零敏感权限红线（仅 INTERNET + ACCESS_NETWORK_STATE）；
 // 5. 强制单文件纯代码行数上限（.ts <= 300, .tsx <= 400, .kt <= 450, app/web .js <= 400）；
-// 6. 禁止新建模糊垃圾桶文件名（utils / helpers / common / misc，仅保留 shadcn 标配 lib/utils.ts）。
+// 6. 禁止新建模糊垃圾桶文件名（utils / helpers / common / misc，仅保留 shadcn 标配 lib/utils.ts）；
+// 7. 禁止业务组件手拼卡片外观（统一走 surface 工具类 / ListGroup / Card）。
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { basename, join, relative, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,6 +116,9 @@ const HEX_ALLOWLIST = new Set([
 ]);
 const HEX_STRING_RE = /['"`][^'"`\n]*#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b[^'"`\n]*['"`]/;
 
+// 同一个 className 里既有大圆角又有卡片底色，就是在手拼卡片；弹窗等浮层原语在 components/ui/ 内，不受限
+const HANDMADE_SURFACE_RE = /(['"`])(?=[^'"`]*\brounded-2xl\b)(?=[^'"`]*\bbg-card\b)[^'"`]*\1/;
+
 const uiFiles = walk(
   join(parentUiDir, 'src'),
   (_, name) => /\.(ts|tsx)$/.test(name) && !name.endsWith('.test.ts') && !name.endsWith('.test.tsx')
@@ -130,6 +134,9 @@ for (const file of uiFiles) {
   lines.forEach((line, idx) => {
     if (/\brandomUUID\s*\(/.test(line)) {
       failures.push(`[no-random-uuid] ${rel}:${idx + 1} 禁止在局域网纯 HTTP 前端调用 randomUUID()，非安全上下文会白屏`);
+    }
+    if (!rel.includes('/components/ui/') && HANDMADE_SURFACE_RE.test(line)) {
+      failures.push(`[no-handmade-surface] ${rel}:${idx + 1} 禁止手拼卡片外观，请使用 ListGroup / Card 或 surface 工具类`);
     }
     if (!HEX_ALLOWLIST.has(rel) && HEX_STRING_RE.test(line)) {
       failures.push(`[no-hardcoded-hex] ${rel}:${idx + 1} 禁止手写 hex 色值，请使用 parent-ui/src/theme.css Token 或 color-mix()`);

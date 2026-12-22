@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Check, Copy, Download, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
-import { getParentShell } from '@/DeviceMenu';
+import { getParentShell } from '@/parent-shell';
 import { copyText } from '@/lib/clipboard';
 import {
   buildWrongAiPrompt,
@@ -157,15 +157,15 @@ export default function WrongExtractBar({
         <Button
           type="button"
           size="sm"
-          variant="outline"
-          className="h-8 text-xs"
+          variant="ghost"
+          className="text-muted-foreground"
           disabled={disabled || !!busyMode || items.length === 0}
           onClick={handleCopyAi}
         >
           {busyMode === 'copy' ? (
             <LoaderCircle className="size-3.5 animate-spin" />
           ) : copied ? (
-            <Check className="size-3.5 text-emerald-600" />
+            <Check className="size-3.5 text-status-success" />
           ) : (
             <Copy className="size-3.5" />
           )}
@@ -176,7 +176,7 @@ export default function WrongExtractBar({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground"
             disabled={disabled || !!busyMode || items.length === 0}
             onClick={handleExportMarkdown}
           >
@@ -268,7 +268,7 @@ export function QuickCopyWrongButton({
 
   return (
     <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground" disabled={busy} onClick={run}>
-      {busy ? <LoaderCircle className="size-3 animate-spin" /> : done ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+      {busy ? <LoaderCircle className="size-3 animate-spin" /> : done ? <Check className="size-3 text-status-success" /> : <Copy className="size-3" />}
       {t('wrong.t044')}
     </Button>
   );

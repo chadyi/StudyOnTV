@@ -33,12 +33,6 @@ export default function BankActionsBar(props: Props) {
     <>
       <Button size="sm" onClick={props.onCreate}>
         <Plus />{t('bank.t095')}</Button>
-      <Button variant="secondary" size="sm" onClick={props.onOpenImport}>
-        <Upload />{t('bank.t096')}</Button>
-      <Button variant="secondary" size="sm" onClick={props.onOpenAi}>
-        <Sparkles />{t('bank.t097')}</Button>
-      <Button variant="secondary" size="sm" onClick={props.onOpenMarket}>
-        <Globe />{t('bank.t098')}</Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="icon" className="size-8" aria-label={t('bank.t099')}>
@@ -46,7 +40,10 @@ export default function BankActionsBar(props: Props) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuLabel>{t('bank.t100')}</DropdownMenuLabel>
+          <DropdownMenuItem onSelect={props.onOpenMarket}><Globe />{t('bank.t098')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={props.onOpenImport}><Upload />{t('bank.t096')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={props.onOpenAi}><Sparkles />{t('bank.t097')}</DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem disabled={props.exporting} onSelect={props.onExport}>
             <Download />
             {props.exporting ? t('bank.t101') : t('bank.t102')}

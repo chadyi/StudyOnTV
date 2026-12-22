@@ -44,7 +44,7 @@ export default function CoverageCard({ sessionId }: { sessionId: number }) {
   const shown = items.slice(0, 6);
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border" aria-labelledby="records-coverage-title">
+    <Card className="gap-0 overflow-hidden py-0" aria-labelledby="records-coverage-title">
       <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
         <CardTitle id="records-coverage-title" className="flex items-center gap-2 text-sm">
           <Target className="size-4 text-muted-foreground" />{t('records.t001')}</CardTitle>

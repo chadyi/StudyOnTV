@@ -1,7 +1,8 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import { Field, FieldContent, FieldTitle } from '@/components/ui/field';
+import { Field } from '@/components/ui/field';
+import { ListRow } from '@/components/ui/list';
 import { Switch } from '@/components/ui/switch';
 import { QUESTION_TYPES, defaultTypeMixWeights, type QuestionTypeKey } from '@/schema';
 
@@ -97,17 +98,14 @@ export default function QuestionTypeMixBar({
 
   return (
     <Field id="setting-type-mix" className="scroll-mt-20 gap-0 py-0">
-      <div className="flex items-center justify-between gap-3 py-3.5">
-        <FieldContent>
-          <FieldTitle>{t('rules.typeMixTitle')}</FieldTitle>
-        </FieldContent>
+      <ListRow title={t('rules.typeMixTitle')}>
         <Switch
           aria-label={t('rules.typeMixTitle')}
           className="shrink-0"
           checked={enabled}
           onCheckedChange={onToggle}
         />
-      </div>
+      </ListRow>
 
       {enabled && (
         <div className="space-y-3 pb-3.5">
@@ -172,7 +170,7 @@ export default function QuestionTypeMixBar({
                     {w === 0 ? t('rules.typeMixOff') : `${q}${t('common.t009')}`}
                   </span>
                   {missingInBank && (
-                    <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                    <span className="text-[11px] text-status-warning">
                       {t('rules.typeMixNoBank')}
                     </span>
                   )}
@@ -195,7 +193,7 @@ export default function QuestionTypeMixBar({
                       ? t('rules.typeMixSummary', { p1: selectedQuota, p2: selectedPct })
                       : t('rules.typeMixLow', { p1: selectedPct })}
                   {selectedBankCount === 0 && selectedWeight > 0 && (
-                    <span className="ml-1.5 text-amber-600 dark:text-amber-400">
+                    <span className="ml-1.5 text-status-warning">
                       {t('rules.typeMixNoBank')}
                     </span>
                   )}

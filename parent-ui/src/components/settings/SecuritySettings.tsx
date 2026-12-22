@@ -7,7 +7,7 @@ import DeviceBackupSection from '@/components/device/DeviceBackupSection';
 import DeviceDailyReportSection from '@/components/device/DeviceDailyReportSection';
 import DeviceIntegrationSection from '@/components/device/DeviceIntegrationSection';
 import PasswordChangeForm from '@/components/device/PasswordChangeForm';
-import { SettingsFold, SettingsGroup } from '@/components/settings/SettingsGroup';
+import { ListGroup, ListFold } from '@/components/ui/list';
 
 /** 数据与安全：密码、多设备同步、备份、日报与外部接入，诊断日志放页尾。 */
 export default function SecuritySettings({
@@ -31,26 +31,26 @@ export default function SecuritySettings({
 
   return (
     <div className="space-y-5">
-      <SettingsGroup>
-        <SettingsFold id="setting-security" title={t('app.t032')}>
+      <ListGroup>
+        <ListFold id="setting-security" title={t('app.t032')}>
           <PasswordChangeForm onPasswordChanged={onPasswordChanged} />
-        </SettingsFold>
-        <SettingsFold id="setting-sync" title={t('v4.advancedSync')}>
+        </ListFold>
+        <ListFold id="setting-sync" title={t('v4.advancedSync')}>
           <DevicesPage sessionId={sessionId} device={deviceData} questionCount={questionCount} onSwitchHost={onSwitchHost} />
-        </SettingsFold>
-        <SettingsFold id="setting-daily-report" title={t('device.t037')} padded={false}>
+        </ListFold>
+        <ListFold id="setting-daily-report" title={t('device.t037')} padded={false}>
           <DeviceDailyReportSection sessionId={sessionId} localOnly={effectiveLocalOnly} />
-        </SettingsFold>
-        <SettingsFold id="setting-integration" title={t('device.t079')} padded={false}>
+        </ListFold>
+        <ListFold id="setting-integration" title={t('device.t079')} padded={false}>
           <DeviceIntegrationSection sessionId={sessionId} deviceData={deviceData} />
-        </SettingsFold>
-      </SettingsGroup>
+        </ListFold>
+      </ListGroup>
       <DeviceBackupSection />
-      <SettingsGroup>
-        <SettingsFold id="setting-logs" title={t('v4.advancedLogs')}>
+      <ListGroup>
+        <ListFold id="setting-logs" title={t('v4.advancedLogs')}>
           <LogsPage sessionId={sessionId} />
-        </SettingsFold>
-      </SettingsGroup>
+        </ListFold>
+      </ListGroup>
     </div>
   );
 }

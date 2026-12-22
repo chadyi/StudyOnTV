@@ -1,7 +1,8 @@
-import { Component, useCallback, useEffect, useRef, useState, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import { root } from './react-root';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, Gamepad2, LoaderCircle, LockKeyhole, Monitor, MoreHorizontal, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Eye, EyeOff, LoaderCircle, LockKeyhole, Monitor, RefreshCw } from 'lucide-react';
+import { LoadingState } from '@/components/ui/loading-state';
 import { Toaster, toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
@@ -13,26 +14,25 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { api, getHost, setHost, setToken, enablePreview } from './api';
 import { forgetHostSession, getRememberPreference, getSavedTokenForHost, restoreInitialSession, saveHostSession, setRememberPreference } from './session-storage';
 import RemotePage from './RemotePage';
-import { AppSidebar, BottomNav, DeviceMenu, Header, pages, useUnifiedParentTopBar, type PageId } from './AppNav';
-import { SettingsPage, sections, type SectionId } from './SettingsPage';
+import { AppSidebar, BottomNav, DeviceEntry, Header, navTitle, type DeviceLinkState } from './AppNav';
+import { useUnifiedParentTopBar } from './parent-shell';
+import { SettingsPage, sectionTitle } from './SettingsPage';
+import { ruleTopicTitle } from './components/rules/rule-topics';
+import { useAppRoute } from './hooks/use-app-route';
 import { useIsMobile } from './hooks/use-mobile';
 import { I18nProvider, useI18n, t } from './i18n';
 import { LanguageSelect } from './components/LanguageSelect';
-import ChildSwitcherBar from './components/ChildSwitcherBar';
+import ChildMenu from './components/ChildMenu';
 import TvRemoteSheet from './components/remote/TvRemoteSheet';
 import PanelSearchDialog from './PanelSearchDialog';
 import type { SearchEntry } from './panel-search';
-import type { RulesJumpTarget } from './RulesPage';
-import type { StudyTab } from './StudyPage';
-import type { WrongJumpPreset } from './WrongBookPage';
-import type { WrongScope } from './lib/wrong-export';
 import { consumeUpgradeNotice } from './lib/upgrade-notice';
 import { useParentRemoteRelaySync } from './components/device/DeviceRemoteRelaySection';
 import './styles.css';
 
 const StudyPage = lazy(() => import('./StudyPage'));
 const RulesPage = lazy(() => import('./RulesPage'));
-const RecordsPage = lazy(() => import('./RecordsPage'));
+const ProgressPage = lazy(() => import('./ProgressPage'));
 
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: 3000, refetchOnWindowFocus: false }, mutations: { retry: false } },
@@ -73,7 +73,7 @@ class ErrorBoundary extends Component<{ resetKey?: string; children: ReactNode }
   render() {
     if (!this.state.error) return this.props.children;
     if (this.state.reloading) {
-      return <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{t('app.t144')}</div>;
+      return <LoadingState className="py-16">{t('app.t144')}</LoadingState>;
     }
     const chunkErr = isChunkLoadError(this.state.error);
     return <Card className="my-8 border-destructive/30 shadow-xs">
@@ -121,79 +121,6 @@ function useTheme() {
     return () => media.removeEventListener('change', apply);
   }, [theme]);
   return { theme };
-}
-
-/* ---------- 路由：V4 4 页主导航 + 全部历史 Hash 兼容（手机返回键可用） ---------- */
-type RouteState = { page: PageId; section: SectionId | null; studyTab: StudyTab; anchor?: string; seq: number };
-const LEGACY_SETTINGS: Record<string, { section: SectionId; anchor?: string }> = {
-  speech: { section: 'ai', anchor: 'setting-speech' },
-  'audio-display': { section: 'children' },
-  display: { section: 'children' },
-  keepalive: { section: 'device', anchor: 'setting-keepalive' },
-  security: { section: 'security', anchor: 'setting-security' },
-  update: { section: 'about', anchor: 'setting-update' },
-  about: { section: 'about', anchor: 'setting-about' },
-  integration: { section: 'security', anchor: 'setting-integration' },
-  logs: { section: 'security', anchor: 'setting-logs' },
-};
-
-// 锚点所在分区：旧链接带着已经搬家的锚点时，按锚点落到新分区
-const ANCHOR_SECTION: Record<string, SectionId> = {
-  'setting-children': 'children', 'setting-child-display': 'children', 'setting-countdown': 'children', 'setting-font-scale': 'children', 'setting-theme': 'children', 'setting-phrases': 'children',
-  'setting-device': 'device', 'setting-device-name': 'device', 'setting-keepalive': 'device', 'setting-remote-relay': 'device',
-  'setting-ai': 'ai', 'setting-ai-custom': 'ai', 'setting-auto-bank': 'ai', 'setting-bank-sources': 'ai', 'setting-speech': 'ai',
-  'setting-security': 'security', 'setting-sync': 'security', 'setting-backup': 'security', 'setting-daily-report': 'security', 'setting-integration': 'security', 'setting-logs': 'security',
-  'setting-update': 'about', 'setting-about': 'about', 'setting-language': 'about',
-};
-
-function parseHash(): Omit<RouteState, 'seq'> {
-  const raw = location.hash.replace(/^#\/?/, '');
-  const [pathPart, explicitAnchor] = raw.split('#');
-  const [p = '', s = ''] = pathPart.split('/');
-  const anchor = explicitAnchor || undefined;
-  if (p === 'wrong') return { page: 'bank', section: null, studyTab: 'wrong', anchor };
-  if (p === 'grading') return { page: 'bank', section: null, studyTab: 'grading', anchor };
-  if (p === 'bank') return { page: 'bank', section: null, studyTab: s === 'wrong' || s === 'grading' ? s : 'banks', anchor };
-  if (p === 'devices') return { page: 'settings', section: 'security', studyTab: 'banks', anchor: anchor ?? 'setting-sync' };
-  if (p === 'settings') {
-    // 原「高级设置」里的规则已并入「怎么管」
-    if (s === 'advanced' || anchor?.startsWith('setting-adv')) return { page: 'rules', section: null, studyTab: 'banks', anchor };
-    const byAnchor = anchor ? ANCHOR_SECTION[anchor] : undefined;
-    if (byAnchor) return { page: 'settings', section: byAnchor, studyTab: 'banks', anchor };
-    if (sections.some((x) => x.id === s)) return { page: 'settings', section: s as SectionId, studyTab: 'banks', anchor };
-    const legacy = LEGACY_SETTINGS[s];
-    if (legacy) return { page: 'settings', section: legacy.section, studyTab: 'banks', anchor: anchor ?? legacy.anchor };
-    return { page: 'settings', section: null, studyTab: 'banks', anchor };
-  }
-  if (p === 'rules' || p === 'records' || p === 'remote') return { page: p, section: null, studyTab: 'banks', anchor };
-  return { page: 'remote', section: null, studyTab: 'banks', anchor };
-}
-function useRoute() {
-  const [route, set] = useState<RouteState>(() => ({ ...parseHash(), seq: 1 }));
-  useEffect(() => {
-    const on = () => {
-      const parsed = parseHash();
-      set((prev) => ({ ...parsed, seq: prev.seq + 1 }));
-      if (!parsed.anchor) window.scrollTo({ top: 0 });
-    };
-    window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
-  }, []);
-  const navigateHash = useCallback((target: string) => {
-    const normalized = target.startsWith('#') ? target : `#${target}`;
-    if (location.hash === normalized) set((prev) => ({ ...parseHash(), seq: prev.seq + 1 }));
-    else location.hash = normalized.slice(1);
-  }, []);
-  const go = useCallback((page: PageId, section?: SectionId, anchor?: string) => {
-    navigateHash(`/${page}${section ? `/${section}` : ''}${anchor ? `#${anchor}` : ''}`);
-  }, [navigateHash]);
-  const goStudyTab = useCallback((tab: StudyTab) => {
-    navigateHash(tab === 'wrong' ? '/wrong' : tab === 'grading' ? '/grading' : '/bank');
-  }, [navigateHash]);
-  const clearAnchor = useCallback(() => {
-    set((prev) => (prev.anchor ? { ...prev, anchor: undefined } : prev));
-  }, []);
-  return { ...route, go, goStudyTab, clearAnchor };
 }
 
 function App() {
@@ -307,27 +234,10 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
   const { syncFromDevice } = useI18n();
   useUnifiedParentTopBar();
   const isMobile = useIsMobile();
-  const { page, section, studyTab, anchor, seq, go, goStudyTab, clearAnchor } = useRoute();
+  const { page, section, progressTab, topic, anchor, seq, go, goProgress, clearAnchor } = useAppRoute();
   const [remoteOpen, setRemoteOpen] = useState(false), [switchingChild, setSwitchingChild] = useState(false);
-  const [rulesJump, setRulesJump] = useState<RulesJumpTarget | null>(null);
-  const [wrongJump, setWrongJump] = useState<WrongJumpPreset | null>(null);
-  const jumpSeq = useRef(0);
-  useEffect(() => { if (page !== 'rules') setRulesJump(null); }, [page]);
-  // 带锚点进入「怎么管」（例如从题库页跳到出题顺序）时，交给规则页展开并滚动
-  useEffect(() => { if (page === 'rules' && anchor) { setRulesJump({ anchor, seq: ++jumpSeq.current }); clearAnchor(); } }, [page, anchor, seq]);
-  const openWrongBook = useCallback((opts?: { subject?: string; scope?: WrongScope }) => {
-    setWrongJump({ subject: opts?.subject, scope: opts?.scope, seq: ++jumpSeq.current });
-    goStudyTab('wrong');
-  }, [goStudyTab]);
-  const handleSearchJump = (entry: SearchEntry) => {
-    if (entry.page === 'bank' && entry.studyTab) return goStudyTab(entry.studyTab);
-    if (entry.page === 'rules') {
-      go('rules');
-      if (entry.anchor) setRulesJump({ tab: 'task', anchor: entry.anchor, seq: ++jumpSeq.current });
-      return;
-    }
-    go(entry.page, entry.section, entry.anchor);
-  };
+  const handleSearchJump = (entry: SearchEntry) =>
+    entry.progressTab ? goProgress(entry.progressTab) : go(entry.page, entry.sub, entry.anchor);
   const state = useQuery({ queryKey: ['state', sessionId], queryFn: () => api('/api/state'), refetchInterval: 5000 });
   useEffect(() => { if (state.data?.config?.language) syncFromDevice(state.data.config.language); }, [state.data?.config?.language, syncFromDevice]);
   const today = state.data?.today;
@@ -373,38 +283,40 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
     }, 2500);
     return () => { stop = true; clearInterval(timer); };
   }, [device.data?.localOnly, !!device.data, go, sessionId]);
-  const current = pages.find((p) => p.id === page) ?? pages[0];
-  const activeSectionTitle = page === 'settings' && section && isMobile ? sections.find((s) => s.id === section)?.title : undefined;
-  const headerTitle = activeSectionTitle || (page === 'remote' ? (device.data?.name || t('app.t136')) : current.title);
-  const headerBack = activeSectionTitle ? () => go('settings') : page === 'records' ? () => go('remote') : undefined;
-  const showChildSwitcher = page === 'remote' || page === 'bank' || page === 'rules' || page === 'records';
+  const link: DeviceLinkState = connected ? 'online' : reconnecting ? 'reconnecting' : 'offline';
+  const headerTitle = page === 'settings'
+    ? (section ? sectionTitle(section) : device.data?.name || t('app.t136'))
+    : page === 'rules' && topic ? ruleTopicTitle(topic) : navTitle(page);
+  // 孩子档案从孩子菜单进来，返回今天；其余分区返回设备首页
+  const headerBack = page === 'settings'
+    ? (section && section !== 'children' ? () => go('settings') : () => go('remote'))
+    : page === 'rules' && topic ? () => go('rules') : undefined;
+  const showChildMenu = page !== 'settings' && !headerBack;
+  const childMenuNamed = showChildMenu && (state.data?.children?.length || 0) > 1;
   return <SidebarProvider>
-    {!isMobile && <AppSidebar page={page} go={go} pending={pending} device={device.data} logout={logout} />}
+    {!isMobile && <AppSidebar page={page} go={go} pending={pending} device={device.data} link={link} />}
     <SidebarInset className="min-w-0">
-      <Header title={headerTitle} onBack={headerBack} showBackOnDesktop={page === 'records'}>
-        <span className="me-1 hidden items-center gap-1.5 rounded-full px-2 py-0.5 text-xs text-muted-foreground sm:inline-flex">
-          <span className={`size-2 rounded-full ${connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-          {connected ? t('devices.t035') : reconnecting ? t('app.t137') : t('app.t138')}
-        </span>
+      <Header
+        title={headerTitle}
+        onBack={headerBack}
+        childMenuNamed={childMenuNamed}
+        childMenu={showChildMenu && <ChildMenu childrenList={state.data?.children} activeChild={state.data?.activeChild} sessionId={sessionId} onSwitchingChange={setSwitchingChild} onManage={() => go('settings', 'children')} />}
+      >
         <PanelSearchDialog onJump={handleSearchJump} localOnly={localOnly} />
-        <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 rounded-full px-2.5 text-xs font-medium" onClick={() => setRemoteOpen(true)}>
-          <Gamepad2 className="size-4" /><span>{t('app.t139')}</span>
-        </Button>
-        <div className="md:hidden"><DeviceMenu device={device.data} logout={logout}><Button variant="ghost" size="icon" aria-label={t('app.t140')}><MoreHorizontal className="size-[18px]" /></Button></DeviceMenu></div>
+        {page !== 'settings' && <DeviceEntry device={device.data} link={link} onOpen={() => go('settings')} />}
       </Header>
       <main className="page-content mx-auto w-full max-w-5xl px-4 pt-3 md:px-6 md:pt-5">
         {offline && (reconnecting
           ? <Alert className="mb-4"><LoaderCircle className="animate-spin" /><AlertDescription>{installingNow ? t('app.t141') : t('app.t142')}</AlertDescription></Alert>
           : <Alert variant="destructive" className="mb-4"><AlertCircle /><AlertDescription>{t('app.t143')}</AlertDescription></Alert>)}
-        {showChildSwitcher && <ChildSwitcherBar childrenList={state.data?.children} activeChild={state.data?.activeChild} sessionId={sessionId} onSwitchingChange={setSwitchingChild} />}
-        <ErrorBoundary resetKey={`${page}-${section ?? ''}`}>
+        <ErrorBoundary resetKey={`${page}-${section ?? topic ?? progressTab}`}>
           {page === 'remote' && <RemotePage state={state.data} sessionId={sessionId} device={device.data} update={updateSnapshot.data} localOnly={localOnly} />}
-          <Suspense fallback={<div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />{t('app.t144')}</div>}>
-            {page === 'bank' && <StudyPage sessionId={sessionId} state={state.data} activeChild={state.data?.activeChild} answerRevision={answerRevision} pendingReviews={pending} initialTab={studyTab} onTabChange={goStudyTab} onOpenAdvanced={() => go('rules', undefined, 'setting-adv-scope')} wrongJump={wrongJump} onWrongJumpHandled={() => setWrongJump(null)} />}
-            {page === 'rules' && <RulesPage key={`${sessionId}-${state.data?.activeChild ?? ''}`} state={state.data} sessionId={sessionId} device={device.data} switchingChild={switchingChild} jumpTarget={rulesJump} onJumpHandled={() => setRulesJump(null)} />}
-            {page === 'records' && <RecordsPage sessionId={sessionId} activeChild={state.data?.activeChild} childName={(state.data?.children || []).find((c: any) => c.id === state.data?.activeChild || c.active)?.name} onOpenWrongBook={openWrongBook} />}
+          <Suspense fallback={<LoadingState className="py-16">{t('app.t144')}</LoadingState>}>
+            {page === 'records' && <ProgressPage sessionId={sessionId} state={state.data} tab={progressTab} pendingReviews={pending} onTabChange={goProgress} />}
+            {page === 'bank' && <StudyPage sessionId={sessionId} state={state.data} activeChild={state.data?.activeChild} answerRevision={answerRevision} navSeq={seq} focusAnchor={anchor} onAnchorFocused={clearAnchor} />}
+            {page === 'rules' && <RulesPage key={`${sessionId}-${state.data?.activeChild ?? ''}`} state={state.data} sessionId={sessionId} device={device.data} switchingChild={switchingChild} topic={topic} onOpenTopic={(id) => go('rules', id)} navSeq={seq} focusAnchor={anchor} onAnchorFocused={clearAnchor} />}
           </Suspense>
-          {page === 'settings' && <SettingsPage section={section} go={go} sessionId={sessionId} state={state.data} device={device.data} logout={logout} localOnly={localOnly} onSwitchHost={onSwitchHost} focusAnchor={anchor} focusSeq={seq} onAnchorFocused={clearAnchor} />}
+          {page === 'settings' && <SettingsPage section={section} go={go} onOpenRemote={() => setRemoteOpen(true)} sessionId={sessionId} state={state.data} device={device.data} logout={logout} localOnly={localOnly} onSwitchHost={onSwitchHost} focusAnchor={anchor} focusSeq={seq} onAnchorFocused={clearAnchor} />}
         </ErrorBoundary>
       </main>
     </SidebarInset>

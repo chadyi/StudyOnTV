@@ -5,7 +5,7 @@ import { Download, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Button } from '@/components/ui/button';
-import { SettingsRow } from '@/components/settings/SettingsGroup';
+import { ListRow } from '@/components/ui/list';
 
 export type RuntimeInfo = {
   version?: string;
@@ -110,7 +110,7 @@ export default function RuntimeUpdateItem({
   if (!runtime || (!hasUpdate && !busy && !runtime.lastError)) return null;
 
   return (
-    <SettingsRow title={t('device.runtimeVersion')} hint={runtime.lastError || (hasUpdate && runtime.notes ? runtime.notes : undefined)}>
+    <ListRow title={t('device.runtimeVersion')} hint={runtime.lastError || (hasUpdate && runtime.notes ? runtime.notes : undefined)}>
       <span className="text-sm tabular-nums text-muted-foreground">v{runtime.version || '-'}</span>
       {hasUpdate && (
         <Button size="sm" disabled={busy || !!runtime.checking} onClick={() => applyRuntime.mutate()}>
@@ -118,6 +118,6 @@ export default function RuntimeUpdateItem({
           {busy ? t('device.runtimeUpdating') : t('device.runtimeUpdateNow', { p1: runtime.latestVersion })}
         </Button>
       )}
-    </SettingsRow>
+    </ListRow>
   );
 }

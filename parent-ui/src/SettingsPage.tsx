@@ -1,26 +1,35 @@
 import { t } from '@/i18n';
 import { useEffect, useSyncExternalStore } from 'react';
-import { Bot, Info, ShieldCheck, Tv, Users } from 'lucide-react';
-import type { PageId } from './AppNav';
+import { useQuery } from '@tanstack/react-query';
+import { Bot, Gamepad2, Info, MonitorSmartphone, ShieldCheck, Tv, Users, type LucideIcon } from 'lucide-react';
+import { api } from './api';
+import type { PageId, SectionId } from './app-route';
+import ChildrenPanel from './ChildrenPanel';
+import DeviceActionRows from './components/device/DeviceActionRows';
+import DeviceStatusRow from './components/device/DeviceStatusRow';
 import AboutSettings from './components/settings/AboutSettings';
 import AiBankSettings from './components/settings/AiBankSettings';
-import ChildrenSettings from './components/settings/ChildrenSettings';
 import DeviceSettings from './components/settings/DeviceSettings';
 import SecuritySettings from './components/settings/SecuritySettings';
-import { SettingsFocusContext, SettingsGroup, SettingsRow } from './components/settings/SettingsGroup';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ListGroup, ListRow, ListFocusContext } from '@/components/ui/list';
 
-export type SectionId = 'children' | 'device' | 'ai' | 'security' | 'about';
+type Section = { id: SectionId; title: string; icon: LucideIcon };
 
-export const sections: { id: SectionId; title: string; icon: any }[] = [
-  { id: 'children', get title() { return t('children.t023'); }, icon: Users },
+const CHILDREN_SECTION: Section = { id: 'children', get title() { return t('children.t023'); }, icon: Users };
+
+/** 设备首页列出的分区；孩子档案从顶栏的孩子菜单进入，不混在设备里。 */
+const DEVICE_SECTIONS: Section[] = [
   { id: 'device', get title() { return t('v4.settingsDevice'); }, icon: Tv },
   { id: 'ai', get title() { return t('v4.settingsAi'); }, icon: Bot },
   { id: 'security', get title() { return t('v4.settingsSecurity'); }, icon: ShieldCheck },
   { id: 'about', get title() { return t('v4.settingsAboutUpdate'); }, icon: Info },
 ];
 
-// 与全局侧栏出现的 md 断点一致：宽屏顶部分页签，窄屏首页列表下钻
+export const sectionTitle = (id: SectionId) =>
+  [CHILDREN_SECTION, ...DEVICE_SECTIONS].find(section => section.id === id)?.title ?? '';
+
+// 与全局侧栏出现的 md 断点一致：宽屏分区之间用顶部分页签直达，窄屏逐级下钻
 const WIDE_QUERY = '(min-width: 768px)';
 
 function useIsWide() {
@@ -37,7 +46,8 @@ function useIsWide() {
 
 type Props = {
   section: SectionId | null;
-  go: (p: PageId, s?: SectionId) => void;
+  go: (page: PageId, section?: SectionId, anchor?: string) => void;
+  onOpenRemote: () => void;
   sessionId: number;
   state: any;
   device?: any;
@@ -49,11 +59,19 @@ type Props = {
   onAnchorFocused?: () => void;
 };
 
-export function SettingsPage({ section, go, sessionId, state, device, logout, localOnly, onSwitchHost, focusAnchor, focusSeq, onAnchorFocused }: Props) {
+export function SettingsPage({ section, go, onOpenRemote, sessionId, state, device, logout, localOnly, onSwitchHost, focusAnchor, focusSeq, onAnchorFocused }: Props) {
   const isWide = useIsWide();
-  const active: SectionId | null = section ?? (isWide ? 'children' : null);
+  const active = section;
+  // 设备首页要反映电视此刻在做什么，比全局的一次性查询刷新得勤
+  const liveDevice = useQuery({
+    queryKey: ['device', sessionId],
+    queryFn: () => api('/api/device'),
+    initialData: device,
+    refetchInterval: 5000,
+    enabled: !active,
+  });
 
-  // 命中锚点时等分区渲染完再平滑滚动过去；折叠行由 SettingsFocusContext 自动展开
+  // 命中锚点时等分区渲染完再平滑滚动过去；折叠行由 ListFocusContext 自动展开
   useEffect(() => {
     if (!focusAnchor || !active) return;
     const timer = window.setTimeout(() => {
@@ -64,8 +82,6 @@ export function SettingsPage({ section, go, sessionId, state, device, logout, lo
   }, [focusAnchor, focusSeq, active, onAnchorFocused]);
 
   const preview = (id: SectionId): string => {
-    if (id === 'children') return (state?.children || []).find((c: any) => c.id === state?.activeChild || c.active)?.name || '';
-    if (id === 'device') return device?.name || '';
     if (id === 'about') return device?.version ? `v${device.version}` : '';
     return '';
   };
@@ -73,7 +89,7 @@ export function SettingsPage({ section, go, sessionId, state, device, logout, lo
   const body = () => {
     switch (active) {
       case 'children':
-        return <ChildrenSettings sessionId={sessionId} state={state} />;
+        return <ChildrenPanel sessionId={sessionId} />;
       case 'device':
         return <DeviceSettings sessionId={sessionId} device={device} localOnly={localOnly} />;
       case 'ai':
@@ -97,36 +113,34 @@ export function SettingsPage({ section, go, sessionId, state, device, logout, lo
   };
 
   if (!active) {
+    const row = ({ id, title, icon }: Pick<Section, 'title' | 'icon'> & { id: string }, onClick: () => void, value = '') => (
+      <ListRow key={id} icon={icon} title={title} value={value} onClick={onClick} />
+    );
     return (
-      <div className="mx-auto w-full max-w-2xl">
-        <SettingsGroup>
-          {sections.map(({ id, title, icon: Icon }) => (
-            <SettingsRow
-              key={id}
-              onClick={() => go('settings', id)}
-              title={
-                <span className="flex items-center gap-3">
-                  <Icon className="size-[18px] shrink-0 stroke-[1.75] text-muted-foreground" />
-                  {title}
-                </span>
-              }
-            >
-              <span className="max-w-40 truncate text-sm text-muted-foreground">{preview(id)}</span>
-            </SettingsRow>
-          ))}
-        </SettingsGroup>
+      <div className="grid gap-5 pb-6 lg:grid-cols-2 lg:items-start lg:gap-6">
+        <div className="space-y-5">
+          <ListGroup>
+            <DeviceStatusRow sessionId={sessionId} device={liveDevice.data ?? device} />
+            {row({ id: 'remote', title: t('app.t139'), icon: Gamepad2 }, onOpenRemote)}
+            {row({ id: 'devices', title: t('nav.t035'), icon: MonitorSmartphone }, () => go('settings', 'security', 'setting-sync'))}
+          </ListGroup>
+          <DeviceActionRows logout={logout} />
+        </div>
+        <ListGroup>
+          {DEVICE_SECTIONS.map(item => row(item, () => go('settings', item.id), preview(item.id)))}
+        </ListGroup>
       </div>
     );
   }
 
   return (
-    <SettingsFocusContext.Provider value={focusAnchor ?? ''}>
-      <div className="mx-auto w-full max-w-2xl">
-        {isWide && (
+    <ListFocusContext.Provider value={focusAnchor ?? ''}>
+      <div className="mx-auto w-full max-w-3xl">
+        {isWide && active !== 'children' && (
           <Tabs value={active} onValueChange={value => go('settings', value as SectionId)} className="mb-5">
-            <TabsList aria-label={t('v4.navSettings')} className="h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto bg-transparent p-0">
-              {sections.map(({ id, title }) => (
-                <TabsTrigger key={id} value={id} className="h-9 flex-none rounded-lg px-3 text-muted-foreground shadow-none data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-none">
+            <TabsList aria-label={t('v4.navSettings')} className="flex w-full flex-nowrap overflow-x-auto">
+              {DEVICE_SECTIONS.map(({ id, title }) => (
+                <TabsTrigger key={id} value={id} className="flex-1">
                   {title}
                 </TabsTrigger>
               ))}
@@ -135,6 +149,6 @@ export function SettingsPage({ section, go, sessionId, state, device, logout, lo
         )}
         <div className="min-w-0">{body()}</div>
       </div>
-    </SettingsFocusContext.Provider>
+    </ListFocusContext.Provider>
   );
 }

@@ -7,8 +7,8 @@ import { api } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { SettingsRow } from '@/components/settings/SettingsGroup';
 import RuntimeUpdateItem, { notifyUnifiedCheckResult, type RuntimeInfo } from './RuntimeUpdateItem';
+import { ListRow } from '@/components/ui/list';
 
 const formatTime = (value: number) => (value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '');
 
@@ -136,7 +136,7 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
 
   return (
     <>
-      <SettingsRow
+      <ListRow
         id="setting-update"
         title={t('v4.aboutVersion')}
         hint={!localOnly && checkedAt ? `${t('device.t183')}${formatTime(checkedAt)}` : undefined}
@@ -148,10 +148,10 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
             {checkingNow ? t('device.t190') : t('device.t191')}
           </Button>
         )}
-      </SettingsRow>
+      </ListRow>
 
       {!localOnly && info?.hasUpdate && info.latest && (
-        <SettingsRow
+        <ListRow
           title={t('device.t182', { p1: info.latest })}
           hint={apkReady && readyVersion ? <Badge variant="outline"><Check />{t('device.t184')}{readyVersion}</Badge> : undefined}
         >
@@ -159,7 +159,7 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
             {installUpdate.isPending || installingNow ? <LoaderCircle className="animate-spin" /> : <Download />}
             {installLabel}
           </Button>
-        </SettingsRow>
+        </ListRow>
       )}
 
       <RuntimeUpdateItem sessionId={sessionId} runtime={runtime} />
@@ -185,21 +185,21 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
           )}
         </div>
       )}
-      {!localOnly && notes && <SettingsRow title={t('device.t204')} hint={<span className="whitespace-pre-line">{notes}</span>} />}
-      {!localOnly && info?.installError && <SettingsRow title={t('device.t209')} hint={t('device.t210', { p1: info.installError })} />}
+      {!localOnly && notes && <ListRow title={t('device.t204')} hint={<span className="whitespace-pre-line">{notes}</span>} />}
+      {!localOnly && info?.installError && <ListRow title={t('device.t209')} hint={t('device.t210', { p1: info.installError })} />}
       {!localOnly && failedSources.length > 0 && (
-        <SettingsRow title={t('device.t211')} hint={failedSources.map(item => `${item.source}：${item.message}`).join('；')} />
+        <ListRow title={t('device.t211')} hint={failedSources.map(item => `${item.source}：${item.message}`).join('；')} />
       )}
 
       {!localOnly && (
-        <SettingsRow title={t('device.deviceUpdatePrompt')}>
+        <ListRow title={t('device.deviceUpdatePrompt')}>
           <Switch
             aria-label={t('device.deviceUpdatePrompt')}
             checked={info?.deviceUpdatePrompt !== false}
             disabled={promptSetting.isPending || !info}
             onCheckedChange={value => promptSetting.mutate(value)}
           />
-        </SettingsRow>
+        </ListRow>
       )}
     </>
   );

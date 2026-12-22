@@ -1,17 +1,9 @@
 import { t } from '@/i18n';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { Switch } from '@/components/ui/switch';
-import { SettingsGroup } from '@/components/settings/SettingsGroup';
+import { NumberPicker } from '@/components/ui/number-picker';
 import type { Rules } from '@/schema';
-
-export const FIELD_GROUP_CLASS =
-  'gap-0 [&>[data-slot=field]+[data-slot=field]]:border-t [&>[data-slot=field]+[data-slot=field]]:border-border/60';
 
 export const fieldLabels: Record<string, string> = {
   get supervisionEnabled() { return t('rules.t024'); },
@@ -125,121 +117,6 @@ const NUMBER_META: Record<string, { unit?: string; presets?: number[]; zeroLabel
   autoNextSeconds: { get unit() { return t('rules.t065'); }, presets: [0, 1, 2, 3, 5, 10], get zeroLabel() { return t('rules.off'); } },
 };
 
-function formatNumberValue(value: number, unit: string, zeroLabel?: string): string {
-  if (value === 0 && zeroLabel) return zeroLabel;
-  if (!unit) return String(value);
-  return unit === '%' ? `${value}%` : `${value} ${unit}`;
-}
-
-/** 无边框右箭头数值触发器：点击弹出快捷档位与自定义数字输入，行高与开关行保持一致。 */
-export function NumberValueButton({
-  value,
-  onChange,
-  min,
-  max,
-  step = 1,
-  unit = '',
-  label,
-  presets,
-  zeroLabel,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-  min: number;
-  max: number;
-  step?: number;
-  unit?: string;
-  label: string;
-  presets?: number[];
-  zeroLabel?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(String(value));
-  useEffect(() => {
-    if (open) setDraft(String(value));
-  }, [open, value]);
-
-  const clamp = (n: number) => {
-    const safe = Number.isNaN(n) ? value : n;
-    const bounded = Math.min(max, Math.max(min, safe));
-    return step < 1 ? Math.round(bounded * 10) / 10 : Math.round(bounded);
-  };
-
-  const applyCustom = () => {
-    const next = clamp(draft.trim() === '' ? value : Number(draft));
-    setDraft(String(next));
-    if (next !== value) onChange(next);
-    setOpen(false);
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className="inline-flex shrink-0 items-center gap-1 py-0.5 text-sm text-muted-foreground transition-opacity hover:text-foreground active:opacity-70"
-        >
-          <span className="tabular-nums">{formatNumberValue(value, unit, zeroLabel)}</span>
-          <ChevronRight className="size-4 text-muted-foreground/70" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={12} className="w-64 space-y-3 rounded-xl p-3">
-        {presets && presets.length > 0 && (
-          <div className="grid grid-cols-3 gap-1.5">
-            {presets.map(preset => {
-              const active = value === preset;
-              return (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => {
-                    if (preset !== value) onChange(preset);
-                    setOpen(false);
-                  }}
-                  className={`rounded-lg border px-2 py-1.5 text-xs tabular-nums transition-colors ${
-                    active
-                      ? 'border-primary bg-primary/10 font-medium text-primary'
-                      : 'border-border/70 text-foreground hover:bg-muted/50'
-                  }`}
-                >
-                  {formatNumberValue(preset, unit, zeroLabel)}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        <div
-          className={`flex items-center gap-2 ${
-            presets && presets.length > 0 ? 'border-t border-border/60 pt-2.5' : ''
-          }`}
-        >
-          <span className="shrink-0 text-xs text-muted-foreground">{t('ai.t037')}</span>
-          <Input
-            aria-label={t('rules.t023', { p1: label })}
-            type="number"
-            inputMode={step < 1 ? 'decimal' : 'numeric'}
-            min={min}
-            max={max}
-            step={step}
-            value={draft}
-            onChange={e => setDraft(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                applyCustom();
-              }
-            }}
-            className="h-8 min-w-0 flex-1 text-center tabular-nums"
-          />
-          {unit && <span className="shrink-0 text-xs text-muted-foreground">{unit}</span>}
-          <Button type="button" size="sm" className="h-8 shrink-0 px-2.5 text-xs" onClick={applyCustom}>{t('remote.t023')}</Button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 /** 规则页数字设置项：统一展示为右箭头弹窗行。 */
 export function NumberStepper({
   fieldKey,
@@ -258,7 +135,7 @@ export function NumberStepper({
 }) {
   const meta = (fieldKey && NUMBER_META[fieldKey]) || {};
   return (
-    <NumberValueButton
+    <NumberPicker
       value={value}
       onChange={onChange}
       min={min}
@@ -298,28 +175,6 @@ export function Choice({
   );
 }
 
-/** 规则页分组卡片：与设置页共用同一个 SettingsGroup，行内自带分隔线的 FieldGroup 不再叠加外层分隔。 */
-export function Panel({
-  id,
-  title,
-  hint,
-  children,
-  footer,
-  status,
-}: {
-  id?: string;
-  title: string;
-  hint?: ReactNode;
-  children: ReactNode;
-  footer?: ReactNode;
-  status?: ReactNode;
-}) {
-  return (
-    <SettingsGroup id={id} title={title} hint={hint} status={status} footer={footer} divided={false}>
-      {children}
-    </SettingsGroup>
-  );
-}
 
 /** 供日常规则与进阶规则共用的开关与数值行渲染器。 */
 export function createRuleControls(

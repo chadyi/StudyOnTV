@@ -9,6 +9,13 @@ import type { SaveState } from '@/components/ui/save-status';
 import { normalizeRules, ruleSchema, type Rules } from '@/schema';
 import { collectErrorMessages } from './RulePrimitives';
 
+/** 只提交改动过的字段：显示设置、出题范围等由别处保存，整份提交会用旧值把它们盖回去。 */
+function changedFields(value: Rules, saved: Rules): Partial<Rules> {
+  return Object.fromEntries(
+    Object.entries(value).filter(([key, item]) => JSON.stringify(item) !== JSON.stringify(saved[key as keyof Rules])),
+  ) as Partial<Rules>;
+}
+
 export function useRulesForm({
   state,
   sessionId,
@@ -23,6 +30,7 @@ export function useRulesForm({
   const initial = normalizeRules(state?.config);
   const form = useForm<Rules>({ resolver: zodResolver(ruleSchema), defaultValues: initial });
   const c = form.watch();
+  const savedRules = useRef(initial);
   const client = useQueryClient();
 
   const change = (key: any, value: any) =>
@@ -38,6 +46,7 @@ export function useRulesForm({
     if (state?.config && !form.formState.isDirty) {
       const normalized = normalizeRules(state.config);
       form.reset(normalized);
+      savedRules.current = normalized;
       const childChanged = lastChildId.current !== activeChildId;
       if (childChanged) lastChildId.current = activeChildId;
       onRemoteResetRef.current?.(normalized, childChanged);
@@ -48,11 +57,12 @@ export function useRulesForm({
   const failedSignature = useRef('');
   const validationToast = useRef('');
   const save = useMutation({
-    mutationFn: (value: Rules) => api('/api/config', 'PUT', value),
+    mutationFn: (value: Rules) => api('/api/config', 'PUT', changedFields(value, savedRules.current)),
     onSuccess: (r, body) => {
       failedSignature.current = '';
+      savedRules.current = normalizeRules(r.config);
       if (JSON.stringify(form.getValues()) === JSON.stringify(body)) {
-        form.reset(normalizeRules(r.config));
+        form.reset(savedRules.current);
       }
       client.invalidateQueries({ queryKey: ['state', sessionId] });
       client.invalidateQueries({ queryKey: ['speech', sessionId] });

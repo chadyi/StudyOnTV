@@ -10,8 +10,8 @@ import { Input } from '@/components/ui/input';
 import { SaveStatus, type SaveState } from '@/components/ui/save-status';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { NumberValueButton } from '@/components/rules/RulePrimitives';
-import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsGroup';
+import { ListGroup, ListRow } from '@/components/ui/list';
+import { NumberPicker } from '@/components/ui/number-picker';
 
 const getTypeOptions = (): [string, string][] => [
   ['single', t('automation.t001')],
@@ -110,27 +110,27 @@ export default function BankAutomationPanel({ sessionId }: { sessionId: number }
 
   return (
     <>
-      <SettingsGroup id="setting-auto-bank" title={t('automation.autoTitle')} status={<SaveStatus state={saveState} />}>
-        <SettingsRow title={t('automation.t021')}>
+      <ListGroup id="setting-auto-bank" title={t('automation.autoTitle')} status={<SaveStatus state={saveState} />}>
+        <ListRow title={t('automation.t021')}>
           <Switch aria-label={t('automation.t021')} checked={!!form.autoAi} onCheckedChange={v => field('autoAi', v)} />
-        </SettingsRow>
+        </ListRow>
         {form.autoAi && (
           <>
-            <SettingsRow title={t('automation.dailyRefill')}>
+            <ListRow title={t('automation.dailyRefill')}>
               <Switch aria-label={t('automation.dailyRefill')} checked={!!form.dailyRefill} onCheckedChange={v => field('dailyRefill', v)} />
-            </SettingsRow>
-            <SettingsRow title={t('automation.t022')}>
-              <NumberValueButton label={t('automation.t022')} value={Number(form.minimum) || 30} min={1} max={500} unit={t('common.t009')} presets={[10, 20, 30, 50, 100]} onChange={v => field('minimum', v)} />
-            </SettingsRow>
-            <SettingsRow title={t('automation.t023')}>
-              <NumberValueButton label={t('automation.t023')} value={Number(form.batch) || 10} min={1} max={20} unit={t('common.t009')} presets={[5, 10, 15, 20]} onChange={v => field('batch', v)} />
-            </SettingsRow>
-            <SettingsRow title={t('automation.t024')}>
-              <NumberValueButton label={t('automation.t024')} value={Number(form.masteryAttempts) || 5} min={1} max={100} unit={t('common.t010')} presets={[3, 5, 8, 10, 15]} onChange={v => field('masteryAttempts', v)} />
-            </SettingsRow>
-            <SettingsRow title={t('automation.t025')}>
-              <NumberValueButton label={t('automation.t025')} value={Number(form.masteryAccuracy) || 90} min={50} max={100} unit="%" presets={[70, 80, 85, 90, 95, 100]} onChange={v => field('masteryAccuracy', v)} />
-            </SettingsRow>
+            </ListRow>
+            <ListRow title={t('automation.t022')}>
+              <NumberPicker label={t('automation.t022')} value={Number(form.minimum) || 30} min={1} max={500} unit={t('common.t009')} presets={[10, 20, 30, 50, 100]} onChange={v => field('minimum', v)} />
+            </ListRow>
+            <ListRow title={t('automation.t023')}>
+              <NumberPicker label={t('automation.t023')} value={Number(form.batch) || 10} min={1} max={20} unit={t('common.t009')} presets={[5, 10, 15, 20]} onChange={v => field('batch', v)} />
+            </ListRow>
+            <ListRow title={t('automation.t024')}>
+              <NumberPicker label={t('automation.t024')} value={Number(form.masteryAttempts) || 5} min={1} max={100} unit={t('common.t010')} presets={[3, 5, 8, 10, 15]} onChange={v => field('masteryAttempts', v)} />
+            </ListRow>
+            <ListRow title={t('automation.t025')}>
+              <NumberPicker label={t('automation.t025')} value={Number(form.masteryAccuracy) || 90} min={50} max={100} unit="%" presets={[70, 80, 85, 90, 95, 100]} onChange={v => field('masteryAccuracy', v)} />
+            </ListRow>
             <Field className="gap-2 py-3.5">
               <FieldLabel>{t('automation.t026')}</FieldLabel>
               <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -151,9 +151,9 @@ export default function BankAutomationPanel({ sessionId }: { sessionId: number }
             </Field>
           </>
         )}
-      </SettingsGroup>
+      </ListGroup>
 
-      <SettingsGroup
+      <ListGroup
         id="setting-bank-sources"
         title={t('v4.advancedSources')}
         footer={
@@ -183,7 +183,7 @@ export default function BankAutomationPanel({ sessionId }: { sessionId: number }
             </div>
           </div>
         ))}
-        <SettingsRow
+        <ListRow
           title={<span className="text-primary">{t('automation.t010')}</span>}
           chevron={false}
           onClick={form.sources.length >= 20 ? undefined : () => field('sources', [...form.sources, { name: '', url: '', enabled: true }])}
@@ -197,7 +197,7 @@ export default function BankAutomationPanel({ sessionId }: { sessionId: number }
             {sourceDupUrl && <FieldError>{t('automation.t020')}</FieldError>}
           </div>
         )}
-      </SettingsGroup>
+      </ListGroup>
     </>
   );
 }

@@ -26,7 +26,7 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border lg:col-span-2">
+      <Card className="gap-0 overflow-hidden py-0 lg:col-span-2">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-3 sm:px-5">
           <CardTitle className="flex items-center gap-2 text-sm">
             <ChartColumn className="size-4 text-muted-foreground" />{t('records.t050')}
@@ -49,10 +49,10 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
                     d.answered === 0
                       ? 'bg-muted-foreground/25'
                       : d.accuracy >= 85
-                        ? 'bg-emerald-500'
+                        ? 'bg-chart-2'
                         : d.accuracy >= 60
-                          ? 'bg-amber-500'
-                          : 'bg-rose-500';
+                          ? 'bg-chart-3'
+                          : 'bg-chart-5';
                   return (
                     <button
                       key={`${d.label}-${i}`}
@@ -103,7 +103,7 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
         </CardContent>
       </Card>
 
-      <Card className="gap-0 overflow-hidden rounded-2xl border-0 py-0 shadow-none dark:border">
+      <Card className="gap-0 overflow-hidden py-0">
         <CardHeader className="border-b border-border/70 px-4 py-3 sm:px-5">
           <CardTitle className="flex items-center gap-2 text-sm">
             <CalendarClock className="size-4 text-muted-foreground" />{t('records.t054')}</CardTitle>
@@ -127,7 +127,7 @@ export default function LearningTrendsSection({ daily14, forecast }: Props) {
                     </span>
                     <div className="flex w-full max-w-6 flex-1 items-end overflow-hidden rounded-t bg-muted/50">
                       <span
-                        className="block w-full rounded-t bg-sky-500 transition-[height] duration-300"
+                        className="block w-full rounded-t bg-chart-4 transition-[height] duration-300"
                         style={{
                           height: `${(count / forecastMax) * 100}%`,
                           minHeight: count > 0 ? 5 : 2,

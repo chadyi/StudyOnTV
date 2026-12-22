@@ -9,9 +9,9 @@ import { Input } from '@/components/ui/input';
 import { SaveStatus, type SaveState } from '@/components/ui/save-status';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { SettingsFold, SettingsGroup, SettingsRow } from '@/components/settings/SettingsGroup';
 import { api } from './api';
 import { builtinProviders, type Provider } from './ai-providers';
+import { ListGroup, ListRow, ListFold } from '@/components/ui/list';
 
 const emptyForm = { provider: 'deepseek', endpoint: '', model: '', apiKey: '', hasKey: false, vision: false, temperature: 0 };
 
@@ -130,7 +130,7 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
     (!!provider && provider.id !== 'custom' && ((!!form.endpoint && form.endpoint !== provider.baseUrl) || (!!form.model && form.model !== provider.model && form.model !== provider.visionModel)));
 
   return (
-    <SettingsGroup
+    <ListGroup
       id="setting-ai"
       title={t('ai.t016')}
       hint={status}
@@ -142,7 +142,7 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
         </Button>
       }
     >
-      <SettingsRow title={t('ai.t018')} hint={provider?.note}>
+      <ListRow title={t('ai.t018')} hint={provider?.note}>
         <Select value={form.provider} onValueChange={pick}>
           <SelectTrigger variant="inline" id="ai-provider" aria-label={t('ai.t018')}>
             <SelectValue>{provider?.name || t('ai.t019')}</SelectValue>
@@ -153,8 +153,8 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
             ))}
           </SelectContent>
         </Select>
-      </SettingsRow>
-      <SettingsRow title="API Key" stacked>
+      </ListRow>
+      <ListRow title="API Key" stacked>
         <div className="flex w-full min-w-0 items-center gap-3 sm:w-72">
           <Input
             id="ai-key"
@@ -172,8 +172,8 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
             </a>
           )}
         </div>
-      </SettingsRow>
-      <SettingsFold id="setting-ai-custom" title={t('ai.customConfig')} forceOpen={customNeeded}>
+      </ListRow>
+      <ListFold id="setting-ai-custom" title={t('ai.customConfig')} forceOpen={customNeeded}>
         <Field className="py-3.5" data-invalid={!!endpointError}>
           <FieldLabel htmlFor="ai-endpoint" className="font-normal">{t('ai.t020')}</FieldLabel>
           <Input id="ai-endpoint" aria-invalid={!!endpointError} value={form.endpoint} onChange={e => edit({ endpoint: e.target.value })} placeholder="https://api.deepseek.com/v1" />
@@ -183,9 +183,9 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
           <FieldLabel htmlFor="ai-model" className="font-normal">{t('ai.t024')}</FieldLabel>
           <Input id="ai-model" value={form.model} onChange={e => edit({ model: e.target.value })} placeholder={provider?.model || t('ai.t025')} />
         </Field>
-        <SettingsRow title={t('ai.t026')}>
+        <ListRow title={t('ai.t026')}>
           <Switch aria-label={t('ai.t026')} checked={form.vision} onCheckedChange={toggleVision} />
-        </SettingsRow>
+        </ListRow>
         <Field className="py-3.5" data-invalid={!!temperatureError}>
           <FieldLabel htmlFor="ai-temperature" className="font-normal">{t('ai.t029')}</FieldLabel>
           <Input
@@ -200,8 +200,8 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
           />
           <FieldDescription>{temperatureError || t('ai.t030')}</FieldDescription>
         </Field>
-      </SettingsFold>
-      {result && <SettingsRow title={result.ok ? t('ai.t034') : t('ai.t035')} hint={result.message} />}
-    </SettingsGroup>
+      </ListFold>
+      {result && <ListRow title={result.ok ? t('ai.t034') : t('ai.t035')} hint={result.message} />}
+    </ListGroup>
   );
 }

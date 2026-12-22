@@ -22,8 +22,11 @@
   --ring: #2563EB;
   --floating-surface: rgba(247, 248, 250, 0.9);
   --floating-border: rgba(15, 23, 42, 0.08);
-  --status-success: #16A34A;
-  --status-warning: #D97706;
+  /* 状态色同时用于小字，浅色下需满足 4.5:1 对比度 */
+  --status-success: #15803D;
+  --status-warning: #B45309;
+  /* 卡片：极浅描边加低扩散投影，和页底拉开层次而不靠粗边框 */
+  --surface-shadow: 0 0 0 1px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -16px rgba(15, 23, 42, 0.14);
 
   --chart-1: #2563EB;
   --chart-2: #10B981;
@@ -65,6 +68,7 @@
   --floating-border: rgba(255, 255, 255, 0.1);
   --status-success: #4ADE80;
   --status-warning: #FBBF24;
+  --surface-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 
   --chart-1: #60A5FA;
   --chart-2: #34D399;
@@ -114,6 +118,7 @@
   --color-ring: var(--ring);
   --color-floating-surface: var(--floating-surface);
   --color-floating-border: var(--floating-border);
+  --shadow-surface: var(--surface-shadow);
   --color-status-success: var(--status-success);
   --color-status-warning: var(--status-warning);
   --color-chart-1: var(--chart-1);

@@ -4,10 +4,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Choice, NumberStepper } from '@/components/rules/RulePrimitives';
-import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsGroup';
 import { SaveStatus, type SaveState } from '@/components/ui/save-status';
 import { Switch } from '@/components/ui/switch';
 import { normalizeRules, type Rules } from '@/schema';
+import { ListGroup, ListRow } from '@/components/ui/list';
 
 type ScreenPrefs = Pick<Rules, 'showCountdown' | 'countdownPosition' | 'fontScale'>;
 
@@ -70,17 +70,17 @@ export default function ChildDisplaySettings({
   const saveState: SaveState = save.isPending ? 'saving' : save.isError ? 'error' : saved ? 'saved' : 'idle';
 
   return (
-    <SettingsGroup
+    <ListGroup
       id="setting-child-display"
       title={t('v4.childDisplayCard')}
       hint={childName}
       status={<SaveStatus state={saveState} />}
     >
-      <SettingsRow id="setting-countdown" title={t('rules.t043')}>
+      <ListRow id="setting-countdown" title={t('rules.t043')}>
         <Switch aria-label={t('rules.t043')} checked={!!prefs.showCountdown} onCheckedChange={v => update('showCountdown', v)} />
-      </SettingsRow>
+      </ListRow>
       {prefs.showCountdown && (
-        <SettingsRow title={t('rules.t109')}>
+        <ListRow title={t('rules.t109')}>
           <Choice
             label={t('rules.t044')}
             value={prefs.countdownPosition}
@@ -92,9 +92,9 @@ export default function ChildDisplaySettings({
               ['bottom-left', t('rules.t113')],
             ]}
           />
-        </SettingsRow>
+        </ListRow>
       )}
-      <SettingsRow id="setting-font-scale" title={t('rules.t035')}>
+      <ListRow id="setting-font-scale" title={t('rules.t035')}>
         <NumberStepper
           fieldKey="fontScale"
           value={Number.isFinite(Number(prefs.fontScale)) ? Number(prefs.fontScale) : 100}
@@ -103,8 +103,8 @@ export default function ChildDisplaySettings({
           label={t('rules.t035')}
           onChange={v => update('fontScale', v)}
         />
-      </SettingsRow>
-      <SettingsRow id="setting-theme" title={t('feedback.t009')}>
+      </ListRow>
+      <ListRow id="setting-theme" title={t('feedback.t009')}>
         <Choice
           label={t('feedback.t009')}
           value={theme}
@@ -115,8 +115,8 @@ export default function ChildDisplaySettings({
             ['system', t('settings.language.system')],
           ]}
         />
-      </SettingsRow>
+      </ListRow>
       {children}
-    </SettingsGroup>
+    </ListGroup>
   );
 }

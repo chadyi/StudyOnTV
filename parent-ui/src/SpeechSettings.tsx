@@ -8,7 +8,7 @@ import { InlineConfirm } from '@/components/ui/inline-confirm';
 import { Input } from '@/components/ui/input';
 import { SaveStatus, type SaveState } from '@/components/ui/save-status';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { SettingsRow } from '@/components/settings/SettingsGroup';
+import { ListRow } from '@/components/ui/list';
 
 // deepseek：DeepSeek 语音合成。老电视（华为智慧屏、TCL 等）常常没有内置朗读引擎，选这个才有声音
 const modes = ['system', 'edge', 'auto', 'deepseek', 'azure', 'aliyun'];
@@ -66,7 +66,7 @@ function validate(form: any) {
   return errors;
 }
 
-/** 整机共用的朗读引擎与语音识别；每个孩子是否自动朗读在「怎么管」里按孩子保存。 */
+/** 整机共用的朗读引擎与语音识别；每个孩子是否自动朗读在「规则」里按孩子保存。 */
 export default function SpeechSettings({ sessionId }: { sessionId: number }) {
   const speechRates = getSpeechRates(), edgeVoices = getEdgeVoices(), deepseekVoices = getDeepseekVoices();
   const recognizeModes = getRecognizeModes(), readLanguages = getReadLanguages();
@@ -134,7 +134,7 @@ export default function SpeechSettings({ sessionId }: { sessionId: number }) {
     }
   };
   const save = useMutation({
-    // 朗读开关与朗读内容按孩子存在「怎么管」，整机语音设置保存时不能带上旧值覆盖
+    // 朗读开关与朗读内容按孩子存在「规则」，整机语音设置保存时不能带上旧值覆盖
     mutationFn: (body: any) => {
       const { clearKeys: _c, autoRead: _a, readScope: _s, ...payload } = body || {};
       return api('/api/speech', 'PUT', payload);
@@ -201,7 +201,7 @@ export default function SpeechSettings({ sessionId }: { sessionId: number }) {
     );
   };
   const choice = (title: string, value: string, onChange: (value: string) => void, options: [string, string][], error?: string, hints?: Record<string, string>) => (
-    <SettingsRow title={<>{title}<FieldError>{error}</FieldError></>}>
+    <ListRow title={<>{title}<FieldError>{error}</FieldError></>}>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger variant="inline" aria-label={title} aria-invalid={!!error}>
           <SelectValue>{options.find(([v]) => v === value)?.[1] || t('common.t018')}</SelectValue>
@@ -210,7 +210,7 @@ export default function SpeechSettings({ sessionId }: { sessionId: number }) {
           {options.map(([v, label]) => <SelectItem key={v} value={v} description={hints?.[v]}>{label}</SelectItem>)}
         </SelectContent>
       </Select>
-    </SettingsRow>
+    </ListRow>
   );
 
   const hasKeyFields = edgeVisible ? false : azureVisible || aliyunVisible || deepseekVisible;

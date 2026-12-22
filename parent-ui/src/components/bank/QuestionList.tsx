@@ -41,9 +41,9 @@ type Props = {
   totalPausedCount: number;
   status: QuestionStatusFilter;
   bankFilter: string;
+  bankLocked?: boolean;
   banks: string[];
   bulkPending: boolean;
-  deletePending?: boolean;
   deleteBankPending: boolean;
   onPage: (page: number) => void;
   onToggle: (id: string) => void;
@@ -56,7 +56,6 @@ type Props = {
   onClearSelection: () => void;
   onOpen: (id: string) => void;
   onEdit: (q?: any, copy?: boolean) => void;
-  onRemove: (q: any) => void;
   onDeleteBank: (bank: string) => void;
   onBulkPause: (enabled: boolean) => void;
   onBulkDelete: () => void;
@@ -108,7 +107,6 @@ export default function QuestionList(props: Props) {
     status,
     bankFilter,
     bulkPending,
-    deletePending,
     deleteBankPending,
   } = props;
   const pausedOnly = status === 'paused';
@@ -171,7 +169,7 @@ export default function QuestionList(props: Props) {
               <ToolbarGroup className="flex-wrap">
                 <Button
                   size="sm"
-                  variant={pausedOnly ? 'default' : 'outline'}
+                  variant={pausedOnly ? 'selected' : 'outline'}
                   aria-pressed={pausedOnly}
                   onClick={props.onTogglePausedOnly}
                 >
@@ -193,7 +191,7 @@ export default function QuestionList(props: Props) {
               </ToolbarGroup>
             )}
             {/* 题库标签：点一下只看这个题库，和「筛选」里的题库条件共用同一个状态；题库会增减，所以横向滚动 */}
-            {props.banks.length > 0 && (
+            {!props.bankLocked && props.banks.length > 0 && (
               <ToolbarGroup className="min-w-0 flex-1 overflow-x-auto">
                 <div className="flex items-center gap-1 py-0.5" role="group" aria-label={t('bank.t290')}>
                   {['all', ...props.banks].map(bank => {
@@ -202,7 +200,7 @@ export default function QuestionList(props: Props) {
                       <Button
                         key={bank}
                         size="sm"
-                        variant={active ? 'secondary' : 'ghost'}
+                        variant={active ? 'selected' : 'ghost'}
                         aria-pressed={active}
                         className="shrink-0"
                         title={bank === 'all' ? t('bank.t131') : bank}
@@ -214,6 +212,9 @@ export default function QuestionList(props: Props) {
                   })}
                 </div>
               </ToolbarGroup>
+            )}
+            {props.bankLocked && (
+              <span className="text-xs text-muted-foreground tabular-nums">{t('v4.studyBankCount', { p1: total })}</span>
             )}
             <ToolbarGroup className="ms-auto shrink-0">
               <DropdownMenu modal={false}>
@@ -265,13 +266,11 @@ export default function QuestionList(props: Props) {
         selected={selected}
         allSelected={allSelected}
         togglePending={bulkPending}
-        deletePending={deletePending}
         onToggle={props.onToggle}
         onToggleEnabled={props.onToggleEnabled}
         onSelectAll={props.onSelectAll}
         onOpen={props.onOpen}
         onEdit={props.onEdit}
-        onRemove={props.onRemove}
       />
 
       {!items.length &&

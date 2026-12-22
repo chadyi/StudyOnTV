@@ -7,9 +7,9 @@ import DeviceUpdateSection from '@/components/device/DeviceUpdateSection';
 import { LanguageSelect } from '@/components/LanguageSelect';
 import { SaveStatus } from '@/components/ui/save-status';
 import { Switch } from '@/components/ui/switch';
-import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsGroup';
 import { mutationSaveState } from '@/components/settings/save-state';
 import { normalizeLanguageSetting, useI18n, type LanguageSetting } from '@/i18n';
+import { ListGroup, ListRow } from '@/components/ui/list';
 
 /** 更新与关于：版本与更新、界面语言、体验计划。 */
 export default function AboutSettings({
@@ -50,20 +50,20 @@ export default function AboutSettings({
   const state = promptSaving ? 'saving' : mutationSaveState(language, crash);
 
   return (
-    <SettingsGroup id="setting-about" status={<SaveStatus state={state} />}>
+    <ListGroup id="setting-about" status={<SaveStatus state={state} />}>
       <DeviceUpdateSection
         sessionId={sessionId}
         deviceData={effectiveLocalOnly ? { ...deviceData, localOnly: true } : deviceData}
         onSaveState={setPromptSaving}
       />
-      <SettingsRow id="setting-language" title={t('settings.language.label')}>
+      <ListRow id="setting-language" title={t('settings.language.label')}>
         <LanguageSelect value={normalizeLanguageSetting(languageSetting)} disabled={language.isPending} onChange={next => language.mutate(next)} />
-      </SettingsRow>
+      </ListRow>
       {!effectiveLocalOnly && deviceData && (
-        <SettingsRow title={t('device.t104')}>
+        <ListRow title={t('device.t104')}>
           <Switch aria-label={t('device.t104')} checked={!!deviceData.crashUpload?.consent} disabled={crash.isPending} onCheckedChange={value => crash.mutate(value)} />
-        </SettingsRow>
+        </ListRow>
       )}
-    </SettingsGroup>
+    </ListGroup>
   );
 }

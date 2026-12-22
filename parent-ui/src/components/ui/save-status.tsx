@@ -36,7 +36,7 @@ export function SaveStatus({
   } else if (state === 'saved') {
     Icon = Check
     label = t('common.t011')
-    color = 'text-emerald-600 dark:text-emerald-400'
+    color = 'text-status-success'
   } else if (state === 'error') {
     Icon = AlertCircle
     label = t('device.t034')

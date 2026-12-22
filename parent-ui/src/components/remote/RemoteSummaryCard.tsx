@@ -1,11 +1,11 @@
 import { t } from '@/i18n';
-import { BookOpen, Clock3, Flame, Pause, Play, Repeat2, RotateCcw } from 'lucide-react';
-import { ClearExtraPoolButton } from '@/components/ClearExtraPoolButton';
+import { BookOpen, Clock3, Flame, LockKeyholeOpen, Pause, Play, Repeat2, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Stat, StatGroup } from '@/components/ui/stat';
+import TimeDial from './TimeDial';
 
 type Props = {
-  sessionId: number;
   supervisionEnabled: boolean;
   quickStudy: boolean;
   questionCount?: number;
@@ -27,10 +27,25 @@ type Props = {
   onOpenLock: () => void;
   onOpenCredit: () => void;
   onEnableQuickStudy: () => void;
+  className?: string;
 };
 
+// 手机上图标在上、文字在下，长语言也能完整显示；宽屏回到一行
+const ACTION = 'h-auto min-h-14 min-w-0 flex-col gap-1 whitespace-normal px-2 py-2 text-center text-xs leading-tight sm:h-11 sm:min-h-0 sm:flex-row sm:gap-2 sm:text-[13px]';
+
+function SummaryLine({ label, value, total }: { label: string; value: number; total: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2 py-2">
+      <dt className="min-w-0 text-muted-foreground">{label}</dt>
+      <dd className="ms-auto shrink-0 font-semibold tabular-nums">
+        {value}
+        <span className="text-xs font-normal text-muted-foreground">{total}</span>
+      </dd>
+    </div>
+  );
+}
+
 export default function RemoteSummaryCard({
-  sessionId,
   supervisionEnabled,
   quickStudy,
   questionCount,
@@ -52,113 +67,85 @@ export default function RemoteSummaryCard({
   onOpenLock,
   onOpenCredit,
   onEnableQuickStudy,
+  className = '',
 }: Props) {
+  const minutesLeft = Math.ceil(remaining / 60);
+  // 锁屏时中间是解锁倒计时，和今日额度无关，表盘留空不混着画；
+  // 不限时、自由时段、解锁到关机都没有倒计时可言，表盘整圈点亮
+  const open = unlimited || untilShutdown || (!mode && learning.free);
+  const dialLabel = open
+    ? statusLabel
+    : mode === 'unlock'
+      ? t('remote.t026', { p1: minutesLeft })
+      : mode === 'lock'
+        ? t('remote.t027', { p1: minutesLeft })
+        : t('remote.t029', { p1: minutesLeft });
+  const streak = Number(study.streakDays) > 0 && (
+    <Badge variant="secondary" className="shrink-0 gap-1 font-normal">
+      <Flame className="size-3.5 text-status-warning" />{t('records.t070')} {study.streakDays} {t('records.t071')}</Badge>
+  );
   return (
-    <section className="rounded-2xl bg-card p-5 dark:border dark:border-border">
+    <section className={`surface p-5 sm:p-6 ${className}`}>
       {supervisionEnabled ? (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <strong className="text-xl font-semibold tracking-tight tabular-nums text-foreground">
-              {unlimited
-                ? t('remote.t024')
-                : untilShutdown
-                  ? t('remote.t025')
-                  : mode === 'unlock'
-                    ? t('remote.t026', { p1: Math.ceil(remaining / 60) })
-                    : mode === 'lock'
-                      ? t('remote.t027', { p1: Math.ceil(remaining / 60) })
-                      : learning.free
-                        ? t('remote.t028')
-                        : blocked
-                          ? statusLabel
-                          : t('remote.t029', { p1: Math.ceil(remaining / 60) })}
-            </strong>
-            {Number(study.streakDays) > 0 && (
-              <Badge variant="secondary" className="shrink-0 gap-1 font-normal">
-                <Flame className="size-3.5 text-amber-500" />{t('records.t070')} {study.streakDays} {t('records.t071')}</Badge>
-            )}
-          </div>
-
-          <div className="grid grid-cols-3 divide-x divide-border/80 border-t border-border/70 pt-3.5 text-center">
-            <div className="px-2">
-              <div className="text-xs text-muted-foreground">{t('remote.t030')}</div>
-              <div className="mt-1 text-sm font-semibold tabular-nums">
-                {Number(used.toFixed(0))}
-                <span className="font-normal text-muted-foreground">{limit !== null ? t('remote.t031', { p1: limit }) : t('grading.t002')}</span>
+        <div className="space-y-5">
+          <div className="flex items-center gap-5 sm:gap-8">
+            <TimeDial used={mode === 'lock' ? 0 : used} left={open || mode === 'lock' ? 0 : minutesLeft} limit={limit} full={open} label={dialLabel}>
+              {open ? (
+                <LockKeyholeOpen className="size-9 stroke-[1.5] text-chart-1" />
+              ) : (
+                <>
+                  <span className={`font-semibold leading-none tracking-tight tabular-nums ${minutesLeft > 999 ? 'text-3xl' : 'text-[44px] sm:text-[56px]'}`}>{minutesLeft}</span>
+                  <span className="mt-1 text-xs text-muted-foreground">{t('common.t024')}</span>
+                </>
+              )}
+            </TimeDial>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <h2 className={`text-lg font-semibold leading-snug sm:text-xl ${blocked ? 'text-status-warning' : ''}`}>
+                  {untilShutdown ? t('remote.t025') : statusLabel}
+                </h2>
+                {streak}
               </div>
-            </div>
-            <div className="px-2">
-              <div className="text-xs text-muted-foreground">{t('remote.t032')}</div>
-              <div className="mt-1 text-sm font-semibold tabular-nums">
-                {learning.roundsDoneToday || 0}
-                <span className="font-normal text-muted-foreground">/{config?.roundsPerDay || 0}{t('records.t094')}</span>
-              </div>
-            </div>
-            <div className="px-2">
-              <div className="text-xs text-muted-foreground">{t('remote.t033')}</div>
-              <div className="mt-1 flex flex-wrap items-center justify-center gap-1 text-sm font-semibold tabular-nums">
-                <span>{learning.extraPool || 0} {t('common.t009')}</span>
-                {Number(learning.extraPool) > 0 && (
-                  <ClearExtraPoolButton
-                    sessionId={sessionId}
-                    count={Number(learning.extraPool)}
-                    size="sm"
-                    className="h-5 px-1.5 text-[11px]"
-                  />
-                )}
-              </div>
+              <dl className="mt-3 divide-y divide-border/60 text-sm">
+                <SummaryLine label={t('remote.t030')} value={Math.round(used)} total={limit !== null ? t('remote.t031', { p1: limit }) : t('grading.t002')} />
+                <SummaryLine label={t('remote.t032')} value={learning.roundsDoneToday || 0} total={`/${config?.roundsPerDay || 0}${t('records.t094')}`} />
+                <SummaryLine label={t('remote.t033')} value={learning.extraPool || 0} total={t('common.t009')} />
+              </dl>
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-1">
+          <div className="grid grid-cols-3 gap-2">
             {mode ? (
-              <Button size="sm" className="col-span-2 min-w-0 px-2 text-xs" disabled={pending} onClick={onCancelOverride}>
-                <RotateCcw className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t034')}</span></Button>
+              <Button className={`col-span-2 ${ACTION}`} disabled={pending} onClick={onCancelOverride}>
+                <RotateCcw className="size-4 shrink-0" /><span className="line-clamp-2">{t('remote.t034')}</span></Button>
             ) : (
               <>
-                <Button size="sm" variant="secondary" className="min-w-0 px-2 text-xs" disabled={pending} onClick={onOpenUnlock}>
-                  <Play className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t003')}</span></Button>
-                <Button size="sm" variant="secondary" className="min-w-0 px-2 text-xs" disabled={pending} onClick={onOpenLock}>
-                  <Pause className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t002')}</span></Button>
+                <Button variant={blocked ? 'default' : 'secondary'} className={ACTION} disabled={pending} onClick={onOpenUnlock}>
+                  <Play className="size-4 shrink-0" /><span className="line-clamp-2">{t('remote.t003')}</span></Button>
+                <Button variant="secondary" className={ACTION} disabled={pending} onClick={onOpenLock}>
+                  <Pause className="size-4 shrink-0" /><span className="line-clamp-2">{t('remote.t002')}</span></Button>
               </>
             )}
-            <Button size="sm" variant="secondary" className="min-w-0 px-2 text-xs" disabled={pending} onClick={onOpenCredit}>
-              <Clock3 className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t035')}</span></Button>
+            <Button variant="secondary" className={ACTION} disabled={pending} onClick={onOpenCredit}>
+              <Clock3 className="size-4 shrink-0" /><span className="line-clamp-2">{t('remote.t035')}</span></Button>
           </div>
         </div>
       ) : (
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">{t('remote.t036')}</span>
-            {Number(study.streakDays) > 0 && (
-              <Badge variant="secondary" className="gap-1 font-normal">
-                <Flame className="size-3.5 text-amber-500" />{t('records.t070')} {study.streakDays} {t('records.t071')}</Badge>
-            )}
+            <h2 className="text-lg font-semibold">{t('remote.t036')}</h2>
+            {streak}
           </div>
-          <div className="grid grid-cols-3 divide-x divide-border/80 text-center">
-            <div className="px-2">
-              <div className="text-2xl font-semibold tabular-nums">{study.todayAnswered || 0}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{t('remote.t037')}</div>
-            </div>
-            <div className="px-2">
-              <div className="text-2xl font-semibold tabular-nums">{study.dueCount || 0}</div>
-              <div className="mt-1 text-xs text-muted-foreground">{t('remote.t038')}</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => (location.hash = '/wrong')}
-              className="px-2 transition-opacity active:opacity-70"
-            >
-              <div
-                className={`text-2xl font-semibold tabular-nums ${
-                  Number(study.wrongCount) > 0 ? 'text-rose-600 dark:text-rose-400' : ''
-                }`}
-              >
-                {study.wrongCount || 0}
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">{t('remote.t039')}</div>
-            </button>
-          </div>
+          <StatGroup className="grid-cols-3">
+            <Stat label={t('remote.t037')} value={study.todayAnswered || 0} />
+            <Stat label={t('remote.t038')} value={study.dueCount || 0} />
+            <Stat
+              label={t('remote.t039')}
+              value={study.wrongCount || 0}
+              tone={Number(study.wrongCount) > 0 ? 'text-destructive' : undefined}
+              onClick={() => { location.hash = '/wrong'; }}
+            />
+          </StatGroup>
           {(!questionCount || !quickStudy) && (
             <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
               {!questionCount && (

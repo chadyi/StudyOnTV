@@ -136,7 +136,7 @@ export default function TvRemoteSheet({
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary/80 px-2 py-0.5 text-[11px] font-normal text-muted-foreground">
                 <span
                   className={`size-1.5 rounded-full ${
-                    connected ? 'bg-emerald-500' : st?.state === 'waiting_approval' ? 'bg-amber-500' : 'bg-muted-foreground/50'
+                    connected ? 'bg-status-success' : st?.state === 'waiting_approval' ? 'bg-status-warning' : 'bg-muted-foreground/50'
                   }`}
                 />
                 <span>{stateLabel}</span>
@@ -168,7 +168,7 @@ export default function TvRemoteSheet({
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`rounded-lg py-1.5 transition-colors ${
+                className={`tap-target rounded-lg py-1.5 transition-colors ${
                   tab === id ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -180,8 +180,8 @@ export default function TvRemoteSheet({
 
         <div className="min-h-0 overflow-y-auto px-4 py-4">
           {!connected && !statusQuery.isLoading && (
-            <div className="mb-4 space-y-2 rounded-xl bg-amber-500/10 p-3 text-xs">
-              <p className="font-medium text-amber-700 dark:text-amber-400">
+            <div className="mb-4 space-y-2 rounded-xl bg-status-warning/10 p-3 text-xs">
+              <p className="font-medium text-status-warning">
                 {st?.message || t('remote.t094')}
               </p>
               <div className="flex items-center gap-2">
@@ -211,6 +211,8 @@ export default function TvRemoteSheet({
 
           {tab === 'pad' && (
             <div className="space-y-4 touch-manipulation">
+              {/* 音量键走系统音频接口，不依赖 ADB；其余按键未连接时不可用，直接不展示 */}
+              {connected && <>
               <TvRemoteDpad disabled={!connected} onKey={code => void sendKey(code)} />
 
               <div className="grid grid-cols-3 gap-2">
@@ -221,6 +223,7 @@ export default function TvRemoteSheet({
                 <Button type="button" variant="secondary" className="h-10 touch-manipulation select-none gap-1.5 rounded-xl" disabled={!connected} onClick={() => void sendKey(82)}>
                   <Menu className="size-4" />{t('remote.t100')}</Button>
               </div>
+              </>}
 
               <div className="grid grid-cols-3 gap-2">
                 <Button type="button" variant="outline" className="h-10 touch-manipulation select-none gap-1 rounded-xl" onClick={() => void sendKey(25)}>
@@ -231,6 +234,7 @@ export default function TvRemoteSheet({
                   <Volume2 className="size-4" />{t('remote.t103')}</Button>
               </div>
 
+              {connected && <>
               <div className="grid grid-cols-3 gap-2">
                 <Button type="button" variant="ghost" className="h-9 touch-manipulation select-none gap-1 rounded-xl bg-secondary/50 text-xs" disabled={!connected} onClick={() => void sendKey(89)}>
                   <Rewind className="size-3.5" />{t('remote.t104')}</Button>
@@ -288,6 +292,7 @@ export default function TvRemoteSheet({
                     <Moon className="size-3.5 shrink-0" /><span className="truncate">{t('remote.t113')}</span></Button>
                 </div>
               </div>
+              </>}
             </div>
           )}
 

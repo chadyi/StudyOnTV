@@ -46,6 +46,29 @@
     }
   }
 
+  /* 窄屏触控：按钮视觉高度不低于 40px，点按热区补足 44px；用 data-button 而非 data-slot，因为菜单/弹层触发器会改写 data-slot；放在 base 层，个别组件仍可用工具类覆盖 */
+  @media screen and (max-width: 767px) {
+    [data-button] {
+      position: relative;
+      min-height: 40px;
+    }
+
+    [data-button][data-icon] {
+      min-width: 40px;
+    }
+
+    [data-button]::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((100% - 44px) / 2)) 0;
+    }
+
+    [data-slot="input-group"] [data-button] {
+      min-width: 0;
+      min-height: 0;
+    }
+  }
+
   input[type="number"] {
     -moz-appearance: textfield;
   }
@@ -53,6 +76,23 @@
   input::-webkit-inner-spin-button {
     appearance: none;
   }
+}
+
+/* 视觉尺寸较小的控件：不改外观，只把点按热区扩到 44px */
+@utility tap-target {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+}
+
+/* 全站卡片容器的唯一样式：圆角、底色与层次都在这里改 */
+@utility surface {
+  border-radius: var(--radius-2xl);
+  background: var(--card);
+  box-shadow: var(--surface-shadow);
 }
 
 @utility no-scrollbar {

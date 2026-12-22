@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { api } from '@/api';
 import { Input } from '@/components/ui/input';
 import { SaveStatus, type SaveState } from '@/components/ui/save-status';
-import { SettingsRow } from '@/components/settings/SettingsGroup';
+import { ListRow } from '@/components/ui/list';
 
 /** 设备名称：失焦或停止输入 0.7 秒后自动保存，宽度随屏幕伸缩。 */
 export default function DeviceNameRow({ sessionId, deviceData }: { sessionId: number; deviceData: any }) {
@@ -64,7 +64,7 @@ export default function DeviceNameRow({ sessionId, deviceData }: { sessionId: nu
   const state: SaveState = rename.isPending ? 'saving' : empty ? 'error' : justSaved ? 'saved' : 'idle';
 
   return (
-    <SettingsRow id="setting-device-name" title={t('device.t105')} stacked>
+    <ListRow id="setting-device-name" title={t('device.t105')} stacked>
       <div className="flex w-full min-w-0 items-center gap-2 sm:w-64">
         {empty ? <span className="shrink-0 text-xs text-destructive">{t('device.t107')}</span> : <SaveStatus state={state} />}
         <Input
@@ -84,6 +84,6 @@ export default function DeviceNameRow({ sessionId, deviceData }: { sessionId: nu
           }}
         />
       </div>
-    </SettingsRow>
+    </ListRow>
   );
 }

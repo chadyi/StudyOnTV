@@ -2,24 +2,26 @@ import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
-import { Field, FieldContent, FieldError, FieldGroup, FieldSet, FieldTitle } from '@/components/ui/field';
+import { FieldError } from '@/components/ui/field';
 import { SaveStatus } from '@/components/ui/save-status';
 import { api } from './api';
 import QuotaLimitRow from './components/rules/QuotaLimitRow';
-import {
-  Choice,
-  FIELD_GROUP_CLASS,
-  NumberValueButton,
-  Panel,
-  createRuleControls,
-} from './components/rules/RulePrimitives';
-import RulesAdvancedGroup from './components/rules/RulesAdvancedGroup';
-import { RulesEverydayCard, RulesGuardCard } from './components/rules/RulesEverydaySection';
+import { Choice, createRuleControls } from './components/rules/RulePrimitives';
+import { AppGuardRules, ScheduleRules } from './components/rules/AccessRules';
+import { QuizExperienceRules, RestRules } from './components/rules/EverydayRules';
+import ExtraTimeRules from './components/rules/ExtraTimeRules';
+import { LearningContentRules, QuizFlowRules } from './components/rules/QuizFlowRules';
+import ReviewRules from './components/rules/ReviewRules';
+import { RULE_TOPICS } from './components/rules/rule-topics';
 import { useRulesForm } from './components/rules/useRulesForm';
+import type { RuleTopicId } from './app-route';
+import ChildDisplaySettings from './components/settings/ChildDisplaySettings';
+import PraisePhrasesSettings from './components/settings/PraisePhrasesSettings';
 import { normalizeRules, type Rules } from './schema';
-
-export type RulesTab = 'task' | 'time' | 'scope' | 'more';
-export type RulesJumpTarget = { tab?: RulesTab; anchor?: string; seq: number };
+import PageColumns from './components/PageColumns';
+import { Segmented } from '@/components/ui/segmented';
+import { ListGroup, ListRow, ListFocusContext } from '@/components/ui/list';
+import { NumberPicker } from '@/components/ui/number-picker';
 
 type RulesMode = 'earn' | 'goal' | 'study';
 type GoalPace = 'batch' | 'once';
@@ -30,41 +32,29 @@ function inferGoalPace(rules: Rules): GoalPace {
   return Number(rules.questionsPerRound) >= Math.min(100, target) ? 'once' : 'batch';
 }
 
-function collectActiveAdvancedRules(c: Rules): string[] {
-  const list: string[] = [];
-  if (c.playMode && c.playMode !== 'round') list.push(t('rules.t085'));
-  if (c.difficultyRewardEnabled) list.push(t('rules.t052'));
-  if (c.spacedRepetitionEnabled) list.push(t('rules.t002'));
-  if (c.allDay === false) list.push(c.scheduleMode === 'allow' ? t('schedule.t014') : t('schedule.t013'));
-  if (c.forceFullscreenGate) list.push(t('rules.t128'));
-  if (c.appAccessMode && c.appAccessMode !== 'none') list.push(t('rules.appAccessLabel'));
-  if ((c.watchWhitelist?.length || 0) > 0) list.push(t('rules.t057'));
-  if (c.learningContent && c.learningContent !== 'quiz') list.push(t('rules.t095'));
-  if (c.memorizeFirst) list.push(t('rules.t025'));
-  if (Number(c.dailyFreeMinutes) > 0) list.push(t('rules.t102'));
-  if (Number(c.bootFreeMinutes) > 0) list.push(t('rules.t103'));
-  if ((c.timePoints?.length || 0) > 0) list.push(t('rules.t055'));
-  if ((c.exemptWindows?.length || 0) > 0) list.push(t('rules.t056'));
-  return list;
-}
-
+/** 规则：首页是和孩子的基本约定，其余按主题下钻；所有主题共用同一份自动保存的表单。 */
 export default function RulesPage({
   state,
   sessionId,
   device,
   switchingChild = false,
-  jumpTarget,
-  onJumpHandled,
+  topic,
+  onOpenTopic,
+  navSeq,
+  focusAnchor,
+  onAnchorFocused,
 }: {
   state: any;
   sessionId: number;
   device?: any;
   switchingChild?: boolean;
-  jumpTarget?: RulesJumpTarget | null;
-  onJumpHandled?: () => void;
+  topic: RuleTopicId | null;
+  onOpenTopic: (topic: RuleTopicId) => void;
+  navSeq: number;
+  focusAnchor?: string;
+  onAnchorFocused?: () => void;
 }) {
   const [goalPace, setGoalPace] = useState<GoalPace>(() => inferGoalPace(normalizeRules(state?.config)));
-  const [advancedOpen, setAdvancedOpen] = useState(false);
   const { form, c, change, saveState, errors } = useRulesForm({
     state,
     sessionId,
@@ -80,24 +70,15 @@ export default function RulesPage({
   const deviceData = device ?? deviceQuery.data;
 
   useEffect(() => {
-    if (!jumpTarget) return;
-    if (jumpTarget.anchor?.startsWith('setting-adv')) setAdvancedOpen(true);
-    if (!jumpTarget.anchor) {
-      onJumpHandled?.();
-      return;
-    }
+    if (!focusAnchor) return;
     const timer = window.setTimeout(() => {
-      document.getElementById(jumpTarget.anchor!)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      onJumpHandled?.();
-    }, 120);
+      document.getElementById(focusAnchor)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      onAnchorFocused?.();
+    }, 160);
     return () => window.clearTimeout(timer);
-  }, [jumpTarget?.seq]);
+  }, [focusAnchor, navSeq, onAnchorFocused]);
 
   const { toggle, number } = createRuleControls(form, c, change);
-  const openAdvancedAt = (anchor: string) => {
-    setAdvancedOpen(true);
-    window.setTimeout(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 160);
-  };
 
   const supervisionEnabled = c.supervisionEnabled !== false;
   const mode: RulesMode = !supervisionEnabled
@@ -144,24 +125,20 @@ export default function RulesPage({
         : t('rules.t092');
 
   const rewardRow = (
-    <Field orientation="horizontal" className="items-center justify-between py-3.5">
-      <FieldContent>
-        <FieldTitle>{t('rules.t081')}</FieldTitle>
-      </FieldContent>
+    <ListRow title={t('rules.t081')}>
       {c.difficultyRewardEnabled ? (
         <button
           type="button"
-          onClick={() => openAdvancedAt('setting-adv-quiz')}
+          onClick={() => document.getElementById('setting-extra-time')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
           className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
           <span>{t('v4.rulesDifficultyManaged')}</span>
-          <span className="font-medium text-primary">{t('v4.rulesAdvancedLink')}</span>
           <ChevronRight className="size-3.5 text-muted-foreground/70" />
         </button>
       ) : (
         number('sessionMinutes', 1, 120)
       )}
-    </Field>
+    </ListRow>
   );
 
   const dailyLimitRow = (
@@ -199,17 +176,56 @@ export default function RulesPage({
     </>
   );
 
-  const activeAdvanced = collectActiveAdvancedRules(c);
+  const status = <SaveStatus state={saveState} />;
+  const errorList = errors.length > 0 && (
+    <div className="space-y-2">
+      {errors.map(item => (
+        <FieldError key={item.key}>{item.text}</FieldError>
+      ))}
+    </div>
+  );
+
+  if (topic) {
+    const activeChild = (state?.children || []).find((child: any) => child.id === state?.activeChild || child.active);
+    return (
+      <ListFocusContext.Provider value={focusAnchor ?? ''}>
+        <div className="rules-form mx-auto max-w-3xl space-y-5">
+          {topic === 'when' && (
+            <>
+              <ScheduleRules id="setting-adv-time" form={form} c={c} change={change} toggle={toggle} status={status} />
+              {mode !== 'study' && <RestRules c={c} toggle={toggle} number={number} />}
+            </>
+          )}
+          {topic === 'apps' && (
+            <AppGuardRules id="setting-adv-guard" form={form} c={c} deviceData={deviceData} toggle={toggle} status={status} />
+          )}
+          {topic === 'quiz' && (
+            <>
+              <QuizFlowRules id="setting-adv-quiz" form={form} c={c} change={change} toggle={toggle} number={number} status={status} />
+              <QuizExperienceRules c={c} typeCounts={state?.questionTypeCounts} change={change} toggle={toggle} number={number} />
+              <LearningContentRules id="setting-adv-rare" form={form} c={c} change={change} number={number} />
+            </>
+          )}
+          {topic === 'review' && (
+            <ReviewRules id="setting-adv-memory" form={form} c={c} state={state} toggle={toggle} number={number} status={status} />
+          )}
+          {topic === 'look' && (
+            <ChildDisplaySettings sessionId={sessionId} state={state} childName={activeChild?.name}>
+              <PraisePhrasesSettings sessionId={sessionId} state={state} />
+            </ChildDisplaySettings>
+          )}
+          {errorList}
+        </div>
+      </ListFocusContext.Provider>
+    );
+  }
 
   return (
-    <div className="rules-form space-y-5">
-      <Panel id="setting-rules-mode" title={t('rules.t084')} status={<SaveStatus state={saveState} />}>
-        <FieldSet className="gap-0">
-          <FieldGroup className={FIELD_GROUP_CLASS}>
-            <Field orientation="horizontal" className="items-center justify-between py-3.5">
-              <FieldContent>
-                <FieldTitle>{t('remote.t140')}</FieldTitle>
-              </FieldContent>
+    <PageColumns
+      main={
+        <>
+          <ListGroup id="setting-rules-mode" title={t('rules.t084')} status={status}>
+            <ListRow title={t('remote.t140')}>
               <Choice
                 label={t('remote.t140')}
                 value={mode}
@@ -220,16 +236,13 @@ export default function RulesPage({
                   ['study', t('v4.rulesModeStudyOnly')],
                 ]}
               />
-            </Field>
+            </ListRow>
 
             {mode === 'earn' && (
               <>
-                <Field orientation="horizontal" className="items-center justify-between py-3.5">
-                  <FieldContent>
-                    <FieldTitle>{roundLabel}</FieldTitle>
-                  </FieldContent>
+                <ListRow title={roundLabel}>
                   {number('questionsPerRound', 1, 100)}
-                </Field>
+                </ListRow>
                 {rewardRow}
                 {dailyLimitRow}
                 <QuotaLimitRow
@@ -250,15 +263,8 @@ export default function RulesPage({
 
             {mode === 'goal' && (
               <>
-                <Field
-                  id="setting-daily-free-questions"
-                  orientation="horizontal"
-                  className="scroll-mt-20 items-center justify-between py-3.5"
-                >
-                  <FieldContent>
-                    <FieldTitle>{t('rules.dailyFreeAfterQuestions')}</FieldTitle>
-                  </FieldContent>
-                  <NumberValueButton
+                <ListRow id="setting-daily-free-questions" title={t('rules.dailyFreeAfterQuestions')}>
+                  <NumberPicker
                     label={t('rules.dailyFreeAfterQuestions')}
                     value={Math.max(1, Number(c.dailyFreeAfterQuestions) || 20)}
                     min={1}
@@ -272,52 +278,25 @@ export default function RulesPage({
                       }
                     }}
                   />
-                </Field>
+                </ListRow>
 
-                <Field
-                  orientation="horizontal"
-                  className="flex-wrap items-center justify-between gap-2 py-3.5"
-                >
-                  <FieldContent>
-                    <FieldTitle>{t('v4.rulesGoalPaceLabel')}</FieldTitle>
-                  </FieldContent>
-                  <div
-                    className="inline-flex shrink-0 rounded-lg bg-secondary p-0.5"
-                    role="radiogroup"
-                    aria-label={t('v4.rulesGoalPaceLabel')}
-                  >
-                    {(
-                      [
-                        ['batch', t('v4.rulesGoalPaceBatch')],
-                        ['once', t('v4.rulesGoalPaceOnce')],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        role="radio"
-                        aria-checked={goalPace === id}
-                        onClick={() => selectGoalPace(id)}
-                        className={`rounded-md px-2.5 py-1 text-xs transition-colors ${
-                          goalPace === id
-                            ? 'bg-card font-medium text-foreground shadow-xs'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </Field>
+                <ListRow title={t('v4.rulesGoalPaceLabel')}>
+                  <Segmented
+                    label={t('v4.rulesGoalPaceLabel')}
+                    value={goalPace}
+                    onChange={selectGoalPace}
+                    options={[
+                      ['batch', t('v4.rulesGoalPaceBatch')],
+                      ['once', t('v4.rulesGoalPaceOnce')],
+                    ]}
+                  />
+                </ListRow>
 
                 {goalPace === 'batch' && (
                   <>
-                    <Field orientation="horizontal" className="items-center justify-between py-3.5">
-                      <FieldContent>
-                        <FieldTitle>{roundLabel}</FieldTitle>
-                      </FieldContent>
+                    <ListRow title={roundLabel}>
                       {number('questionsPerRound', 1, 100)}
-                    </Field>
+                    </ListRow>
                     {rewardRow}
                   </>
                 )}
@@ -327,56 +306,32 @@ export default function RulesPage({
             )}
 
             {mode === 'study' && (
-              <Field orientation="horizontal" className="items-center justify-between py-3.5">
-                <FieldContent>
-                  <FieldTitle>{roundLabel}</FieldTitle>
-                </FieldContent>
+              <ListRow title={roundLabel}>
                 {number('questionsPerRound', 1, 100)}
-              </Field>
+              </ListRow>
             )}
-          </FieldGroup>
-        </FieldSet>
-      </Panel>
+          </ListGroup>
 
-      <RulesEverydayCard
-        c={c}
-        typeCounts={state?.questionTypeCounts}
-        change={change}
-        toggle={toggle}
-        number={number}
-      />
-
-      {mode !== 'study' && (
-        <RulesGuardCard
-          form={form}
-          c={c}
-          deviceData={deviceData}
-          toggle={toggle}
-          number={number}
-        />
-      )}
-
-      <RulesAdvancedGroup
-        form={form}
-        c={c}
-        state={state}
-        sessionId={sessionId}
-        deviceData={deviceData}
-        summary={activeAdvanced.length > 0 ? t('v4.rulesAdvancedActive', { p1: activeAdvanced.join('、') }) : t('v4.rulesAdvancedHint')}
-        open={advancedOpen}
-        onOpenChange={setAdvancedOpen}
-        change={change}
-        toggle={toggle}
-        number={number}
-      />
-
-      {errors.length > 0 && (
-        <div className="space-y-2">
-          {errors.map(item => (
-            <FieldError key={item.key}>{item.text}</FieldError>
-          ))}
-        </div>
-      )}
-    </div>
+          <ExtraTimeRules c={c} change={change} toggle={toggle} number={number} />
+          {errorList}
+        </>
+      }
+      aside={
+        <ListGroup title={t('v4.rulesMoreTitle')}>
+          {RULE_TOPICS.map(({ id, icon, title, hint, active }) => {
+            const activeRules = active(c);
+            return (
+              <ListRow
+                key={id}
+                onClick={() => onOpenTopic(id)}
+                icon={icon}
+                title={title()}
+                hint={activeRules.length ? t('v4.rulesTopicActive', { p1: activeRules.join('、') }) : hint()}
+              />
+            );
+          })}
+        </ListGroup>
+      }
+    />
   );
 }

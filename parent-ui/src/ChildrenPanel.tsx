@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { InlineConfirmBar } from '@/components/ui/inline-confirm';
 import { Input } from '@/components/ui/input';
-import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsGroup';
 import { api } from './api';
-import { invalidateChildScopedQueries } from './components/ChildSwitcherBar';
+import { invalidateChildScopedQueries } from './components/ChildMenu';
+import { ListGroup, ListRow } from '@/components/ui/list';
 
 type ChildDraft = {
   mode: 'add' | 'edit';
@@ -131,7 +131,7 @@ export default function ChildrenPanel({ sessionId }: { sessionId: number }) {
   );
 
   return (
-    <SettingsGroup id="setting-children" title={t('children.t003')} hint={`${items.length} / ${MAX_CHILDREN}`}>
+    <ListGroup id="setting-children" title={t('children.t003')} hint={`${items.length} / ${MAX_CHILDREN}`}>
       {query.error && (
         <p role="alert" className="my-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {t('children.t005')}{(query.error as any).message || t('children.t006')}
@@ -172,13 +172,13 @@ export default function ChildrenPanel({ sessionId }: { sessionId: number }) {
         form
       ) : (
         items.length < MAX_CHILDREN && (
-          <SettingsRow
+          <ListRow
             title={<span className="inline-flex items-center gap-1.5 text-primary"><Plus className="size-4" />{t('children.t004')}</span>}
             chevron={false}
             onClick={() => setDraft({ mode: 'add', id: '', name: '', pin: '', hasPin: false })}
           />
         )
       )}
-    </SettingsGroup>
+    </ListGroup>
   );
 }

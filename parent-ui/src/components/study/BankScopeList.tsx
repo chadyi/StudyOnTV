@@ -3,22 +3,34 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   BookOpen,
-  ChevronRight,
-  Globe,
+  ChevronDown,
+    Globe,
   Loader2,
   Plus,
   Sparkles,
   Upload,
 } from 'lucide-react';
+import { LoadingState } from '@/components/ui/loading-state';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { t } from '@/i18n';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import BankAutomationPanel from '@/BankAutomationPanel';
 import { Button } from '@/components/ui/button';
+import { ChoiceChip } from '@/components/ui/choice-chip';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { ListGroup, ListRow } from '@/components/ui/list';
+import PageColumns from '@/components/PageColumns';
 import { Switch } from '@/components/ui/switch';
-import { consumeOpenBankMarket } from '@/components/remote/HomeActionNotices';
+import { consumeOpenBankMarket } from '@/components/remote/TodayTodoList';
 import { blank } from '@/components/bank/shared';
 import BankEntryDialogs from './BankEntryDialogs';
+import GradeSubjectsEditor from './GradeSubjectsEditor';
 import {
   effectiveSelectedBanks,
   nextQuizBanksAfterToggle,
@@ -35,36 +47,8 @@ type Props = {
   metaLoading: boolean;
   onSelectBank: (bank: string) => void;
   onViewAllQuestions: () => void;
-  onOpenAdvanced?: () => void;
+  focusAnchor?: string;
 };
-
-function QuickChip({
-  active,
-  disabled,
-  label,
-  onClick,
-}: {
-  active: boolean;
-  disabled: boolean;
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      disabled={disabled}
-      onClick={onClick}
-      className={`inline-flex h-7 shrink-0 items-center rounded-full border px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 ${
-        active
-          ? 'border-primary/40 bg-primary/10 font-medium text-primary'
-          : 'border-border/70 bg-background text-muted-foreground hover:bg-accent hover:text-foreground'
-      }`}
-    >
-      {label}
-    </button>
-  );
-}
 
 export default function BankScopeList({
   sessionId,
@@ -74,7 +58,7 @@ export default function BankScopeList({
   metaLoading,
   onSelectBank,
   onViewAllQuestions,
-  onOpenAdvanced,
+  focusAnchor,
 }: Props) {
   const client = useQueryClient();
   const [form, setForm] = useState<any>(null);
@@ -97,6 +81,9 @@ export default function BankScopeList({
       : {};
   const gradeSubjectEntries = Object.entries(gradeSubjects);
   const hasGradeSubjects = gradeSubjectEntries.length > 0;
+  // 刚打开开关、还没勾选年级时，设备端仍是空配置，用本地状态撑开编辑区
+  const [gradeModeOpen, setGradeModeOpen] = useState(focusAnchor === 'setting-adv-scope');
+  const gradeMode = hasGradeSubjects || gradeModeOpen;
 
   const activeBanks = useMemo(
     () => effectiveSelectedBanks(quizBanks, allBanks),
@@ -152,6 +139,7 @@ export default function BankScopeList({
   }
 
   function clearFilters() {
+    setGradeModeOpen(false);
     saveScope.mutate({ quizLevels: [], quizSubjects: [], gradeSubjects: {} });
   }
 
@@ -167,217 +155,197 @@ export default function BankScopeList({
       ? `${t('common.t003')} ${enabledBankCount}/${allBanks.length}`
       : t('v4.studyAllBanks');
 
-  const gradeSubjectSummary = gradeSubjectEntries
-    .map(([grade, subs]) => `${grade}（${subs.length ? subs.join('、') : t('common.t014')}）`)
-    .join(' · ');
-
-  const hasQuickFilters = !hasGradeSubjects && (levelOptions.length > 0 || subjectOptions.length > 0);
+  const hasQuickFilters = !gradeMode && (levelOptions.length > 0 || subjectOptions.length > 0);
   const hasFilterActive = quizLevels.length > 0 || quizSubjects.length > 0;
 
   return (
-    <div className="space-y-3 pb-6">
-      <section className="rounded-2xl bg-card px-4 py-3.5 dark:border dark:border-border">
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 text-sm font-medium text-foreground tabular-nums">{summaryText}</p>
-          {saveScope.isPending && (
-            <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
-          )}
-        </div>
-
-        {showZeroAlert && (
-          <Alert variant="destructive" className="mt-3">
-            <AlertTriangle className="size-4" />
-            <AlertDescription className="flex flex-col gap-2 text-xs leading-5 text-destructive">
-              <span>{t('v4.studyScopeZero')}</span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-7 w-fit border-destructive/30 bg-background px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                disabled={saveScope.isPending}
-                onClick={clearFilters}
-              >
-                {t('v4.studyClearFilters')}
-              </Button>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {hasGradeSubjects && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-            <div className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
-              <span className="font-medium text-foreground">{t('v4.studyGradeSubjectsActive')}</span>
-              {gradeSubjectSummary && <span className="ms-1.5">{gradeSubjectSummary}</span>}
-            </div>
-            {onOpenAdvanced && (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-7 shrink-0 px-2.5 text-xs"
-                onClick={onOpenAdvanced}
-              >
-                {t('v4.studyEditInAdvanced')}
-              </Button>
-            )}
-          </div>
-        )}
-
-        {hasQuickFilters && (
-          <div className="mt-3 space-y-2 border-t border-border/60 pt-2.5">
-            {hasFilterActive && (
-              <p className="text-[11px] font-medium text-muted-foreground">{t('v4.studyActiveFilters')}</p>
-            )}
-            {levelOptions.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <QuickChip
-                  active={quizLevels.length === 0}
-                  disabled={saveScope.isPending}
-                  label={t('v4.studyAllGrades')}
-                  onClick={() => handleToggleLevel('')}
-                />
-                {levelOptions.map(lvl => (
-                  <QuickChip
-                    key={lvl}
-                    active={quizLevels.includes(lvl)}
-                    disabled={saveScope.isPending}
-                    label={lvl}
-                    onClick={() => handleToggleLevel(lvl)}
-                  />
-                ))}
+    <>
+      <PageColumns
+        main={
+          <ListGroup
+            className="order-2"
+            title={t('v4.studyTabBanks')}
+            hint={
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" size="sm">
+                    <Plus />
+                    {t('bank.t095')}
+                    <ChevronDown className="size-3.5 opacity-70" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-44">
+                  <DropdownMenuItem onSelect={() => setMarketOpen(true)}><Globe />{t('bank.t098')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setImporting(true)}><Upload />{t('bank.t096')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setAiOpen(true)}><Sparkles />{t('bank.t097')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setForm({ ...blank, bank: defaultNewBank })}>
+                    <Plus />{t('bank.t303')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            }
+          >
+            {metaLoading && allBanks.length === 0 ? (
+              <LoadingState>{t('bank.t295')}</LoadingState>
+            ) : allBanks.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+                <BookOpen className="size-6 text-muted-foreground/70" />
+                <p className="text-sm font-medium text-foreground">{t('bank.t299')}</p>
+                <p className="text-xs text-muted-foreground">{t('bank.t300')}</p>
+                <Button type="button" size="sm" className="mt-1" onClick={() => setMarketOpen(true)}>
+                  <Globe />{t('bank.t098')}
+                </Button>
               </div>
-            )}
-            {subjectOptions.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <QuickChip
-                  active={quizSubjects.length === 0}
-                  disabled={saveScope.isPending}
-                  label={t('v4.studyAllSubjects')}
-                  onClick={() => handleToggleSubject('')}
-                />
-                {subjectOptions.map(sub => (
-                  <QuickChip
-                    key={sub}
-                    active={quizSubjects.includes(sub)}
-                    disabled={saveScope.isPending}
-                    label={sub}
-                    onClick={() => handleToggleSubject(sub)}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </section>
-
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <Button
-          type="button"
-          size="sm"
-          variant={meta.total === 0 ? 'default' : 'secondary'}
-          className="h-9 justify-center"
-          onClick={() => setMarketOpen(true)}
-        >
-          <Globe className="size-4" />
-          <span>{t('bank.t098')}</span>
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="h-9 justify-center"
-          onClick={() => setImporting(true)}
-        >
-          <Upload className="size-4" />
-          <span>{t('bank.t096')}</span>
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="h-9 justify-center"
-          onClick={() => setAiOpen(true)}
-        >
-          <Sparkles className="size-4" />
-          <span>{t('bank.t097')}</span>
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={meta.total === 0 ? 'secondary' : 'default'}
-          className="h-9 justify-center"
-          onClick={() => setForm({ ...blank, bank: defaultNewBank })}
-        >
-          <Plus className="size-4" />
-          <span>{t('bank.t095')}</span>
-        </Button>
-      </div>
-
-      <section className="overflow-hidden rounded-2xl bg-card dark:border dark:border-border">
-        {metaLoading && allBanks.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            <span>{t('bank.t295')}</span>
-          </div>
-        ) : allBanks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-            <BookOpen className="size-6 text-muted-foreground/70" />
-            <p className="text-sm font-medium text-foreground">{t('bank.t299')}</p>
-            <p className="text-xs text-muted-foreground">{t('bank.t300')}</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-border/60">
-            {allBanks.map(bank => {
-              const stat = meta.bankStats?.[bank];
-              const checked = isBankEnabled(bank);
-              return (
-                <div key={bank} className="flex items-center">
-                  <button
-                    type="button"
-                    onClick={() => onSelectBank(bank)}
-                    className="flex min-w-0 flex-1 items-center justify-between gap-2 px-4 py-3.5 text-left transition-colors hover:bg-accent/50 active:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-foreground">{bank}</span>
-                      {stat && (
-                        <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                          <span>{t('v4.studyBankCount', { p1: stat.total })}</span>
-                          {stat.wrong > 0 && (
-                            <span className="text-destructive">{t('v4.studyBankWrong', { p1: stat.wrong })}</span>
-                          )}
-                        </span>
-                      )}
+            ) : (
+              <>
+                {allBanks.map(bank => {
+                  const stat = meta.bankStats?.[bank];
+                  return (
+                    <div key={bank} className="flex items-center gap-4">
+                      <ListRow
+                        className="min-w-0 flex-1"
+                        title={<span className="block truncate font-medium">{bank}</span>}
+                        hint={stat && (
+                          <span className="flex items-center gap-2 tabular-nums">
+                            <span>{t('v4.studyBankCount', { p1: stat.total })}</span>
+                            {stat.wrong > 0 && <span className="text-destructive">{t('v4.studyBankWrong', { p1: stat.wrong })}</span>}
+                          </span>
+                        )}
+                        onClick={() => onSelectBank(bank)}
+                      />
+                      <Switch
+                        aria-label={bank}
+                        checked={isBankEnabled(bank)}
+                        disabled={saveScope.isPending}
+                        onCheckedChange={next => handleToggleBank(bank, next)}
+                      />
                     </div>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
-                  </button>
-                  <div className="flex shrink-0 items-center pe-4 ps-2">
-                    <Switch
-                      aria-label={bank}
-                      checked={checked}
+                  );
+                })}
+                {meta.total > 0 && (
+                  <ListRow
+                    tone="primary"
+                    title={t('v4.studyAllQuestions')}
+                    value={t('v4.studyBankCount', { p1: meta.total })}
+                    onClick={onViewAllQuestions}
+                  />
+                )}
+              </>
+            )}
+          </ListGroup>
+        }
+        aside={
+          <>
+            <section className="surface order-1 min-w-0 px-4 py-4 sm:px-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 text-[15px] font-semibold leading-6 text-foreground tabular-nums">{summaryText}</p>
+                {saveScope.isPending && (
+                  <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+                )}
+              </div>
+
+              {showZeroAlert && (
+                <Alert variant="destructive" className="mt-3">
+                  <AlertTriangle className="size-4" />
+                  <AlertDescription className="flex flex-col gap-2 text-xs leading-5 text-destructive">
+                    <span>{t('v4.studyScopeZero')}</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 w-fit border-destructive/30 bg-background px-2.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
                       disabled={saveScope.isPending}
-                      onCheckedChange={next => handleToggleBank(bank, next)}
+                      onClick={clearFilters}
+                    >
+                      {t('v4.studyClearFilters')}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {hasQuickFilters && (
+                <div className="mt-3 space-y-2 border-t border-border/60 pt-2.5">
+                  {hasFilterActive && (
+                    <p className="text-[11px] font-medium text-muted-foreground">{t('v4.studyActiveFilters')}</p>
+                  )}
+                  {levelOptions.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <ChoiceChip
+                        active={quizLevels.length === 0}
+                        disabled={saveScope.isPending}
+                        onClick={() => handleToggleLevel('')}
+                      >
+                        {t('v4.studyAllGrades')}
+                      </ChoiceChip>
+                      {levelOptions.map(lvl => (
+                        <ChoiceChip
+                          key={lvl}
+                          active={quizLevels.includes(lvl)}
+                          disabled={saveScope.isPending}
+                          onClick={() => handleToggleLevel(lvl)}
+                        >
+                          {lvl}
+                        </ChoiceChip>
+                      ))}
+                    </div>
+                  )}
+                  {subjectOptions.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <ChoiceChip
+                        active={quizSubjects.length === 0}
+                        disabled={saveScope.isPending}
+                        onClick={() => handleToggleSubject('')}
+                      >
+                        {t('v4.studyAllSubjects')}
+                      </ChoiceChip>
+                      {subjectOptions.map(sub => (
+                        <ChoiceChip
+                          key={sub}
+                          active={quizSubjects.includes(sub)}
+                          disabled={saveScope.isPending}
+                          onClick={() => handleToggleSubject(sub)}
+                        >
+                          {sub}
+                        </ChoiceChip>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(gradeMode || levelOptions.length > 0) && (
+                <div id="setting-adv-scope" className="mt-3 scroll-mt-20 space-y-3 border-t border-border/60 pt-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm text-foreground">{t('rules.t074')}</span>
+                    <Switch
+                      aria-label={t('rules.t074')}
+                      checked={gradeMode}
+                      disabled={saveScope.isPending}
+                      onCheckedChange={checked => {
+                        setGradeModeOpen(checked);
+                        if (!checked && hasGradeSubjects) saveScope.mutate({ gradeSubjects: {} });
+                      }}
                     />
                   </div>
+                  {gradeMode && (
+                    <fieldset disabled={saveScope.isPending}>
+                      <GradeSubjectsEditor
+                        gradeSubjects={gradeSubjects}
+                        quizLevels={quizLevels}
+                        quizSubjects={quizSubjects}
+                        scopeLevels={meta.levels || []}
+                        scopeSubjects={meta.subjects || []}
+                        onChange={next => saveScope.mutate({ gradeSubjects: next })}
+                      />
+                    </fieldset>
+                  )}
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {meta.total > 0 && (
-        <button
-          type="button"
-          onClick={onViewAllQuestions}
-          className="flex w-full items-center justify-between rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border dark:border-border"
-        >
-          <span>{t('v4.studyAllQuestions')}</span>
-          <span className="inline-flex items-center gap-1 text-xs tabular-nums">
-            <span>{t('v4.studyBankCount', { p1: meta.total })}</span>
-            <ChevronRight className="size-4 opacity-60" aria-hidden="true" />
-          </span>
-        </button>
-      )}
+              )}
+            </section>
+            <div className="order-3 min-w-0 space-y-5"><BankAutomationPanel sessionId={sessionId} /></div>
+          </>
+        }
+      />
 
       <BankEntryDialogs
         sessionId={sessionId}
@@ -392,6 +360,6 @@ export default function BankScopeList({
         onMarketOpenChange={setMarketOpen}
         onAiOpenChange={setAiOpen}
       />
-    </div>
+    </>
   );
 }

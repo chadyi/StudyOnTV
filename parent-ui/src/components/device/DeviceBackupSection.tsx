@@ -8,7 +8,7 @@ import { readFileText } from '@/document-import';
 import { browserFileDropAvailable, singleFileDrop } from '@/file-drop';
 import { download } from '@/components/bank/shared';
 import { Button } from '@/components/ui/button';
-import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsGroup';
+import { ListGroup, ListRow } from '@/components/ui/list';
 
 export default function DeviceBackupSection() {
   const client = useQueryClient();
@@ -84,14 +84,14 @@ export default function DeviceBackupSection() {
   const activeMode = restoreBackup.isPending ? restoreBackup.variables?.mode : undefined;
 
   return (
-    <SettingsGroup id="setting-backup" title={t('device.t008')}>
-      <SettingsRow title={t('device.t009')}>
+    <ListGroup id="setting-backup" title={t('device.t008')}>
+      <ListRow title={t('device.t009')}>
         <Button size="sm" variant="outline" disabled={exportingBackup} onClick={handleExportBackup}>
           {exportingBackup ? <LoaderCircle className="animate-spin" /> : <Download />}
           {exportingBackup ? t('device.t010') : t('device.t009')}
         </Button>
-      </SettingsRow>
-      <SettingsRow title={t('device.t011')}>
+      </ListRow>
+      <ListRow title={t('device.t011')}>
         <div
           className="flex items-center justify-end gap-2 rounded-md data-[file-drag]:bg-accent"
           {...(canDrop ? singleFileDrop(readBackupFile, backupBusy) : {})}
@@ -114,7 +114,7 @@ export default function DeviceBackupSection() {
             {readingBackup ? t('device.t013') : t('device.t014')}
           </Button>
         </div>
-      </SettingsRow>
+      </ListRow>
       {pendingBackup && (
         <div role="alert" className="space-y-2.5 py-3.5">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -136,6 +136,6 @@ export default function DeviceBackupSection() {
           </div>
         </div>
       )}
-    </SettingsGroup>
+    </ListGroup>
   );
 }

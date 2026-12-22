@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Switch } from '@/components/ui/switch';
-import { SettingsGroup, SettingsRow } from '@/components/settings/SettingsGroup';
+import { ListGroup, ListRow } from '@/components/ui/list';
 
 export type RelayState = {
   localOnly?: boolean;
@@ -141,11 +141,11 @@ export default function DeviceRemoteRelaySection({
   const status = data?.status || (enabled ? 'connecting' : 'disabled');
   const statusDotClass =
     status === 'connected'
-      ? 'bg-emerald-500'
+      ? 'bg-status-success'
       : status === 'error'
         ? 'bg-destructive'
         : enabled
-          ? 'bg-amber-500'
+          ? 'bg-status-warning'
           : 'bg-muted-foreground/40';
   const statusText =
     status === 'connected'
@@ -159,8 +159,8 @@ export default function DeviceRemoteRelaySection({
             : t('device.t218');
 
   return (
-    <SettingsGroup id="setting-remote-relay">
-      <SettingsRow
+    <ListGroup id="setting-remote-relay">
+      <ListRow
         title={
           <span className="inline-flex items-center gap-1.5">
             <span>{t('device.t217')}</span>
@@ -202,7 +202,7 @@ export default function DeviceRemoteRelaySection({
             update.mutate({ enabled: checked, seq });
           }}
         />
-      </SettingsRow>
-    </SettingsGroup>
+      </ListRow>
+    </ListGroup>
   );
 }

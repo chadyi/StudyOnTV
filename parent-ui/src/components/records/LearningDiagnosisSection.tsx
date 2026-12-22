@@ -11,6 +11,7 @@ import { QuickCopyWrongButton } from '@/components/wrong-book/WrongExtractBar';
 import type { WrongScope } from '@/lib/wrong-export';
 import { accuracyTone, clampPercent, toNumber } from './record-metrics';
 import SubjectDetailDialog, { isUncategorizedSubject, type SubjectSummary } from './SubjectDetailDialog';
+import { GroupTitle } from '@/components/ui/list';
 
 type Props = {
   sessionId: number;
@@ -60,10 +61,10 @@ export default function LearningDiagnosisSection({
     <div className="space-y-5">
       <section className="space-y-2">
         <div className="flex items-center justify-between px-1">
-          <h3 className="text-xs font-medium text-muted-foreground">{t('records.t017')}</h3>
+          <GroupTitle>{t('records.t017')}</GroupTitle>
           <span className="text-xs text-muted-foreground tabular-nums">{t('common.t017')} {matTotal} {t('common.t009')}</span>
         </div>
-        <div className="rounded-2xl bg-card p-5 dark:border dark:border-border">
+        <div className="surface p-5">
           {matTotal === 0 ? (
             <FieldDescription className="py-4 text-center">{t('records.t018')}</FieldDescription>
           ) : (
@@ -74,9 +75,9 @@ export default function LearningDiagnosisSection({
                 aria-label={t('records.t019')}
               >
                 {[
-                  { key: 'mature', count: matMature, cls: 'bg-emerald-500', label: t('records.t020') },
+                  { key: 'mature', count: matMature, cls: 'bg-chart-2', label: t('records.t020') },
                   { key: 'young', count: matYoung, cls: 'bg-primary', label: t('records.t021') },
-                  { key: 'learning', count: matLearning, cls: 'bg-amber-500', label: t('records.t022') },
+                  { key: 'learning', count: matLearning, cls: 'bg-chart-3', label: t('records.t022') },
                   { key: 'unseen', count: matUnseen, cls: 'bg-muted-foreground/30', label: t('records.t023') },
                 ].map(seg =>
                   seg.count > 0 ? (
@@ -91,9 +92,9 @@ export default function LearningDiagnosisSection({
               </div>
               <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4 sm:gap-2">
                 {[
-                  { label: t('records.t020'), count: matMature, dot: 'bg-emerald-500' },
+                  { label: t('records.t020'), count: matMature, dot: 'bg-chart-2' },
                   { label: t('records.t021'), count: matYoung, dot: 'bg-primary' },
-                  { label: t('records.t022'), count: matLearning, dot: 'bg-amber-500' },
+                  { label: t('records.t022'), count: matLearning, dot: 'bg-chart-3' },
                   { label: t('records.t023'), count: matUnseen, dot: 'bg-muted-foreground/40' },
                 ].map(item => (
                   <div key={item.label} className="min-w-0">
@@ -114,8 +115,8 @@ export default function LearningDiagnosisSection({
       </section>
 
       <section className="space-y-2">
-        <h3 className="px-1 text-xs font-medium text-muted-foreground">{t('records.t025')}</h3>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border">
+        <GroupTitle className="px-1">{t('records.t025')}</GroupTitle>
+        <div className="surface overflow-hidden px-4 py-1 sm:px-5">
           <div className="divide-y divide-border/70">
           {bySubject.length === 0 ? (
             <FieldDescription className="py-8 text-center">{t('records.t026')}</FieldDescription>
@@ -146,7 +147,7 @@ export default function LearningDiagnosisSection({
                            type="button"
                            size="sm"
                            variant="ghost"
-                           className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700 dark:text-rose-400"
+                           className="h-7 px-2 text-xs text-destructive hover:text-destructive"
                            onClick={() => onOpenWrongBook({ subject: wrongSubjectKey(subj), scope: 'current' })}
                          >
                            {t('records.t031')} {wrong}
@@ -187,7 +188,7 @@ export default function LearningDiagnosisSection({
 
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <h3 className="text-xs font-medium text-muted-foreground">{t('records.t029')}</h3>
+          <GroupTitle>{t('records.t029')}</GroupTitle>
           {hardQuestions.length > 0 && (
             <div className="flex items-center gap-1">
               <QuickCopyWrongButton scope="ever" childName={childName} bySubject={subjectOverviews} />
@@ -203,7 +204,7 @@ export default function LearningDiagnosisSection({
             </div>
           )}
         </div>
-        <div className="overflow-hidden rounded-2xl bg-card px-4 py-1 dark:border dark:border-border">
+        <div className="surface overflow-hidden px-4 py-1 sm:px-5">
           <div className="divide-y divide-border/70">
           {hardQuestions.length === 0 ? (
             <FieldDescription className="py-7 text-center">{t('records.t030')}</FieldDescription>
@@ -261,7 +262,7 @@ export default function LearningDiagnosisSection({
                         {ansText && (
                           <MathText
                             text={t('records.t039') + ansText}
-                            className="font-medium text-emerald-700 dark:text-emerald-400"
+                            className="font-medium text-status-success"
                           />
                         )}
                         {q.tip ? (

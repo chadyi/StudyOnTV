@@ -1,10 +1,10 @@
 import { t } from '@/i18n';
-import {Button} from '@/components/ui/button';
-import {Input} from '@/components/ui/input';
-import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
-import {FieldDescription} from '@/components/ui/field';
-import {Plus,Trash2} from 'lucide-react';
-import {useEffect,useState,type ReactNode} from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { FieldDescription } from '@/components/ui/field';
+import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type {ExemptWindow,TimePoint} from './schema';
 
 const getDays=()=>[t('timepoints.t001'),t('timepoints.t002'),t('timepoints.t003'),t('timepoints.t004'),t('timepoints.t005'),t('timepoints.t006'),t('timepoints.t007')];

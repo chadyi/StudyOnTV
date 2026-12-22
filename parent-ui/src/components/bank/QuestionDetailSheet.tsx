@@ -1,13 +1,13 @@
 import { t } from '@/i18n';
-import {Check,Copy,ChevronLeft,ChevronRight,Pause,Pencil,Play,Trash2} from 'lucide-react';
-import {resolveMediaUrl} from '@/api';
-import {Button} from '@/components/ui/button';
-import {Badge} from '@/components/ui/badge';
-import {Field as UiField,FieldDescription,FieldGroup,FieldTitle} from '@/components/ui/field';
-import {Sheet,SheetContent,SheetDescription,SheetFooter,SheetHeader,SheetTitle} from '@/components/ui/sheet';
-import {InlineConfirm} from '@/components/ui/inline-confirm';
-import {Toolbar,ToolbarGroup} from '@/components/ui/toolbar';
-import {MathText,Stars,answerOf,labels,questionImages} from './shared';
+import { Check, Copy, ChevronLeft, ChevronRight, Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { resolveMediaUrl } from '@/api';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Field as UiField, FieldDescription, FieldGroup, FieldTitle } from '@/components/ui/field';
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { InlineConfirm } from '@/components/ui/inline-confirm';
+import { Toolbar, ToolbarGroup } from '@/components/ui/toolbar';
+import { MathText, Stars, answerOf, labels, questionImages } from './shared';
 
 const isSvgImage=(src:string)=>/^data:image\/svg\+xml\b/i.test(src)||/\.svg(?:[?#].*)?$/i.test(src);
 

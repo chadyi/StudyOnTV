@@ -1,11 +1,12 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
-import { ChevronRight, CircleAlert, CircleCheck, CircleHelp, Copy, Settings, ShieldCheck } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleHelp, Copy, Settings, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
-import { getParentShell } from '@/DeviceMenu';
+import { getParentShell } from '@/parent-shell';
 import { copyText } from '@/lib/clipboard';
 import { Button } from '@/components/ui/button';
+import { ListRow } from '@/components/ui/list';
 import { cn } from '@/lib/utils';
 import type { CheckLevel, KeepAliveCheck } from '@/keepalive';
 import { buildCheckGuide } from './keepalive-guides';
@@ -42,19 +43,12 @@ export default function DeviceCheckRow({ check, device }: { check: KeepAliveChec
 
   return (
     <div>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(value => !value)}
-        className="flex w-full items-center gap-3 py-3.5 text-left transition-colors active:opacity-70"
-      >
-        <span className="min-w-0 flex-1 truncate text-sm text-foreground">{check.title}</span>
+      <ListRow title={check.title} open={open} onClick={() => setOpen(value => !value)}>
         <span className={cn('inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm', className)}>
           <Icon className="size-4" />
           {label}
         </span>
-        <ChevronRight className={cn('size-4 shrink-0 text-muted-foreground/60 transition-transform', open && 'rotate-90')} />
-      </button>
+      </ListRow>
       {open && (
         <div className="space-y-3 pb-4">
           <p className="text-xs leading-5 text-muted-foreground">{check.detail}</p>

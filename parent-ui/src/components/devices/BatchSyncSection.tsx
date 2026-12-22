@@ -7,6 +7,7 @@ import { Field, FieldLabel } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Separator } from '@/components/ui/separator';
 import type { SyncMode, SyncScope, SyncTargetResult } from '@/peers';
+import { GroupTitle } from '@/components/ui/list';
 
 const SYNC_SCOPES: { id: SyncScope; label: string }[] = [
   { id: 'config', get label() { return t('devices.t008'); } },
@@ -46,7 +47,7 @@ export default function BatchSyncSection({
 
   return (
     <section className="space-y-2">
-      <p className="px-1 text-xs font-medium text-muted-foreground">{t('devices.t012')}</p>
+      <GroupTitle className="px-1">{t('devices.t012')}</GroupTitle>
       <div className="space-y-4 rounded-xl bg-muted/40 p-4">
         <div className="space-y-2">
           <div className="text-xs font-medium text-muted-foreground">{t('devices.t013')}</div>
@@ -162,7 +163,7 @@ export default function BatchSyncSection({
                 >
                   <div className="flex min-w-0 items-start gap-2">
                     {res.ok ? (
-                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                      <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-success" />
                     ) : (
                       <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
                     )}

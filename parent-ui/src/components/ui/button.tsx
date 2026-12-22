@@ -16,6 +16,8 @@ const buttonVariants = cva(
           'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50',
         secondary:
           'bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80',
+        selected:
+          'border border-primary/40 bg-primary/10 text-primary hover:bg-primary/15',
         ghost:
           'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
         link: 'text-primary underline-offset-4 hover:underline',
@@ -49,6 +51,8 @@ function Button({
   return (
     <Comp
       data-slot='button'
+      data-button=''
+      data-icon={size === 'icon' ? '' : undefined}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
