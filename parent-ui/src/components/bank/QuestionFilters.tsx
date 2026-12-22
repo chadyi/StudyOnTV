@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useState, type ReactNode } from 'react';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
@@ -45,7 +45,7 @@ export default function QuestionFilters({
     <>
       <Toolbar aria-label={t('bank.t180')} className="flex-wrap items-center justify-between gap-2 px-0">
         <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:min-w-[240px] sm:flex-1">
-          <InputGroup className="h-8 min-w-0 flex-1 sm:max-w-xs">
+          <InputGroup className="min-w-0 flex-1 sm:max-w-xs">
             <InputGroupAddon>
               <Search />
             </InputGroupAddon>
@@ -79,7 +79,7 @@ export default function QuestionFilters({
 
           <div className="hidden items-center gap-1.5 md:flex">
             <Select value={filter.type} onValueChange={v => onChange('type', v)}>
-              <SelectTrigger size="sm" aria-label={t('bank.t055')} className="h-8 max-w-28 text-xs">
+              <SelectTrigger size="sm" aria-label={t('bank.t055')} className="max-w-32">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -94,7 +94,7 @@ export default function QuestionFilters({
 
             {meta.subjects.length > 0 && (
               <Select value={filter.subject} onValueChange={v => onChange('subject', v)}>
-                <SelectTrigger size="sm" aria-label={t('bank.t046')} className="h-8 max-w-28 text-xs">
+                <SelectTrigger size="sm" aria-label={t('bank.t046')} className="max-w-32">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -107,7 +107,7 @@ export default function QuestionFilters({
             )}
 
             <Select value={filter.answerStatus} onValueChange={v => onChange('answerStatus', v)}>
-              <SelectTrigger size="sm" aria-label={t('bank.t135')} className="h-8 max-w-28 text-xs">
+              <SelectTrigger size="sm" aria-label={t('bank.t135')} className="max-w-32">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -119,7 +119,7 @@ export default function QuestionFilters({
 
             {showStatusSelect && (
               <Select value={filter.status} onValueChange={v => onChange('status', v)}>
-                <SelectTrigger size="sm" aria-label={t('bank.statusLabel')} className="h-8 max-w-28 text-xs">
+                <SelectTrigger size="sm" aria-label={t('bank.statusLabel')} className="max-w-32">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -133,12 +133,12 @@ export default function QuestionFilters({
 
           <Button
             type="button"
-            variant={activeCount > 0 ? 'secondary' : 'outline'}
+            variant={activeCount > 0 ? 'selected' : 'outline'}
             size="sm"
             aria-label={t('bank.t183')}
             onClick={() => setFiltersOpen(true)}
           >
-            <SlidersHorizontal />{t('bank.t183')}
+            {t('bank.t183')}
             {activeCount > 0 && (
               <Badge variant="secondary" className="ml-1 size-4 justify-center p-0 text-[10px] md:hidden">
                 {activeCount}

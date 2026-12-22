@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AppWindow, Plus, Search, X } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -90,7 +90,7 @@ export default function WatchWhitelistField({
       <div className="flex items-center justify-between gap-2">
         <FieldTitle>{title}</FieldTitle>
         <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
-          <Plus />{t('common.t012')}</Button>
+          {t('common.t012')}</Button>
       </div>
       {warning}
       {value.length > 0 && (
@@ -100,7 +100,6 @@ export default function WatchWhitelistField({
               key={pkg}
               className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border/70 bg-muted/30 px-2.5 py-1.5 text-xs"
             >
-              <AppWindow className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="max-w-56 truncate" title={pkg}>
                 {nameOf(pkg)}
               </span>
@@ -144,7 +143,6 @@ export default function WatchWhitelistField({
                   }
                 }}
               >
-                <Plus className="size-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{t('whitelist.t007')}{trimmedSearch}」</span>
                 </span>
@@ -168,7 +166,6 @@ export default function WatchWhitelistField({
                   if (add(app.package)) setOpen(false);
                 }}
               >
-                <AppWindow className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{app.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">{app.package}</span>

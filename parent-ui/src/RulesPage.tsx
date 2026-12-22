@@ -318,13 +318,12 @@ export default function RulesPage({
       }
       aside={
         <ListGroup title={t('v4.rulesMoreTitle')}>
-          {RULE_TOPICS.map(({ id, icon, title, hint, active }) => {
+          {RULE_TOPICS.map(({ id, title, hint, active }) => {
             const activeRules = active(c);
             return (
               <ListRow
                 key={id}
                 onClick={() => onOpenTopic(id)}
-                icon={icon}
                 title={title()}
                 hint={activeRules.length ? t('v4.rulesTopicActive', { p1: activeRules.join('、') }) : hint()}
               />

@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useState, type RefObject } from 'react';
-import { ImagePlus, Link2, Upload, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { resolveMediaUrl } from '@/api';
 import { Button } from '@/components/ui/button';
@@ -83,7 +83,6 @@ export default function QuestionImageField({
             disabled={uploading || images.length >= maxImages}
             onClick={() => fileRef.current?.click()}
           >
-            <Upload className="size-3.5" />
             {uploading ? t('bank.t246') : t('bank.t247')}
           </Button>
           <Button
@@ -93,7 +92,7 @@ export default function QuestionImageField({
             disabled={images.length >= maxImages}
             onClick={() => setShowUrlInput(v => !v)}
           >
-            <Link2 className="size-3.5" />{t('bank.t248')}</Button>
+            {t('bank.t248')}</Button>
         </div>
       </div>
       {showUrlInput && (
@@ -139,7 +138,7 @@ export default function QuestionImageField({
           onClick={() => fileRef.current?.click()}
           className="mt-1 flex w-full items-center justify-center gap-2 rounded-md border border-dashed py-3 text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
         >
-          <ImagePlus className="size-4" />{t('bank.t251')}</button>
+          {t('bank.t251')}</button>
       )}
     </UiField>
   );

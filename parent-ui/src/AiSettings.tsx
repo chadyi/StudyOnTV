@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PlugZap, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
@@ -137,7 +137,7 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
       status={<SaveStatus state={saveState} />}
       footer={
         <Button type="button" variant="outline" disabled={test.isPending} onClick={() => test.mutate()}>
-          {test.isPending ? <RefreshCw className="animate-spin" /> : <PlugZap />}
+          {test.isPending ? <RefreshCw className="animate-spin" /> : null}
           {test.isPending ? t('ai.t032') : t('ai.t033')}
         </Button>
       }

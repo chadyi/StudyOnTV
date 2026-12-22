@@ -8,9 +8,9 @@ export function ChoiceChip({ active, className, ...props }: ComponentProps<'butt
       type="button"
       data-slot="choice-chip"
       className={cn(
-        'tap-target inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
+        'tap-target inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
         active
-          ? 'border-primary/40 bg-primary/10 font-medium text-primary'
+          ? 'border-transparent bg-primary-soft font-medium text-primary-soft-foreground'
           : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
         className,
       )}

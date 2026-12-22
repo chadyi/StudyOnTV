@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ChevronRight, ClipboardCopy, Copy, ExternalLink, FileJson, Sparkles, Target } from 'lucide-react';
+import { ChevronRight, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -170,7 +170,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
  return <Dialog open={open} onOpenChange={v=>{if(!v&&!aiLoading)onOpenChange(false);}}>
   <DialogContent className="grid max-h-[90dvh] grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden p-0 sm:max-w-3xl">
    <DialogHeader className="border-b px-5 py-4">
-    <DialogTitle className="flex items-center gap-2"><Sparkles className="size-4 text-primary"/>{t('bank.t036')}</DialogTitle>
+    <DialogTitle className="flex items-center gap-2">{t('bank.t036')}</DialogTitle>
    </DialogHeader>
    <Tabs value={aiTab} onValueChange={value=>setAiTab(value as 'api'|'agent')} className="border-b px-5 py-2">
     <TabsList className="w-full justify-start sm:w-auto">
@@ -198,7 +198,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
         onClick={()=>setAiForm(f=>({...f,fromWrongBook:true,bank:f.bank==='默认题库'?t('bank.t023'):f.bank}))}
         className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-colors ${aiForm.fromWrongBook?'border-primary bg-primary/5 ring-1 ring-primary/30':'border-border/70 hover:bg-muted/40'}`}
        >
-        <span className="flex items-center gap-1.5 text-sm font-semibold"><Target className="size-4 text-primary"/>{t('bank.t042')}</span>
+        <span className="flex items-center gap-1.5 text-sm font-semibold">{t('bank.t042')}</span>
         {meta.wrong?<Badge variant="secondary" className="text-[11px] tabular-nums">{meta.wrong} {t('common.t004')}</Badge>:null}
        </button>
        <button
@@ -206,7 +206,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
         onClick={()=>setAiForm(f=>({...f,fromWrongBook:false}))}
         className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-3 text-left transition-colors ${!aiForm.fromWrongBook?'border-primary bg-primary/5 ring-1 ring-primary/30':'border-border/70 hover:bg-muted/40'}`}
        >
-        <span className="flex items-center gap-1.5 text-sm font-semibold"><BookOpen className="size-4 text-primary"/>{t('bank.t043')}</span>
+        <span className="flex items-center gap-1.5 text-sm font-semibold">{t('bank.t043')}</span>
        </button>
       </div>
 
@@ -332,17 +332,17 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
      </>}
     </>:<FieldGroup className="gap-5">
      <UiField>
-      <FieldTitle className="flex items-center gap-2"><ClipboardCopy className="size-4 text-primary"/>{t('bank.t071')}</FieldTitle>
-      <Toolbar className="flex-wrap"><ToolbarGroup><Button size="sm" onClick={()=>copy(jsonPrompt)}><Copy/>{t('bank.t083')}</Button><Button size="sm" variant="outline" onClick={()=>copy('https://github.com/chadyi/StudyOnTV/blob/main/docs/ai-api.md')}><ExternalLink/>{t('bank.t084')}</Button></ToolbarGroup></Toolbar>
+      <FieldTitle className="flex items-center gap-2">{t('bank.t071')}</FieldTitle>
+      <Toolbar className="flex-wrap"><ToolbarGroup><Button size="sm" onClick={()=>copy(jsonPrompt)}>{t('bank.t083')}</Button><Button size="sm" variant="outline" onClick={()=>copy('https://github.com/chadyi/StudyOnTV/blob/main/docs/ai-api.md')}><ExternalLink/>{t('bank.t084')}</Button></ToolbarGroup></Toolbar>
      </UiField>
      <UiField>
-      <FieldTitle className="flex items-center gap-2"><FileJson className="size-4 text-primary"/>{t('bank.t085')}</FieldTitle>
-      <Toolbar className="flex-wrap"><ToolbarGroup><Button size="sm" variant="outline" onClick={()=>copy(agentPrompt)}><Copy/>{t('bank.t087')}</Button>{onOpenImport&&<Button size="sm" variant="outline" onClick={()=>{onOpenChange(false);onOpenImport();}}>{t('bank.t088')}</Button>}</ToolbarGroup></Toolbar>
+      <FieldTitle className="flex items-center gap-2">{t('bank.t085')}</FieldTitle>
+      <Toolbar className="flex-wrap"><ToolbarGroup><Button size="sm" variant="outline" onClick={()=>copy(agentPrompt)}>{t('bank.t087')}</Button>{onOpenImport&&<Button size="sm" variant="outline" onClick={()=>{onOpenChange(false);onOpenImport();}}>{t('bank.t088')}</Button>}</ToolbarGroup></Toolbar>
      </UiField>
     </FieldGroup>}
    </div>
    <DialogFooter className="border-t px-5 py-3">
-    {aiTab==='api'&&aiItems.length===0&&<><Button variant="outline" onClick={()=>onOpenChange(false)} disabled={aiLoading}>{t('common.t001')}</Button><Button onClick={generate} disabled={aiLoading||!configured}><Sparkles/>{aiLoading?t('bank.t090'):aiForm.fromWrongBook?t('bank.t091'):t('bank.t092')}</Button></>}
+    {aiTab==='api'&&aiItems.length===0&&<><Button variant="outline" onClick={()=>onOpenChange(false)} disabled={aiLoading}>{t('common.t001')}</Button><Button onClick={generate} disabled={aiLoading||!configured}>{aiLoading?t('bank.t090'):aiForm.fromWrongBook?t('bank.t091'):t('bank.t092')}</Button></>}
     {aiTab==='api'&&aiItems.length>0&&<><Button variant="outline" className="me-auto" onClick={()=>setAiItems([])} disabled={saveGenerated.isPending}>{t('bank.t068')}</Button><Button disabled={!aiSelected||saveGenerated.isPending} onClick={()=>{const fbBank=aiForm.bank.trim()||'默认题库',fbSubj=aiForm.subject.trim(),fbLvl=aiForm.level.trim();saveGenerated.mutate(aiItems.filter((q:any)=>q.include).map(({include,...q}:any)=>({...q,bank:q.bank||fbBank,subject:q.subject||fbSubj,level:q.level||fbLvl})));}}>{saveGenerated.isPending?t('common.t002'):t('bank.t093', { p1: aiSelected })}</Button></>}
     {aiTab==='agent'&&<Button variant="outline" onClick={()=>onOpenChange(false)}>{t('bank.t094')}</Button>}
    </DialogFooter>

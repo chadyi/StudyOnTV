@@ -1,7 +1,6 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Badge } from '@/components/ui/badge';
@@ -221,7 +220,6 @@ export default function DeviceDailyReportSection({ sessionId, localOnly }: { ses
 
       <div className="flex justify-end py-3">
         <Button type="button" variant="outline" size="sm" disabled={test.isPending || !hasEffectiveUrl} onClick={() => test.mutate()}>
-          <Send />
           {test.isPending ? t('device.t040') : t('device.t041')}
         </Button>
       </div>

@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { ChevronRight, Image as ImageIcon, Pencil, Play } from 'lucide-react';
+import { ChevronRight, Image as ImageIcon, Pencil } from 'lucide-react';
 import { resolveMediaUrl } from '@/api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -117,7 +117,7 @@ export default function QuestionListRows(props: Props) {
                           disabled={props.togglePending}
                           onClick={() => props.onToggleEnabled(q.id, true)}
                         >
-                          <Play className="size-3.5" />{t('bank.t175')}</Button>
+                          {t('bank.t175')}</Button>
                       )}
                       <Button
                         size="icon"
@@ -191,7 +191,7 @@ export default function QuestionListRows(props: Props) {
                       props.onToggleEnabled(q.id, true);
                     }}
                   >
-                    <Play className="size-3.5" />{t('bank.t175')}</Button>
+                    {t('bank.t175')}</Button>
                 )}
               </div>
             </div>

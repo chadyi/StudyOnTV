@@ -57,8 +57,8 @@ export function NumberPicker({ value, onChange, min, max, step = 1, unit = '', l
         setOpen(false);
       }}
       className={cn(
-        'min-h-9 rounded-lg border px-2 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        active ? 'border-primary/40 bg-primary/10 font-medium text-primary' : 'border-border/70 text-foreground hover:bg-accent',
+        'min-h-10 rounded-lg border px-2 text-[13px] tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        active ? 'border-transparent bg-primary-soft font-medium text-primary-soft-foreground' : 'border-border/70 text-foreground hover:bg-accent',
       )}
     >
       {text}
@@ -73,14 +73,14 @@ export function NumberPicker({ value, onChange, min, max, step = 1, unit = '', l
           <button
             type="button"
             aria-label={label}
-            className="tap-target inline-flex shrink-0 items-center gap-1 rounded-md py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="tap-target inline-flex shrink-0 items-center gap-1 rounded-md py-0.5 text-[15px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="tabular-nums">{formatNumberValue(value, unit, zeroLabel)}</span>
             <ChevronRight className="size-4 text-muted-foreground/60" />
           </button>
         )}
       </PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={12} className="w-64 space-y-3 rounded-xl p-3">
+      <PopoverContent align="end" collisionPadding={12} className="w-72 space-y-3 rounded-2xl p-4">
         {hasPresets && (
           <div className="grid grid-cols-3 gap-1.5">
             {off && preset('off', off.active, off.label, off.onSelect)}

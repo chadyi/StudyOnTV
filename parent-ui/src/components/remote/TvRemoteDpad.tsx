@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useRef } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Hand } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
 import { Segmented } from '@/components/ui/segmented';
 import { useViewPref } from '@/lib/view-prefs';
 
@@ -64,7 +64,6 @@ export default function TvRemoteDpad({ disabled, onKey }: Props) {
           }}
           className="flex h-48 w-full max-w-[260px] touch-none select-none flex-col items-center justify-center gap-2 rounded-3xl border border-border bg-secondary/70 text-muted-foreground active:bg-secondary"
         >
-          <Hand className="size-6 opacity-60" />
           <span className="text-xs">{t('remote.t062')}</span>
         </div>
       ) : (

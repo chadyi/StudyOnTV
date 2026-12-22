@@ -1,15 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  BookOpen,
-  ChevronDown,
-    Globe,
-  Loader2,
-  Plus,
-  Sparkles,
-  Upload,
-} from 'lucide-react';
+import { AlertTriangle, ChevronDown, Loader2 } from 'lucide-react';
 import { LoadingState } from '@/components/ui/loading-state';
 import { toast } from 'sonner';
 import { api } from '@/api';
@@ -169,17 +160,16 @@ export default function BankScopeList({
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button type="button" size="sm">
-                    <Plus />
                     {t('bank.t095')}
                     <ChevronDown className="size-3.5 opacity-70" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-44">
-                  <DropdownMenuItem onSelect={() => setMarketOpen(true)}><Globe />{t('bank.t098')}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setImporting(true)}><Upload />{t('bank.t096')}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setAiOpen(true)}><Sparkles />{t('bank.t097')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setMarketOpen(true)}>{t('bank.t098')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setImporting(true)}>{t('bank.t096')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setAiOpen(true)}>{t('bank.t097')}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setForm({ ...blank, bank: defaultNewBank })}>
-                    <Plus />{t('bank.t303')}
+                    {t('bank.t303')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -189,11 +179,10 @@ export default function BankScopeList({
               <LoadingState>{t('bank.t295')}</LoadingState>
             ) : allBanks.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-                <BookOpen className="size-6 text-muted-foreground/70" />
                 <p className="text-sm font-medium text-foreground">{t('bank.t299')}</p>
                 <p className="text-xs text-muted-foreground">{t('bank.t300')}</p>
                 <Button type="button" size="sm" className="mt-1" onClick={() => setMarketOpen(true)}>
-                  <Globe />{t('bank.t098')}
+                  {t('bank.t098')}
                 </Button>
               </div>
             ) : (
@@ -204,7 +193,7 @@ export default function BankScopeList({
                     <div key={bank} className="flex items-center gap-4">
                       <ListRow
                         className="min-w-0 flex-1"
-                        title={<span className="block truncate font-medium">{bank}</span>}
+                        title={<span className="block truncate">{bank}</span>}
                         hint={stat && (
                           <span className="flex items-center gap-2 tabular-nums">
                             <span>{t('v4.studyBankCount', { p1: stat.total })}</span>
@@ -236,9 +225,9 @@ export default function BankScopeList({
         }
         aside={
           <>
-            <section className="surface order-1 min-w-0 px-4 py-4 sm:px-5">
+            <section className="surface order-1 min-w-0 px-5 py-4">
               <div className="flex items-center justify-between gap-2">
-                <p className="min-w-0 text-[15px] font-semibold leading-6 text-foreground tabular-nums">{summaryText}</p>
+                <p className="min-w-0 text-lg font-semibold leading-7 text-foreground tabular-nums">{summaryText}</p>
                 {saveScope.isPending && (
                   <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
                 )}
@@ -264,7 +253,7 @@ export default function BankScopeList({
               )}
 
               {hasQuickFilters && (
-                <div className="mt-3 space-y-2 border-t border-border/60 pt-2.5">
+                <div className="mt-3 space-y-3">
                   {hasFilterActive && (
                     <p className="text-[11px] font-medium text-muted-foreground">{t('v4.studyActiveFilters')}</p>
                   )}

@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
-import { CircleAlert, CircleCheck, CircleHelp, Copy, Settings, ShieldCheck } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleHelp } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { getParentShell } from '@/parent-shell';
@@ -68,19 +68,16 @@ export default function DeviceCheckRow({ check, device }: { check: KeepAliveChec
             <div className="flex flex-wrap justify-end gap-2">
               {guide.adbCommand && (
                 <Button size="sm" variant="outline" onClick={() => copyCommand(guide.adbCommand!)}>
-                  <Copy />
                   {t('device.guardCopyCmd')}
                 </Button>
               )}
               {hasAdbBridge ? (
                 <Button size="sm" onClick={() => shell?.openAdbFix?.()}>
-                  <ShieldCheck />
                   {t('nav.t029')}
                 </Button>
               ) : (
                 check.id !== 'guard' && (
                   <Button size="sm" variant={guide.adbCommand ? 'default' : 'outline'} onClick={() => void openSystemSettings(check.id === 'battery' ? 'battery' : undefined)}>
-                    <Settings />
                     {t('keepalive.t049')}
                   </Button>
                 )

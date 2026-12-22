@@ -1,11 +1,9 @@
-import { AppWindow, Brain, CalendarClock, ListChecks, Palette, type LucideIcon } from 'lucide-react';
 import type { RuleTopicId } from '@/app-route';
 import { t } from '@/i18n';
 import type { Rules } from '@/schema';
 
 type RuleTopic = {
   id: RuleTopicId;
-  icon: LucideIcon;
   title: () => string;
   /** 主题里有什么；还没改动过时显示。 */
   hint: () => string;
@@ -19,7 +17,6 @@ const when = (condition: unknown, label: () => string) => (condition ? [label()]
 export const RULE_TOPICS: RuleTopic[] = [
   {
     id: 'when',
-    icon: CalendarClock,
     title: () => t('v4.ruleTopicWhen'),
     hint: () => `${t('v4.advancedSchedule')} · ${t('rules.t046')}`,
     active: c => [
@@ -31,7 +28,6 @@ export const RULE_TOPICS: RuleTopic[] = [
   },
   {
     id: 'apps',
-    icon: AppWindow,
     title: () => t('v4.ruleTopicApps'),
     hint: () => t('v4.advancedAppGuard'),
     active: c => [
@@ -42,7 +38,6 @@ export const RULE_TOPICS: RuleTopic[] = [
   },
   {
     id: 'quiz',
-    icon: ListChecks,
     title: () => t('v4.ruleTopicQuiz'),
     hint: () => `${t('rules.t085')} · ${t('v4.rulesEverydaySection')} · ${t('rules.t095')}`,
     active: c => [
@@ -53,7 +48,6 @@ export const RULE_TOPICS: RuleTopic[] = [
   },
   {
     id: 'review',
-    icon: Brain,
     title: () => t('v4.ruleTopicReview'),
     hint: () => t('rules.t001'),
     active: c => [
@@ -63,7 +57,6 @@ export const RULE_TOPICS: RuleTopic[] = [
   },
   {
     id: 'look',
-    icon: Palette,
     title: () => t('v4.ruleTopicLook'),
     hint: () => `${t('rules.t035')} · ${t('feedback.t013')}`,
     active: () => [],

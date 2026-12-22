@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
-import { Copy, RefreshCw, Settings } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { copyText } from '@/lib/clipboard';
 import { Button } from '@/components/ui/button';
@@ -84,15 +84,13 @@ export default function DeviceHealthFold({
       )}
       <div className="flex flex-wrap items-center gap-2 py-3">
         <Button variant="outline" size="sm" onClick={onRefresh} disabled={refreshing}>
-          <RefreshCw className={refreshing ? 'animate-spin' : ''} />
+          {refreshing && <LoaderCircle className="animate-spin" />}
           {refreshing ? t('keepalive.t046') : t('keepalive.t047')}
         </Button>
         <Button variant="ghost" size="sm" onClick={copyReport}>
-          <Copy />
           {t('keepalive.t048')}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => void openSystemSettings()}>
-          <Settings />
           {t('keepalive.t049')}
         </Button>
       </div>

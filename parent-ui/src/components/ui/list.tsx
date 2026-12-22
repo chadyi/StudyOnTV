@@ -1,15 +1,14 @@
 import { createContext, useContext, useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** 当前要定位的锚点；折叠行据此自动展开，避免锚点落在收起的内容里。 */
 export const ListFocusContext = createContext('');
 
-export type RowTone = 'default' | 'primary' | 'destructive';
-export type IconTone = RowTone | 'warning';
+export type RowTone = 'default' | 'primary' | 'warning' | 'destructive';
 
-const ICON_TONE: Record<IconTone, string> = {
-  default: 'text-muted-foreground',
+const TITLE_TONE: Record<RowTone, string> = {
+  default: 'text-foreground',
   primary: 'text-primary',
   warning: 'text-status-warning',
   destructive: 'text-destructive',
@@ -22,10 +21,10 @@ const ROW_HOVER =
 function RowText({ title, hint, tone = 'default' }: { title: ReactNode; hint?: ReactNode; tone?: RowTone }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className={cn('block text-[15px] leading-6 md:text-sm md:leading-6', tone === 'default' ? 'text-foreground' : ICON_TONE[tone])}>
+      <span className={cn('block text-[15px] font-medium leading-6', TITLE_TONE[tone])}>
         {title}
       </span>
-      {hint && <span className="block break-words text-xs leading-5 text-muted-foreground">{hint}</span>}
+      {hint && <span className="block break-words text-[13px] leading-5 text-muted-foreground">{hint}</span>}
     </span>
   );
 }
@@ -36,7 +35,7 @@ const RowChevron = ({ open }: { open?: boolean }) => (
 
 /** 分组标题的唯一样式；内容不是列表、不能直接用 ListGroup 的卡片单独引用它。 */
 export function GroupTitle({ className, ...props }: ComponentProps<'h3'>) {
-  return <h3 className={cn('min-w-0 truncate text-[13px] font-semibold text-foreground', className)} {...props} />;
+  return <h3 className={cn('min-w-0 truncate text-base font-semibold text-foreground', className)} {...props} />;
 }
 
 /** 分组：标题在卡片外，右侧 hint 放数量、状态或轻量操作；全站的列表与设置都用它承载。 */
@@ -61,7 +60,7 @@ export function ListGroup({
 }) {
   return (
     <section id={id} className={cn('min-w-0 space-y-2.5', id && 'scroll-mt-20', className)}>
-      {(title || hint || status) && (
+      {(title || hint) && (
         <div className="flex min-h-5 items-center justify-between gap-2 px-1">
           <GroupTitle>{title}</GroupTitle>
           <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -71,11 +70,13 @@ export function ListGroup({
         </div>
       )}
       <div className="surface overflow-hidden">
-        <div className={cn('px-4 sm:px-5', divided && 'divide-y divide-border/60')}>{children}</div>
+        <div className={cn('px-5', divided && 'divide-y divide-border/60')}>{children}</div>
         {footer && (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 px-4 py-3 sm:px-5">{footer}</div>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 px-5 py-3">{footer}</div>
         )}
       </div>
+      {/* 没有标题行时状态放卡片下方，否则空标题行会在卡片上方留出一截空白 */}
+      {!title && !hint && status && <div className="flex justify-end px-1 text-xs">{status}</div>}
     </section>
   );
 }
@@ -83,11 +84,8 @@ export function ListGroup({
 type ListRowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {
   title: ReactNode;
   hint?: ReactNode;
-  icon?: LucideIcon;
-  /** 整行语气：主操作或危险操作，图标与标题一起变色 */
+  /** 标题语气：主操作、需要留意或危险操作 */
   tone?: RowTone;
-  /** 只给图标上状态色，标题保持正文色 */
-  iconTone?: IconTone;
   /** 右侧的只读值；需要放控件时用 children */
   value?: ReactNode;
   chevron?: boolean;
@@ -95,14 +93,15 @@ type ListRowProps = Omit<ComponentProps<'button'>, 'title' | 'value'> & {
   open?: boolean;
 };
 
-/** 一行：图标、标题加说明、右侧的值或控件；传 onClick 则整行可点并带右箭头。 */
+/**
+ * 一行：标题加说明、右侧的值或控件；传 onClick 则整行可点并带右箭头。
+ * 故意不提供图标位：标题已经说清是什么，再配图标只是把同一件事说两遍。
+ */
 export function ListRow({
   id,
   title,
   hint,
-  icon: Icon,
   tone = 'default',
-  iconTone = tone,
   value,
   children,
   onClick,
@@ -115,14 +114,13 @@ export function ListRow({
 }: ListRowProps) {
   const hasControl = children !== null && children !== undefined && children !== false;
   const layout = cn(
-    'flex min-h-13 gap-3 py-3',
+    'flex min-h-14 gap-3 py-3',
     id && 'scroll-mt-20',
     stacked ? 'flex-col items-stretch sm:flex-row sm:items-center' : 'items-center',
     className,
   );
   const body = (
     <>
-      {Icon && <Icon aria-hidden="true" className={cn('size-[18px] shrink-0 stroke-[1.75]', ICON_TONE[iconTone])} />}
       <RowText title={title} hint={hint} tone={tone} />
       {value !== undefined && value !== null && value !== '' && (
         <span className="max-w-[55%] shrink-0 truncate text-sm tabular-nums text-muted-foreground">{value}</span>
@@ -183,7 +181,7 @@ export function ListFold({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}
-        className={cn('flex min-h-13 items-center gap-3 py-3', ROW_HOVER)}
+        className={cn('flex min-h-14 items-center gap-3 py-3', ROW_HOVER)}
       >
         <RowText title={title} hint={hint} />
         {value && <span className="shrink-0 text-sm">{value}</span>}

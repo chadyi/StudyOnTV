@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useRef } from 'react';
-import { Check, ImagePlus, Plus, X } from 'lucide-react';
+import { Check, ImagePlus, X } from 'lucide-react';
 import { resolveMediaUrl } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Field as UiField, FieldDescription, FieldGroup } from '@/components/ui/field';
@@ -160,7 +160,7 @@ export default function QuestionOptionsEditor({
                     className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
                     onClick={() => onClearOptionImage(i)}
                   >
-                    <X className="size-3.5" />{t('bank.t329')}</Button>
+                    {t('bank.t329')}</Button>
                 </div>
               )}
             </div>
@@ -177,7 +177,7 @@ export default function QuestionOptionsEditor({
             onChangeField('optionImages', [...optionImages, '']);
           }}
         >
-          <Plus />{t('bank.t330')}</Button>
+          {t('bank.t330')}</Button>
       )}
     </Field>
   );

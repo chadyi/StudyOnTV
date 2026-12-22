@@ -1,7 +1,7 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, ClipboardCheck, History, RefreshCw, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoadingState } from '@/components/ui/loading-state';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,6 @@ import {
   Empty,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -139,17 +138,14 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
               </Button>
             </div>
           )}
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => pending.refetch()}>
-            <RefreshCw className="size-3.5" />{t('grading.t029')}</Button>
+          <Button variant="ghost" size="sm" className="px-2.5 text-muted-foreground" onClick={() => pending.refetch()}>
+            {t('grading.t029')}</Button>
         </div></>}>
         {pending.isLoading ? (
           <LoadingState>{t('grading.t030')}</LoadingState>
         ) : !activePending ? (
           <Empty className="rounded-none border-0 py-12">
             <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ClipboardCheck />
-              </EmptyMedia>
               <EmptyTitle>{t('grading.t031')}</EmptyTitle>
               <EmptyDescription>{t('grading.t032')}</EmptyDescription>
             </EmptyHeader>
@@ -165,7 +161,6 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
                   else location.hash = '/settings/ai';
                 }}
               >
-                <Sparkles className="size-3.5 text-primary" />
                 {aiConfigured ? t('grading.aiEnableAction') : t('grading.aiSetupAction')}
               </Button>
             )}
@@ -181,16 +176,13 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
       </ListGroup>
 
       <ListGroup title={<>{t('grading.t033')} <span className="tabular-nums">{gradedItems.length}</span> {t('grading.t028')}</>} hint={<>
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => graded.refetch()}>
-          <RefreshCw className="size-3.5" />{t('grading.t029')}</Button></>}>
+        <Button variant="ghost" size="sm" className="px-2.5 text-muted-foreground" onClick={() => graded.refetch()}>
+          {t('grading.t029')}</Button></>}>
         {graded.isLoading ? (
           <LoadingState>{t('grading.t034')}</LoadingState>
         ) : !gradedItems.length ? (
           <Empty className="rounded-none border-0 py-12">
             <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <History />
-              </EmptyMedia>
               <EmptyTitle>{t('grading.t035')}</EmptyTitle>
               <EmptyDescription>{t('grading.t036')}</EmptyDescription>
             </EmptyHeader>
@@ -231,7 +223,6 @@ export default function GradingPage({ sessionId }: { sessionId: number }) {
           />
         ) : (
           <ListRow
-            icon={Sparkles}
             title={aiConfigured ? t('grading.aiEnableAction') : t('grading.aiSetupAction')}
             hint={aiConfigured ? t('grading.aiReadyHint') : t('grading.aiSetupHint')}
           >

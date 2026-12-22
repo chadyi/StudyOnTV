@@ -114,11 +114,11 @@
 }
 
 [data-slot="sidebar-header"] {
-  padding: 10px 8px 6px;
+  padding: 12px 12px 8px;
 }
 
 [data-slot="sidebar-group"] {
-  padding: 6px 8px;
+  padding: 8px 12px;
 }
 
 [data-slot="sidebar-group-label"] {
@@ -131,16 +131,28 @@
 }
 
 [data-slot="sidebar-menu"] {
-  gap: 2px;
+  gap: 4px;
 }
 
 [data-slot="sidebar-menu-button"] {
-  min-height: 34px;
-  border-radius: 6px;
-  padding-inline: 10px;
+  min-height: 44px;
+  border-radius: 999px;
+  gap: 12px;
+  padding-inline: 16px;
   color: var(--muted-foreground);
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
   transition: background 120ms ease, color 120ms ease;
+}
+
+[data-slot="sidebar-menu-button"] > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* 外层菜单触发器会改写 data-slot，这里只能按类名选中 */
+.child-switcher {
+  border-radius: 20px;
 }
 
 [data-slot="sidebar-menu-button"]:hover {
@@ -149,21 +161,21 @@
 }
 
 [data-slot="sidebar-menu-button"][data-active="true"] {
-  background: color-mix(in oklab, var(--primary) 11%, transparent);
-  color: var(--primary);
-  font-weight: 500;
+  background: var(--primary-soft);
+  color: var(--primary-soft-foreground);
+  font-weight: 600;
 }
 
 [data-slot="sidebar-menu-button"][data-active="true"] > svg {
-  color: var(--primary);
+  color: inherit;
 }
 
 [data-slot="sidebar-footer"] {
-  padding: 8px;
+  padding: 12px;
 }
 
 [data-slot="sidebar-container"] {
-  border-color: var(--sidebar-border);
+  border-color: transparent;
 }
 
 [data-slot="sidebar"][data-collapsible="icon"] [data-slot="sidebar-header"],
@@ -190,7 +202,9 @@
   min-height: 32px;
   margin: 0 auto !important;
   justify-content: center;
-  border-radius: 6px;
+  /* 文字已收起但仍占一个间距，不清零图标会偏左 */
+  gap: 0;
+  border-radius: 999px;
   padding: 0 !important;
 }
 
@@ -201,7 +215,6 @@
 
 .app-header {
   background: var(--floating-surface);
-  border-bottom: 1px solid var(--border);
   backdrop-filter: blur(12px);
 }
 
@@ -217,8 +230,7 @@
   z-index: 40;
   display: flex;
   gap: 0;
-  padding: 2px 4px calc(2px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
+  padding: 6px 4px calc(4px + env(safe-area-inset-bottom));
   border-radius: 0;
   background: var(--floating-surface);
   backdrop-filter: blur(12px);
@@ -229,24 +241,53 @@
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   height: auto;
-  padding: 7px 2px 6px;
-  border-radius: 8px;
+  padding: 4px 2px 6px;
+  border-radius: 16px;
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
 }
 
+.bottom-nav button:hover {
+  background: transparent;
+}
+
+.bottom-nav .nav-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 30px;
+  border-radius: 15px;
+  transition: background 160ms ease;
+}
+
 .bottom-nav button svg {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
 }
 
 .bottom-nav button[aria-current="page"] {
-  background: transparent;
-  color: var(--primary);
+  color: var(--foreground);
   font-weight: 600;
+}
+
+/* 选中态是整块胶囊，扫一眼就知道在哪，不只靠图标变色 */
+.bottom-nav button[aria-current="page"] .nav-icon {
+  background: var(--primary-soft);
+  color: var(--primary-soft-foreground);
+}
+
+.bottom-nav .link-alert {
+  position: absolute;
+  top: 6px;
+  left: calc(50% + 9px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-warning);
 }
 
 .bottom-nav .badge {
@@ -262,7 +303,7 @@
 }
 
 .page-content {
-  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
 
 @media (min-width: 768px) {

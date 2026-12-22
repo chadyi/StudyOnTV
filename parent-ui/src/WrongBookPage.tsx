@@ -1,16 +1,8 @@
+import { Segmented } from '@/components/ui/segmented';
 import { t } from '@/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BookCheck,
-  BookX,
-  CheckCircle2,
-  LoaderCircle,
-  PlusCircle,
-  Search,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { LoaderCircle, Search, X } from 'lucide-react';
 import { LoadingState } from '@/components/ui/loading-state';
 import { toast } from 'sonner';
 import { api } from './api';
@@ -213,29 +205,17 @@ export default function WrongBookPage({
 
   return (
     <div className="space-y-3 pb-6">
-      <div className="surface space-y-3 px-4 py-3 sm:px-5">
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-secondary p-1 text-[13px]" role="tablist" aria-label={t('wrong.t034')}>
-          {(['current', 'ever'] as const).map(mode => {
-            const active = scope === mode;
-            return (
-              <button
-                key={mode}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setScope(mode);
-                  setSelected([]);
-                }}
-                className={`tap-target h-8 rounded-lg px-2.5 transition-colors ${
-                  active ? 'bg-card font-medium text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {mode === 'current' ? t('wrong.t035') : t('wrong.t036')}
-              </button>
-            );
-          })}
-        </div>
+      <div className="surface space-y-4 p-5">
+        <Segmented
+          stretch
+          label={t('wrong.t034')}
+          value={scope}
+          onChange={mode => {
+            setScope(mode);
+            setSelected([]);
+          }}
+          options={[['current', t('wrong.t035')], ['ever', t('wrong.t036')]] as const}
+        />
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex items-center gap-4 text-sm">
             <span className="inline-flex items-baseline gap-1.5">
@@ -255,7 +235,7 @@ export default function WrongBookPage({
               disabled={busy || items.length === 0 || unqueuedVisibleIds.length === 0}
               onClick={() => addExtra.mutate(unqueuedVisibleIds)}
             >
-              {addExtra.isPending ? <LoaderCircle className="animate-spin" /> : <Sparkles className="size-3.5" />}
+              {addExtra.isPending ? <LoaderCircle className="animate-spin" /> : null}
               {unqueuedVisibleIds.length === 0 && items.length > 0 ? t('wrong.t017') : t('wrong.t018')}
             </Button>
           </div>
@@ -263,7 +243,7 @@ export default function WrongBookPage({
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-        <InputGroup className="col-span-2 h-9 min-w-0 bg-card sm:min-w-[180px] sm:flex-1">
+        <InputGroup className="col-span-2 min-w-0 bg-card sm:min-w-[180px] sm:flex-1">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
@@ -324,7 +304,7 @@ export default function WrongBookPage({
                 disabled={busy}
                 onClick={() => addExtra.mutate(selected)}
               >
-                <PlusCircle className="size-3.5" />{t('wrong.t007')}</Button>
+                {t('wrong.t007')}</Button>
               <Button
                 type="button"
                 size="sm"
@@ -332,7 +312,7 @@ export default function WrongBookPage({
                 disabled={busy}
                 onClick={() => markMastered.mutate(selected)}
               >
-                <CheckCircle2 className="size-3.5" />{t('wrong.t008')}</Button>
+                {t('wrong.t008')}</Button>
             </div>
           )}
           <WrongExtractBar
@@ -353,7 +333,7 @@ export default function WrongBookPage({
       {wrongQuery.isLoading ? (
         <LoadingState className="py-16">{t('wrong.t026')}</LoadingState>
       ) : wrongQuery.isError ? (
-        <Card className="py-10 text-center shadow-xs">
+        <Card className="py-10 text-center">
           <CardContent className="space-y-2">
             <p className="text-sm font-medium text-destructive">{t('wrong.t027')}</p>
             <p className="text-xs text-muted-foreground">
@@ -363,12 +343,12 @@ export default function WrongBookPage({
           </CardContent>
         </Card>
       ) : items.length === 0 ? (
-        <Card className="py-12 text-center shadow-xs">
+        <Card className="py-12 text-center">
           <CardContent className="flex flex-col items-center gap-2.5">
             {hasFilter ? (
-              <BookX className="size-8 text-muted-foreground/60" />
+              null
             ) : (
-              <BookCheck className="size-8 text-status-success/80" />
+              null
             )}
             <p className="text-sm font-medium">
               {hasFilter ? t('wrong.t029') : t('wrong.t030')}

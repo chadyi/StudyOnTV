@@ -1,6 +1,6 @@
 import { t } from '@/i18n';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle, Trash2 } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Button } from '@/components/ui/button';
@@ -49,7 +49,7 @@ export function ClearExtraPoolButton({
         disabled
         className={className}
       >
-        <Trash2 />{t('extra.t004')}
+        {t('extra.t004')}
       </Button>
     );
   }
@@ -71,7 +71,7 @@ export function ClearExtraPoolButton({
           className={className}
           onClick={open}
         >
-          {clear.isPending ? <LoaderCircle className="animate-spin" /> : <Trash2 />}
+          {clear.isPending ? <LoaderCircle className="animate-spin" /> : null}
           {t('extra.t005')}
         </Button>
       )}

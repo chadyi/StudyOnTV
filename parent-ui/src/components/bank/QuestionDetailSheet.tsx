@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { Check, Copy, ChevronLeft, ChevronRight, Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { resolveMediaUrl } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -42,8 +42,8 @@ export default function QuestionDetailSheet({current,items,togglePending,deleteP
    </div>
    <SheetFooter className="gap-0 border-t p-3">
     <Toolbar className="flex-wrap gap-2">
-     <ToolbarGroup><Button size="sm" variant="outline" disabled={index<=0} onClick={()=>onNavigate(items[index-1]?.id||null)}><ChevronLeft/>{t('bank.t173')}</Button><Button size="sm" variant="outline" disabled={index<0||index>=items.length-1} onClick={()=>onNavigate(items[index+1]?.id||null)}>{t('bank.t174')}<ChevronRight/></Button></ToolbarGroup>
-     <ToolbarGroup className="ms-auto">{onToggleEnabled&&<Button size="sm" variant={current.enabled===false?'outline':'ghost'} disabled={togglePending} onClick={()=>onToggleEnabled(current)}>{current.enabled===false?<><Play/>{t('bank.t175')}</>:<><Pause/>{t('bank.t176')}</>}</Button>}<Button size="sm" variant="ghost" onClick={()=>onCopy(current)}><Copy/>{t('bank.t177')}</Button><Button size="sm" onClick={()=>onEdit(current)}><Pencil/>{t('bank.t178')}</Button><InlineConfirm resetKey={current.id} pending={deletePending} confirmLabel={t('bank.t179')} onConfirm={()=>onRemove(current)} trigger={open=><Button size="sm" variant="ghost" className="text-destructive" disabled={deletePending} onClick={open}><Trash2/>{t('bank.t179')}</Button>}/></ToolbarGroup>
+     <ToolbarGroup><Button size="sm" variant="outline" disabled={index<=0} onClick={()=>onNavigate(items[index-1]?.id||null)}>{t('bank.t173')}</Button><Button size="sm" variant="outline" disabled={index<0||index>=items.length-1} onClick={()=>onNavigate(items[index+1]?.id||null)}>{t('bank.t174')}</Button></ToolbarGroup>
+     <ToolbarGroup className="ms-auto">{onToggleEnabled&&<Button size="sm" variant={current.enabled===false?'outline':'ghost'} disabled={togglePending} onClick={()=>onToggleEnabled(current)}>{current.enabled===false?<>{t('bank.t175')}</>:<>{t('bank.t176')}</>}</Button>}<Button size="sm" variant="ghost" onClick={()=>onCopy(current)}>{t('bank.t177')}</Button><Button size="sm" onClick={()=>onEdit(current)}>{t('bank.t178')}</Button><InlineConfirm resetKey={current.id} pending={deletePending} confirmLabel={t('bank.t179')} onConfirm={()=>onRemove(current)} trigger={open=><Button size="sm" variant="ghost" className="text-destructive" disabled={deletePending} onClick={open}>{t('bank.t179')}</Button>}/></ToolbarGroup>
     </Toolbar>
    </SheetFooter>
    </>}
