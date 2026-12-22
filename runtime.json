@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.11",
-  "runtimeCode": 19,
+  "runtimeVersion": "1.4.12",
+  "runtimeCode": 20,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "runtime-v1.4.11",
-  "publishedAt": "2026-12-22T13:23:31.286Z",
+  "notes": "runtime-v1.4.12",
+  "publishedAt": "2026-12-22T14:16:43.866Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.11.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/fc39db3edf6f314e77903d1c12c638850f6a986b/StudyOnTV-Runtime-v1.4.11.apk",
-    "sha256": "2f77acc06e288c66d4badcfda026ca248e3327746a560f3d0544665d826362b2",
-    "size": 2162916,
+    "name": "StudyOnTV-Runtime-v1.4.12.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e6d9546966042947ab689efe4c6c7913f7343891/StudyOnTV-Runtime-v1.4.12.apk",
+    "sha256": "0b94ce70a87ed8d07e77e87a83f56dd667043d0dc049ed33c6f82e76fbe4b1fa",
+    "size": 2176327,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
