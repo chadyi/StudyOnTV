@@ -54,14 +54,18 @@ assert.equal(
   consumeUpgradeNotice('192.168.1.10:8099', { versionCode: 83, runtimeCode: 10, runtimeSource: 'builtin' }, fresh),
   true,
 );
-// 4. 老用户从旧版热更上来（已有面板偏好记录但尚无 seenVersion），仅此一次弹出
-const returning = memoryStorage({ 'studyontv.view.records.tab': '"learning"' });
+// 4. 缺少 seenVersion 基线（全新来源 / 远程随机本地端口 / 仅存在视图偏好）不误弹，后续真正升级才弹一次
+const returning = memoryStorage({ 'studyontv.view.tvRemote.tab': '"pad"' });
 assert.equal(
-  consumeUpgradeNotice('192.168.1.20:8099', { versionCode: 82, runtimeCode: 11, runtimeSource: 'hot' }, returning),
+  consumeUpgradeNotice('127.0.0.1:43210', { versionCode: 83, runtimeCode: 15, runtimeSource: 'hot' }, returning),
+  false,
+);
+assert.equal(
+  consumeUpgradeNotice('127.0.0.1:43210', { versionCode: 83, runtimeCode: 16, runtimeSource: 'hot' }, returning),
   true,
 );
 assert.equal(
-  consumeUpgradeNotice('192.168.1.20:8099', { versionCode: 82, runtimeCode: 11, runtimeSource: 'hot' }, returning),
+  consumeUpgradeNotice('127.0.0.1:43210', { versionCode: 83, runtimeCode: 16, runtimeSource: 'hot' }, returning),
   false,
 );
 

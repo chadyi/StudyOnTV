@@ -15,22 +15,10 @@ type StoredVersion = {
 
 const KEY_PREFIX = 'sotv.seenVersion.';
 
-function hasPriorPanelPrefs(storage: Storage): boolean {
-  try {
-    for (let i = 0; i < storage.length; i++) {
-      const k = storage.key(i);
-      if (k && k.startsWith('studyontv.view.')) return true;
-    }
-  } catch {
-    // 忽略存储受限异常
-  }
-  return false;
-}
-
 /**
  * 对比当前设备版本号与本浏览器上次记录的版本号：
- * 仅在主包 versionCode 或热更内核 runtimeCode 严格递增时返回 true，
- * 并立即写入最新版本号，确保每次升级只弹出一次提示且回滚/首次安装不误弹。
+ * 仅在已有历史记录且主包 versionCode 或热更内核 runtimeCode 严格递增时返回 true，
+ * 首次记录、回滚或全新来源均静默写入基线，不误弹提示。
  */
 export function consumeUpgradeNotice(
   host: string,
@@ -68,15 +56,10 @@ export function consumeUpgradeNotice(
     prev = null;
   }
 
-  let upgraded = false;
-  if (prev) {
-    upgraded =
-      next.appCode > prev.appCode ||
-      (next.appCode === prev.appCode && next.runtimeCode > prev.runtimeCode);
-  } else if (device.runtimeSource === 'hot' && hasPriorPanelPrefs(storage)) {
-    // 老用户从引入本提示前的版本热更上来，仅此一次提示已升级
-    upgraded = true;
-  }
+  const upgraded =
+    prev !== null &&
+    (next.appCode > prev.appCode ||
+      (next.appCode === prev.appCode && next.runtimeCode > prev.runtimeCode));
 
   try {
     storage.setItem(key, JSON.stringify(next));

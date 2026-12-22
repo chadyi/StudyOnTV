@@ -337,7 +337,7 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
   const device = useQuery({ queryKey: ['device', sessionId], queryFn: () => api('/api/device') });
   useEffect(() => {
     if (consumeUpgradeNotice(getHost(), device.data)) toast.success(t('app.t145'));
-  }, [device.data?.versionCode, device.data?.runtimeCode, device.data?.runtimeSource, sessionId]);
+  }, [device.data?.versionCode, device.data?.runtimeCode, sessionId]);
   useParentRemoteRelaySync(sessionId, device.data);
   const reviews = useQuery({ queryKey: ['reviews', sessionId], queryFn: () => api('/api/reviews'), refetchInterval: 15000 });
   const pending = reviews.data?.items?.length || 0;
