@@ -1,7 +1,9 @@
 import { t, useI18n } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { api } from '@/api';
+import { useSaveOnLeave } from '@/hooks/use-save-on-leave';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { SaveStatus, type SaveState } from '@/components/ui/save-status';
@@ -58,7 +60,9 @@ export default function PraisePhrasesSettings({ state, sessionId }: { state: any
   const save = useMutation({
     mutationFn: (body: typeof payload) => api('/api/config', 'PUT', body),
     onMutate: () => setSaveError(''),
-    onSuccess: (_, body) => {
+    onSuccess: (r: any, body) => {
+      // 先换成设备返回的配置再解除编辑态，否则刷新回来之前输入框会闪回旧文字
+      client.setQueryData(['state', sessionId], (old: any) => (old && r?.config ? { ...old, config: r.config } : old));
       if (latestSignature.current === JSON.stringify(body)) {
         setDirty(false);
         setSaved(true);
@@ -76,6 +80,13 @@ export default function PraisePhrasesSettings({ state, sessionId }: { state: any
     const timer = window.setTimeout(() => save.mutate(payload), 700);
     return () => window.clearTimeout(timer);
   }, [dirty, valid, save.isPending, failedSignature, signature]);
+
+  const saving = save.isPending && JSON.stringify(save.variables) === signature;
+  useSaveOnLeave(
+    dirty && valid && !saving && failedSignature !== signature
+      && (() => void save.mutateAsync(payload).catch(e => toast.error(e.message || t('common.t008')))),
+    { sessionId, id: state?.activeChild ?? state?.child?.id ?? '' },
+  );
 
   const change = (setter: (value: string) => void, value: string) => {
     setDirty(true);

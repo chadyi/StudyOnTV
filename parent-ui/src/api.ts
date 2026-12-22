@@ -68,6 +68,9 @@ export function setToken(value: string, persist?: boolean) {
   }
 }
 
+/** 是否仍在登录状态；开发预览没有真正的登录。 */
+export const hasSession = () => previewMode || !!token;
+
 export function resolveMediaUrl(src: string): string {
   if (!src) return '';
   if (src.startsWith('/api/media/')) {

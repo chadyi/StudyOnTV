@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
+import { useSaveOnLeave } from '@/hooks/use-save-on-leave';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -88,17 +89,15 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
   });
 
   const save = useMutation({
+    // 批改方式与及格分在「学情 → 批改」里改，这里不带上，免得用旧值覆盖
     mutationFn: (body: typeof emptyForm) =>
       api('/api/grading', 'PUT', {
-        ...settings.data,
-        mode: settings.data?.mode || 'manual',
         provider: body.provider,
         endpoint: body.endpoint.trim(),
         model: body.model.trim(),
         apiKey: body.apiKey,
         vision: body.vision,
         temperature: body.temperature,
-        passScore: settings.data?.passScore || 60,
       }),
     onSuccess: (res: any, body) => {
       client.setQueryData(['grading', sessionId], (old: any) => (res && typeof res === 'object' ? { ...(old || {}), ...res } : old));
@@ -106,7 +105,8 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
         setDirty(false);
         setSaved(true);
         setFailedSignature('');
-        setForm(f => ({ ...f, apiKey: '', hasKey: typeof res?.hasKey === 'boolean' ? res.hasKey : f.apiKey ? true : f.hasKey }));
+        // Key 留在输入框里：输入中途停顿也会触发保存，擦掉的话接着输入的后半段会被当成完整的 Key
+        setForm(f => ({ ...f, hasKey: typeof res?.hasKey === 'boolean' ? res.hasKey : f.apiKey ? true : f.hasKey }));
       }
       client.invalidateQueries({ queryKey: ['grading', sessionId] });
     },
@@ -121,6 +121,9 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
     const timer = window.setTimeout(() => save.mutate(form), 900);
     return () => window.clearTimeout(timer);
   }, [dirty, valid, settings.data, save.isPending, failedSignature, signature]);
+
+  const saving = save.isPending && !!save.variables && JSON.stringify({ ...save.variables, hasKey: undefined }) === signature;
+  useSaveOnLeave(dirty && valid && !!settings.data && !saving && failedSignature !== signature && (() => save.mutate(form)));
 
   const saveState: SaveState = save.isPending ? 'saving' : failedSignature === signature ? 'error' : dirty ? (valid ? 'pending' : 'error') : saved ? 'saved' : 'idle';
   const status = ready ? (data?.hasKey ? t('ai.t039') : t('ai.t040')) : t('ai.t041');

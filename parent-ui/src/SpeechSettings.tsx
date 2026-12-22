@@ -1,7 +1,9 @@
 import { t } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { api } from './api';
+import { useSaveOnLeave } from '@/hooks/use-save-on-leave';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { InlineConfirm } from '@/components/ui/inline-confirm';
@@ -185,6 +187,11 @@ export default function SpeechSettings({ sessionId }: { sessionId: number }) {
     const timer = window.setTimeout(() => save.mutate(form), 700);
     return () => window.clearTimeout(timer);
   }, [dirty, validationError, query.data, busy, failedSignature, signature]);
+  const saving = save.isPending && JSON.stringify(save.variables) === signature;
+  useSaveOnLeave(
+    dirty && !validationError && !!query.data && !saving && !clearKeys.isPending && failedSignature !== signature
+      && (() => void save.mutateAsync(form).catch(e => toast.error(e.message || t('common.t008')))),
+  );
   const saveState: SaveState = busy ? 'saving' : saveError ? 'error' : dirty ? (validationError ? 'error' : 'pending') : saved ? 'saved' : 'idle';
   const edgeVisible = form.mode === 'edge', azureVisible = form.mode === 'azure', aliyunVisible = form.mode === 'aliyun';
   const deepseekVisible = form.mode === 'deepseek';

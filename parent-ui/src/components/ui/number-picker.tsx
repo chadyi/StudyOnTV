@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { t } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -66,8 +66,12 @@ export function NumberPicker({ value, onChange, min, max, step = 1, unit = '', l
   );
   const hasPresets = presets.length > 0 || !!off;
 
+  // 点到外面视为确认输入的数字，按 Esc 是放弃
+  const discard = useRef(false);
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen && draft.trim() !== '' && draft.trim() !== String(value)) {
+    const discarded = discard.current;
+    discard.current = false;
+    if (!nextOpen && !discarded && draft.trim() !== '' && draft.trim() !== String(value)) {
       applyCustom();
       return;
     }
@@ -88,7 +92,7 @@ export function NumberPicker({ value, onChange, min, max, step = 1, unit = '', l
           </button>
         )}
       </PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={12} className="w-72 space-y-3 rounded-2xl p-4">
+      <PopoverContent onEscapeKeyDown={() => { discard.current = true; }} align="end" collisionPadding={12} className="w-72 space-y-3 rounded-2xl p-4">
         {hasPresets && (
           <div className="grid grid-cols-3 gap-1.5">
             {off && preset('off', off.active, off.label, off.onSelect)}
