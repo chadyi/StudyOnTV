@@ -1,5 +1,6 @@
 import {defaults} from './schema';
 import {builtinProviders} from './ai-providers';
+import {handlePreviewDictation} from './lib/dictation';
 import math from '../../data/banks/math-100.json';
 
 let configsByChild:Record<string,any>={'':{...defaults,autoRead:true,readScope:'questionOptions',quizBanks:['二年级数学','语文古诗'],version:1},c2:{...defaults,autoRead:false,readScope:'question',quizBanks:['英语词汇'],version:1}};
@@ -80,6 +81,7 @@ export async function previewApi(path:string,method:string,body:any){
   if(!message)throw new Error('请输入提醒内容');
   return{ok:true,shownVia:'overlay',message,durationSeconds:Math.min(120,Math.max(5,Number(body?.durationSeconds)||15)),speak:!!body?.speak};
  }
+ const dictRes=handlePreviewDictation(route,method,body);if(dictRes)return dictRes;
  if(route==='/api/remote'){
   if(body.action==='credit'){learning.remainingSeconds=Math.max(0,learning.remainingSeconds+body.minutes*60);learning.todayLimitMinutes=(learning.todayLimitMinutes??config.dailyMinutes)+body.minutes;return structuredClone({learning});}
   learning.override=body.action==='cancel'?null:{mode:body.action,untilShutdown:body.untilShutdown===true,remainingSeconds:body.untilShutdown?-1:(body.minutes||30)*60,at:Date.now()};

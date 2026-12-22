@@ -265,5 +265,19 @@
   "lock.goHome": "กลับหน้าหลัก",
   "quiz.photoInput": "ถ่ายรูปคำตอบ",
   "quiz.clearDrawing": "ลบรูป",
-  "quiz.photoFailed": "ไม่สามารถอ่านรูปได้ กรุณาลองใหม่"
+  "quiz.photoFailed": "ไม่สามารถอ่านรูปได้ กรุณาลองใหม่",
+  "dictation.progress": "ข้อ {index} / {total}",
+  "dictation.repeat": "รอบ {index} / {total}",
+  "dictation.playingTitle": "กำลังเขียนตามคำบอก",
+  "dictation.blindSub": "หน้าจอซ่อนข้อความอยู่ กรุณาตั้งใจฟังและเขียน",
+  "dictation.pausedTitle": "พักชั่วคราว",
+  "dictation.pausedSub": "รอผู้ปกครองอ่านต่อ",
+  "dictation.waitingTitle": "รอข้อถัดไป",
+  "dictation.waitingSub": "เขียนเสร็จแล้วกดปุ่มตกลงเพื่อฟังข้อถัดไป",
+  "dictation.nextBtn": "ข้อถัดไป",
+  "dictation.showAnswersBtn": "ดูเฉลย",
+  "dictation.repeatBtn": "ฟังอีกครั้ง",
+  "dictation.answersTitle": "เฉลยเขียนตามคำบอก",
+  "dictation.answersCount": "ทั้งหมด {total} ข้อ",
+  "dictation.closeAnswers": "เสร็จสิ้นและปิด"
 }

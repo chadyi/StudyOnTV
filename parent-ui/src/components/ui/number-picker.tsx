@@ -66,8 +66,16 @@ export function NumberPicker({ value, onChange, min, max, step = 1, unit = '', l
   );
   const hasPresets = presets.length > 0 || !!off;
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && draft.trim() !== '' && draft.trim() !== String(value)) {
+      applyCustom();
+      return;
+    }
+    setOpen(nextOpen);
+  };
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         {children ?? (
           <button

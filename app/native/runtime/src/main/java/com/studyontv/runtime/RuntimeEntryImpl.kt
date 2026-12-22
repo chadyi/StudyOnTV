@@ -34,16 +34,19 @@ class RuntimeEntryImpl : RuntimeModule {
     override fun onStart(bridge: HostBridge) {
         this.bridge = bridge
         RuntimeRemoteRelay.start(bridge)
+        RuntimeDictation.startRuntime(bridge)
         bridge.log("info", "Runtime", "runtime policy started: ${describe(bridge.env)}")
     }
 
     override fun onStop() {
+        RuntimeDictation.stopRuntime()
         RuntimeRemoteRelay.stop()
         bridge = null
     }
 
     override fun handleApi(request: RuntimeApiRequest): RuntimeApiResponse? {
         RuntimeRemoteRelay.handleApi(request, bridge)?.let { return it }
+        RuntimeDictation.handleApi(request, bridge)?.let { return it }
         if (request.method == "GET" && (
                 request.path == "/api/runtime-ext/info" ||
                     request.path == "/api/runtime-ext/device/info" ||
@@ -62,7 +65,7 @@ class RuntimeEntryImpl : RuntimeModule {
                             "aiProtocol", "edgeTts", "dailyReport", "apiHook",
                             "storage", "net", "websocket", "localApi", "control",
                             "bridge", "events", "typeMix", "weekendQuota",
-                            "lanAuth", "lanRouteIntercept", "remoteRelay"
+                            "lanAuth", "lanRouteIntercept", "remoteRelay", "dictation"
                         )
                     )
                 )

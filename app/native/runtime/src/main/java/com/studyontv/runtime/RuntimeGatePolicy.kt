@@ -112,29 +112,31 @@ internal class RuntimeGatePolicy : GatePolicy {
 
     override fun evaluateTick(input: GateTickInput): GateTickDecision {
         val pkg = input.pkg
+        val dictationGate = RuntimeDictation.needsGateOverlay() && !input.ownForeground && input.awake && input.monitoring
         val active = input.awake && input.monitoring && !input.ownForeground && !input.whitelistedNow && when {
             pkg == null -> true
             !input.isExempt -> true
             else -> input.launcherPlaying ||
                 (pkg != input.ownPackage && (input.isLauncher || input.isTransient) && input.trafficAssistPlaying)
         }
-        val effectiveFree = input.free && !input.settingsBlocked && !input.appRestricted
-        val mobileHome = !input.settingsBlocked && pkg != null && !input.isTv && input.isLauncher && !input.launcherPlaying
-        val exemptNonSettings = !input.settingsBlocked && pkg != null && input.isExemptNonSettings
+        val effectiveFree = input.free && !input.settingsBlocked && !input.appRestricted && !dictationGate
+        val mobileHome = !input.settingsBlocked && !dictationGate && pkg != null && !input.isTv && input.isLauncher && !input.launcherPlaying
+        val exemptNonSettings = !input.settingsBlocked && !dictationGate && pkg != null && input.isExemptNonSettings
         val protecting = input.awake && input.monitoring && !input.ownForeground &&
-            (input.appRestricted || (!input.whitelistedNow && !mobileHome && !exemptNonSettings))
+            (dictationGate || input.appRestricted || (!input.whitelistedNow && !mobileHome && !exemptNonSettings))
         val gateReason = when {
             input.settingsBlocked -> "settings"
             input.appRestricted -> "app_restricted"
+            dictationGate -> "dictation"
             else -> input.reason
         }
-        val gateExpectedNow = input.settingsBlocked || input.appRestricted ||
+        val gateExpectedNow = input.settingsBlocked || input.appRestricted || dictationGate ||
             (!input.free && !input.whitelistedNow && !mobileHome && !exemptNonSettings &&
                 (gateReason.isNotEmpty() || input.pendingFeedback || input.practiceMode))
         val feedbackVisible = !input.free && input.hasGate && input.pendingFeedback
-        val wasUsing = active && !input.free && !input.appRestricted && input.reason.isEmpty() && !feedbackVisible
+        val wasUsing = active && !input.free && !input.appRestricted && !dictationGate && input.reason.isEmpty() && !feedbackVisible
         val shouldHideGate = !input.awake || !input.monitoring || mobileHome ||
-            (!input.settingsBlocked && !input.appRestricted &&
+            (!input.settingsBlocked && !input.appRestricted && !dictationGate &&
                 (input.ownForeground || input.whitelistedNow || (input.reason.isEmpty() && !feedbackVisible) || exemptNonSettings))
         return GateTickDecision(
             active = active,

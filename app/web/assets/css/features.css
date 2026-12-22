@@ -507,3 +507,122 @@ html:not(.tv-device) .quiz-foot { margin-top: 14px; }
   html:not(.tv-device) .question.longer { font-size: calc(20px * var(--learn-scale, 1)); }
   html:not(.tv-device) .btn { min-height: 48px; padding: 0 24px; font-size: 16px; }
 }
+
+/* =====================================================================
+ * 词句听写 (#screen-dictation) — 盲听隐藏词句，结束后大字编号展示答案
+ * ===================================================================== */
+.dict-wrap {
+  width: 100%; max-width: 132rem; margin: 0 auto;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+  -webkit-justify-content: center; justify-content: center;
+}
+.dict-blind {
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  text-align: center;
+  padding: 2rem 0;
+}
+.dict-icon {
+  width: 10rem; height: 10rem; margin-bottom: 2.4rem;
+  border-radius: 999px;
+  background: rgba(255,255,255,.07);
+  color: #E8E8EE;
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+}
+.dict-icon svg { width: 5.2rem; height: 5.2rem; }
+.dict-badge {
+  display: inline-block; margin-bottom: 1.8rem; padding: .8rem 2rem;
+  border-radius: 999px; font-size: 2rem; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255,255,255,.08); color: #D4D4DC;
+}
+.dict-title {
+  margin: 0 0 1.4rem; font-size: 5.4rem; font-weight: 800;
+  line-height: 1.2; color: #FAFAFB; letter-spacing: -.015em;
+}
+.dict-sub { margin: 0 0 2.8rem; font-size: 2.3rem; color: #9A9AA2; }
+.dict-dots { margin-bottom: 3rem; -webkit-justify-content: center; justify-content: center; }
+.dict-actions {
+  display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+}
+.dict-answers-view {
+  width: 100%; height: 100%;
+  display: -webkit-flex; display: flex;
+  -webkit-flex-direction: column; flex-direction: column;
+}
+.dict-ans-head {
+  display: -webkit-flex; display: flex;
+  -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: space-between; justify-content: space-between;
+  margin-bottom: 2.6rem;
+}
+.dict-ans-heading { display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; }
+.dict-ans-title { margin: 0 1.6rem 0 0; font-size: 4rem; font-weight: 800; color: #FAFAFB; }
+.dict-ans-count { font-size: 2rem; font-weight: 600; color: #9A9AA2; font-variant-numeric: tabular-nums; }
+.dict-close-btn { margin-right: 0; }
+.dict-ans-list {
+  list-style: none; margin: 0 -2% 0 0; padding: 0 0 3rem;
+  display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+}
+.dict-ans-list > li { width: 48%; margin: 0 2% 1.8rem 0; }
+.dict-ans-list.is-wide > li { width: 98%; margin-right: 2%; }
+.dict-ans-item {
+  width: 100%; padding: 2rem 2.4rem;
+  border-radius: 1.6rem; border: 2px solid #222228;
+  background: #141418; color: #F2F2F4;
+  font-family: inherit; text-align: left; outline: none; cursor: default;
+  display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline;
+  -webkit-transition: -webkit-transform .16s ease, box-shadow .16s ease, background .16s ease;
+  transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.dict-ans-item.focused {
+  background: #22222A; border-color: rgba(229,229,229,.78);
+  -webkit-transform: scale(1.02); transform: scale(1.02);
+}
+.dict-ans-num {
+  min-width: 4.2rem; margin-right: 1.4rem;
+  font-size: 2.1rem; font-weight: 700; color: #8E8E96;
+  font-variant-numeric: tabular-nums; -webkit-flex-shrink: 0; flex-shrink: 0;
+}
+.dict-ans-text { font-size: 3.1rem; font-weight: 700; line-height: 1.35; word-break: break-word; }
+
+html.tv-device body.on-dictation #stage { padding: 1.2rem 7rem 3.2rem; }
+html.tv-device #screen-dictation { height: auto; min-height: 100%; }
+html.tv-device[data-mode="light"] .dict-icon { background: rgba(0,0,0,.06); color: #1E1E1E; }
+html.tv-device[data-mode="light"] .dict-badge { background: rgba(0,0,0,.06); color: #333333; }
+html.tv-device[data-mode="light"] .dict-title,
+html.tv-device[data-mode="light"] .dict-ans-title { color: #1E1E1E; }
+html.tv-device[data-mode="light"] .dict-sub,
+html.tv-device[data-mode="light"] .dict-ans-count,
+html.tv-device[data-mode="light"] .dict-ans-num { color: #666666; }
+html.tv-device[data-mode="light"] .dict-ans-item { background: #FFFFFF; border-color: #E5E5EA; color: #1E1E1E; }
+html.tv-device[data-mode="light"] .dict-ans-item.focused { border-color: #1E1E1E; -webkit-box-shadow: 0 1rem 2.4rem rgba(0,0,0,.08); box-shadow: 0 1rem 2.4rem rgba(0,0,0,.08); }
+
+html:not(.tv-device) .dict-wrap { max-width: 760px; padding: 12px 0 32px; }
+html:not(.tv-device) .dict-icon { width: 72px; height: 72px; margin-bottom: 18px; background: var(--m-surface); color: var(--m-text); border: 1px solid var(--m-line); }
+html:not(.tv-device) .dict-icon svg { width: 34px; height: 34px; }
+html:not(.tv-device) .dict-badge { margin-bottom: 14px; padding: 6px 14px; font-size: 14px; background: var(--m-surface); color: var(--m-text-2); border: 1px solid var(--m-line); }
+html:not(.tv-device) .dict-title { margin-bottom: 10px; font-size: 28px; color: var(--m-text); }
+html:not(.tv-device) .dict-sub { margin-bottom: 22px; font-size: 15px; color: var(--m-text-2); }
+html:not(.tv-device) .dict-dots { margin-bottom: 22px; }
+html:not(.tv-device) .dict-actions .btn { min-height: 44px; padding: 10px 20px; font-size: 15px; margin: 0 8px 8px 0; }
+html:not(.tv-device) .dict-ans-head { -webkit-flex-wrap: wrap; flex-wrap: wrap; margin-bottom: 16px; }
+html:not(.tv-device) .dict-ans-title { font-size: 22px; margin-right: 10px; color: var(--m-text); }
+html:not(.tv-device) .dict-ans-count { font-size: 14px; color: var(--m-text-2); }
+html:not(.tv-device) .dict-ans-list { margin: 0; }
+html:not(.tv-device) .dict-ans-list > li,
+html:not(.tv-device) .dict-ans-list.is-wide > li { width: 100%; margin: 0 0 10px 0; }
+html:not(.tv-device) .dict-ans-item { padding: 14px 16px; border-radius: 12px; background: var(--m-surface); border: 1px solid var(--m-line); color: var(--m-text); cursor: pointer; }
+html:not(.tv-device) .dict-ans-num { min-width: 28px; margin-right: 10px; font-size: 14px; color: var(--m-text-2); }
+html:not(.tv-device) .dict-ans-text { font-size: 18px; }
+@media (min-width: 720px) {
+  html:not(.tv-device) .dict-ans-list:not(.is-wide) { margin-right: -12px; }
+  html:not(.tv-device) .dict-ans-list:not(.is-wide) > li { width: calc(50% - 12px); margin-right: 12px; }
+}

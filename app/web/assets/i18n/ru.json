@@ -265,5 +265,19 @@
   "lock.goHome": "На главный экран",
   "quiz.photoInput": "Фото ответа",
   "quiz.clearDrawing": "Удалить",
-  "quiz.photoFailed": "Не удалось прочитать фото"
+  "quiz.photoFailed": "Не удалось прочитать фото",
+  "dictation.progress": "Пункт {index} / {total}",
+  "dictation.repeat": "Повтор {index} / {total}",
+  "dictation.playingTitle": "Идёт диктант",
+  "dictation.blindSub": "Текст скрыт во время диктанта. Слушай внимательно.",
+  "dictation.pausedTitle": "Диктант на паузе",
+  "dictation.pausedSub": "Ожидание продолжения",
+  "dictation.waitingTitle": "Готово к следующему",
+  "dictation.waitingSub": "Нажми ОК, чтобы перейти дальше",
+  "dictation.nextBtn": "Далее",
+  "dictation.showAnswersBtn": "Показать ответы",
+  "dictation.repeatBtn": "Послушать снова",
+  "dictation.answersTitle": "Ответы диктанта",
+  "dictation.answersCount": "Всего: {total}",
+  "dictation.closeAnswers": "Готово и закрыть"
 }

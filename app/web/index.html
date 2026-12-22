@@ -67,6 +67,28 @@
   <section class="screen" id="screen-lock">
     <div class="lock-wrap"><div class="lock-badge" id="lockIcon"></div><h1 class="lock-title" id="lockTitle"></h1><p class="lock-desc" id="lockDesc"></p><div class="lock-actions" id="lockActions"></div><p class="lock-note" id="lockNote"></p></div>
   </section>
+  <section class="screen" id="screen-dictation">
+    <div class="dict-wrap" id="dictWrap">
+      <div class="dict-blind" id="dictBlind">
+        <div class="dict-icon" id="dictIcon" aria-hidden="true"></div>
+        <div class="dict-badge" id="dictBadge"></div>
+        <h1 class="dict-title" id="dictTitle"></h1>
+        <p class="dict-sub" id="dictSub"></p>
+        <div class="dots-progress dict-dots" id="dictDots"></div>
+        <div class="dict-actions" id="dictBlindActions"></div>
+      </div>
+      <div class="dict-answers-view" id="dictAnswersView" style="display:none">
+        <div class="dict-ans-head">
+          <div class="dict-ans-heading">
+            <h1 class="dict-ans-title" id="dictAnsTitle"></h1>
+            <span class="dict-ans-count" id="dictAnsCount"></span>
+          </div>
+          <button class="btn btn-primary focusable dict-close-btn" id="dictCloseBtn" data-action="dictation-close" data-i18n="dictation.closeAnswers">完成并关闭</button>
+        </div>
+        <ol class="dict-ans-list" id="dictAnsList"></ol>
+      </div>
+    </div>
+  </section>
   <section class="screen" id="screen-pair">
     <div class="pair-wrap">
       <div class="pair-copy">
@@ -113,6 +135,7 @@
 <script src="assets/js/app-quiz.js"></script>
 <script src="assets/js/app-answer.js"></script>
 <script src="assets/js/app-lock.js"></script>
+<script src="assets/js/app-dictation.js"></script>
 <script src="assets/js/app-nav.js"></script>
 <script src="assets/js/app.js"></script>
 </body>

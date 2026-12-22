@@ -267,9 +267,8 @@
       setTopNav(T('common.backHub'), 'back-hub');
     }
     if (screen !== 'quiz') {
-      clearNextTimer();
-      nativeCall('stopReading');
-      nativeCall('stopInlineVoice');
+      clearNextTimer(); nativeCall('stopInlineVoice');
+      if (screen !== 'dictation') nativeCall('stopReading');
     }
     if (screen === 'lock') {
       if ($('lockIcon')) $('lockIcon').style.display = '';

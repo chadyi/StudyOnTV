@@ -265,5 +265,19 @@
   "lock.goHome": "Về màn hình chính",
   "quiz.photoInput": "Chụp ảnh",
   "quiz.clearDrawing": "Xóa ảnh",
-  "quiz.photoFailed": "Không thể đọc ảnh, vui lòng thử lại"
+  "quiz.photoFailed": "Không thể đọc ảnh, vui lòng thử lại",
+  "dictation.progress": "Mục {index} / {total}",
+  "dictation.repeat": "Lần {index} / {total}",
+  "dictation.playingTitle": "Đang đọc chính tả",
+  "dictation.blindSub": "Màn hình đang ẩn nội dung, hãy nghe kỹ và viết",
+  "dictation.pausedTitle": "Đã tạm dừng",
+  "dictation.pausedSub": "Đang chờ tiếp tục đọc",
+  "dictation.waitingTitle": "Chờ mục tiếp theo",
+  "dictation.waitingSub": "Viết xong hãy bấm OK để nghe mục tiếp theo",
+  "dictation.nextBtn": "Mục tiếp theo",
+  "dictation.showAnswersBtn": "Xem đáp án",
+  "dictation.repeatBtn": "Nghe lại",
+  "dictation.answersTitle": "Đáp án chính tả",
+  "dictation.answersCount": "{total} mục",
+  "dictation.closeAnswers": "Hoàn tất và đóng"
 }

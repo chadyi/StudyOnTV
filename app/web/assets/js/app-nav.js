@@ -107,6 +107,7 @@
     if ((el.hasAttribute('data-opt') || guardedAction) && app.questionInputBlocked && app.questionInputBlocked()) return;
     if (el.hasAttribute('data-opt')) return app.choose(+el.getAttribute('data-opt'));
     if (app.handlePinAction(action, el)) return;
+    if (app.handleDictationAction && app.handleDictationAction(action, el)) return;
     if (action === 'submit') app.submit();
     if (action === 'next') app.proceed();
     if (action === 'back-hub') { app.renderHub(); return; }
@@ -183,6 +184,10 @@
     document.addEventListener('keydown', function (event) {
       if (app.isPinModalOpen() && app.handlePinKeydown(event)) return;
       if (event.target.tagName === 'INPUT' || (event.target.tagName === 'TEXTAREA' && !event.target.readOnly)) return;
+      if (event.keyCode === 27 && state.screen === 'dictation' && app.handleDictationBack && app.handleDictationBack()) {
+        event.preventDefault();
+        return;
+      }
       if (event.keyCode === 27 && state.screen === 'quiz' && app.isHubAvailable()) {
         app.hideFeedback();
         state.busy = false;

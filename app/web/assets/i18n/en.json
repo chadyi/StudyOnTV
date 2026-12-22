@@ -265,5 +265,19 @@
   "lock.goHome": "Back to Home",
   "quiz.photoInput": "Take photo",
   "quiz.clearDrawing": "Remove",
-  "quiz.photoFailed": "Could not read photo, please retry"
+  "quiz.photoFailed": "Could not read photo, please retry",
+  "dictation.progress": "Item {index} / {total}",
+  "dictation.repeat": "Read {index} / {total}",
+  "dictation.playingTitle": "Dictation in progress",
+  "dictation.blindSub": "Content is hidden during dictation. Listen carefully.",
+  "dictation.pausedTitle": "Dictation paused",
+  "dictation.pausedSub": "Waiting for parent to resume",
+  "dictation.waitingTitle": "Ready for next item",
+  "dictation.waitingSub": "Press OK for the next item when ready",
+  "dictation.nextBtn": "Next item",
+  "dictation.showAnswersBtn": "Show answers",
+  "dictation.repeatBtn": "Listen again",
+  "dictation.answersTitle": "Dictation Answers",
+  "dictation.answersCount": "{total} items",
+  "dictation.closeAnswers": "Done & Close"
 }

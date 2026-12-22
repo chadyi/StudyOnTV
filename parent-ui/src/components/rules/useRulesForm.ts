@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { api } from '@/api';
+import { api, getHost } from '@/api';
 import type { SaveState } from '@/components/ui/save-status';
 import { normalizeRules, ruleSchema, type Rules } from '@/schema';
 import { collectErrorMessages } from './RulePrimitives';
@@ -64,6 +64,9 @@ export function useRulesForm({
       if (JSON.stringify(form.getValues()) === JSON.stringify(body)) {
         form.reset(savedRules.current);
       }
+      client.setQueryData(['state', sessionId], (old: any) =>
+        old ? { ...old, config: r.config } : old,
+      );
       client.invalidateQueries({ queryKey: ['state', sessionId] });
       client.invalidateQueries({ queryKey: ['speech', sessionId] });
       client.invalidateQueries({ queryKey: ['bank-meta', sessionId] });
@@ -75,6 +78,48 @@ export function useRulesForm({
   });
 
   const watchedSignature = JSON.stringify(c);
+  const mountedHostRef = useRef(getHost());
+  const mountedChildRef = useRef(activeChildId);
+  const flushStateRef = useRef({
+    shouldFlush: false,
+    sessionId,
+  });
+  flushStateRef.current = {
+    shouldFlush:
+      !!state?.config &&
+      form.formState.isDirty &&
+      !save.isPending &&
+      !switchingChild &&
+      failedSignature.current !== watchedSignature,
+    sessionId,
+  };
+
+  // 切走页面时把尚未触发 800ms 防抖的规则改动立刻提交，避免离开页面静默丢修改；
+  // 切换设备或切换孩子时不回写旧表单，防止跨设备/跨孩子误覆盖。
+  useEffect(
+    () => () => {
+      const snap = flushStateRef.current;
+      if (!snap.shouldFlush) return;
+      if (getHost() !== mountedHostRef.current) return;
+      const cachedState = client.getQueryData(['state', snap.sessionId]) as any;
+      const currentChild = cachedState?.activeChild ?? cachedState?.child?.id ?? mountedChildRef.current;
+      if (currentChild !== mountedChildRef.current) return;
+      const values = form.getValues();
+      const patch = changedFields(values, savedRules.current);
+      if (Object.keys(patch).length === 0 || !ruleSchema.safeParse(values).success) return;
+      void api('/api/config', 'PUT', patch)
+        .then(r => {
+          client.setQueryData(['state', snap.sessionId], (old: any) =>
+            old ? { ...old, config: r.config } : old,
+          );
+          client.invalidateQueries({ queryKey: ['state', snap.sessionId] });
+          client.invalidateQueries({ queryKey: ['speech', snap.sessionId] });
+          client.invalidateQueries({ queryKey: ['bank-meta', snap.sessionId] });
+        })
+        .catch(() => {});
+    },
+    [client, form],
+  );
   useEffect(() => {
     if (!state?.config || !form.formState.isDirty || save.isPending || switchingChild) return;
     if (failedSignature.current === watchedSignature) return;

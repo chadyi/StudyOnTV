@@ -265,5 +265,19 @@
   "lock.goHome": "ホームに戻る",
   "quiz.photoInput": "写真で回答",
   "quiz.clearDrawing": "画像を削除",
-  "quiz.photoFailed": "画像を読み込めませんでした"
+  "quiz.photoFailed": "画像を読み込めませんでした",
+  "dictation.progress": "{index} / {total} 問目",
+  "dictation.repeat": "{index} / {total} 回目",
+  "dictation.playingTitle": "書き取り中",
+  "dictation.blindSub": "画面には表示されません。よく聞いて書きましょう",
+  "dictation.pausedTitle": "一時停止中",
+  "dictation.pausedSub": "再開をお待ちください",
+  "dictation.waitingTitle": "次の問題へ",
+  "dictation.waitingSub": "書き終えたら決定キーで次へ進みます",
+  "dictation.nextBtn": "次へ",
+  "dictation.showAnswersBtn": "答えを見る",
+  "dictation.repeatBtn": "もう一度聞く",
+  "dictation.answersTitle": "書き取りの答え",
+  "dictation.answersCount": "全 {total} 件",
+  "dictation.closeAnswers": "完了して閉じる"
 }

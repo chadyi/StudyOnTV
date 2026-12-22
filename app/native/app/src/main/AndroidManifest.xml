@@ -108,7 +108,11 @@
             android:taskAffinity="com.studyontv.tv.gate"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
 
-        <activity android:name=".EducationalVideoActivity" android:exported="false" android:configChanges="orientation|screenSize" />
+        <activity
+            android:name=".EducationalVideoActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|navigation"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
 
         <!-- 同 GateActivity（#160）：不用 singleInstance，避免从更新页拉起的系统确认页或
              ACTION_VIEW 安装器被强行拆到新任务，导致小米等电视立刻清掉本进程并撤销临时 URI 授权。 -->

@@ -265,5 +265,19 @@
   "lock.goHome": "Kembali ke Beranda",
   "quiz.photoInput": "Ambil foto",
   "quiz.clearDrawing": "Hapus",
-  "quiz.photoFailed": "Gagal membaca foto, coba lagi"
+  "quiz.photoFailed": "Gagal membaca foto, coba lagi",
+  "dictation.progress": "Item {index} / {total}",
+  "dictation.repeat": "Bacaan {index} / {total}",
+  "dictation.playingTitle": "Dikte berlangsung",
+  "dictation.blindSub": "Teks disembunyikan selama dikte. Dengarkan dengan saksama.",
+  "dictation.pausedTitle": "Dikte dijeda",
+  "dictation.pausedSub": "Menunggu untuk dilanjutkan",
+  "dictation.waitingTitle": "Siap untuk berikutnya",
+  "dictation.waitingSub": "Tekan OK untuk item berikutnya",
+  "dictation.nextBtn": "Berikutnya",
+  "dictation.showAnswersBtn": "Lihat jawaban",
+  "dictation.repeatBtn": "Dengar lagi",
+  "dictation.answersTitle": "Jawaban Dikte",
+  "dictation.answersCount": "{total} item",
+  "dictation.closeAnswers": "Selesai & Tutup"
 }

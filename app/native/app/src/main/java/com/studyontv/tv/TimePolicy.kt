@@ -163,18 +163,84 @@ class TimePolicy(
                 )
             }
         }
-    }
-    fun adjust(minutes: Int, config: JSONObject) {
-        require(minutes != 0 && minutes in -480..480) { "调整时长需要为 -480 到 480 分钟，且不能为 0" }
-        val delta = minutes * 60000L
-        if (delta > 0) put("credit_ms", (n("credit_ms") + delta).coerceAtMost(480 * 60000L))
-        else {
-            var remove = -delta
-            for (key in listOf("credit_ms", "free_quota_ms", "boot_quota_ms")) {
-                val take = minOf(remove, n(key)); put(key, n(key) - take); remove -= take
+        internal data class CreditAdjustment(
+            val creditMs: Long,
+            val freeQuotaMs: Long,
+            val bootQuotaMs: Long,
+            val capAdjustMs: Long,
+            val clearRest: Boolean,
+            val restWatchedMs: Long
+        )
+
+        /**
+         * 计算家长手动「调时间」后的余额、当日上限补偿与强制休息状态：
+         * - 加时：同步把当日上限抬高到至少 `max(当前上限, 已用时长) + delta`，防止已用高于上限时新加时长被钳成 0；
+         *   若正处于强制休息或距离下次休息不足 `delta`，同步解除当前休息并退让已累计观看时长，让加时立刻生效；
+         * - 扣时：扣减余额，同时最多只收紧尚未用完的当日余量，绝不把 `cap_adjust_ms` 砸成吃掉下次加时的隐形负债。
+         */
+        internal fun planCreditAdjustment(
+            minutes: Int,
+            baseDailyMs: Long,
+            usedMs: Long,
+            creditMs: Long,
+            freeQuotaMs: Long,
+            bootQuotaMs: Long,
+            capAdjustMs: Long,
+            restEnabled: Boolean,
+            restWatchMs: Long,
+            restWatchedMs: Long,
+            restActive: Boolean
+        ): CreditAdjustment {
+            require(minutes != 0 && minutes in -480..480) { "调整时长需要为 -480 到 480 分钟，且不能为 0" }
+            val delta = minutes * 60_000L
+            val maxAdjust = maxOf(480 * 60_000L, (usedMs - baseDailyMs).coerceAtLeast(0L) + 480 * 60_000L)
+            if (delta > 0L) {
+                val nextCredit = (creditMs + delta).coerceAtMost(480 * 60_000L)
+                val currentLimit = (baseDailyMs + capAdjustMs).coerceAtLeast(0L)
+                val targetLimit = maxOf(currentLimit, usedMs) + delta
+                val nextCapAdjust = (targetLimit - baseDailyMs).coerceIn(-baseDailyMs, maxAdjust)
+                val clearRest = restEnabled && restWatchMs > 0L && (restActive || restWatchedMs + delta > restWatchMs)
+                val nextRestWatched = when {
+                    !restEnabled || restWatchMs <= 0L -> restWatchedMs
+                    restActive -> 0L
+                    restWatchedMs + delta > restWatchMs -> (restWatchMs - delta).coerceAtLeast(0L)
+                    else -> restWatchedMs
+                }
+                return CreditAdjustment(nextCredit, freeQuotaMs, bootQuotaMs, nextCapAdjust, clearRest, nextRestWatched)
             }
+            var remove = -delta
+            val nextCredit = (creditMs - minOf(remove, creditMs)).also { remove -= minOf(remove, creditMs) }
+            val nextFree = (freeQuotaMs - minOf(remove, freeQuotaMs)).also { remove -= minOf(remove, freeQuotaMs) }
+            val nextBoot = (bootQuotaMs - minOf(remove, bootQuotaMs))
+            val headroom = (baseDailyMs + capAdjustMs - usedMs).coerceAtLeast(0L)
+            val capDrop = minOf(-delta, headroom)
+            val nextCapAdjust = (capAdjustMs - capDrop).coerceIn(-baseDailyMs, maxOf(480 * 60_000L, capAdjustMs))
+            return CreditAdjustment(nextCredit, nextFree, nextBoot, nextCapAdjust, false, restWatchedMs)
         }
-        val base = config.optLong("dailyMinutes", 40) * 60000
-        put("cap_adjust_ms", (n("cap_adjust_ms") + delta).coerceIn(-base, 480 * 60000L))
+    }
+
+    fun adjust(minutes: Int, config: JSONObject) {
+        val base = config.optLong("dailyMinutes", 40) * 60_000L
+        val plan = planCreditAdjustment(
+            minutes = minutes,
+            baseDailyMs = base,
+            usedMs = n("used_ms"),
+            creditMs = n("credit_ms"),
+            freeQuotaMs = n("free_quota_ms"),
+            bootQuotaMs = n("boot_quota_ms"),
+            capAdjustMs = n("cap_adjust_ms"),
+            restEnabled = config.optBoolean("restEnabled"),
+            restWatchMs = restWatchMs(config),
+            restWatchedMs = n("rest_watched_ms"),
+            restActive = restLeft(config) > 0L
+        )
+        put("credit_ms", plan.creditMs)
+        put("free_quota_ms", plan.freeQuotaMs)
+        put("boot_quota_ms", plan.bootQuotaMs)
+        put("cap_adjust_ms", plan.capAdjustMs)
+        if (plan.clearRest) {
+            store.set("rest_deadline", "")
+            put("rest_watched_ms", plan.restWatchedMs)
+        }
     }
 }

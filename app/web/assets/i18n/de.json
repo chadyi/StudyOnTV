@@ -265,5 +265,19 @@
   "lock.goHome": "Zum Startbildschirm",
   "quiz.photoInput": "Foto aufnehmen",
   "quiz.clearDrawing": "Entfernen",
-  "quiz.photoFailed": "Foto konnte nicht gelesen werden"
+  "quiz.photoFailed": "Foto konnte nicht gelesen werden",
+  "dictation.progress": "Nr. {index} / {total}",
+  "dictation.repeat": "Durchgang {index} / {total}",
+  "dictation.playingTitle": "Diktat läuft",
+  "dictation.blindSub": "Text ist ausgeblendet. Bitte aufmerksam zuhören.",
+  "dictation.pausedTitle": "Diktat pausiert",
+  "dictation.pausedSub": "Wartet auf Fortsetzung",
+  "dictation.waitingTitle": "Bereit für den nächsten Eintrag",
+  "dictation.waitingSub": "OK drücken für den nächsten Eintrag",
+  "dictation.nextBtn": "Weiter",
+  "dictation.showAnswersBtn": "Lösungen anzeigen",
+  "dictation.repeatBtn": "Noch einmal hören",
+  "dictation.answersTitle": "Diktat-Lösungen",
+  "dictation.answersCount": "{total} Einträge",
+  "dictation.closeAnswers": "Fertig & schließen"
 }

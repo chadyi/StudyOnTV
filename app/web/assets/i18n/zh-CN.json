@@ -265,5 +265,19 @@
   "lock.goHome": "返回桌面",
   "quiz.photoInput": "拍照作答",
   "quiz.clearDrawing": "清除图片",
-  "quiz.photoFailed": "无法读取图片，请重试"
+  "quiz.photoFailed": "无法读取图片，请重试",
+  "dictation.progress": "第 {index} / {total} 项",
+  "dictation.repeat": "第 {index} / {total} 遍",
+  "dictation.playingTitle": "正在听写",
+  "dictation.blindSub": "屏幕不显示内容，请认真听写",
+  "dictation.pausedTitle": "听写已暂停",
+  "dictation.pausedSub": "等待家长继续朗读",
+  "dictation.waitingTitle": "等待下一项",
+  "dictation.waitingSub": "写完后按确认键播下一项",
+  "dictation.nextBtn": "下一项",
+  "dictation.showAnswersBtn": "查看答案",
+  "dictation.repeatBtn": "再听一遍",
+  "dictation.answersTitle": "听写答案",
+  "dictation.answersCount": "共 {total} 项",
+  "dictation.closeAnswers": "完成并关闭"
 }

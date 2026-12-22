@@ -265,5 +265,19 @@
   "lock.goHome": "홈으로 돌아가기",
   "quiz.photoInput": "사진 답안",
   "quiz.clearDrawing": "이미지 삭제",
-  "quiz.photoFailed": "사진을 읽을 수 없습니다. 다시 시도하세요"
+  "quiz.photoFailed": "사진을 읽을 수 없습니다. 다시 시도하세요",
+  "dictation.progress": "{index} / {total}번",
+  "dictation.repeat": "{index} / {total}회",
+  "dictation.playingTitle": "받아쓰기 진행 중",
+  "dictation.blindSub": "화면에는 표시되지 않습니다. 잘 듣고 써 보세요",
+  "dictation.pausedTitle": "받아쓰기 일시정지",
+  "dictation.pausedSub": "부모님이 다시 시작할 때까지 기다려 주세요",
+  "dictation.waitingTitle": "다음 문제 대기 중",
+  "dictation.waitingSub": "다 썼으면 확인 키를 눌러 다음으로 넘어가세요",
+  "dictation.nextBtn": "다음",
+  "dictation.showAnswersBtn": "정답 보기",
+  "dictation.repeatBtn": "다시 듣기",
+  "dictation.answersTitle": "받아쓰기 정답",
+  "dictation.answersCount": "총 {total}개",
+  "dictation.closeAnswers": "완료 및 닫기"
 }

@@ -265,5 +265,19 @@
   "lock.goHome": "Volver al inicio",
   "quiz.photoInput": "Tomar foto",
   "quiz.clearDrawing": "Quitar",
-  "quiz.photoFailed": "No se pudo leer la foto, reintenta"
+  "quiz.photoFailed": "No se pudo leer la foto, reintenta",
+  "dictation.progress": "Elemento {index} / {total}",
+  "dictation.repeat": "Lectura {index} / {total}",
+  "dictation.playingTitle": "Dictado en curso",
+  "dictation.blindSub": "El texto está oculto durante el dictado. Escucha con atención.",
+  "dictation.pausedTitle": "Dictado en pausa",
+  "dictation.pausedSub": "Esperando para continuar",
+  "dictation.waitingTitle": "Listo para el siguiente",
+  "dictation.waitingSub": "Pulsa OK cuando termines de escribir",
+  "dictation.nextBtn": "Siguiente",
+  "dictation.showAnswersBtn": "Ver respuestas",
+  "dictation.repeatBtn": "Escuchar de nuevo",
+  "dictation.answersTitle": "Respuestas del dictado",
+  "dictation.answersCount": "{total} elementos",
+  "dictation.closeAnswers": "Terminar y cerrar"
 }

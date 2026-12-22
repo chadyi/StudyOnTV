@@ -31,6 +31,8 @@
         return;
       }
       bootRetryCount = 0;
+      if (app.pollDictation) app.pollDictation(true);
+      if (app.isDictationActive && app.isDictationActive()) return;
       if (state.settingsGate) {
         if (app.isSettingsLockActive()) { app.lock('settings'); return; }
         state.settingsGate = false;
@@ -81,6 +83,10 @@
 
   function resumeSync() {
     var hash = location.hash || '#/quiz';
+    if (state.screen === 'dictation') {
+      if (app.pollDictation) app.pollDictation(true);
+      return;
+    }
     if (hash.indexOf('#/pair') === 0 || ((state.settingsGate || hash.indexOf('reason=settings') >= 0) && app.isSettingsLockActive())) {
       route(true);
       return;
@@ -137,6 +143,8 @@
     if (rt.pagePaused || document.hidden) return;
     var clock = $('clock'), time = new Date().toTimeString().slice(0, 5);
     if (clock.textContent !== time) clock.textContent = time;
+    if (app.pollDictation) app.pollDictation(false);
+    if (state.screen === 'dictation') return;
     if (rt.stateLoads || !app.pollAllowed()) return;
     var version = state.config.version, quizGeneration = state.learning.quizGeneration || 0;
     var wasFree = !!state.learning.free, wasPure = app.isPureStudyMode(), prevOvKey = app.overrideKey(state.learning);
@@ -275,6 +283,7 @@
     select: function () { app.activate(); },
     back: function () {
       if (app.isPinModalOpen()) { app.closePinModal(); return; }
+      if (app.handleDictationBack && app.handleDictationBack()) return;
       if (state.screen === 'pair') { app.nativeCall('backToQuiz'); return; }
       if (!state.choosingChild && (state.screen === 'quiz' || (state.screen === 'lock' && state.lockReason !== 'settings')) && app.isHubAvailable()) {
         app.renderHub();

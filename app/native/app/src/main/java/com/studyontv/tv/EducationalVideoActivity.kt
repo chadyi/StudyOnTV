@@ -1,6 +1,9 @@
 package com.studyontv.tv
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Build
@@ -9,28 +12,30 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.MediaController
 import android.widget.TextView
 import android.widget.VideoView
 
 /**
- * 公益视频学习页。
- *
- * 播放失败不能把人锁死：MP4 有声音没画面、编码不被电视支持、地址其实是个网页时，
- * `VideoView.isPlaying` 仍可能是 true，学习时长也永远不涨。所以这里额外看两件事：
- *  1. 播放器有没有真的把第一帧渲染出来（MEDIA_INFO_VIDEO_RENDERING_START）；
- *  2. 任务是不是还在（跨天 / 家长重设后旧任务会过期）。
- * 当家长配置了多条视频时，一条播完但时长未满会自动按顺序轮换或随机切换下一条；
- * 单条失效时优先跳过坏链播下一条，全部都播不了才报错停下。
+ * 公益视频学习页（全屏沉浸播放）：
+ * - 全屏黑底 FrameLayout 居中铺满 VideoView，左上角半透明浮层展示倒计时；
+ * - 正常播放时自动隐藏底部按钮，按方向键/确认键/轻点屏幕可临时呼出，倒计时归零或出错时常驻浮出；
+ * - 校验第一帧渲染（MEDIA_INFO_VIDEO_RENDERING_START），支持多条视频顺序轮换/随机切换与坏链自动跳过。
  */
 class EducationalVideoActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var video: VideoView
     private lateinit var status: TextView
     private lateinit var complete: Button
+    private lateinit var backBtn: Button
+    private lateinit var controlsBar: LinearLayout
     private var resumed = false
     /** 第一帧是否已经渲染出来（黑屏检测） */
     private var renderStarted = false
@@ -45,6 +50,13 @@ class EducationalVideoActivity : Activity() {
     private val playedIndices = LinkedHashSet<Int>()
     private var consecutiveFailures = 0
     private val id get() = intent.getStringExtra("lessonId").orEmpty()
+
+    private val hideControlsTask = Runnable {
+        if (::controlsBar.isInitialized && failure.isEmpty() && !complete.isEnabled && renderStarted) {
+            controlsBar.visibility = View.GONE
+        }
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             if (tickOnce()) handler.postDelayed(this, 1000)
@@ -63,9 +75,16 @@ class EducationalVideoActivity : Activity() {
                 return false
             }
             val seconds = progress.optLong("remainingSeconds")
+            val wasReady = complete.isEnabled
             status.text = if (seconds > 0) getString(R.string.video_remaining, seconds) else getString(R.string.video_done_ready)
             complete.isEnabled = seconds == 0L
-        } catch (e: Exception) { fail(e.message ?: getString(R.string.video_task_error)); return false }
+            if (!wasReady && complete.isEnabled) {
+                showControls(autoHide = false, focusClaim = true)
+            }
+        } catch (e: Exception) {
+            fail(e.message ?: getString(R.string.video_task_error))
+            return false
+        }
         return true
     }
 
@@ -102,7 +121,45 @@ class EducationalVideoActivity : Activity() {
         status.text = message
         complete.isEnabled = false
         try { if (::video.isInitialized) video.pause() } catch (_: Exception) { }
+        showControls(autoHide = false, focusClaim = false)
         Diag.warn("Video", "playback failed: $message url=$currentUrl")
+    }
+
+    private fun showControls(autoHide: Boolean, focusClaim: Boolean) {
+        if (!::controlsBar.isInitialized) return
+        handler.removeCallbacks(hideControlsTask)
+        controlsBar.visibility = View.VISIBLE
+        if (focusClaim && complete.isEnabled) complete.requestFocus()
+        else if (!controlsBar.hasFocus()) backBtn.requestFocus()
+        if (autoHide && failure.isEmpty() && !complete.isEnabled) {
+            handler.postDelayed(hideControlsTask, CONTROLS_HIDE_MS)
+        }
+    }
+
+    private fun scheduleHideControls() {
+        handler.removeCallbacks(hideControlsTask)
+        if (failure.isEmpty() && !complete.isEnabled) {
+            handler.postDelayed(hideControlsTask, CONTROLS_HIDE_MS)
+        }
+    }
+
+    private fun enterImmersiveFullscreen() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.insetsController?.let { controller ->
+                controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+        }
     }
 
     private fun loadClip(index: Int, notifyAdvance: Boolean) {
@@ -138,6 +195,8 @@ class EducationalVideoActivity : Activity() {
         loadClip(next, notifyAdvance = true)
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(AppLocale.wrap(newBase))
     }
@@ -147,21 +206,41 @@ class EducationalVideoActivity : Activity() {
         DeviceRuntime.ensure(this)
         openedAt = SystemClock.elapsedRealtime()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 20, 20, 20); setBackgroundColor(TvUi.background(this@EducationalVideoActivity)) }
-        status = TvUi.text(this, getString(R.string.video_loading), 20f)
-        root.addView(status)
+        if (DeviceBridge.isTv(this)) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            setOnClickListener {
+                if (controlsBar.visibility == View.VISIBLE && failure.isEmpty() && !complete.isEnabled) {
+                    handler.removeCallbacks(hideControlsTask)
+                    controlsBar.visibility = View.GONE
+                } else {
+                    showControls(autoHide = true, focusClaim = complete.isEnabled)
+                }
+            }
+        }
+
         video = VideoView(this).apply {
             // 公益视频是普通媒体内容，用 USAGE_MEDIA 才能走电视的主音频输出（issue #116）。
             if (Build.VERSION.SDK_INT >= 26) {
-                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                        .build()
+                )
             }
-            setMediaController(MediaController(this@EducationalVideoActivity))
-            setOnPreparedListener { preparedAt = SystemClock.elapsedRealtime(); renderStarted = false; if (resumed) start() }
+            setOnPreparedListener {
+                preparedAt = SystemClock.elapsedRealtime()
+                renderStarted = false
+                if (resumed) start()
+            }
             setOnInfoListener { _, what, _ ->
                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                     if (!renderStarted) {
                         renderStarted = true
                         consecutiveFailures = 0
+                        scheduleHideControls()
                         Diag.info("Video", "render start duration=${video.duration}ms clip=${currentIndex + 1}/${playlist.size} url=$currentUrl")
                     }
                     true
@@ -181,16 +260,53 @@ class EducationalVideoActivity : Activity() {
                 true
             }
         }
-        root.addView(video, LinearLayout.LayoutParams(-1, 0, 1f))
-        val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        root.addView(video, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+
+        status = TextView(this).apply {
+            text = getString(R.string.video_loading)
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(156, 0, 0, 0))
+                cornerRadius = dp(999).toFloat()
+            }
+        }
+        val statusParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START
+        ).apply {
+            setMargins(dp(20), dp(20), dp(20), 0)
+        }
+        root.addView(status, statusParams)
+
+        controlsBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(14), dp(20), dp(18))
+            setBackgroundColor(Color.argb(168, 0, 0, 0))
+        }
         complete = TvUi.button(this, getString(R.string.video_btn_claim), true) {
-            try { DeviceRuntime.learning.completeVideo(id); GateService.refreshNow(); finish() }
-            catch (e: Exception) { status.text = e.message }
+            try {
+                DeviceRuntime.learning.completeVideo(id)
+                GateService.refreshNow()
+                finish()
+            } catch (e: Exception) {
+                status.text = e.message
+            }
         }.apply { isEnabled = false }
-        buttons.addView(complete)
-        buttons.addView(TvUi.button(this, getString(R.string.common_back)) { finish() })
-        root.addView(buttons)
+        backBtn = TvUi.button(this, getString(R.string.common_back)) { finish() }
+        controlsBar.addView(complete)
+        controlsBar.addView(backBtn)
+        val barParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM
+        )
+        root.addView(controlsBar, barParams)
         setContentView(root)
+        enterImmersiveFullscreen()
 
         val primaryUrl = intent.getStringExtra("url").orEmpty().trim()
         val extraUrls = intent.getStringArrayListExtra("urls")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
@@ -208,9 +324,40 @@ class EducationalVideoActivity : Activity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) enterImmersiveFullscreen()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || keyCode == KeyEvent.KEYCODE_SPACE) {
+            if (::video.isInitialized && failure.isEmpty()) {
+                if (video.isPlaying) video.pause() else video.start()
+                showControls(autoHide = true, focusClaim = complete.isEnabled)
+                return true
+            }
+        }
+        val revealKey = keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+            keyCode == KeyEvent.KEYCODE_ENTER ||
+            keyCode == KeyEvent.KEYCODE_DPAD_UP ||
+            keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
+            keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+            keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
+            keyCode == KeyEvent.KEYCODE_MENU
+        if (revealKey && ::controlsBar.isInitialized) {
+            if (controlsBar.visibility != View.VISIBLE) {
+                showControls(autoHide = true, focusClaim = complete.isEnabled)
+                return true
+            }
+            scheduleHideControls()
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onResume() {
         super.onResume()
         resumed = true
+        enterImmersiveFullscreen()
         val now = SystemClock.elapsedRealtime()
         if (::video.isInitialized && failure.isEmpty() && !complete.isEnabled) {
             if (!renderStarted) {
@@ -227,15 +374,22 @@ class EducationalVideoActivity : Activity() {
     override fun onPause() {
         resumed = false
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(hideControlsTask)
         if (::video.isInitialized) video.pause()
         try { DeviceRuntime.learning.videoProgress(id, false) } catch (_: Exception) { }
         super.onPause()
     }
 
-    override fun onDestroy() { handler.removeCallbacks(tick); if (::video.isInitialized) video.stopPlayback(); super.onDestroy() }
+    override fun onDestroy() {
+        handler.removeCallbacks(tick)
+        handler.removeCallbacks(hideControlsTask)
+        if (::video.isInitialized) video.stopPlayback()
+        super.onDestroy()
+    }
 
     private companion object {
         const val RENDER_TIMEOUT_MS = 20_000L
         const val LOAD_TIMEOUT_MS = 20_000L
+        const val CONTROLS_HIDE_MS = 4_000L
     }
 }
