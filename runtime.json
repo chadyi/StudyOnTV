@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.7",
-  "runtimeCode": 15,
+  "runtimeVersion": "1.4.8",
+  "runtimeCode": 16,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "- 管理首页设备状态行实时展示当前前台正在使用的应用名称（如视频软件、系统桌面等）",
-  "publishedAt": "2026-12-21T17:30:37.084Z",
+  "notes": "- 修复管理后台在远程模式或首次打开时反复弹出已升级至最新版本提示的问题",
+  "publishedAt": "2026-12-22T01:10:27.956Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.7.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/2db85b051de3d3906ea9272b17b20f0c089a9053/StudyOnTV-Runtime-v1.4.7.apk",
-    "sha256": "0571c6c5806e8dfd2970deebea874c5801dcc2fe2516e4b459c057707dee23c2",
-    "size": 2149217,
+    "name": "StudyOnTV-Runtime-v1.4.8.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/faf4377a1e59986c79dcd5334fec81cc0e9bf07e/StudyOnTV-Runtime-v1.4.8.apk",
+    "sha256": "991d7016c9f08a72d6fd99acc8e16376d0a7390064174f0e237ce384508aa48f",
+    "size": 2149154,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
