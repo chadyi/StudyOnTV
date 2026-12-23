@@ -1910,5 +1910,6 @@
   "rules.appDailyLimitTitle": "Tageslimit pro App",
   "rules.appDailyLimitPick": "App für Zeitlimit wählen",
   "rules.appDailyLimitUsed": "Heute {p1} Min. genutzt",
-  "rules.appDailyLimitReached": "Tageslimit erreicht"
+  "rules.appDailyLimitReached": "Tageslimit erreicht",
+  "rules.lockScreenAudio": "Audiowiedergabe im Sperrbildschirm zählen"
 }

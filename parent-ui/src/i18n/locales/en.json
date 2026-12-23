@@ -1910,5 +1910,6 @@
   "rules.appDailyLimitTitle": "Daily App Limits",
   "rules.appDailyLimitPick": "Choose an app to limit",
   "rules.appDailyLimitUsed": "Used {p1} min today",
-  "rules.appDailyLimitReached": "Daily limit reached"
+  "rules.appDailyLimitReached": "Daily limit reached",
+  "rules.lockScreenAudio": "Count lock-screen audio playback"
 }

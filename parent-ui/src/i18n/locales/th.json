@@ -1910,5 +1910,6 @@
   "rules.appDailyLimitTitle": "จำกัดเวลาแอปต่อวัน",
   "rules.appDailyLimitPick": "เลือกแอปที่ต้องการจำกัดเวลา",
   "rules.appDailyLimitUsed": "ใช้วันนี้แล้ว {p1} นาที",
-  "rules.appDailyLimitReached": "ครบเวลาวันนี้แล้ว"
+  "rules.appDailyLimitReached": "ครบเวลาวันนี้แล้ว",
+  "rules.lockScreenAudio": "นับเวลาเล่นเสียงขณะล็อกหน้าจอ"
 }

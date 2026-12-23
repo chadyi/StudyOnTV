@@ -283,4 +283,93 @@ class GatePresentationTest {
             mobileEntry.gate.fullscreenDecision(true, true, t2 + 401_000L, t2, t1, false, 2_000L)
         )
     }
+
+    @Test
+    fun `lock screen audio policy counts playback while locked and pauses audio on timeup`() {
+        // 开启且非电视、锁屏且正在播音频、仍有额度 -> 继续扣时
+        assertEquals(
+            LockedAudioAction.COUNT,
+            LockScreenAudioPolicy.decide(
+                enabled = true, isTv = false, awake = false, shuttingDown = false,
+                monitoring = true, audioPlaying = true, free = false, whitelisted = false,
+                statusReason = "", appRestricted = false, pendingFeedback = false, practiceMode = false
+            )
+        )
+        // 锁屏播放期间额度用完 / 触发限时 -> 直接停播音频，不弹锁屏 UI
+        assertEquals(
+            LockedAudioAction.PAUSE_AUDIO,
+            LockScreenAudioPolicy.decide(
+                enabled = true, isTv = false, awake = false, shuttingDown = false,
+                monitoring = true, audioPlaying = true, free = false, whitelisted = false,
+                statusReason = "timeup", appRestricted = false, pendingFeedback = false, practiceMode = false
+            )
+        )
+        assertEquals(
+            LockedAudioAction.PAUSE_AUDIO,
+            LockScreenAudioPolicy.decide(
+                enabled = true, isTv = false, awake = false, shuttingDown = false,
+                monitoring = true, audioPlaying = true, free = false, whitelisted = false,
+                statusReason = "", appRestricted = true, pendingFeedback = false, practiceMode = false
+            )
+        )
+        // 关闭开关 / 电视端 / 亮屏 / 无音频 / 白名单 / 自由放行 / 关机 -> 不介入
+        assertEquals(
+            LockedAudioAction.NONE,
+            LockScreenAudioPolicy.decide(
+                enabled = false, isTv = false, awake = false, shuttingDown = false,
+                monitoring = true, audioPlaying = true, free = false, whitelisted = false,
+                statusReason = "", appRestricted = false, pendingFeedback = false, practiceMode = false
+            )
+        )
+        assertEquals(
+            LockedAudioAction.NONE,
+            LockScreenAudioPolicy.decide(
+                enabled = true, isTv = true, awake = false, shuttingDown = false,
+                monitoring = true, audioPlaying = true, free = false, whitelisted = false,
+                statusReason = "", appRestricted = false, pendingFeedback = false, practiceMode = false
+            )
+        )
+        assertEquals(
+            LockedAudioAction.NONE,
+            LockScreenAudioPolicy.decide(
+                enabled = true, isTv = false, awake = false, shuttingDown = false,
+                monitoring = true, audioPlaying = false, free = false, whitelisted = false,
+                statusReason = "", appRestricted = false, pendingFeedback = false, practiceMode = false
+            )
+        )
+        assertEquals(
+            LockedAudioAction.NONE,
+            LockScreenAudioPolicy.decide(
+                enabled = true, isTv = false, awake = false, shuttingDown = false,
+                monitoring = true, audioPlaying = true, free = false, whitelisted = true,
+                statusReason = "timeup", appRestricted = false, pendingFeedback = false, practiceMode = false
+            )
+        )
+        assertEquals(
+            LockedAudioAction.NONE,
+            LockScreenAudioPolicy.decide(
+                enabled = true, isTv = false, awake = false, shuttingDown = false,
+                monitoring = true, audioPlaying = true, free = true, whitelisted = false,
+                statusReason = "", appRestricted = false, pendingFeedback = false, practiceMode = false
+            )
+        )
+        // 锁屏后前台掉到桌面或 null，仍保留锁屏前最近一个非桌面应用用于白名单判定
+        assertEquals(
+            "cn.com.langeasy.LangEasyLexis",
+            LockScreenAudioPolicy.resolveAudioPackage(null, false, false, "cn.com.langeasy.LangEasyLexis")
+        )
+        assertEquals(
+            "cn.com.langeasy.LangEasyLexis",
+            LockScreenAudioPolicy.resolveAudioPackage("com.huawei.android.launcher", true, false, "cn.com.langeasy.LangEasyLexis")
+        )
+        assertEquals(
+            "com.trim.music",
+            LockScreenAudioPolicy.resolveAudioPackage("com.trim.music", false, false, "cn.com.langeasy.LangEasyLexis")
+        )
+        // 锁屏播放期间进程重启补算门限
+        assertTrue(LockScreenAudioPolicy.allowWatchGapRecovery(false, isTv = false, lockScreenAudioEnabled = true, audioPlaying = true))
+        assertFalse(LockScreenAudioPolicy.allowWatchGapRecovery(false, isTv = false, lockScreenAudioEnabled = false, audioPlaying = true))
+        assertFalse(LockScreenAudioPolicy.allowWatchGapRecovery(false, isTv = false, lockScreenAudioEnabled = true, audioPlaying = false))
+        assertFalse(LockScreenAudioPolicy.allowWatchGapRecovery(false, isTv = true, lockScreenAudioEnabled = true, audioPlaying = true))
+    }
 }

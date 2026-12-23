@@ -1910,5 +1910,6 @@
   "rules.appDailyLimitTitle": "Дневной лимит по приложениям",
   "rules.appDailyLimitPick": "Выберите приложение",
   "rules.appDailyLimitUsed": "Сегодня: {p1} мин",
-  "rules.appDailyLimitReached": "Дневной лимит исчерпан"
+  "rules.appDailyLimitReached": "Дневной лимит исчерпан",
+  "rules.lockScreenAudio": "Учитывать аудио при заблокированном экране"
 }

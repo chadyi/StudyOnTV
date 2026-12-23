@@ -83,9 +83,14 @@ export function AppGuardRules({
   c,
   deviceData,
   appUsageToday,
+  supportsLockScreenAudio = false,
   toggle,
   status,
-}: Omit<ScheduleProps, 'change'> & { deviceData: any; appUsageToday?: Record<string, number> }) {
+}: Omit<ScheduleProps, 'change'> & {
+  deviceData: any;
+  appUsageToday?: Record<string, number>;
+  supportsLockScreenAudio?: boolean;
+}) {
   const missingMonitorPerm =
     !!deviceData?.monitor && !deviceData.monitor.accessibility && !deviceData.monitor.usage;
 
@@ -205,6 +210,12 @@ export function AppGuardRules({
       <ListRow title={t('rules.t128')}>
         {toggle('forceFullscreenGate')}
       </ListRow>
+
+      {supportsLockScreenAudio && (
+        <ListRow id="setting-lock-screen-audio" title={t('rules.lockScreenAudio')}>
+          {toggle('lockScreenAudioEnabled')}
+        </ListRow>
+      )}
     </ListGroup>
   );
 }

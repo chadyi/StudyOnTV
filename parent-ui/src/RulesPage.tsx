@@ -197,7 +197,16 @@ export default function RulesPage({
             </>
           )}
           {topic === 'apps' && (
-            <AppGuardRules id="setting-adv-guard" form={form} c={c} deviceData={deviceData} appUsageToday={state?.appUsageToday} toggle={toggle} status={status} />
+            <AppGuardRules
+              id="setting-adv-guard"
+              form={form}
+              c={c}
+              deviceData={deviceData}
+              appUsageToday={state?.appUsageToday}
+              supportsLockScreenAudio={deviceData?.flavor !== 'tv' && (state?.config == null || 'lockScreenAudioEnabled' in state.config)}
+              toggle={toggle}
+              status={status}
+            />
           )}
           {topic === 'quiz' && (
             <>

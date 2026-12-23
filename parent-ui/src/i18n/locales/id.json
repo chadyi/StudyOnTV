@@ -1910,5 +1910,6 @@
   "rules.appDailyLimitTitle": "Batas Harian per Aplikasi",
   "rules.appDailyLimitPick": "Pilih aplikasi yang dibatasi",
   "rules.appDailyLimitUsed": "Terpakai {p1} mnt hari ini",
-  "rules.appDailyLimitReached": "Batas harian tercapai"
+  "rules.appDailyLimitReached": "Batas harian tercapai",
+  "rules.lockScreenAudio": "Hitung pemutaran audio saat layar terkunci"
 }

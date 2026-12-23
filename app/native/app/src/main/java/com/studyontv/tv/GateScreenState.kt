@@ -2,12 +2,54 @@ package com.studyontv.tv
 
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import android.os.SystemClock
 import org.json.JSONObject
 
+/** 计算自上次采样以来的真实清醒流逝（min(elapsed差, uptime差) 天然剔除深睡并保留 OEM 节流期间的观看时长） */
+internal fun GateService.sampleAwakeDelta(): Pair<Long, Long> {
+    val nowElapsed = SystemClock.elapsedRealtime()
+    val nowUptime = SystemClock.uptimeMillis()
+    val deltaElapsed = (nowElapsed - lastTickElapsed).coerceAtLeast(0L)
+    val deltaUptime = (nowUptime - lastTickUptime).coerceAtLeast(0L)
+    lastTickElapsed = nowElapsed
+    lastTickUptime = nowUptime
+    return nowElapsed to minOf(deltaElapsed, deltaUptime)
+}
+
+/** 观看计时心跳（#148）：计时中每 5 秒同步落盘一次，停止时立即写 inactive。 */
+internal fun GateService.beatWatchImpl(counting: Boolean) {
+    val now = SystemClock.elapsedRealtime()
+    if (!WatchGap.beatDue(lastBeatAt, now, counting, alreadyInactive = !beatCounting && lastBeatAt > 0)) return
+    lastBeatAt = now
+    beatCounting = counting
+    Prefs.setWatchBeat(this, Prefs.WatchBeat(counting, System.currentTimeMillis(), now, SystemClock.uptimeMillis()))
+}
+
+/** 上次进程没走正常退出时，把被杀期间醒着的时间补扣回来（#148）。 */
+internal fun GateService.recoverWatchGapImpl() {
+    val beat = Prefs.watchBeat(this) ?: return
+    Prefs.clearWatchBeat(this)
+    lastBeatAt = 0L
+    beatCounting = false
+    if (!beat.active) return
+    val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+    val allowGap = LockScreenAudioPolicy.allowWatchGapRecovery(
+        interactive = power.isInteractive,
+        isTv = DeviceBridge.isTv(this),
+        lockScreenAudioEnabled = DeviceRuntime.store.config().optBoolean("lockScreenAudioEnabled", false),
+        audioPlaying = Playback.hasActive(this) && !SpeechReader.speakingRecently()
+    )
+    if (!allowGap) return
+    val gap = WatchGap.recoverMs(beat.elapsed, beat.uptime, SystemClock.elapsedRealtime(), SystemClock.uptimeMillis())
+    if (gap <= 0L) return
+    DeviceRuntime.learning.consumeRecovered(gap)
+    Diag.warn("Gate", "进程被杀期间补算观看时长 ${gap / 1000} 秒（上次心跳 ${(System.currentTimeMillis() - beat.at) / 1000} 秒前）")
+}
+
 internal fun GateService.handleScreenBroadcast(intent: Intent?) {
     when (intent?.action) {
-        Intent.ACTION_SCREEN_ON -> {
+        Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
             screenOn = true
             shuttingDown = false
             powerExitUntil = 0L
@@ -103,7 +145,7 @@ internal fun buildGateDiagnostics(context: Context, service: GateService?): JSON
     val free = gateFreeState() && service?.settingsBlockedNow != true
     val mute = MediaPause.active
     val gateVisible = GatePresentation.gateVisible(accessibilityGate, overlayPresenting, learningActivity, gateExpected)
-    val mismatch = GatePresentation.inconsistentMute(mute, gateVisible, InputSupport.active, free)
+    val mismatch = GatePresentation.inconsistentMute(mute, gateVisible || service?.lockedAudioBlockedNow == true, InputSupport.active, free)
     val mismatchSince = AudioController.mismatchSince
     val lastMismatchAt = AudioController.lastMismatchAt
     val lastErrorAt = service?.lastGateErrorAt ?: -1L

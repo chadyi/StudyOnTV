@@ -58,7 +58,7 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
         .put("restEnabled", false).put("restWatchMinutes", 40).put("restMinutes", 10)
         .put("wrongReviewSeconds", 0).put("wrongAnswerNext", false).put("fontScale", 100).put("childSelectLevel", false)
         .put("trafficAssistEnabled", false).put("backgroundAnchorEnabled", true)
-        .put("forceFullscreenGate", false)
+        .put("forceFullscreenGate", false).put("lockScreenAudioEnabled", false)
         .put("watchWhitelist", JSONArray()).put("allowQuizUnlock", false)
         .put("appAccessMode", AppAccessPolicy.MODE_NONE).put("restrictedApps", JSONArray())
         .put("appDailyLimits", JSONObject())
@@ -272,7 +272,7 @@ internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
         "difficultyRewardEnabled", "allDay", "spacedRepetitionEnabled", "blockSettingsDuringControl",
         "shuffleOptions", "showCountdown", "dailyLimitEnabled", "roundsLimitEnabled", "restEnabled",
         "childSelectLevel", "trafficAssistEnabled", "backgroundAnchorEnabled", "forceFullscreenGate",
-        "wrongFirst", "wrongAnswerNext", "allowQuizUnlock", "autoRead", "soundEffects",
+        "lockScreenAudioEnabled", "wrongFirst", "wrongAnswerNext", "allowQuizUnlock", "autoRead", "soundEffects",
         "weekendDailyEnabled", "typeMixEnabled"
     ).forEach {
         if (input.has(it)) next.put(it, input.getBoolean(it))

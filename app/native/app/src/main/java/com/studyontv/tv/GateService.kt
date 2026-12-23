@@ -37,6 +37,8 @@ class GateService : Service() {
     @Volatile internal var settingsBlockedNow = false
     @Volatile internal var appRestrictedNow = false
     @Volatile internal var restrictedAppPackage: String? = null
+    @Volatile internal var lockedAudioBlockedNow = false
+    @Volatile internal var lastNonLauncherPkg: String? = null
     internal var lastDiag = ""
     internal var lastAccessibilityCheckAt = -1L
     internal var lastOverlayCheckAt = -1L
@@ -112,6 +114,7 @@ class GateService : Service() {
         try {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SHUTDOWN)
                 addAction("android.intent.action.QUICKBOOT_POWEROFF")

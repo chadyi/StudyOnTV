@@ -1910,5 +1910,6 @@
   "rules.appDailyLimitTitle": "應用每日限時",
   "rules.appDailyLimitPick": "選擇要限時的應用",
   "rules.appDailyLimitUsed": "今日已用 {p1} 分鐘",
-  "rules.appDailyLimitReached": "今日已達上限"
+  "rules.appDailyLimitReached": "今日已達上限",
+  "rules.lockScreenAudio": "鎖屏播放音訊繼續計時"
 }

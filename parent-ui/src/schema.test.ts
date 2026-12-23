@@ -169,4 +169,9 @@ for (const v of [0, 3, 30]) assert.equal(ruleSchema.parse({...defaults,autoNextS
 for (const v of [-1, 0.5, 31, NaN]) assert.equal(ruleSchema.safeParse({...defaults,autoNextSeconds:v}).success,false);
 assert.equal(ruleSchema.parse({...defaults,soundEffects:true}).soundEffects,true);
 assert.equal(normalizeRules({soundEffects:true}).soundEffects,true);
+const preLockAudio={...defaults} as Record<string,unknown>;
+delete preLockAudio.lockScreenAudioEnabled;
+assert.equal(ruleSchema.parse(preLockAudio).lockScreenAudioEnabled,false);
+assert.equal(ruleSchema.parse({...defaults,lockScreenAudioEnabled:true}).lockScreenAudioEnabled,true);
+assert.equal(normalizeRules({lockScreenAudioEnabled:true}).lockScreenAudioEnabled,true);
 console.log('PASS schedule validation, quotas, rest/review/font bounds, video settings, watch whitelist, question order, study modes and backward-compatible defaults');
