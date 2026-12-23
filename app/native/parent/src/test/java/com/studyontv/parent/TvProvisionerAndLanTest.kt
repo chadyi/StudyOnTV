@@ -176,6 +176,23 @@ class TvProvisionerAndLanTest {
         assertEquals("0.5.9", merged[0].version)
         assertTrue(merged[0].pinned)
         assertEquals("pad-002", merged[1].id)
+
+        // 多个未置顶设备即使回包时间先后不同，也不得按 lastSeenAt 调换顺序
+        val multiExisting = listOf(
+            DeviceStore.SavedDevice(id = "tv-a", name = "家里电视", ip = "192.168.31.11", lastSeenAt = 100L),
+            DeviceStore.SavedDevice(id = "mob-b", name = "我的手机", ip = "192.168.31.12", lastSeenAt = 200L),
+            DeviceStore.SavedDevice(id = "pad-c", name = "小米平板", ip = "192.168.31.13", lastSeenAt = 300L)
+        )
+        val afterSecondRepliesFirst = DeviceStore.mergeDiscovered(
+            multiExisting,
+            listOf(LanNet.DiscoveredDevice("mob-b", "我的手机", "192.168.31.12", 8099, "0.7.5", false, 357, lastSeenAt = 9_000L))
+        )
+        assertEquals(listOf("tv-a", "mob-b", "pad-c"), afterSecondRepliesFirst.map { it.id })
+        val afterFirstRepliesLater = DeviceStore.mergeDiscovered(
+            afterSecondRepliesFirst,
+            listOf(LanNet.DiscoveredDevice("tv-a", "家里电视", "192.168.31.11", 8099, "0.7.5", true, 349, lastSeenAt = 9_500L))
+        )
+        assertEquals(listOf("tv-a", "mob-b", "pad-c"), afterFirstRepliesLater.map { it.id })
     }
 
     @Test

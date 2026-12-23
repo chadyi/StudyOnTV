@@ -82,6 +82,35 @@ object ParentHomeRuntimeView {
     private const val DEFAULT_PGYER_URL = "https://www.pgyer.com/tilegetijiazhangduan"
 
     private val recreatedActivities = Collections.newSetFromMap(ConcurrentHashMap<Int, Boolean>())
+    private val deviceStoreLock = Any()
+
+    /** 稳定合并设备列表：置顶在前，已有设备原地更新，不按 lastSeenAt 重排避免扫描时乱跳。 */
+    fun mergeDevicesStable(existing: List<SavedDev>, discovered: List<SavedDev>): List<SavedDev> {
+        val list = existing.toMutableList()
+        for (d in discovered) {
+            val idxById = list.indexOfFirst { it.id == d.id }
+            val idxByHost = list.indexOfFirst {
+                it.ip == d.ip && it.port == d.port && it.scheme == d.scheme && it.id != d.id
+            }
+            val prevById = if (idxById >= 0) list[idxById] else null
+            val prevByHost = if (idxByHost >= 0) list[idxByHost] else null
+            val updated = d.copy(
+                name = d.name.ifBlank { prevById?.name ?: d.ip },
+                version = d.version.ifBlank { prevById?.version.orEmpty() },
+                pinned = prevById?.pinned ?: prevByHost?.pinned ?: false,
+                lastSeenAt = maxOf(d.lastSeenAt, prevById?.lastSeenAt ?: 0L)
+            )
+            when {
+                idxById >= 0 -> {
+                    list[idxById] = updated
+                    if (idxByHost >= 0) list.removeAt(idxByHost)
+                }
+                idxByHost >= 0 -> list[idxByHost] = updated
+                else -> list.add(updated)
+            }
+        }
+        return list.sortedByDescending { it.pinned }
+    }
 
     private val LOCALE_OPTIONS = listOf(
         "zh-CN" to "简体中文",
@@ -1480,7 +1509,16 @@ object ParentHomeRuntimeView {
                     val latch = CountDownLatch(taskCount)
 
                     fun recordHit(hit: SavedDev) {
-                        foundMap[hit.id] = hit
+                        val prev = foundMap.put(hit.id, hit)
+                        if (prev != null &&
+                            prev.ip == hit.ip &&
+                            prev.port == hit.port &&
+                            prev.scheme == hit.scheme &&
+                            prev.name == hit.name &&
+                            prev.version == hit.version &&
+                            prev.questions == hit.questions &&
+                            prev.isTv == hit.isTv
+                        ) return
                         val merged = mergeAndSaveDevices(foundMap.values.toList())
                         val live = foundMap.keys.toSet()
                         val totalOnline = (live + remoteLiveMap.keys).size
@@ -2059,37 +2097,17 @@ object ParentHomeRuntimeView {
             return sortDevices(out)
         }
 
-        private fun mergeAndSaveDevices(discovered: List<SavedDev>): List<SavedDev> {
-            val existing = loadSavedDevices()
-            val byId = LinkedHashMap<String, SavedDev>()
-            for (item in existing) byId[item.id] = item
-            for (d in discovered) {
-                val prevById = byId[d.id]
-                val prevByHost = byId.values.firstOrNull {
-                    it.ip == d.ip && it.port == d.port && it.scheme == d.scheme && it.id != d.id
-                }
-                if (prevByHost != null) byId.remove(prevByHost.id)
-                byId[d.id] = d.copy(
-                    name = d.name.ifBlank { prevById?.name ?: d.ip },
-                    version = d.version.ifBlank { prevById?.version.orEmpty() },
-                    pinned = prevById?.pinned ?: prevByHost?.pinned ?: false,
-                    lastSeenAt = maxOf(d.lastSeenAt, prevById?.lastSeenAt ?: 0L)
-                )
-            }
-            val sorted = sortDevices(byId.values.toList())
+        private fun mergeAndSaveDevices(discovered: List<SavedDev>): List<SavedDev> = synchronized(deviceStoreLock) {
+            val sorted = mergeDevicesStable(loadSavedDevices(), discovered)
             val arr = JSONArray()
             for (item in sorted) arr.put(item.toJson())
             activity.getSharedPreferences(PREF_DEVICES, Context.MODE_PRIVATE)
                 .edit().putString(KEY_DEVICES, arr.toString()).apply()
-            return sorted
+            sorted
         }
 
         private fun sortDevices(list: List<SavedDev>): List<SavedDev> =
-            list.sortedWith(
-                compareByDescending<SavedDev> { it.pinned }
-                    .thenByDescending { it.lastSeenAt }
-                    .thenBy { it.name.lowercase(Locale.ROOT) }
-            )
+            list.sortedByDescending { it.pinned }
 
         private fun readSavedLatestDeviceVersion(): String =
             LanDeviceUpgrader.cleanVersion(

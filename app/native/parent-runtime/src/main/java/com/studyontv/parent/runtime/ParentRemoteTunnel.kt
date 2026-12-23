@@ -88,17 +88,30 @@ object ParentRemoteTunnel {
         return out
     }
 
-    fun saveOrUpdate(bridge: ParentHostBridge, dev: RemoteDevice): List<RemoteDevice> {
-        val existing = loadSaved(bridge).filter { it.roomId != dev.roomId && it.id != dev.id }
-        val next = (listOf(dev) + existing).take(16)
+    private val remoteStoreLock = Any()
+
+    fun saveOrUpdate(bridge: ParentHostBridge, dev: RemoteDevice): List<RemoteDevice> = synchronized(remoteStoreLock) {
+        val current = loadSaved(bridge)
+        val idx = current.indexOfFirst { it.roomId == dev.roomId || it.id == dev.id }
+        val next = if (idx >= 0) {
+            val out = ArrayList<RemoteDevice>(current.size)
+            for (i in current.indices) {
+                val item = current[i]
+                if (i == idx) out.add(dev)
+                else if (item.roomId != dev.roomId && item.id != dev.id) out.add(item)
+            }
+            out
+        } else {
+            (current + dev).takeLast(16)
+        }
         persistList(bridge, next)
-        return next
+        next
     }
 
-    fun removeByRoomOrId(bridge: ParentHostBridge, idOrRoom: String): List<RemoteDevice> {
+    fun removeByRoomOrId(bridge: ParentHostBridge, idOrRoom: String): List<RemoteDevice> = synchronized(remoteStoreLock) {
         val next = loadSaved(bridge).filter { it.id != idOrRoom && it.roomId != idOrRoom }
         persistList(bridge, next)
-        return next
+        next
     }
 
     private fun persistList(bridge: ParentHostBridge, list: List<RemoteDevice>) {
