@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.6",
-  "runtimeCode": 7,
+  "runtimeVersion": "1.0.7",
+  "runtimeCode": 8,
   "minHostApi": 1,
   "maxHostApi": 1,
-  "notes": "- 家长端首页右上角新增刷新按钮，点击旋转刷新全部设备\n- 下拉刷新与手动刷新同时探测全部已绑定远程设备的在线状态，4G/5G 下不再空等局域网扫描",
-  "publishedAt": "2026-12-21T17:44:11.514Z",
+  "notes": "- 修复家长端首页设备列表在扫描或远程探测回包时自动调换顺序的问题，改为原地更新、只保留置顶优先",
+  "publishedAt": "2026-12-23T11:37:00.286Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.6.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/477c221645ab4820f8bd72f20aa0f9da6ba5e398/StudyOnTV-ParentRuntime-v1.0.6.apk",
-    "sha256": "bb10c8ca33985aae8ef9685b56c5645accfc90b8ddc887ebc7ca93b4ae63d70e",
-    "size": 124573,
+    "name": "StudyOnTV-ParentRuntime-v1.0.7.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/338c498cab509a619bbaa31b7ec5d05c3104d01d/StudyOnTV-ParentRuntime-v1.0.7.apk",
+    "sha256": "30f902c636e7eba456a3a89a646dce6d2944049585924f2df98eae87ec346b8f",
+    "size": 124875,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
