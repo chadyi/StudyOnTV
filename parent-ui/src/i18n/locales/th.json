@@ -1906,5 +1906,9 @@
   "wrong.t044": "คัดลอกให้ AI วิเคราะห์",
   "wrong.t045": "ส่งออกไฟล์",
   "wrong.t046": "ข้อผิดทั้งหมด",
-  "wrong.t047": "คำตอบที่ผิดล่าสุด"
+  "wrong.t047": "คำตอบที่ผิดล่าสุด",
+  "rules.appDailyLimitTitle": "จำกัดเวลาแอปต่อวัน",
+  "rules.appDailyLimitPick": "เลือกแอปที่ต้องการจำกัดเวลา",
+  "rules.appDailyLimitUsed": "ใช้วันนี้แล้ว {p1} นาที",
+  "rules.appDailyLimitReached": "ครบเวลาวันนี้แล้ว"
 }

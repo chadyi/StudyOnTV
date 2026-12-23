@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "再听一遍",
   "dictation.answersTitle": "听写答案",
   "dictation.answersCount": "共 {total} 项",
-  "dictation.closeAnswers": "完成并关闭"
+  "dictation.closeAnswers": "完成并关闭",
+  "lock.appLimitTitle": "该应用今日时长已用完",
+  "lock.appLimitDesc": "此应用今天的使用时间已达上限，明天再使用吧",
+  "lock.appLimitDescNamed": "「{app}」今天已用满 {minutes} 分钟，明天再使用吧"
 }

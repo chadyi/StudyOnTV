@@ -1906,5 +1906,9 @@
   "wrong.t044": "Copy for AI analysis",
   "wrong.t045": "Export .md",
   "wrong.t046": "All mistakes",
-  "wrong.t047": "Last wrong answer"
+  "wrong.t047": "Last wrong answer",
+  "rules.appDailyLimitTitle": "Daily App Limits",
+  "rules.appDailyLimitPick": "Choose an app to limit",
+  "rules.appDailyLimitUsed": "Used {p1} min today",
+  "rules.appDailyLimitReached": "Daily limit reached"
 }

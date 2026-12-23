@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "Listen again",
   "dictation.answersTitle": "Dictation Answers",
   "dictation.answersCount": "{total} items",
-  "dictation.closeAnswers": "Done & Close"
+  "dictation.closeAnswers": "Done & Close",
+  "lock.appLimitTitle": "Daily App Limit Reached",
+  "lock.appLimitDesc": "This app has reached its daily time limit. Try again tomorrow.",
+  "lock.appLimitDescNamed": "\"{app}\" has reached its {minutes}-minute daily limit. Try again tomorrow."
 }

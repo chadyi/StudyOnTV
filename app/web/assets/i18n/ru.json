@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "Послушать снова",
   "dictation.answersTitle": "Ответы диктанта",
   "dictation.answersCount": "Всего: {total}",
-  "dictation.closeAnswers": "Готово и закрыть"
+  "dictation.closeAnswers": "Готово и закрыть",
+  "lock.appLimitTitle": "Дневной лимит приложения исчерпан",
+  "lock.appLimitDesc": "Время использования этого приложения на сегодня закончилось. Попробуйте завтра.",
+  "lock.appLimitDescNamed": "Дневной лимит «{app}» ({minutes} мин) исчерпан. Попробуйте завтра."
 }

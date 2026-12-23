@@ -61,6 +61,7 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
         .put("forceFullscreenGate", false)
         .put("watchWhitelist", JSONArray()).put("allowQuizUnlock", false)
         .put("appAccessMode", AppAccessPolicy.MODE_NONE).put("restrictedApps", JSONArray())
+        .put("appDailyLimits", JSONObject())
         .put("learningContent", "quiz").put("educationalVideos", JSONArray()).put("videoMinutes", 1)
         .put("videoPlayOrder", VideoLessons.ORDER_SEQUENCE)
         .put("quizBanks", JSONArray())
@@ -108,6 +109,7 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
     }
     defaults.put("countdownPosition", CountdownOverlay.normalizePosition(defaults.optString("countdownPosition")))
     defaults.put("appAccessMode", AppAccessPolicy.normalizeMode(defaults.optString("appAccessMode")))
+    defaults.put("appDailyLimits", AppAccessPolicy.normalizeDailyLimits(defaults.optJSONObject("appDailyLimits"), strict = false))
     defaults.put("gradeSubjects", LocalStore.normalizeGradeSubjects(defaults.optJSONObject("gradeSubjects")))
     val snapshot = defaults.toString()
     configCache[child] = snapshot
@@ -245,6 +247,10 @@ internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
         val clean = JSONArray()
         WatchWhitelist.normalize((0 until raw.length()).map { raw.optString(it) }).forEach { clean.put(it) }
         next.put("restrictedApps", clean)
+    }
+    if (input.has("appDailyLimits")) {
+        val raw = input.optJSONObject("appDailyLimits") ?: throw IllegalArgumentException("应用每日限时格式不正确")
+        next.put("appDailyLimits", AppAccessPolicy.normalizeDailyLimits(raw, strict = true))
     }
     require(next.optString("learningContent", "quiz") == "quiz" || next.getJSONArray("educationalVideos").length() > 0) { "视频学习模式需要添加视频地址" }
     if (input.has("playMode")) {

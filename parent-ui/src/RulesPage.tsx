@@ -197,7 +197,7 @@ export default function RulesPage({
             </>
           )}
           {topic === 'apps' && (
-            <AppGuardRules id="setting-adv-guard" form={form} c={c} deviceData={deviceData} toggle={toggle} status={status} />
+            <AppGuardRules id="setting-adv-guard" form={form} c={c} deviceData={deviceData} appUsageToday={state?.appUsageToday} toggle={toggle} status={status} />
           )}
           {topic === 'quiz' && (
             <>

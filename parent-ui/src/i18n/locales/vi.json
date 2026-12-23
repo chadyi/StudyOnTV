@@ -1906,5 +1906,9 @@
   "wrong.t044": "Chép để AI phân tích",
   "wrong.t045": "Xuất .md",
   "wrong.t046": "Tất cả câu sai",
-  "wrong.t047": "Câu trả lời sai gần nhất"
+  "wrong.t047": "Câu trả lời sai gần nhất",
+  "rules.appDailyLimitTitle": "Giới hạn mỗi ngày theo ứng dụng",
+  "rules.appDailyLimitPick": "Chọn ứng dụng cần giới hạn",
+  "rules.appDailyLimitUsed": "Hôm nay đã dùng {p1} phút",
+  "rules.appDailyLimitReached": "Đã đạt giới hạn hôm nay"
 }

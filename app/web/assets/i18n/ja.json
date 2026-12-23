@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "もう一度聞く",
   "dictation.answersTitle": "書き取りの答え",
   "dictation.answersCount": "全 {total} 件",
-  "dictation.closeAnswers": "完了して閉じる"
+  "dictation.closeAnswers": "完了して閉じる",
+  "lock.appLimitTitle": "このアプリの本日の利用上限に達しました",
+  "lock.appLimitDesc": "このアプリの1日の利用時間に達しました。また明日利用してください。",
+  "lock.appLimitDescNamed": "「{app}」は本日の上限 {minutes} 分に達しました。また明日利用してください。"
 }

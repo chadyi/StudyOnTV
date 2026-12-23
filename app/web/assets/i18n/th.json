@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "ฟังอีกครั้ง",
   "dictation.answersTitle": "เฉลยเขียนตามคำบอก",
   "dictation.answersCount": "ทั้งหมด {total} ข้อ",
-  "dictation.closeAnswers": "เสร็จสิ้นและปิด"
+  "dictation.closeAnswers": "เสร็จสิ้นและปิด",
+  "lock.appLimitTitle": "ครบเวลาใช้งานแอปวันนี้แล้ว",
+  "lock.appLimitDesc": "แอปนี้ใช้งานครบตามกำหนดของวันนี้แล้ว กลับมาใช้ใหม่พรุ่งนี้",
+  "lock.appLimitDescNamed": "“{app}” ใช้งานครบ {minutes} นาทีของวันนี้แล้ว กลับมาใช้ใหม่พรุ่งนี้"
 }

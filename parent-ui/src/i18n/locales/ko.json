@@ -1906,5 +1906,9 @@
   "wrong.t044": "AI 분석용 복사",
   "wrong.t045": "문서 내보내기",
   "wrong.t046": "전체 오답",
-  "wrong.t047": "최근 오답 내용"
+  "wrong.t047": "최근 오답 내용",
+  "rules.appDailyLimitTitle": "앱별 일일 사용 제한",
+  "rules.appDailyLimitPick": "제한할 앱 선택",
+  "rules.appDailyLimitUsed": "오늘 {p1}분 사용",
+  "rules.appDailyLimitReached": "오늘 한도 도달"
 }

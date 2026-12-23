@@ -1906,5 +1906,9 @@
   "wrong.t044": "Für KI-Analyse kopieren",
   "wrong.t045": "Exportieren",
   "wrong.t046": "Alle Fehler",
-  "wrong.t047": "Letzte falsche Antwort"
+  "wrong.t047": "Letzte falsche Antwort",
+  "rules.appDailyLimitTitle": "Tageslimit pro App",
+  "rules.appDailyLimitPick": "App für Zeitlimit wählen",
+  "rules.appDailyLimitUsed": "Heute {p1} Min. genutzt",
+  "rules.appDailyLimitReached": "Tageslimit erreicht"
 }

@@ -1906,5 +1906,9 @@
   "wrong.t044": "Salin untuk analisis AI",
   "wrong.t045": "Ekspor .md",
   "wrong.t046": "Semua salah",
-  "wrong.t047": "Jawaban salah terakhir"
+  "wrong.t047": "Jawaban salah terakhir",
+  "rules.appDailyLimitTitle": "Batas Harian per Aplikasi",
+  "rules.appDailyLimitPick": "Pilih aplikasi yang dibatasi",
+  "rules.appDailyLimitUsed": "Terpakai {p1} mnt hari ini",
+  "rules.appDailyLimitReached": "Batas harian tercapai"
 }

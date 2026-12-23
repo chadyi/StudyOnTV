@@ -1906,5 +1906,9 @@
   "wrong.t044": "複製給 AI 分析",
   "wrong.t045": "匯出文件",
   "wrong.t046": "全部錯題",
-  "wrong.t047": "孩子最近錯答"
+  "wrong.t047": "孩子最近錯答",
+  "rules.appDailyLimitTitle": "應用每日限時",
+  "rules.appDailyLimitPick": "選擇要限時的應用",
+  "rules.appDailyLimitUsed": "今日已用 {p1} 分鐘",
+  "rules.appDailyLimitReached": "今日已達上限"
 }

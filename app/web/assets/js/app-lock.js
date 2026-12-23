@@ -28,9 +28,18 @@
       app.focusDefault(); return;
     }
     if (reason === 'app_restricted') {
-      var appName = state.restrictedApp && state.restrictedApp.name ? state.restrictedApp.name : '';
-      $('lockTitle').textContent = T('lock.appRestrictedTitle');
-      $('lockDesc').textContent = appName ? T('lock.appRestrictedDescNamed', { app: appName }) : T('lock.appRestrictedDesc');
+      var restricted = state.restrictedApp || {};
+      var appName = restricted.name ? restricted.name : '';
+      if (restricted.reason === 'daily_limit') {
+        var limitMin = Number(restricted.limitMinutes) || 0;
+        $('lockTitle').textContent = T('lock.appLimitTitle');
+        $('lockDesc').textContent = appName && limitMin > 0
+          ? T('lock.appLimitDescNamed', { app: appName, minutes: limitMin })
+          : T('lock.appLimitDesc');
+      } else {
+        $('lockTitle').textContent = T('lock.appRestrictedTitle');
+        $('lockDesc').textContent = appName ? T('lock.appRestrictedDescNamed', { app: appName }) : T('lock.appRestrictedDesc');
+      }
       $('lockNote').textContent = '';
       $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="go-home">' + T('lock.goHome') + '</button>';
       appendUnlockButton();

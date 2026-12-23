@@ -24,24 +24,42 @@ class RuntimeEntryImpl : RuntimeModule {
 
     @Volatile private var bridge: HostBridge? = null
 
-    override val accessControl: AccessControlPolicy = RuntimeAccessControlPolicy()
+    private val gatePolicy = RuntimeGatePolicy { bridge }
+    override val accessControl: AccessControlPolicy = RuntimeAccessControlPolicy { bridge }
     override val accessibility: AccessibilityPolicy = RuntimeAccessibilityPolicy(accessControl)
-    override val gate: GatePolicy = RuntimeGatePolicy()
+    override val gate: GatePolicy = gatePolicy
     override val learning: LearningPolicy = RuntimeLearningPolicy()
     override val protocols: ServiceProtocolPolicy = RuntimeServiceProtocolPolicy()
     override val lan: LanServerPolicy = RuntimeLanPolicy { bridge }
 
     override fun onStart(bridge: HostBridge) {
         this.bridge = bridge
+        gatePolicy.resetState()
+        RuntimeAppDailyLimits.resetInMemoryState()
         RuntimeRemoteRelay.start(bridge)
         RuntimeDictation.startRuntime(bridge)
         bridge.log("info", "Runtime", "runtime policy started: ${describe(bridge.env)}")
     }
 
     override fun onStop() {
+        gatePolicy.resetState()
+        RuntimeAppDailyLimits.resetInMemoryState()
         RuntimeDictation.stopRuntime()
         RuntimeRemoteRelay.stop()
         bridge = null
+    }
+
+    override fun onEvent(type: String, payloadJson: String) {
+        when (type) {
+            "screen_changed" -> {
+                val awake = try { JSONObject(payloadJson).optBoolean("awake", true) } catch (_: Exception) { true }
+                RuntimeAppDailyLimits.onScreenChanged(awake)
+            }
+            "day_changed" -> {
+                val dayStart = try { JSONObject(payloadJson).optLong("dayStart", 0L) } catch (_: Exception) { 0L }
+                RuntimeAppDailyLimits.onDayChanged(bridge, dayStart)
+            }
+        }
     }
 
     override fun handleApi(request: RuntimeApiRequest): RuntimeApiResponse? {
@@ -65,7 +83,7 @@ class RuntimeEntryImpl : RuntimeModule {
                             "aiProtocol", "edgeTts", "dailyReport", "apiHook",
                             "storage", "net", "websocket", "localApi", "control",
                             "bridge", "events", "typeMix", "weekendQuota",
-                            "lanAuth", "lanRouteIntercept", "remoteRelay", "dictation"
+                            "lanAuth", "lanRouteIntercept", "remoteRelay", "dictation", "appDailyLimits"
                         )
                     )
                 )

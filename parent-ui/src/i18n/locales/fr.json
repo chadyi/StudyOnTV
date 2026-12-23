@@ -1906,5 +1906,9 @@
   "wrong.t044": "Copier pour analyse IA",
   "wrong.t045": "Exporter .md",
   "wrong.t046": "Toutes les erreurs",
-  "wrong.t047": "Dernière mauvaise réponse"
+  "wrong.t047": "Dernière mauvaise réponse",
+  "rules.appDailyLimitTitle": "Limite quotidienne par app",
+  "rules.appDailyLimitPick": "Choisir une application à limiter",
+  "rules.appDailyLimitUsed": "Utilisé {p1} min aujourd’hui",
+  "rules.appDailyLimitReached": "Limite quotidienne atteinte"
 }

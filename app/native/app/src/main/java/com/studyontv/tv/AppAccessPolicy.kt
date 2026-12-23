@@ -34,6 +34,46 @@ object AppAccessPolicy {
         return out
     }
 
+    private val PACKAGE_RE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
+
+    /** 校验并归一化单个应用每日限时映射（包名 -> 1..480 分钟，最多 100 项）。 */
+    fun normalizeDailyLimits(raw: JSONObject?, strict: Boolean): JSONObject {
+        val out = JSONObject()
+        if (raw == null || raw.length() == 0) return out
+        val keys = raw.keys()
+        var count = 0
+        while (keys.hasNext()) {
+            val rawKey = keys.next()
+            val pkg = rawKey.trim()
+            val validPkg = pkg.isNotEmpty() && pkg.length <= 200 && PACKAGE_RE.matches(pkg)
+            if (!validPkg) {
+                if (strict) throw IllegalArgumentException("应用包名格式不正确：${pkg.take(60)}")
+                continue
+            }
+            val rawVal = raw.opt(rawKey)
+            val num = when (rawVal) {
+                is Number -> rawVal.toDouble()
+                is String -> rawVal.trim().toDoubleOrNull() ?: Double.NaN
+                else -> Double.NaN
+            }
+            val minutes = num.toInt()
+            val validMin = num.isFinite() && num == minutes.toDouble() && minutes in 1..480
+            if (!validMin) {
+                if (strict) throw IllegalArgumentException("应用每日时长需要为 1–480 分钟的整数")
+                continue
+            }
+            if (!out.has(pkg)) {
+                count++
+                if (count > WatchWhitelist.MAX) {
+                    if (strict) throw IllegalArgumentException("应用每日限时最多设置 ${WatchWhitelist.MAX} 个应用")
+                    break
+                }
+            }
+            out.put(pkg, minutes)
+        }
+        return out
+    }
+
     /** 纯函数判定：当前前台包名是否被应用访问限制拦截，策略交由热更内核执行。 */
     internal fun isBlocked(
         mode: String,

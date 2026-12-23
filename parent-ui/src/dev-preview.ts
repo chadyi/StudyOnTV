@@ -61,7 +61,7 @@ export async function previewApi(path:string,method:string,body:any){
  const study=computePreviewStudy();
  const activeChild=children.find(c=>c.active)?.id||'';
  const config=activeConfig(activeChild);
- if(route==='/api/state')return structuredClone({config,learning,study,today:{answered:study.todayAnswered},questions:questions.length,repetition:{studied:8,due:study.dueCount},children,activeChild,speech:{autoRead:!!config.autoRead,readScope:config.readScope||'question'}});
+ if(route==='/api/state')return structuredClone({config,learning,study,today:{answered:study.todayAnswered},questions:questions.length,repetition:{studied:8,due:study.dueCount},children,activeChild,speech:{autoRead:!!config.autoRead,readScope:config.readScope||'question'},appUsageToday:Object.fromEntries(Object.keys(config.appDailyLimits||{}).map((k,i)=>[k,(i+1)*360]))});
  if(route==='/api/apps')return{items:[
   {package:'com.android.systemui.screensaver',name:'系统屏保'},
   {package:'com.example.onlineclass',name:'网课 · 数学同步'},

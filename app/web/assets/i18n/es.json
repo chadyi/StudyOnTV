@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "Escuchar de nuevo",
   "dictation.answersTitle": "Respuestas del dictado",
   "dictation.answersCount": "{total} elementos",
-  "dictation.closeAnswers": "Terminar y cerrar"
+  "dictation.closeAnswers": "Terminar y cerrar",
+  "lock.appLimitTitle": "Límite diario de la aplicación alcanzado",
+  "lock.appLimitDesc": "Esta aplicación alcanzó su límite diario. Inténtalo de nuevo mañana.",
+  "lock.appLimitDescNamed": "«{app}» alcanzó su límite diario de {minutes} minutos. Inténtalo mañana."
 }

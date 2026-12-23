@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "Dengar lagi",
   "dictation.answersTitle": "Jawaban Dikte",
   "dictation.answersCount": "{total} item",
-  "dictation.closeAnswers": "Selesai & Tutup"
+  "dictation.closeAnswers": "Selesai & Tutup",
+  "lock.appLimitTitle": "Batas Harian Aplikasi Tercapai",
+  "lock.appLimitDesc": "Aplikasi ini sudah mencapai batas waktu harian. Coba lagi besok.",
+  "lock.appLimitDescNamed": "\"{app}\" sudah mencapai batas harian {minutes} menit. Coba lagi besok."
 }

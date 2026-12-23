@@ -1,12 +1,15 @@
 package com.studyontv.runtime
 
 import com.studyontv.host.AccessControlPolicy
+import com.studyontv.host.HostBridge
 import java.util.Locale
 
 /**
  * 厂商安全中心列表、系统临时浮窗识别、防卸载清理与黑白名单规则，随 runtime-v* 热更生效。
  */
-internal class RuntimeAccessControlPolicy : AccessControlPolicy {
+internal class RuntimeAccessControlPolicy(
+    private val bridgeProvider: () -> HostBridge? = { null }
+) : AccessControlPolicy {
 
     companion object {
         private const val MODE_BLACKLIST = "blacklist"
@@ -114,13 +117,16 @@ internal class RuntimeAccessControlPolicy : AccessControlPolicy {
         isSystemExempt: Boolean,
         hasLauncherActivity: Boolean
     ): Boolean {
-        if (!supervisionEnabled || unlimited || inExemptWindow || recentlyVerified) return false
-        if (pkg.isNullOrEmpty() || pkg == ownPackage) return false
-        if (isSystemExempt || pkg in watchWhitelist) return false
-        return when (mode.trim()) {
+        val bypassed = !supervisionEnabled || unlimited || inExemptWindow || recentlyVerified ||
+            pkg.isNullOrEmpty() || pkg == ownPackage || isSystemExempt || pkg in watchWhitelist
+        RuntimeAppDailyLimits.noteAccessDecision(pkg, bypassed)
+        if (bypassed) return false
+        val blockedByList = when (mode.trim()) {
             MODE_BLACKLIST -> pkg in restrictedApps
             MODE_ALLOWLIST -> restrictedApps.isNotEmpty() && hasLauncherActivity && pkg !in restrictedApps
             else -> false
         }
+        if (blockedByList) return true
+        return RuntimeAppDailyLimits.isLimitReached(bridgeProvider(), pkg)
     }
 }

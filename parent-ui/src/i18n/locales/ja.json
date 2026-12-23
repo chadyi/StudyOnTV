@@ -1906,5 +1906,9 @@
   "wrong.t044": "AI 分析用にコピー",
   "wrong.t045": "書き出し",
   "wrong.t046": "すべての間違い",
-  "wrong.t047": "直近の誤答"
+  "wrong.t047": "直近の誤答",
+  "rules.appDailyLimitTitle": "アプリ別 1日の利用制限",
+  "rules.appDailyLimitPick": "制限するアプリを選択",
+  "rules.appDailyLimitUsed": "本日 {p1} 分利用",
+  "rules.appDailyLimitReached": "本日の上限に達しました"
 }

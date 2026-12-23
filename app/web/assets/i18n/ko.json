@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "다시 듣기",
   "dictation.answersTitle": "받아쓰기 정답",
   "dictation.answersCount": "총 {total}개",
-  "dictation.closeAnswers": "완료 및 닫기"
+  "dictation.closeAnswers": "완료 및 닫기",
+  "lock.appLimitTitle": "오늘 앱 사용 시간이 모두 끝났습니다",
+  "lock.appLimitDesc": "이 앱의 오늘 사용 제한 시간에 도달했습니다. 내일 다시 이용해 주세요.",
+  "lock.appLimitDescNamed": "\"{app}\"의 오늘 제한 시간({minutes}분)을 모두 사용했습니다. 내일 다시 이용해 주세요."
 }

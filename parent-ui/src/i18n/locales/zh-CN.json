@@ -1906,5 +1906,9 @@
   "wrong.t044": "复制给 AI 分析",
   "wrong.t045": "导出文档",
   "wrong.t046": "全部错题",
-  "wrong.t047": "孩子最近错答"
+  "wrong.t047": "孩子最近错答",
+  "rules.appDailyLimitTitle": "应用每日限时",
+  "rules.appDailyLimitPick": "选择要限时的应用",
+  "rules.appDailyLimitUsed": "今日已用 {p1} 分钟",
+  "rules.appDailyLimitReached": "今日已达上限"
 }

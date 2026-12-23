@@ -1906,5 +1906,9 @@
   "wrong.t044": "Скопировать для ИИ",
   "wrong.t045": "Экспорт .md",
   "wrong.t046": "Все ошибки",
-  "wrong.t047": "Последний неверный ответ"
+  "wrong.t047": "Последний неверный ответ",
+  "rules.appDailyLimitTitle": "Дневной лимит по приложениям",
+  "rules.appDailyLimitPick": "Выберите приложение",
+  "rules.appDailyLimitUsed": "Сегодня: {p1} мин",
+  "rules.appDailyLimitReached": "Дневной лимит исчерпан"
 }

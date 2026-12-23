@@ -1,5 +1,10 @@
 package com.studyontv.tv
 
+import com.studyontv.host.FullscreenAction
+import com.studyontv.host.GateTickInput
+import com.studyontv.host.HostBridge
+import com.studyontv.host.HostEnv
+import com.studyontv.runtime.RuntimeEntryImpl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -201,5 +206,81 @@ class GatePresentationTest {
         // 隐藏且空闲时，从 RUNNING_LOW 起立即释放缓存 WebView
         assertTrue(GateService.shouldTrimHiddenOverlay(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, overlayShowing = false, inputActive = false))
         assertTrue(GateService.shouldTrimHiddenOverlay(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE, overlayShowing = false, inputActive = false))
+    }
+
+    @Test
+    fun fullscreenFallsBackToOverlayAfterTwoUnconfirmedLaunchesAndGuardsNonTvProbe() {
+        fun bridgeFor(isTv: Boolean): HostBridge = object : HostBridge {
+            override val env = HostEnv(if (isTv) "tv" else "mobile", "0.7.5", 84, localOnly = true, debug = false)
+            override fun log(level: String, tag: String, message: String) {}
+            override fun configJson(): String = "{}"
+            override fun isTv(): Boolean = isTv
+            override fun showGate(reason: String): Boolean = false
+            override fun hideGates() {}
+            override fun refreshGateNow() {}
+        }
+
+        // 1. 手机/平板端不因「探针权限 + 有音频」强切全屏；电视端保留该兼容逻辑
+        val mobileEntry = RuntimeEntryImpl().apply { onStart(bridgeFor(isTv = false)) }
+        assertFalse(mobileEntry.gate.preferFullscreen(forced = false, overlayProbeOnly = true, hadAudioAtPause = true))
+        assertTrue(mobileEntry.gate.preferFullscreen(forced = true, overlayProbeOnly = false, hadAudioAtPause = false))
+
+        val tvEntry = RuntimeEntryImpl().apply { onStart(bridgeFor(isTv = true)) }
+        assertTrue(tvEntry.gate.preferFullscreen(forced = false, overlayProbeOnly = true, hadAudioAtPause = true))
+
+        // 2. 连续两次拉起全屏都未被系统放行到前台（如小米 HyperOS 静默拦截）-> 自动熔断降级回悬浮层
+        val t0 = 100_000L
+        assertEquals(
+            FullscreenAction.LAUNCH_FULLSCREEN,
+            mobileEntry.gate.fullscreenDecision(true, true, t0, 0L, 0L, false, 2_000L)
+        )
+        assertEquals(
+            FullscreenAction.WAIT_COOLDOWN,
+            mobileEntry.gate.fullscreenDecision(true, true, t0 + 1_000L, t0, t0, false, 2_000L)
+        )
+        // 第 2 次尝试（仍允许一次重试）
+        val t1 = t0 + 2_100L
+        assertEquals(
+            FullscreenAction.LAUNCH_FULLSCREEN,
+            mobileEntry.gate.fullscreenDecision(true, true, t1, t0, t0, false, 2_000L)
+        )
+        // 第 2 次拉起后过冷却期仍未确认上屏 -> 降级为 USE_OVERLAY
+        val t2 = t1 + 2_100L
+        assertEquals(
+            FullscreenAction.USE_OVERLAY,
+            mobileEntry.gate.fullscreenDecision(true, true, t2, t1, t1, false, 2_000L)
+        )
+        // 降级后即使超过 5 分钟保持期，只要悬浮层仍在展示（hasGate=true）绝不中途拆窗重拉全屏
+        mobileEntry.gate.evaluateTick(
+            GateTickInput(
+                awake = true, monitoring = true, ownForeground = false, isTv = false,
+                pkg = "com.netease.party", ownPackage = "com.studyontv.mobile",
+                whitelistedNow = false, isExempt = false, isExemptNonSettings = false,
+                isLauncher = false, launcherPlaying = false, isTransient = false,
+                trafficAssistPlaying = false, free = false, settingsBlocked = false,
+                appRestricted = false, reason = "timeup", pendingFeedback = false,
+                practiceMode = false, hasGate = true
+            )
+        )
+        assertEquals(
+            FullscreenAction.USE_OVERLAY,
+            mobileEntry.gate.fullscreenDecision(true, true, t2 + 400_000L, t2, t1, false, 2_000L)
+        )
+        // 悬浮层关闭且超过 5 分钟后，允许重新探测一次全屏（用户可能已在系统里打开后台弹出权限）
+        mobileEntry.gate.evaluateTick(
+            GateTickInput(
+                awake = true, monitoring = true, ownForeground = false, isTv = false,
+                pkg = "com.netease.party", ownPackage = "com.studyontv.mobile",
+                whitelistedNow = false, isExempt = false, isExemptNonSettings = false,
+                isLauncher = false, launcherPlaying = false, isTransient = false,
+                trafficAssistPlaying = false, free = false, settingsBlocked = false,
+                appRestricted = false, reason = "timeup", pendingFeedback = false,
+                practiceMode = false, hasGate = false
+            )
+        )
+        assertEquals(
+            FullscreenAction.LAUNCH_FULLSCREEN,
+            mobileEntry.gate.fullscreenDecision(true, true, t2 + 401_000L, t2, t1, false, 2_000L)
+        )
     }
 }

@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "Noch einmal hören",
   "dictation.answersTitle": "Diktat-Lösungen",
   "dictation.answersCount": "{total} Einträge",
-  "dictation.closeAnswers": "Fertig & schließen"
+  "dictation.closeAnswers": "Fertig & schließen",
+  "lock.appLimitTitle": "Tageslimit für diese App erreicht",
+  "lock.appLimitDesc": "Das Tageslimit dieser App ist aufgebraucht. Versuche es morgen wieder.",
+  "lock.appLimitDescNamed": "„{app}“ hat das Tageslimit von {minutes} Minuten erreicht. Versuche es morgen wieder."
 }

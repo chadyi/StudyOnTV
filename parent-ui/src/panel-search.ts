@@ -69,7 +69,7 @@ export const searchEntries: SearchEntry[] = [
   { id: 'adv-memory', page: 'rules', sub: 'review', anchor: 'setting-adv-memory', get where() { return whereRules('v4.ruleTopicReview'); }, get title() { return `${t('app.t064')} / ${t('rules.t025')}`; }, get keywords() { return `先背再测 闪卡 memorize flashcard ${t('app.t065')} 艾宾浩斯 遗忘曲线 spaced repetition ebbinghaus`; } },
   { id: 'adv-scope', page: 'bank', anchor: 'setting-adv-scope', get where() { return t('v4.navStudy'); }, get title() { return t('rules.t074'); }, get keywords() { return `${t('app.t062')} 按年级选学科 grade subjects`; } },
   { id: 'adv-time', page: 'rules', sub: 'when', anchor: 'setting-adv-time', get where() { return whereRules('v4.ruleTopicWhen'); }, get title() { return t('v4.advancedSchedule'); }, get keywords() { return `${t('app.t058')} ${t('app.t059')} schedule holiday`; } },
-  { id: 'adv-guard', page: 'rules', sub: 'apps', anchor: 'setting-adv-guard', get where() { return whereRules('v4.ruleTopicApps'); }, get title() { return t('v4.advancedAppGuard'); }, get keywords() { return `${t('app.t068')} ${t('rules.appAccessLabel')} 白名单 黑名单 应用管控 whitelist blacklist`; } },
+  { id: 'adv-guard', page: 'rules', sub: 'apps', anchor: 'setting-adv-guard', get where() { return whereRules('v4.ruleTopicApps'); }, get title() { return t('v4.advancedAppGuard'); }, get keywords() { return `${t('app.t068')} ${t('rules.appAccessLabel')} ${t('rules.appDailyLimitTitle')} 白名单 黑名单 应用管控 限时 whitelist blacklist`; } },
   { id: 'adv-rare', page: 'rules', sub: 'quiz', anchor: 'setting-adv-rare', get where() { return whereRules('v4.ruleTopicQuiz'); }, get title() { return t('rules.t095'); }, get keywords() { return `${t('rules.t097')} ${t('rules.t098')} 学习视频 交替学习 video`; } },
 ];
 

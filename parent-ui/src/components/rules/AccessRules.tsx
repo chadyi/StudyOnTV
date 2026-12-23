@@ -4,6 +4,7 @@ import { Controller, type UseFormReturn } from 'react-hook-form';
 import { Field } from '@/components/ui/field';
 import { zoneOptions, type Rules } from '@/schema';
 import TimePoints from '@/TimePoints';
+import AppDailyLimitsField from '@/AppDailyLimitsField';
 import WatchWhitelistField from '@/WatchWhitelistField';
 import WeekSchedule from '@/WeekSchedule';
 import { Choice } from './RulePrimitives';
@@ -81,9 +82,10 @@ export function AppGuardRules({
   form,
   c,
   deviceData,
+  appUsageToday,
   toggle,
   status,
-}: Omit<ScheduleProps, 'change'> & { deviceData: any }) {
+}: Omit<ScheduleProps, 'change'> & { deviceData: any; appUsageToday?: Record<string, number> }) {
   const missingMonitorPerm =
     !!deviceData?.monitor && !deviceData.monitor.accessibility && !deviceData.monitor.usage;
 
@@ -162,6 +164,27 @@ export function AppGuardRules({
           />
         </Field>
       )}
+
+      <Field className="py-3.5">
+        <Controller
+          name="appDailyLimits"
+          control={form.control}
+          render={({ field }) => (
+            <AppDailyLimitsField
+              value={field.value || {}}
+              usageToday={appUsageToday}
+              warning={
+                Object.keys(c.appDailyLimits || {}).length > 0 && missingMonitorPerm ? (
+                  <p className="text-xs leading-5 text-status-warning">
+                    {t('rules.t126')}
+                  </p>
+                ) : null
+              }
+              onChange={field.onChange}
+            />
+          )}
+        />
+      </Field>
 
       <ListRow title={t('rules.t123')}>
         {toggle('blockSettingsDuringControl')}

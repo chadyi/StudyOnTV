@@ -55,6 +55,7 @@ const errorNames: Record<string, string> = {
   get exemptWindows() { return t('rules.t056'); },
   get watchWhitelist() { return t('rules.t057'); },
   get restrictedApps() { return t('rules.appAccessLabel'); },
+  get appDailyLimits() { return t('rules.appDailyLimitTitle'); },
 };
 
 const localizeMessage = (message: string) =>

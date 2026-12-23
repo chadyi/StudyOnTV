@@ -275,5 +275,8 @@
   "dictation.repeatBtn": "Nghe lại",
   "dictation.answersTitle": "Đáp án chính tả",
   "dictation.answersCount": "{total} mục",
-  "dictation.closeAnswers": "Hoàn tất và đóng"
+  "dictation.closeAnswers": "Hoàn tất và đóng",
+  "lock.appLimitTitle": "Đã hết thời gian dùng ứng dụng hôm nay",
+  "lock.appLimitDesc": "Ứng dụng này đã đạt giới hạn thời gian hôm nay. Hãy quay lại vào ngày mai.",
+  "lock.appLimitDescNamed": "\"{app}\" đã dùng hết giới hạn {minutes} phút hôm nay. Hãy quay lại vào ngày mai."
 }
