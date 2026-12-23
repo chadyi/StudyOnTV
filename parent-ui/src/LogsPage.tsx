@@ -31,8 +31,10 @@ export default function LogsPage({ sessionId }: { sessionId: number }) {
   async function exportLogs() {
     setBusy(true);
     try {
-      await downloadLogs();
-      toast.success(t('logs.t003'));
+      const outcome = await downloadLogs();
+      if (outcome !== 'canceled' && outcome !== 'shared') {
+        toast.success(t('logs.t003'));
+      }
     } catch (error: any) {
       toast.error(error.message);
     } finally {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
+import { dataUrlToBlob, exportFile } from '@/lib/file-export';
 import { Button } from '@/components/ui/button';
 
 type Props = {
@@ -95,14 +96,18 @@ export default function TvRemoteScreenTab({ connected, active }: Props) {
     }
   };
 
-  const saveScreenshot = () => {
+  const saveScreenshot = async () => {
     if (!image) return;
-    const a = document.createElement('a');
-    a.href = image;
-    a.download = `tv-screen-${Date.now()}.jpg`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    try {
+      const blob = dataUrlToBlob(image) ?? await fetch(image).then(r => r.blob());
+      await exportFile({
+        filename: `tv-screen-${Date.now()}.jpg`,
+        mimeType: blob.type || 'image/jpeg',
+        blob,
+      });
+    } catch (e: any) {
+      toast.error(e?.message || t('remote.t069'));
+    }
   };
 
   return (

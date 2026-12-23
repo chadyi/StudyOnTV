@@ -294,6 +294,13 @@ class DeviceBridge(private val activity: Activity, private val connectionAllowed
     fun runtimeCall(action: String, payloadJson: String): String =
         RuntimeManager.withFallback { it.handleBridge(action, payloadJson) }.orEmpty()
 
+    /** 本机家长管理页的文件导出与系统分享入口，严格限定仅在家长已验证页面开放。 */
+    @JavascriptInterface
+    fun exportCall(action: String, payloadJson: String): String {
+        if (!connectionAllowed) return """{"ok":false,"handled":false,"error":"forbidden"}"""
+        return DeviceFileExporter.handleAction(activity, action, payloadJson)
+    }
+
     companion object {
         /** 锁定页家长验证后临时解锁的分钟数 */
         const val QUIZ_UNLOCK_MINUTES = 30

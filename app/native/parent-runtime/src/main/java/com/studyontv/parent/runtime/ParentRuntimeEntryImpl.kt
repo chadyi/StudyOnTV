@@ -1,6 +1,7 @@
 package com.studyontv.parent.runtime
 
 import android.app.Activity
+import android.content.Context
 import android.view.View
 import com.studyontv.parent.host.ParentBrandGuideData
 import com.studyontv.parent.host.ParentDeviceUpgradeHint
@@ -20,6 +21,7 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
     override fun hostApiVersion(): Int = BuildConfig.PARENT_HOST_API_VERSION
 
     @Volatile private var bridge: ParentHostBridge? = null
+    @Volatile private var appContext: Context? = null
 
     override fun onStart(bridge: ParentHostBridge) {
         this.bridge = bridge
@@ -219,13 +221,16 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
     }
 
     override fun createHomeOverlayView(activity: Activity, bridge: ParentHostBridge, stateJson: String): View? {
+        appContext = activity.applicationContext ?: activity
         // 旧宿主运行在内置首页时收到热更，触发一次 recreate 立即切入新版定制首页，无需重启 App
         ParentHomeRuntimeView.requestUpgradeToCustomHomeOnce(activity)
         return null
     }
 
-    override fun replaceHomeContentView(activity: Activity, bridge: ParentHostBridge): View =
-        ParentHomeRuntimeView.build(activity, bridge, runtimeVersion, apkManifestUrls())
+    override fun replaceHomeContentView(activity: Activity, bridge: ParentHostBridge): View {
+        appContext = activity.applicationContext ?: activity
+        return ParentHomeRuntimeView.build(activity, bridge, runtimeVersion, apkManifestUrls())
+    }
 
     override fun shouldTriggerSilentDeviceUpdateCheck(
         deviceVersion: String,
@@ -248,6 +253,10 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
         if (isTv) "5c78c116f305ded2cd7f34edb69a70ec" else "9fa3ea546ca7601e842e3ead0be1679c"
 
     override fun handleConsoleBridge(action: String, payloadJson: String, deviceJson: String): String? {
+        if (ParentFileExporter.isExportAction(action)) {
+            val ctx = appContext ?: return """{"ok":false,"handled":false,"error":"no_context"}"""
+            return ParentFileExporter.handleAction(ctx, action, payloadJson)
+        }
         if (action == "ping") {
             return JSONObject()
                 .put("ok", true)

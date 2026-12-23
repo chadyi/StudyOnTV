@@ -136,8 +136,8 @@ export default function WrongExtractBar({
         keyword,
         bySubject,
       });
-      downloadMarkdownFile(md, buildWrongExportFilename({ childName, subject }));
-      toast.success(t('wrong.t042', { p1: list.length }));
+      const outcome = await downloadMarkdownFile(md, buildWrongExportFilename({ childName, subject }));
+      if (outcome !== 'canceled') toast.success(t('wrong.t042', { p1: list.length }));
     } catch (e: any) {
       toast.error(e?.message || t('wrong.t041'));
     } finally {

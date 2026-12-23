@@ -1,4 +1,5 @@
 import type { WrongQuestionItem } from '@/components/wrong-book/WrongQuestionCard';
+import { exportFile, type ExportFileResult } from './file-export.ts';
 
 export type WrongScope = 'current' | 'ever';
 
@@ -172,14 +173,7 @@ export function buildWrongExportFilename(opts: Pick<WrongExportOptions, 'childNa
   return `${parts.join('-')}.md`;
 }
 
-export function downloadMarkdownFile(content: string, filename: string): void {
+export async function downloadMarkdownFile(content: string, filename: string): Promise<ExportFileResult> {
   const blob = new Blob(['\uFEFF' + content], { type: 'text/markdown;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 3000);
+  return exportFile({ filename, mimeType: 'text/markdown;charset=utf-8', blob });
 }

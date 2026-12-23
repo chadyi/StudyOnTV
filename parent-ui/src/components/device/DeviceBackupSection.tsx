@@ -24,8 +24,8 @@ export default function DeviceBackupSection() {
       const data = await api('/api/backup?includeQuestions=1', 'GET', undefined, 60000);
       const now = new Date();
       const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-      download(data, `studyontv-backup-${ymd}.json`);
-      toast.success(t('device.t001'));
+      const outcome = await download(data, `studyontv-backup-${ymd}.json`);
+      if (outcome !== 'canceled') toast.success(t('device.t001'));
     } catch (error: any) {
       toast.error(error?.message || t('device.t002'));
     } finally {

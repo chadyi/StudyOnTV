@@ -8,6 +8,7 @@ import com.studyontv.parent.host.ParentHostWebSocketListener
 import com.studyontv.parent.host.ParentInstallParseData
 import com.studyontv.parent.host.ParentRuntimeModule
 import com.studyontv.parent.runtime.LanDeviceUpgrader
+import com.studyontv.parent.runtime.ParentFileExporter
 import com.studyontv.parent.runtime.ParentHomeRuntimeView
 import com.studyontv.parent.runtime.ParentRemoteCrypto
 import com.studyontv.parent.runtime.ParentRemoteTunnel
@@ -787,5 +788,25 @@ class ParentRuntimeTest {
         val afterProbeB = ParentRemoteTunnel.saveOrUpdate(bridge, devB.copy(lastSeenAt = 9_999L, questions = 201))
         assertEquals(listOf("rem-a", "rem-b"), afterProbeB.map { it.id })
         assertEquals(201, afterProbeB[1].questions)
+    }
+
+    @Test
+    fun exportFileSecuritySanitizesPathTraversalAndResolvesWeChatSafeShareMime() {
+        assertTrue(ParentApkProvider.isSafeExportFileName("studyontv-logs-20261223-2100.zip"))
+        assertTrue(ParentApkProvider.isSafeExportFileName("wrong-questions-小明-语文-20261223.md"))
+        assertFalse(ParentApkProvider.isSafeExportFileName("../evil.zip"))
+        assertFalse(ParentApkProvider.isSafeExportFileName("sub/file.json"))
+        assertFalse(ParentApkProvider.isSafeExportFileName(".hidden.json"))
+        assertFalse(ParentApkProvider.isSafeExportFileName("payload.apk"))
+        assertFalse(ParentApkProvider.isSafeExportFileName("bad\u0000name.zip"))
+
+        assertEquals("secret.zip", ParentFileExporter.sanitizeFileName("../../secret.zip"))
+        assertEquals("payload.txt", ParentFileExporter.sanitizeFileName("payload.apk"))
+        assertEquals("wrong-questions-小明.md", ParentFileExporter.sanitizeFileName("wrong-questions-小明.md"))
+        assertEquals("application/zip", ParentFileExporter.resolveShareMime("a.zip"))
+        assertEquals("image/jpeg", ParentFileExporter.resolveShareMime("shot.jpg"))
+        assertEquals("application/octet-stream", ParentFileExporter.resolveShareMime("backup.json"))
+        assertEquals("application/octet-stream", ParentFileExporter.resolveShareMime("wrong.md"))
+        assertEquals("application/octet-stream", ParentFileExporter.resolveMediaStoreMime("wrong.md"))
     }
 }

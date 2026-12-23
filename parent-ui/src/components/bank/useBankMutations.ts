@@ -140,7 +140,7 @@ export function useBankMutations({
         item.enabled = q.enabled !== false;
         return item;
       });
-      download({ version: 2, items: exported }, 'studyontv-bank.json');
+      await download({ version: 2, items: exported }, 'studyontv-bank.json');
     } catch (e: any) {
       toast.error(e.message || t('bank.t377'));
     } finally {

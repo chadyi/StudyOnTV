@@ -1,3 +1,4 @@
+import { exportFile, type ExportFileResult } from './lib/file-export';
 import {
   SESSION_STORAGE_KEY,
   forgetHostSession,
@@ -158,7 +159,7 @@ export async function api(
   }
 }
 
-export async function downloadLogs() {
+export async function downloadLogs(): Promise<ExportFileResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), LAN_TIMEOUT * 3);
   try {
@@ -175,14 +176,7 @@ export async function downloadLogs() {
     const name =
       (response.headers.get('content-disposition') || '').match(/filename="?([^";]+)"?/)?.[1] ||
       'studyontv-logs.zip';
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    return await exportFile({ filename: name, mimeType: 'application/zip', blob });
   } catch (error: any) {
     if (error?.name === 'AbortError') throw new Error('导出超时，请确认处于同一 WiFi');
     throw error;

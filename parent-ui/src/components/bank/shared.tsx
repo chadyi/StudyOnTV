@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { exportFile, type ExportFileResult } from '@/lib/file-export';
 import { Children, cloneElement, isValidElement, useEffect, useId, useRef } from 'react';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -53,10 +54,9 @@ export function answerOf(q:any){
  return typeof q.k==='number'&&q.k>=0&&q.k<a.length?fmtOpt(q.k):(a[q.k]||'');
 }
 
-export function download(data:any,name:string){
- const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
- const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),3000);
+export async function download(data:any,name:string):Promise<ExportFileResult>{
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+ return exportFile({filename:name,mimeType:'application/json',blob});
 }
 
 export const labels:{[key:string]:string}={get single() { return t('automation.t001'); },get multiple() { return t('automation.t002'); },get boolean() { return t('automation.t003'); },get text() { return t('automation.t004'); },get subjective() { return t('automation.t005'); }};

@@ -193,7 +193,11 @@ internal object ParentRemoteConsoleDialog {
 
             @JavascriptInterface
             fun runtimeCall(action: String?, payloadJson: String?): String {
-                if (action == "removeRemotePair") {
+                val act = action.orEmpty()
+                if (ParentFileExporter.isExportAction(act)) {
+                    return ParentFileExporter.handleAction(activity, act, payloadJson.orEmpty())
+                }
+                if (act == "removeRemotePair") {
                     ParentRemoteTunnel.removeByRoomOrId(bridge, device.roomId)
                     activity.runOnUiThread { onRemoved() }
                     return """{"ok":true}"""
@@ -304,6 +308,21 @@ internal object ParentRemoteConsoleDialog {
                     .show()
                 return true
             }
+        }
+
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            if (!url.startsWith("http://127.0.0.1:$expectedPort/")) return@setDownloadListener
+            val guessed = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+            Thread {
+                ParentFileExporter.downloadHttpAndShare(
+                    context = activity,
+                    downloadUrl = url,
+                    token = "sotv_remote_e2e",
+                    fallbackFileName = guessed,
+                    userAgent = userAgent,
+                    isPrivateLan = true
+                )
+            }.apply { isDaemon = true; name = "sotv-remote-export" }.start()
         }
 
         dialog.show()
