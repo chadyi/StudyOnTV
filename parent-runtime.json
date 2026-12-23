@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.7",
-  "runtimeCode": 8,
+  "runtimeVersion": "1.0.8",
+  "runtimeCode": 9,
   "minHostApi": 1,
   "maxHostApi": 1,
-  "notes": "- 修复家长端首页设备列表在扫描或远程探测回包时自动调换顺序的问题，改为原地更新、只保留置顶优先",
-  "publishedAt": "2026-12-23T11:37:00.286Z",
+  "notes": "- 修复家长端局域网与远程控制台中导出日志、备份、题库、错题与截屏无响应问题，支持自动保存到下载目录并立即拉起系统分享到微信等应用",
+  "publishedAt": "2026-12-23T12:53:24.252Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.7.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/338c498cab509a619bbaa31b7ec5d05c3104d01d/StudyOnTV-ParentRuntime-v1.0.7.apk",
-    "sha256": "30f902c636e7eba456a3a89a646dce6d2944049585924f2df98eae87ec346b8f",
-    "size": 124875,
+    "name": "StudyOnTV-ParentRuntime-v1.0.8.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/6402bb8064caafec44dfb8216a7642103b9d673d/StudyOnTV-ParentRuntime-v1.0.8.apk",
+    "sha256": "dd6fab0a5cd3a2a55e44640e9d859723ef2a0ba4020c546d2b6738f614253ddb",
+    "size": 134206,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
