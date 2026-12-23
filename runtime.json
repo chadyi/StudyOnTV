@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.12",
-  "runtimeCode": 20,
+  "runtimeVersion": "1.4.13",
+  "runtimeCode": 21,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "runtime-v1.4.12",
-  "publishedAt": "2026-12-22T14:16:43.866Z",
+  "notes": "- 新增单个应用每日限时，支持为指定应用单独设置每日可用分钟数，按孩子独立计时、到点拦截且跨日清零\n- 修复小米等平板在开启强制全屏或游戏播放声音时后台拉起被静默拦截导致不弹窗的问题，连续未上屏自动降级回悬浮层",
+  "publishedAt": "2026-12-23T11:33:47.545Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.12.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e6d9546966042947ab689efe4c6c7913f7343891/StudyOnTV-Runtime-v1.4.12.apk",
-    "sha256": "0b94ce70a87ed8d07e77e87a83f56dd667043d0dc049ed33c6f82e76fbe4b1fa",
-    "size": 2176327,
+    "name": "StudyOnTV-Runtime-v1.4.13.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/00fe055c41843a98e2de68a813934893f075fc2c/StudyOnTV-Runtime-v1.4.13.apk",
+    "sha256": "d3df3c321335a710d032cd3c65bf609ae08e56b4e66772ad1dc1fd756037f69e",
+    "size": 2186216,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
