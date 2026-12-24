@@ -54,7 +54,7 @@ internal fun GateService.checkForegroundImpl() {
     if (!canOverlay) currentOverlay().hide()
     val free = status.optBoolean("free")
     val unlimited = status.optJSONObject("override")?.optString("mode") == "indefinite"
-    if (InputSupport.active || MainActivity.cameraChooserActive) {
+    if (InputSupport.active || AnswerInput.isSettling() || MainActivity.cameraChooserActive) {
         wasUsing = false; lockedAudioBlockedNow = false
         beatWatchImpl(false)
         currentOverlay().suspend(); WatchAccessibilityService.suspendGate()
@@ -463,7 +463,7 @@ internal fun GateService.runMediaTickImpl() {
     try { BankAutomation.tick(DeviceRuntime.store) } catch (_: Exception) { }
     try { DailyReportWebhook.tick(this, DeviceRuntime.store) } catch (_: Exception) { }
     // #110：只有 Gate 真的在屏幕上才持续静音；否则立即解除，不能让「静音了但没弹窗」卡住。
-    if (MediaPause.active && !InputSupport.active) {
+    if (MediaPause.active && !InputSupport.active && !AnswerInput.isSettling()) {
         if (muteBackedByVisibleGateImpl()) MediaPause.enforce(this)
         else releaseMuteWithoutGateImpl("media")
     } else if (!MediaPause.active) {

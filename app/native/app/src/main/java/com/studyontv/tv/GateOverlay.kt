@@ -225,6 +225,7 @@ class GateOverlay(
                 view.loadUrl(url)
                 view.postDelayed({ try { view.invalidate(); view.requestLayout() } catch (_: Exception) { } }, 350)
                 if (reused) view.evaluateJavascript("window.SOTV_RESUME&&SOTV_RESUME()", null)
+                AnswerInput.deliverPending(view)
             } else view.evaluateJavascript("window.SOTV_RESUME&&SOTV_RESUME()", null)
             view.requestFocus()
             cancelProbeTasks()
@@ -334,23 +335,23 @@ class GateOverlay(
     }
 
     private inner class Bridge {
+        private fun openExternalInput(open: (WebView) -> Unit) {
+            pageReady = true
+            web?.let(open)
+            if (InputSupport.active) suspend()
+        }
         @JavascriptInterface fun apiToken(): String = AdminAuth.deviceToken
         @JavascriptInterface fun deviceInfo(): String = org.json.JSONObject()
             .put("platform", if (DeviceBridge.isTv(context)) "android-tv" else "android").put("night", TvUi.systemNight(context)).toString()
         @JavascriptInterface fun answerInput(voice: Boolean) {
-            handler.post {
-                web?.let { InputSupport.open(context, it, voice) }
-                if (InputSupport.active) suspend()
-            }
+            handler.post { openExternalInput { InputSupport.open(context, it, voice) } }
         }
         @JavascriptInterface fun answerText(draft: String, prompt: String) {
             handler.post {
                 if (DeviceBridge.isTv(context) && attached) {
+                    pageReady = true
                     showInlineInput(draft, prompt, passwordMode = false)
-                } else {
-                    web?.let { InputSupport.openText(context, it, draft, prompt) }
-                    if (InputSupport.active) suspend()
-                }
+                } else openExternalInput { InputSupport.openText(context, it, draft, prompt) }
             }
         }
         private fun canExitNow(): Boolean = try {
@@ -403,10 +404,7 @@ class GateOverlay(
         }
         @JavascriptInterface fun watchLesson() { handler.post { VideoLessons.open(context);hide() } }
         @JavascriptInterface fun answerVoice(draft: String, prompt: String, language: String) {
-            handler.post {
-                web?.let { InputSupport.openVoice(context, it, draft, prompt, SpeechReader.recognitionLanguage(language)) }
-                if (InputSupport.active) suspend()
-            }
+            handler.post { openExternalInput { InputSupport.openVoice(context, it, draft, prompt, SpeechReader.recognitionLanguage(language)) } }
         }
         @JavascriptInterface fun toggleInlineVoice(language: String) {
             handler.post { web?.let { InlineVoiceInput.toggle(context, it, language) } }
@@ -428,11 +426,9 @@ class GateOverlay(
                 if (!allowed) return@post
                 val prompt = context.getString(R.string.bridge_prompt_quiz_unlock, DeviceBridge.QUIZ_UNLOCK_MINUTES)
                 if (DeviceBridge.isTv(context) && attached) {
+                    pageReady = true
                     showInlineInput("", prompt, passwordMode = true)
-                } else {
-                    web?.let { InputSupport.openPassword(context, it, prompt) }
-                    if (InputSupport.active) suspend()
-                }
+                } else openExternalInput { InputSupport.openPassword(context, it, prompt) }
             }
         }
         @JavascriptInterface fun quizUnlock(value: String): String {
@@ -455,11 +451,9 @@ class GateOverlay(
             handler.post {
                 val prompt = context.getString(R.string.bridge_prompt_settings_unlock)
                 if (DeviceBridge.isTv(context) && attached) {
+                    pageReady = true
                     showInlineInput("", prompt, passwordMode = true)
-                } else {
-                    web?.let { InputSupport.openPassword(context, it, prompt) }
-                    if (InputSupport.active) suspend()
-                }
+                } else openExternalInput { InputSupport.openPassword(context, it, prompt) }
             }
         }
         @JavascriptInterface fun settingsUnlock(value: String): String {
