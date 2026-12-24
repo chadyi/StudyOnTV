@@ -23,6 +23,7 @@ open class MainActivity : Activity() {
     private var pendingCameraUri: Uri? = null
     private var page = "quiz"
     private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private val clearCameraChooserTask = Runnable { cameraChooserActive = false; GateService.refreshNow() }
     private val remote = RemoteKeys { startActivity(Intent(this, ParentActivity::class.java)) }
 
     private fun handleWatchdogRevive(intent: Intent?): Boolean {
@@ -219,6 +220,7 @@ open class MainActivity : Activity() {
         setContentView(created)
         created.requestFocus()
         webReleased = false
+        AnswerInput.deliverPending(created)
     }
 
     override fun onStop() {
@@ -228,7 +230,7 @@ open class MainActivity : Activity() {
         // 正在等原生输入页（填空题）回传答案时不能销毁 WebView：
         // TvTextInputActivity / InputSupport 会把结果写回当前 WebView，destroy() 后 JS 上下文消失，
         // 重投全部落在死实例上，表现为「点确定回到题目还是空的」（#64 / #77 / #80 / #84）。
-        val awaitingInput = InputSupport.active || AnswerInput.active || cameraChooserActive
+        val awaitingInput = InputSupport.active || AnswerInput.active || AnswerInput.isSettling() || cameraChooserActive
         val current = web
         if (DeviceBridge.isTv(this) && current != null && !webReleased && !awaitingInput) {
             (current.parent as? android.view.ViewGroup)?.removeView(current)
@@ -277,6 +279,8 @@ open class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        mainHandler.removeCallbacks(clearCameraChooserTask)
+        cameraChooserActive = false
         syncHideOverlayWindows()
         if (!webReleased) web?.onResume()
         // 前台重试一次遗留静音恢复（非前台时系统可能拦截音量写入）。
@@ -364,7 +368,6 @@ open class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == REQ_MEDIA_CHOOSER) {
-            cameraChooserActive = false
             val cb = fileChooserCallback
             val camUri = pendingCameraUri
             fileChooserCallback = null
@@ -378,7 +381,9 @@ open class MainActivity : Activity() {
                 }
             } else null
             cb?.onReceiveValue(uris)
-            GateService.refreshNow()
+            // onActivityResult 早于 onResume 执行，等回到前台再释放保护态，防止门卫抢弹新窗口
+            mainHandler.removeCallbacks(clearCameraChooserTask)
+            mainHandler.postDelayed(clearCameraChooserTask, AnswerInput.ACTIVITY_RETURN_GRACE_MS)
             return
         }
         super.onActivityResult(requestCode, resultCode, data)
@@ -390,6 +395,7 @@ open class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(clearCameraChooserTask)
         cameraChooserActive = false
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null

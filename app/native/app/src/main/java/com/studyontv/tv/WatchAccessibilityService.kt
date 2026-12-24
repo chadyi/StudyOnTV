@@ -287,7 +287,7 @@ class WatchAccessibilityService : AccessibilityService() {
         fun suspendGate() { instance?.gate?.suspend() }
         fun trimHiddenGate(level: Int) {
             val g = instance?.gate ?: return
-            if (!g.hasCachedWebView || !GateService.shouldTrimHiddenOverlay(level, g.isShowing, InputSupport.active)) return
+            if (!g.hasCachedWebView || !GateService.shouldTrimHiddenOverlay(level, g.isShowing, InputSupport.active || AnswerInput.isSettling())) return
             runCatching {
                 g.destroy()
                 Diag.info("Gate", "trimmed hidden accessibility overlay webview level=$level")

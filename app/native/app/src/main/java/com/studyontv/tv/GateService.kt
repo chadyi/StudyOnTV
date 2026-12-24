@@ -180,7 +180,7 @@ class GateService : Service() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (::overlay.isInitialized && overlay.hasCachedWebView &&
-            shouldTrimHiddenOverlay(level, overlay.isShowing, InputSupport.active)
+            shouldTrimHiddenOverlay(level, overlay.isShowing, InputSupport.active || AnswerInput.isSettling())
         ) {
             runCatching {
                 overlay.destroy()

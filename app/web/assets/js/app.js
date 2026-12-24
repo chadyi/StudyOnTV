@@ -43,14 +43,38 @@
       }
       // WebView 复用进入新一轮锁屏 / 计时结束且无活跃未完成轮次时，多孩家庭强制重新选人验密
       var reenterTimeup = fromReentry && !state.learning.free && !app.isPureStudyMode() &&
-        (hash.indexOf('reason=timeup') >= 0 || state.learning.reason === 'timeup' ||
-          ((state.learning.remainingSeconds || 0) <= 0 && (state.learning.freeQuotaSeconds || 0) <= 0));
+        (state.learning.reason === 'timeup' ||
+          (!state.learning.dailyGoalDone && (state.learning.remainingSeconds || 0) <= 0 && (state.learning.freeQuotaSeconds || 0) <= 0));
       if ((state.children || []).length > 1 && !hasActiveRound && !state.learning.activeRoundId &&
           !state.learning.awaitingReview && !state.learning.autoFeedbackPending &&
           ((prevFree && !state.learning.free) || reenterTimeup)) {
         state.chosen = false;
       }
       state.wasFree = !!(state.learning && state.learning.free);
+      // 答题途中 WebView 重建或换窗：服务端仍停在同一轮同一题且与本地缓存匹配时，优先恢复原题，不中途跳回选人页
+      var rReason = state.learning.reason || '';
+      var canRestoreReason = !rReason || rReason === 'timeup' ||
+        (state.config.playMode === 'practice' && ['locked', 'rest', 'feedback'].indexOf(rReason) < 0);
+      if (!state.settingsGate && hash.indexOf('#/lock') !== 0 && hash.indexOf('#/hub') !== 0 &&
+          canRestoreReason && state.learning.activeRoundId &&
+          !state.learning.awaitingReview && !state.learning.autoFeedbackPending && app.savedRound) {
+        var restored = app.savedRound();
+        if (restored) {
+          var freshStart = !state.round || state.round.nonce !== restored.nonce;
+          var hadPending = !!(window._pendingInput && window._pendingInput.text);
+          state.chosen = true;
+          state.round = restored;
+          app.show('quiz'); app.renderQuestion();
+          if (hadPending && app.isTv() && state.draft && state.draft.text && app.focusables && app.setFocus) {
+            var focusList = app.focusables();
+            for (var fi = 0; fi < focusList.length; fi++) {
+              if (focusList[fi].getAttribute('data-action') === 'submit') { app.setFocus(fi); break; }
+            }
+          }
+          if (freshStart && !hadPending && app.toast) app.toast(T('quiz.restoredToast'));
+          return;
+        }
+      }
       if (!state.settingsGate && hash.indexOf('#/lock') !== 0 && !state.learning.awaitingReview && !state.learning.autoFeedbackPending &&
           (state.children || []).length > 1 && !state.chosen) {
         app.chooseChild();
@@ -62,19 +86,6 @@
       }
       if (fromGate && !state.settingsGate && !state.learning.reason && state.learning.freeQuotaSeconds > 0 &&
           state.config.playMode !== 'practice') return app.start(null, true);
-      // 答题途中被系统清掉再打开：服务端还停在同一题、当前也确实该答题时，恢复原来那组
-      if (!state.settingsGate && hash.indexOf('#/lock') !== 0 && !state.learning.reason && !state.learning.free &&
-          !state.learning.awaitingReview && !state.learning.autoFeedbackPending && !((state.children || []).length > 1 && !state.chosen)) {
-        var restored = app.savedRound();
-        if (restored) {
-          // 同一会话里切走再回来（SOTV_RESUME）不提示；只有真的重启后恢复才提示
-          var freshStart = !state.round || state.round.nonce !== restored.nonce;
-          state.round = restored;
-          app.show('quiz'); app.renderQuestion();
-          if (freshStart) app.toast(T('quiz.restoredToast'));
-          return;
-        }
-      }
       if (hash.indexOf('#/lock') === 0 && !state.learning.free && !state.learning.autoFeedbackPending && !app.isPureStudyMode()) app.lock(state.learning.reason || 'timeup');
       else if ((state.children || []).length > 1 && !state.chosen && !state.learning.awaitingReview && !state.learning.autoFeedbackPending) app.chooseChild();
       else app.start(null, fromGate);

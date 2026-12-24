@@ -69,7 +69,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|navigation"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|screenLayout|smallestScreenSize"
             android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTask"
@@ -101,7 +101,7 @@
              singleTask 仍然独占 com.studyontv.tv.gate 这个任务，但允许输入页叠在学习页之上。 -->
         <activity
             android:name=".GateActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden|navigation"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|screenLayout|smallestScreenSize"
             android:excludeFromRecents="true"
             android:launchMode="singleTask"
             android:screenOrientation="unspecified"

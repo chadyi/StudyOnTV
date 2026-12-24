@@ -56,7 +56,7 @@
     if (!r || r.studyPhase === 'memorize') return clearRound();
     try {
       window.localStorage.setItem(ROUND_KEY, JSON.stringify({
-        round: r, quizGeneration: state.learning.quizGeneration || 0
+        round: r, quizGeneration: state.learning.quizGeneration || 0, child: state.activeChild || ''
       }));
     } catch (e) {}
   }
@@ -68,9 +68,10 @@
   function savedRound() {
     try {
       var saved = JSON.parse(window.localStorage.getItem(ROUND_KEY) || 'null');
-      // nonce、roundId 与 quizGeneration 全部和服务端对得上才恢复，防止恢复已答完的旧 nonce 导致死循环
+      // nonce、roundId、child 与 quizGeneration 全部和服务端对得上才恢复，防止恢复已答完的旧 nonce 或串孩
       if (saved && saved.round && saved.round.nonce && saved.round.question &&
           saved.quizGeneration === (state.learning.quizGeneration || 0) &&
+          (!saved.child || !state.activeChild || saved.child === state.activeChild) &&
           (!state.learning.activeNonce || saved.round.nonce === state.learning.activeNonce) &&
           (!state.learning.activeRoundId || saved.round.id === state.learning.activeRoundId)) return saved.round;
     } catch (e) {}
