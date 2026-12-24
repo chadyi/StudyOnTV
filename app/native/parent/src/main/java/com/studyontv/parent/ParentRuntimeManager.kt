@@ -19,12 +19,12 @@ internal object ParentRuntimeManager {
     private const val PREFS = "sotv_parent_runtime"
     private const val KEY_BOOT_PENDING = "boot_pending_code"
     private const val KEY_BOOT_FAILS = "boot_fail_count"
+    private const val KEY_VERIFIED_CODE = "verified_code"
     private const val KEY_BLACKLIST = "blacklist"
     private const val KEY_PGYER_KEY = "pgyer_app_key"
     private const val KEY_CHECKED_AT = "checked_at"
     private const val CHECK_CACHE_MS = 30L * 60L * 1000L
-    private const val BOOT_HEALTHY_MS = 3_000L
-    private const val MAX_BOOT_FAILS = 2
+    private const val MAX_BOOT_FAILS = 3
 
     private const val MANIFEST_RAW = "https://raw.githubusercontent.com/chadyi/StudyOnTV/main/parent-runtime.json"
     private const val MANIFEST_JSDELIVR = "https://cdn.jsdelivr.net/gh/chadyi/StudyOnTV@main/parent-runtime.json"
@@ -198,33 +198,31 @@ internal object ParentRuntimeManager {
         if (failCount >= MAX_BOOT_FAILS) {
             ParentDiag.error("ParentRuntime", "code=$code crashed $failCount times during boot, blacklisting")
             addBlacklist(appCtx, code)
-            prefs.edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).commit()
+            prefs.edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).remove(KEY_VERIFIED_CODE).commit()
             clearPointer(appCtx, keepCode = -1)
             return
         }
-        prefs.edit().putInt(KEY_BOOT_PENDING, code).putInt(KEY_BOOT_FAILS, failCount + 1).commit()
         try {
             apkFile.setReadOnly()
             val verified = ParentRuntimeVerify.verifySignedRuntimeApk(apkFile, allowedCerts(appCtx), ParentHostContract.HOST_API_VERSION)
                 ?: throw SecurityException("parent runtime signature verification failed")
             if (verified.runtimeCode != code) throw IllegalStateException("code mismatch")
+            val armProbation = prefs.getInt(KEY_VERIFIED_CODE, 0) != code || failCount > 0
+            if (armProbation) {
+                prefs.edit().putInt(KEY_BOOT_PENDING, code).putInt(KEY_BOOT_FAILS, failCount + 1).commit()
+                bootPendingCode = code
+            }
             val loaded = instantiateHotModule(appCtx, apkFile, code)
             activeSource = "hot"
             activeAssetsRoot = if (assetsDir.isDirectory) assetsDir else null
             if (!activateModule(appCtx, loaded)) throw IllegalStateException("hot onStart failed")
-            bootPendingCode = code
+            if (armProbation) markBootHealthy(appCtx)
             notifyChanged()
-            Thread {
-                try {
-                    Thread.sleep(BOOT_HEALTHY_MS)
-                    markBootHealthy(appCtx)
-                } catch (_: InterruptedException) { }
-            }.apply { isDaemon = true; name = "sotv-parent-rt-guard" }.start()
         } catch (t: Throwable) {
             ParentDiag.error("ParentRuntime", "boot hot runtime code=$code failed, reverting", t)
             bootPendingCode = 0
             addBlacklist(appCtx, code)
-            prefs.edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).commit()
+            prefs.edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).remove(KEY_VERIFIED_CODE).commit()
             activeSource = "builtin"
             activeAssetsRoot = null
             activateModule(appCtx, builtinModule)
@@ -232,13 +230,13 @@ internal object ParentRuntimeManager {
         }
     }
 
-    /** 家长端首屏挂载成功后立即清零启动防崩计数，避免切后台被系统回收误拉黑正常内核。 */
+    /** 家长端热更启动或首屏挂载成功后清零启动防崩计数并记录已验证版本，避免系统回收误拉黑。 */
     fun markBootHealthy(ctx: Context) {
         val code = bootPendingCode
         if (code <= 0 || activeSource != "hot" || activeCode() != code) return
         bootPendingCode = 0
         val appCtx = ctx.applicationContext ?: ctx
-        sp(appCtx).edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).commit()
+        sp(appCtx).edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).putInt(KEY_VERIFIED_CODE, code).commit()
         Thread {
             try {
                 cleanupOldDirs(appCtx, setOf(code))
@@ -364,6 +362,7 @@ internal object ParentRuntimeManager {
                 JSONObject().put("code", release.code).put("version", release.version).toString(),
                 Charsets.UTF_8
             )
+            sp(appCtx).edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).putInt(KEY_VERIFIED_CODE, release.code).commit()
             activeSource = "hot"
             cleanupOldDirs(appCtx, setOf(release.code))
             ParentDiag.info("ParentRuntime", "hot-swapped parent runtime to v${release.version} (#${release.code})")

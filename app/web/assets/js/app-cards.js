@@ -36,7 +36,7 @@
     else qBody.textContent = card.q;
     app.showCardProgress(idx, cards.length);
     document.body.className = 'on-quiz on-study';
-    $('quizCard').className = 'quiz-card is-flash has-' + Math.min(2, cards.length - idx - 1) + (state.cardRevealed ? ' is-back' : '');
+    if ($('quizCard')) $('quizCard').className = 'quiz-card is-flash has-' + Math.min(2, cards.length - idx - 1) + (state.cardRevealed ? ' is-back' : '');
     $('qText').className = app.questionClass(card.q);
     app.renderMedia(card);
     if (!state.cardRevealed) {
@@ -45,8 +45,9 @@
       else app.nativeCall('stopReading');
     }
 
-    var options = $('qOptions'), actions = $('qCardActions');
-    options.innerHTML = ''; actions.innerHTML = '';
+    var options = $('qOptions'), actions = $('qCardActions') || options;
+    options.innerHTML = '';
+    if (actions !== options) actions.innerHTML = '';
     options.className = 'options solo';
 
     // 翻面后答案已写出完整选项，再留着其余选项只会干扰记忆；图片选项的答案只有字母，仍要对照着看

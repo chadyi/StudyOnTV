@@ -21,8 +21,7 @@ internal object RuntimeManager {
     private const val RUNTIME_JSON_RAW = "https://raw.githubusercontent.com/${Updater.OWNER_REPO}/main/runtime.json"
     private const val RUNTIME_JSON_JSDELIVR = "https://cdn.jsdelivr.net/gh/${Updater.OWNER_REPO}@main/runtime.json"
     private const val GITHUB_RELEASES_LIST = "https://api.github.com/repos/${Updater.OWNER_REPO}/releases?per_page=10"
-    private const val BOOT_HEALTHY_MS = 4_000L
-    private const val MAX_BOOT_FAILS = 2
+    private const val MAX_BOOT_FAILS = 3
 
     private val builtinModule: RuntimeModule = RuntimeEntryImpl()
     @Volatile private var activeModule: RuntimeModule = builtinModule
@@ -159,15 +158,21 @@ internal object RuntimeManager {
             Diag.error("Runtime", "runtime code=$code crashed $failCount times during boot, blacklisting and rolling back")
             Prefs.addRuntimeBlacklist(appCtx, code)
             Prefs.clearRuntimeBootGuard(appCtx)
+            if (Prefs.runtimeVerifiedCode(appCtx) == code) Prefs.setRuntimeVerifiedCode(appCtx, 0)
             RuntimeStorage.clearPointerAndCleanup(appCtx, keepCode = -1)
             return
         }
-        Prefs.recordRuntimeBootAttempt(appCtx, code, failCount + 1)
         try {
             apkFile.setReadOnly()
+            // 先完成纯文件验签，再对未验证的新内核挂起启动计次，避免验签 I/O 期间被系统杀进程误拉黑
             val verified = RuntimeVerify.verifySignedRuntimeApk(apkFile, allowedCerts(appCtx), HostContract.HOST_API_VERSION)
                 ?: throw SecurityException("runtime signature or manifest verification failed")
             if (verified.runtimeCode != code) throw IllegalStateException("runtime code mismatch")
+            val armProbation = RuntimeBootGuard.shouldArmBootProbation(code, Prefs.runtimeVerifiedCode(appCtx), failCount)
+            if (armProbation) {
+                Prefs.recordRuntimeBootAttempt(appCtx, code, failCount + 1)
+                RuntimeBootGuard.markPending(code)
+            }
             val loaded = instantiateHotModule(appCtx, apkFile, code)
             activeSource = "hot"
             activeDexSha256 = verified.dexSha256
@@ -175,19 +180,14 @@ internal object RuntimeManager {
             if (!activateModule(appCtx, loaded)) {
                 throw IllegalStateException("hot runtime onStart failed")
             }
-            RuntimeBootGuard.markPending(code)
+            if (armProbation) markBootHealthy(appCtx)
             notifyAssetsChanged()
-            Thread {
-                try {
-                    Thread.sleep(BOOT_HEALTHY_MS)
-                    markBootHealthy(appCtx)
-                } catch (_: InterruptedException) { }
-            }.apply { isDaemon = true; name = "sotv-runtime-guard" }.start()
         } catch (t: Throwable) {
             Diag.error("Runtime", "failed to boot hot runtime code=$code, falling back to builtin", t)
             RuntimeBootGuard.reset()
             Prefs.addRuntimeBlacklist(appCtx, code)
             Prefs.clearRuntimeBootGuard(appCtx)
+            if (Prefs.runtimeVerifiedCode(appCtx) == code) Prefs.setRuntimeVerifiedCode(appCtx, 0)
             activeSource = "builtin"
             activeAssetsRoot = null
             activateModule(appCtx, builtinModule)
@@ -367,6 +367,8 @@ internal object RuntimeManager {
                         activeSource = "hot"
                         stagedVersion = ""
                         stagedCode = 0
+                        Prefs.setRuntimeVerifiedCode(appCtx, verified.runtimeCode)
+                        Prefs.clearRuntimeBootGuard(appCtx)
                         Diag.info("Runtime", "hot-swapped web assets immediately to v${verified.runtimeVersion} (#${verified.runtimeCode})")
                     } else {
                         val liveLoaded = try {
@@ -382,6 +384,7 @@ internal object RuntimeManager {
                             activeDexSha256 = verified.dexSha256
                             stagedVersion = ""
                             stagedCode = 0
+                            Prefs.setRuntimeVerifiedCode(appCtx, verified.runtimeCode)
                             Prefs.clearRuntimeBootGuard(appCtx)
                             Diag.info("Runtime", "live hot-swapped runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $downloadedFrom")
                         } else {
@@ -416,6 +419,7 @@ internal object RuntimeManager {
         val appCtx = ctx.applicationContext ?: ctx
         val prevCode = maxOf(activeCode(), stagedCode)
         if (prevCode > BuildConfig.RUNTIME_CODE) Prefs.setRuntimeSkippedAutoCode(appCtx, prevCode)
+        Prefs.setRuntimeVerifiedCode(appCtx, 0)
         Prefs.clearRuntimeBootGuard(appCtx)
         RuntimeStorage.clearPointerAndCleanup(appCtx, keepCode = -1)
         activeVersionOverride = ""

@@ -214,6 +214,17 @@
   }
 
   function boot() {
+    // 后台热切期间可能出现旧 index.html 混载新版脚本，缺关键节点时自动刷新一次对齐资源
+    if (!$('quizCard') || !$('qCardActions') || !$('hubAvatar') || !$('resultFigure')) {
+      try {
+        var now = Date.now(), last = +window.sessionStorage.getItem('sotv_dom_reload') || 0;
+        if (now - last > 15000) {
+          window.sessionStorage.setItem('sotv_dom_reload', String(now));
+          window.location.reload();
+          return;
+        }
+      } catch (e) {}
+    }
     if (window.SOTV_I18N) window.SOTV_I18N.init('system');
     app.show('quiz');
     app.bindEvents();

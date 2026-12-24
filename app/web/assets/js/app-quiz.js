@@ -147,11 +147,13 @@
   // 取题失败和题库为空共用：清掉上一题的进度、标签和配图，只留原因和重试
   function showRetry(message) {
     app.show('quiz');
-    $('quizCard').className = 'quiz-card'; $('qAsk').className = 'ask';
+    if ($('quizCard')) $('quizCard').className = 'quiz-card';
+    if ($('qAsk')) $('qAsk').className = 'ask';
     ($('qBody') || $('qText')).textContent = message;
     $('qText').className = 'question long';
     if ($('readAloudBtn')) $('readAloudBtn').style.display = 'none';
-    $('qMedia').innerHTML = ''; $('qCardActions').innerHTML = '';
+    $('qMedia').innerHTML = '';
+    if ($('qCardActions')) $('qCardActions').innerHTML = '';
     $('qOptions').className = 'options solo';
     $('qOptions').innerHTML = '<button class="btn btn-primary focusable" data-action="retry">' + T('common.retry') + '</button>';
     app.clearRoundHeader();
@@ -169,8 +171,8 @@
     var qBody = $('qBody') || $('qText');
     if (window.SOTV_RICH) window.SOTV_RICH(qBody, item.q);
     else qBody.textContent = item.q;
-    $('quizCard').className = 'quiz-card';
-    $('qCardActions').innerHTML = '';
+    if ($('quizCard')) $('quizCard').className = 'quiz-card';
+    if ($('qCardActions')) $('qCardActions').innerHTML = '';
     app.showRoundProgress(round);
     $('qPool').textContent = round.extraPool > 0 ? T('quiz.extraPoolLeft', { count: round.extraPool }) : '';
     $('qText').className = app.questionClass(item.q);

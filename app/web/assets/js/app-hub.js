@@ -136,7 +136,7 @@
     var pure = app.isPureStudyMode(), override = state.learning && state.learning.override;
     var unlocked = !!(override && override.mode === 'unlock'), name = app.childName();
     $('hubTitle').textContent = name || T(pure ? 'hub.title' : unlocked ? 'hub.titleUnlocked' : 'hub.titleFree');
-    $('hubAvatar').style.display = name ? '' : 'none';
+    if ($('hubAvatar')) $('hubAvatar').style.display = name ? '' : 'none';
     var schedule = pure || unlocked ? '' : app.scheduleText();
     $('hubSubtitle').textContent = schedule ? T('hub.subtitleSchedule', { schedule: schedule }) : '';
     $('hubSubtitle').style.display = schedule ? '' : 'none';
@@ -206,7 +206,7 @@
       var label = kid.name + (kid.hasPin ? T('child.needPinSuffix') : '');
       button.setAttribute('aria-label', isStart ? T('child.startWith', { label: label }) : label);
       var avatar = document.createElement('span'), name = document.createElement('span');
-      avatar.className = 'kid-avatar'; avatar.innerHTML = $('hubAvatar').innerHTML;
+      avatar.className = 'kid-avatar'; avatar.innerHTML = $('hubAvatar') ? $('hubAvatar').innerHTML : '';
       name.className = 'kid-name'; name.textContent = label;
       button.appendChild(avatar); button.appendChild(name);
       $('lockActions').appendChild(button);

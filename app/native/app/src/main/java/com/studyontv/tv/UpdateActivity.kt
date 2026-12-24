@@ -154,7 +154,7 @@ class UpdateActivity : Activity() {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Pgyer.pageUrl)))
             } catch (e: Exception) {
                 status.text = getString(R.string.update_status_no_browser, Pgyer.pageUrl)
-                Diag.error("Update", "cannot open manual download page", e)
+                Diag.warn("Update", "no browser for manual download page: ${e.javaClass.simpleName}")
             }
         }, LinearLayout.LayoutParams(0, dp(if (tv) 52 else 48), 1f).apply {
             leftMargin = if (force) 0 else dp(12)

@@ -95,6 +95,10 @@ object Prefs {
     fun clearRuntimeBootGuard(c: Context) {
         sp(c).edit().remove("runtime_boot_pending_code").remove("runtime_boot_fail_count").commit()
     }
+    fun runtimeVerifiedCode(c: Context): Int = sp(c).getInt("runtime_verified_code", 0)
+    fun setRuntimeVerifiedCode(c: Context, code: Int) {
+        sp(c).edit().putInt("runtime_verified_code", code).commit()
+    }
     fun runtimeBlacklist(c: Context): Set<Int> = (sp(c).getString("runtime_blacklist", "") ?: "")
         .split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
     fun addRuntimeBlacklist(c: Context, code: Int) {

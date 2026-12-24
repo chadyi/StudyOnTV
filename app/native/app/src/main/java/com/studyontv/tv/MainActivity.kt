@@ -255,6 +255,8 @@ open class MainActivity : Activity() {
         super.onPause()
         InlineVoiceInput.cancel()
         Updater.removeApkReadyListener(onApkReady)
+        // 切进本机家长面板等非输入页时先释放静音，避免 GateService 抢在 onStop 前触发 mute-without-gate 告警
+        if (!InputSupport.active && !AnswerInput.active && !cameraChooserActive) MediaPause.release(this)
         if (!webReleased) {
             web?.evaluateJavascript("window.SOTV_PAUSE&&SOTV_PAUSE()", null)
             web?.onPause()

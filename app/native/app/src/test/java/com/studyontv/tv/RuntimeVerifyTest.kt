@@ -384,4 +384,13 @@ class RuntimeVerifyTest {
         }
         assertTrue(RuntimeBootGuard.isHotRuntimeCrash(wrappedRuntime))
     }
+
+    @Test
+    fun bootProbationSkipsAlreadyVerifiedRuntimeUnlessCrashRecorded() {
+        assertTrue(RuntimeBootGuard.shouldArmBootProbation(code = 22, verifiedCode = 0, failCount = 0))
+        assertTrue(RuntimeBootGuard.shouldArmBootProbation(code = 22, verifiedCode = 21, failCount = 0))
+        assertFalse(RuntimeBootGuard.shouldArmBootProbation(code = 22, verifiedCode = 22, failCount = 0))
+        assertTrue(RuntimeBootGuard.shouldArmBootProbation(code = 22, verifiedCode = 22, failCount = 1))
+        assertFalse(RuntimeBootGuard.shouldArmBootProbation(code = 0, verifiedCode = 0, failCount = 0))
+    }
 }

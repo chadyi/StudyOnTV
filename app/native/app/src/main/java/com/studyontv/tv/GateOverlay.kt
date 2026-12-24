@@ -95,17 +95,19 @@ class GateOverlay(
     private val reloadPageTask = Runnable {
         val view = web ?: return@Runnable
         if (!attached || currentUrl.isEmpty()) return@Runnable
-        try { view.loadUrl(currentUrl); view.invalidate(); view.requestLayout() } catch (_: Exception) { }
+        try {
+            // 同 hash 地址调 loadUrl 在 Chromium 下不会重载文档，已打开目标页时用 reload() 真正刷新
+            if (view.url.isNullOrEmpty() || view.url == "about:blank") view.loadUrl(currentUrl) else view.reload()
+            view.invalidate(); view.requestLayout()
+        } catch (_: Exception) { }
     }
 
     private fun retryOrFailBlank(limit: Int, delayMs: Long, reason: String) {
         if (blankRetries < limit && currentUrl.isNotEmpty()) {
             blankRetries++
             Diag.warn("Gate", "overlay blank ($reason) retry=$blankRetries type=${windowTypeName()} → reload")
-            handler.removeCallbacks(reloadPageTask)
-            handler.postDelayed(reloadPageTask, delayMs)
-            handler.removeCallbacks(probePageTask)
-            handler.postDelayed(probePageTask, 3500)
+            handler.removeCallbacks(reloadPageTask); handler.postDelayed(reloadPageTask, delayMs)
+            handler.removeCallbacks(probePageTask); handler.postDelayed(probePageTask, 4500)
         } else {
             verifiedVisible = false
             attachAt = 0L
@@ -139,6 +141,8 @@ class GateOverlay(
         fail("render-gone", "webview-render-process-gone type=${windowTypeName()}")
         destroy()
     }
+
+    private fun cancelProbeTasks() { handler.removeCallbacks(verifyVisibility); handler.removeCallbacks(probePageTask); handler.removeCallbacks(reloadPageTask) }
 
     private fun fail(kind: String, detail: String) {
         lastErrorKind = kind
@@ -223,16 +227,18 @@ class GateOverlay(
                 if (reused) view.evaluateJavascript("window.SOTV_RESUME&&SOTV_RESUME()", null)
             } else view.evaluateJavascript("window.SOTV_RESUME&&SOTV_RESUME()", null)
             view.requestFocus()
-            handler.removeCallbacks(verifyVisibility)
-            handler.removeCallbacks(probePageTask)
-            handler.removeCallbacks(reloadPageTask)
+            cancelProbeTasks()
             handler.postDelayed(verifyVisibility, 1000)
-            handler.postDelayed(probePageTask, 2500)
+            // 电视首次冷启 WebView 常见耗时 2.5~3.5 秒，冷启探针放宽到 4.5 秒避免打断正常首帧渲染
+            handler.postDelayed(probePageTask, if (reused) 2500L else 4500L)
             MediaPause.pause(context)
             true
         } catch (e: Exception) {
             fail("window", "window=${windowTypeName()} ${e.javaClass.simpleName}: ${e.message ?: ""}")
-            Diag.error("Gate", "addView failed type=${windowTypeName()} canDraw=${canDraw(context)}", e)
+            val msg = "addView failed type=${windowTypeName()} canDraw=${canDraw(context)}"
+            if (e is WindowManager.BadTokenException && windowType == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) {
+                Diag.warn("Gate", "$msg ${e.message ?: ""}")
+            } else Diag.error("Gate", msg, e)
             destroy()
             false
         }
@@ -241,9 +247,7 @@ class GateOverlay(
     fun suspend() = suspendInternal(notifyCancel = true)
 
     private fun suspendInternal(notifyCancel: Boolean) {
-        handler.removeCallbacks(verifyVisibility)
-        handler.removeCallbacks(probePageTask)
-        handler.removeCallbacks(reloadPageTask)
+        cancelProbeTasks()
         dismissInlineInput(notifyCancel = notifyCancel)
         val host = container ?: return
         if (attached) {
@@ -291,9 +295,7 @@ class GateOverlay(
 
     fun destroy() {
         handler.removeCallbacks(release); releaseScheduled = false
-        handler.removeCallbacks(verifyVisibility)
-        handler.removeCallbacks(probePageTask)
-        handler.removeCallbacks(reloadPageTask)
+        cancelProbeTasks()
         val view = web ?: return
         suspendInternal(notifyCancel = false)
         MediaPause.release(context)

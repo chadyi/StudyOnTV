@@ -38,7 +38,7 @@
     })();
   }
 
-  function clearResult() { $('resultFigure').innerHTML = ''; }
+  function clearResult() { if ($('resultFigure')) $('resultFigure').innerHTML = ''; }
 
   function drawFigure(opts) {
     var won = opts.minutes > 0, value = won ? opts.minutes : opts.done;
@@ -50,7 +50,7 @@
     // 小数分钟和三位数放不下大字
     sum.className = 'sum' + (String(value).length > 2 ? ' is-wide' : '');
     sum.insertAdjacentHTML('beforeend', PEN_RING);
-    $('resultFigure').appendChild(sum);
+    if ($('resultFigure')) $('resultFigure').appendChild(sum);
     document.body.className += ' on-result';
     countUp(sum.querySelector('b'), value);
   }

@@ -289,15 +289,16 @@ internal fun GateService.ensureGateVisibleImpl(state: GateTickState) {
     }
     val shouldShow = (protecting || settingsBlocked) && gateReason.isNotEmpty()
     val forcedFullscreen = DeviceRuntime.store.config().optBoolean("forceFullscreenGate", false)
-    val preferFullscreen = !state.floatingCoexist && GatePresentation.preferFullscreen(
-        forcedFullscreen, OverlayAccess.probeOnly(this), MediaPause.lastPauseHadAudio)
+    val legacySdkFullscreen = Build.VERSION.SDK_INT < 26
+    val preferFullscreen = !state.floatingCoexist && (legacySdkFullscreen || GatePresentation.preferFullscreen(
+        forcedFullscreen, OverlayAccess.probeOnly(this), MediaPause.lastPauseHadAudio))
     val fullscreenCooldown = GatePresentation.fullscreenCooldownMs(DeviceBridge.isTv(this))
     when (GatePresentation.fullscreenDecision(
         preferFullscreen, shouldShow, now, lastGate, lastFullscreenAt, fullscreenConfirmed, fullscreenCooldown
     )) {
         GatePresentation.FullscreenDecision.WAIT_COOLDOWN -> return
         GatePresentation.FullscreenDecision.LAUNCH_FULLSCREEN -> {
-            if (openFullscreenGateImpl(gateReason, forcedFullscreen)) {
+            if (openFullscreenGateImpl(gateReason, forcedFullscreen, legacySdkFullscreen)) {
                 lastFullscreenAt = now
                 lastGate = now
                 fullscreenConfirmed = false
@@ -340,8 +341,8 @@ internal fun GateService.ensureGateVisibleImpl(state: GateTickState) {
     if (Foreground.learningActivity() == null) fallbackToActivityImpl(now, gateReason)
 }
 
-/** 主动改用全屏学习页展示 Gate（#122 海信 VIDAA）。 */
-internal fun GateService.openFullscreenGateImpl(gateReason: String, forced: Boolean): Boolean = try {
+/** 主动改用全屏学习页展示 Gate（#122 海信 VIDAA；Android 7 及以下老盒子避免走失败分支刷降级通知）。 */
+internal fun GateService.openFullscreenGateImpl(gateReason: String, forced: Boolean, legacySdk: Boolean = false): Boolean = try {
     val now = SystemClock.elapsedRealtime()
     val power = getSystemService(Context.POWER_SERVICE) as PowerManager
     if (!GatePresentation.fullscreenLaunchAllowed(power.isInteractive, screenOn, shuttingDown, now, powerExitUntil)) {
@@ -352,8 +353,11 @@ internal fun GateService.openFullscreenGateImpl(gateReason: String, forced: Bool
         startActivity(Intent(this, GateActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("reason", gateReason))
-        Diag.info("Gate", if (forced) "家长已开启强制全屏学习页，跳过悬浮窗 reason=$gateReason"
-        else "悬浮窗可能被视频层压住（探针权限+正在播放视频），改用全屏学习页 reason=$gateReason")
+        Diag.info("Gate", when {
+            forced -> "家长已开启强制全屏学习页，跳过悬浮窗 reason=$gateReason"
+            legacySdk -> "Android 7 及以下系统改用全屏学习页 reason=$gateReason"
+            else -> "悬浮窗可能被视频层压住（探针权限+正在播放视频），改用全屏学习页 reason=$gateReason"
+        })
         true
     }
 } catch (e: Exception) {
