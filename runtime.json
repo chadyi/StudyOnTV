@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.15",
-  "runtimeCode": 23,
+  "runtimeVersion": "1.4.16",
+  "runtimeCode": 24,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "StudyOnTV Runtime v1.4.15\n\n- 修复后台热切期间旧页面混载新版学习页脚本导致题卡空指针卡死的问题，缺关键节点时自动刷新对齐\n- 修复 Android 8/9 老旧电视系统 WebView 打开家长面板报 globalThis 未定义导致白屏的问题",
-  "publishedAt": "2026-12-24T03:31:02.648Z",
+  "notes": "StudyOnTV Runtime v1.4.16\n\n- 修复多孩家庭在答题途中发生页面重建或切窗时跳回「是谁在学？」的问题，优先恢复当前孩子正在进行的题目并承接待注入答案\n- 修复刚通关获得可用时长后因地址残留锁屏参数误清空已选孩子的问题",
+  "publishedAt": "2026-12-24T08:14:06.471Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.15.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e30eaad38bd9bc995c6d530cd66670bbca31aa59/StudyOnTV-Runtime-v1.4.15.apk",
-    "sha256": "77943a8f4bba43a8260d225bc39c1b7576ed073dda032b14e76fe58797bcd48b",
-    "size": 2188153,
+    "name": "StudyOnTV-Runtime-v1.4.16.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/176b4f890b311ff96d665dfa774838b7f7c0054f/StudyOnTV-Runtime-v1.4.16.apk",
+    "sha256": "9cc7910c94b16860afd4449f50f432e9926c4c9d7bcc6900f5872339071cc971",
+    "size": 2188266,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
