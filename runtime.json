@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.18",
-  "runtimeCode": 26,
+  "runtimeVersion": "1.4.19",
+  "runtimeCode": 27,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "StudyOnTV Runtime v1.4.18\n\n- 修复设置-更新与关于页中内核更新说明与错误提示在手机窄屏下被右侧按钮挤成细长竖条且丢失换行的问题",
-  "publishedAt": "2026-12-25T10:26:30.527Z",
+  "notes": "StudyOnTV Runtime v1.4.19\n\n- 修复手机浏览器打开后台导入题库或恢复备份时因系统 MIME 识别异常导致 .json / .docx 文件发灰无法选中的问题\n- 导入文档新增二进制文件校验，误选图片或压缩包时明确提示格式不支持",
+  "publishedAt": "2026-12-25T13:09:35.547Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.18.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/39b49ab15ffbc173c0f7cc8c7e663dfb41c7b868/StudyOnTV-Runtime-v1.4.18.apk",
-    "sha256": "6af140980a64939eb2ab628e7d8e0d436af2491a4bd02ca8d928980ad83f9436",
-    "size": 2190879,
+    "name": "StudyOnTV-Runtime-v1.4.19.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/58e9743e8d6f6f8678d638e3ede0c812a5e33908/StudyOnTV-Runtime-v1.4.19.apk",
+    "sha256": "09e4367ee608bdb338ab2fd62371f237fcb1db5a131a6b60161f8bf2976e02d5",
+    "size": 2190832,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
