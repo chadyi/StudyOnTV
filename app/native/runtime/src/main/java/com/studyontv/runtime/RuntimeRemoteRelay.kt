@@ -22,15 +22,28 @@ import java.util.concurrent.atomic.AtomicLong
  * EU 仅本地隐私版（localOnly = true）严格禁用且绝不外联。
  */
 object RuntimeRemoteRelay {
+    const val MAINTENANCE_MESSAGE = "正在维护中，请稍后再试。"
     private const val KV_KEY = "rt_secret_remote_relay"
     private const val HEARTBEAT_SEC = 30L
     private const val STALE_MS = 95_000L
     private const val PENDING_REQ_TTL_MS = 45_000L
+    private const val INTERNET_CHECK_TTL_MS = 20_000L
+    private val INTERNET_PROBE_URLS = listOf(
+        "https://connect.rom.miui.com/generate_204",
+        "https://www.baidu.com"
+    )
+
+    private enum class RelayFailureKind {
+        DEFINITE_SERVER,
+        POSSIBLE_UNREACHABLE,
+        OTHER
+    }
 
     private data class RelayConfig(
         val enabled: Boolean,
         val relayUrl: String,
-        val keyBase64Url: String
+        val keyBase64Url: String,
+        val everConnected: Boolean = false
     )
 
     private class PendingUpload(
@@ -46,6 +59,9 @@ object RuntimeRemoteRelay {
     }
 
     private val lock = Any()
+    private val internetCheckLock = Any()
+    @Volatile private var lastInternetCheckAt: Long = 0L
+    @Volatile private var lastInternetCheckOk: Boolean = false
     @Volatile private var bridge: HostBridge? = null
     @Volatile private var config: RelayConfig = RelayConfig(false, RemoteRelayCrypto.DEFAULT_RELAY_URL, "")
     @Volatile private var derived: RemoteRelayCrypto.DerivedKeys? = null
@@ -144,7 +160,8 @@ object RuntimeRemoteRelay {
                     nextEnabled -> RemoteRelayCrypto.generateKeyBase64Url()
                     else -> ""
                 }
-                val updated = RelayConfig(nextEnabled, nextUrl, nextKey)
+                val keepEverConnected = current.everConnected && !resetKey && nextUrl == current.relayUrl
+                val updated = RelayConfig(nextEnabled, nextUrl, nextKey, keepEverConnected)
                 saveConfig(hostBridge, updated)
                 config = updated
                 val respBody = statusJson(hostBridge).toString()
@@ -215,7 +232,8 @@ object RuntimeRemoteRelay {
             val url = RemoteRelayCrypto.normalizeRelayUrl(obj.optString("relayUrl")) ?: RemoteRelayCrypto.DEFAULT_RELAY_URL
             val key = obj.optString("key").trim()
             val validKey = if (RemoteRelayCrypto.decodeBase64Url(key)?.size == 32) key else ""
-            RelayConfig(enabled && validKey.isNotEmpty() && url.isNotEmpty(), url, validKey)
+            val everConnected = obj.optBoolean("everConnected", false)
+            RelayConfig(enabled && validKey.isNotEmpty() && url.isNotEmpty(), url, validKey, everConnected && validKey.isNotEmpty())
         } catch (_: Exception) {
             RelayConfig(false, RemoteRelayCrypto.DEFAULT_RELAY_URL, "")
         }
@@ -226,6 +244,7 @@ object RuntimeRemoteRelay {
             .put("enabled", cfg.enabled)
             .put("relayUrl", cfg.relayUrl)
             .put("key", cfg.keyBase64Url)
+            .put("everConnected", cfg.everConnected)
             .toString()
         hostBridge.kvSet(KV_KEY, json, childScoped = false)
     }
@@ -262,9 +281,12 @@ object RuntimeRemoteRelay {
         try { activeWs?.close(1000, "reconnect") } catch (_: Exception) { }
         activeWs = null
         activeLinkKey = null
+        val preserveMaintenance = !resetBackoff && state == "error" && lastError == MAINTENANCE_MESSAGE
         derived = keys
-        state = "connecting"
-        lastError = ""
+        if (!preserveMaintenance) {
+            state = "connecting"
+            lastError = ""
+        }
         connectedAt = 0L
         onlineParents = 0
         if (resetBackoff) backoffSec.set(2)
@@ -307,9 +329,7 @@ object RuntimeRemoteRelay {
         val ws = hostBridge.openWebSocket(relayUrl, "{}", listener)
         if (ws == null) {
             wsReady.countDown()
-            state = "error"
-            lastError = "无法建立连接"
-            scheduleReconnectLocked(gen)
+            onSocketLost(gen, "无法连接中继服务器")
             return
         }
         activeWs = ws
@@ -339,7 +359,75 @@ object RuntimeRemoteRelay {
         }
     }
 
+    private fun classifyRelayFailure(errorMsg: String): RelayFailureKind {
+        val m = errorMsg.trim().lowercase(Locale.US)
+        if (m.isEmpty()) return RelayFailureKind.OTHER
+        if (m.contains("local_only") || m.contains("仅本地隐私版") || m.contains("新会话接管")) {
+            return RelayFailureKind.OTHER
+        }
+        if (m.contains("econnrefused") ||
+            m.contains("connection refused") ||
+            m.contains("ws handshake failed") ||
+            m.contains("ws upgrade failed") ||
+            m.contains("handshake eof") ||
+            m.contains("header eof") ||
+            m.contains(" 502") ||
+            m.contains(" 503") ||
+            m.contains(" 504")
+        ) {
+            return RelayFailureKind.DEFINITE_SERVER
+        }
+        if (m.contains("timed out") ||
+            m.contains("timeout") ||
+            m.contains("连接超时") ||
+            m.contains("failed to connect") ||
+            m.contains("unable to connect") ||
+            m.contains("无法连接中继服务器") ||
+            m.contains("ehostunreach") ||
+            m.contains("enetunreach") ||
+            m.contains("no route to host") ||
+            m.contains("econnreset") ||
+            m.contains("connection reset") ||
+            m.contains("broken pipe") ||
+            m.contains("connectexception") ||
+            m.contains("sockettimeoutexception")
+        ) {
+            return RelayFailureKind.POSSIBLE_UNREACHABLE
+        }
+        return RelayFailureKind.OTHER
+    }
+
+    private fun checkGeneralInternet(hostBridge: HostBridge): Boolean {
+        if (hostBridge.env.localOnly) return false
+        val now = System.currentTimeMillis()
+        if (now - lastInternetCheckAt < INTERNET_CHECK_TTL_MS) return lastInternetCheckOk
+        synchronized(internetCheckLock) {
+            val freshNow = System.currentTimeMillis()
+            if (freshNow - lastInternetCheckAt < INTERNET_CHECK_TTL_MS) return lastInternetCheckOk
+            var reachable = false
+            for (url in INTERNET_PROBE_URLS) {
+                val raw = try {
+                    val req = JSONObject()
+                        .put("method", "HEAD")
+                        .put("url", url)
+                        .put("timeoutMs", 1_800)
+                        .toString()
+                    hostBridge.httpRequest(req)
+                } catch (_: Exception) { "" }
+                val status = try { JSONObject(raw).optInt("status", 0) } catch (_: Exception) { 0 }
+                if (status in 200..499) {
+                    reachable = true
+                    break
+                }
+            }
+            lastInternetCheckAt = System.currentTimeMillis()
+            lastInternetCheckOk = reachable
+            return reachable
+        }
+    }
+
     private fun onSocketLost(gen: Long, reason: String) {
+        var needInternetCheck: HostBridge? = null
         synchronized(lock) {
             if (generation.get() != gen) return
             heartbeatTask?.cancel(false)
@@ -348,14 +436,46 @@ object RuntimeRemoteRelay {
             activeWs = null
             connectedAt = 0L
             onlineParents = 0
-            if (!config.enabled || bridge == null || bridge?.env?.localOnly == true) {
+            val hostBridge = bridge
+            if (!config.enabled || hostBridge == null || hostBridge.env.localOnly) {
                 state = "disabled"
                 lastError = ""
                 return
             }
-            state = "reconnecting"
-            lastError = reason
+            val kind = if (config.everConnected) classifyRelayFailure(reason) else RelayFailureKind.OTHER
+            when (kind) {
+                RelayFailureKind.DEFINITE_SERVER -> {
+                    state = "error"
+                    lastError = MAINTENANCE_MESSAGE
+                }
+                RelayFailureKind.POSSIBLE_UNREACHABLE -> {
+                    if (state != "error" || lastError != MAINTENANCE_MESSAGE) {
+                        state = "reconnecting"
+                        lastError = reason
+                    }
+                    needInternetCheck = hostBridge
+                }
+                RelayFailureKind.OTHER -> {
+                    if (state != "error" || lastError != MAINTENANCE_MESSAGE) {
+                        state = "reconnecting"
+                        lastError = reason
+                    }
+                }
+            }
             scheduleReconnectLocked(gen)
+        }
+        val checkBridge = needInternetCheck
+        if (checkBridge != null && !workerPool.isShutdown) {
+            workerPool.execute {
+                if (checkGeneralInternet(checkBridge)) {
+                    synchronized(lock) {
+                        if (generation.get() == gen && config.enabled && config.everConnected && connectedAt == 0L) {
+                            state = "error"
+                            lastError = MAINTENANCE_MESSAGE
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -390,6 +510,12 @@ object RuntimeRemoteRelay {
                 lastError = ""
                 connectedAt = System.currentTimeMillis()
                 onlineParents = env.optInt("parents", 0).coerceAtLeast(0)
+                synchronized(lock) {
+                    if (!config.everConnected) {
+                        config = config.copy(everConnected = true)
+                        bridge?.let { saveConfig(it, config) }
+                    }
+                }
                 bridge?.log("info", "RemoteRelay", "connected to ${config.relayUrl}")
             }
             "peer" -> {

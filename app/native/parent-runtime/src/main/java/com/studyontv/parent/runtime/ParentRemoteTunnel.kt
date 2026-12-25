@@ -1,6 +1,9 @@
 package com.studyontv.parent.runtime
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
 import com.studyontv.parent.host.ParentHostBridge
 import com.studyontv.parent.host.ParentHostWebSocket
 import com.studyontv.parent.host.ParentHostWebSocketListener
@@ -53,11 +56,136 @@ object ParentRemoteTunnel {
             .put("lastSeenAt", lastSeenAt)
     }
 
+    const val MAINTENANCE_MESSAGE = "正在维护中，请稍后再试。"
+    private const val INTERNET_CHECK_TTL_MS = 20_000L
+    private val INTERNET_PROBE_URLS = listOf(
+        "https://connect.rom.miui.com/generate_204",
+        "https://www.baidu.com"
+    )
+    private val internetCheckLock = Any()
+    @Volatile private var lastInternetCheckAt = 0L
+    @Volatile private var lastInternetCheckOk = false
+
+    internal enum class RelayFailureKind {
+        DEFINITE_SERVER,
+        POSSIBLE_UNREACHABLE,
+        OTHER
+    }
+
+    internal fun classifyRelayFailure(errorMsg: String): RelayFailureKind {
+        val m = errorMsg.trim().lowercase(Locale.US)
+        if (m.isEmpty()) return RelayFailureKind.OTHER
+        if (m.contains("local_only") || m.contains("仅本地隐私版") || m.contains("invalid_pair_code") || m.contains("配对码")) {
+            return RelayFailureKind.OTHER
+        }
+        if (m.contains("econnrefused") ||
+            m.contains("connection refused") ||
+            m.contains("ws handshake failed") ||
+            m.contains("ws upgrade failed") ||
+            m.contains("eof during handshake") ||
+            m.contains(" 502") ||
+            m.contains(" 503") ||
+            m.contains(" 504")
+        ) {
+            return RelayFailureKind.DEFINITE_SERVER
+        }
+        if (m.contains("timed out") ||
+            m.contains("timeout") ||
+            m.contains("连接超时") ||
+            m.contains("failed to connect") ||
+            m.contains("unable to connect") ||
+            m.contains("无法连接中继服务器") ||
+            m.contains("ehostunreach") ||
+            m.contains("enetunreach") ||
+            m.contains("no route to host") ||
+            m.contains("econnreset") ||
+            m.contains("connection reset") ||
+            m.contains("broken pipe") ||
+            m.contains("connectexception") ||
+            m.contains("sockettimeoutexception")
+        ) {
+            return RelayFailureKind.POSSIBLE_UNREACHABLE
+        }
+        return RelayFailureKind.OTHER
+    }
+
+    @Suppress("DEPRECATION")
+    private fun networkState(context: Context?): Pair<Boolean, Boolean> {
+        if (context == null) return true to false
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return true to false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val net = cm.activeNetwork ?: return false to false
+                val caps = cm.getNetworkCapabilities(net) ?: return false to false
+                val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                hasInternet to validated
+            } else {
+                val info = cm.activeNetworkInfo
+                val connected = info != null && info.isConnected
+                connected to false
+            }
+        } catch (_: Throwable) {
+            true to false
+        }
+    }
+
+    private fun checkGeneralInternet(bridge: ParentHostBridge): Boolean {
+        if (bridge.env.localOnly) return false
+        val now = System.currentTimeMillis()
+        if (now - lastInternetCheckAt < INTERNET_CHECK_TTL_MS) return lastInternetCheckOk
+        synchronized(internetCheckLock) {
+            val freshNow = System.currentTimeMillis()
+            if (freshNow - lastInternetCheckAt < INTERNET_CHECK_TTL_MS) return lastInternetCheckOk
+            var reachable = false
+            for (url in INTERNET_PROBE_URLS) {
+                val raw = try {
+                    val req = JSONObject()
+                        .put("method", "HEAD")
+                        .put("url", url)
+                        .put("timeoutMs", 1_800)
+                        .toString()
+                    bridge.httpRequest(req)
+                } catch (_: Exception) { "" }
+                val status = try { JSONObject(raw).optInt("status", 0) } catch (_: Exception) { 0 }
+                if (status in 200..499) {
+                    reachable = true
+                    break
+                }
+            }
+            lastInternetCheckAt = System.currentTimeMillis()
+            lastInternetCheckOk = reachable
+            return reachable
+        }
+    }
+
+    /** 确认本次失败是因为远程中继服务器连不上，而不是手机自身断网或配对鉴权失败。 */
+    internal fun isRelayServerUnreachable(
+        context: Context?,
+        bridge: ParentHostBridge,
+        errorMsg: String,
+        internetProbe: (() -> Boolean)? = null
+    ): Boolean {
+        if (bridge.env.localOnly) return false
+        return when (classifyRelayFailure(errorMsg)) {
+            RelayFailureKind.DEFINITE_SERVER -> true
+            RelayFailureKind.POSSIBLE_UNREACHABLE -> {
+                val (hasNet, validated) = networkState(context)
+                if (!hasNet) return false
+                if (validated && internetProbe == null) return true
+                internetProbe?.invoke() ?: checkGeneralInternet(bridge)
+            }
+            RelayFailureKind.OTHER -> false
+        }
+    }
+
     data class ProbeResult(
         val ok: Boolean,
         val online: Boolean,
         val device: RemoteDevice? = null,
-        val error: String = ""
+        val error: String = "",
+        val relayUnreachable: Boolean = false
     )
 
     fun loadSaved(bridge: ParentHostBridge): List<RemoteDevice> {
@@ -125,7 +253,9 @@ object ParentRemoteTunnel {
         bridge: ParentHostBridge,
         rawPairCode: String,
         timeoutMs: Long = 5_000L,
-        existing: RemoteDevice? = null
+        existing: RemoteDevice? = null,
+        context: Context? = null,
+        internetProbe: (() -> Boolean)? = null
     ): ProbeResult {
         if (bridge.env.localOnly) return ProbeResult(ok = false, online = false, error = "仅本地隐私版不支持远程连接")
         val parsed = ParentRemoteCrypto.parsePairCode(rawPairCode)
@@ -133,6 +263,7 @@ object ParentRemoteTunnel {
         val keys = ParentRemoteCrypto.deriveKeys(parsed.rawKey)
         val ecdh = ParentRemoteCrypto.EphemeralEcdh()
         val linkKeyRef = AtomicReference<ByteArray?>(null)
+        val relayReached = AtomicBoolean(false)
         val relayConfirmedOnline = AtomicBoolean(false)
         val reqId = ParentRemoteCrypto.randomHex(8)
         val latch = CountDownLatch(1)
@@ -145,6 +276,15 @@ object ParentRemoteTunnel {
 
         fun finish(res: ProbeResult) {
             if (resultRef.compareAndSet(null, res)) latch.countDown()
+        }
+
+        fun decorateFailure(res: ProbeResult): ProbeResult {
+            if (res.ok || relayReached.get()) return res
+            val previouslyConnected = existing != null && existing.lastSeenAt > 0L
+            if (previouslyConnected && isRelayServerUnreachable(context, bridge, res.error, internetProbe)) {
+                return res.copy(error = MAINTENANCE_MESSAGE, relayUnreachable = true)
+            }
+            return res
         }
 
         val ws = bridge.openWebSocket(parsed.relayUrl, "{}", object : ParentHostWebSocketListener {
@@ -163,8 +303,12 @@ object ParentRemoteTunnel {
             override fun onText(text: String) {
                 val env = try { JSONObject(text) } catch (_: Exception) { return }
                 when (env.optString("t")) {
-                    "err" -> finish(ProbeResult(ok = false, online = false, error = env.optString("code", "auth_failed")))
+                    "err" -> {
+                        relayReached.set(true)
+                        finish(ProbeResult(ok = false, online = false, error = env.optString("code", "auth_failed")))
+                    }
                     "ready" -> {
+                        relayReached.set(true)
                         val linkKey = ecdh.deriveLinkKey(keys.roomId, env.optString("pub"))
                         if (linkKey == null) {
                             finish(ProbeResult(ok = false, online = false, error = "密钥协商失败"))
@@ -233,14 +377,14 @@ object ParentRemoteTunnel {
         })
         wsRef.set(ws)
         wsReady.countDown()
-        if (ws == null) return ProbeResult(ok = false, online = false, error = "无法连接中继服务器")
+        if (ws == null) return decorateFailure(ProbeResult(ok = false, online = false, error = "无法连接中继服务器"))
         try {
             latch.await(timeoutMs.coerceIn(1_500L, 12_000L), TimeUnit.MILLISECONDS)
         } catch (_: InterruptedException) {
         } finally {
             try { ws.close(1000, "probe_done") } catch (_: Exception) { }
         }
-        resultRef.get()?.let { return it }
+        resultRef.get()?.let { return decorateFailure(it) }
         // 若中继已明确回告设备在线，但设备休眠唤醒较慢未能及时回 pong，仍保留在线状态
         if (relayConfirmedOnline.get()) {
             val merged = (existing ?: RemoteDevice(
@@ -256,14 +400,15 @@ object ParentRemoteTunnel {
             )).copy(lastSeenAt = System.currentTimeMillis())
             return ProbeResult(ok = true, online = true, device = merged)
         }
-        return ProbeResult(ok = false, online = false, error = "连接超时")
+        return decorateFailure(ProbeResult(ok = false, online = false, error = "连接超时"))
     }
 
     /** 本机 127.0.0.1 反向 HTTP 代理，把 WebView 请求端到端加密后经中继转发至目标电视/平板。 */
     class RemoteLoopbackProxy(
-        context: Context,
+        private val context: Context,
         private val bridge: ParentHostBridge,
         pairCode: String,
+        previouslyConnected: Boolean = true,
         private val onStatusChange: (String) -> Unit
     ) {
         private class TunnelResponse(val status: Int, val contentType: String, val body: ByteArray)
@@ -284,6 +429,9 @@ object ParentRemoteTunnel {
         private val authSecret = ParentRemoteCrypto.randomHex(16)
         private val cacheDir = File(context.cacheDir, "sotv-remote-assets").apply { mkdirs() }
         private val closed = AtomicBoolean(false)
+        private val everConnected = AtomicBoolean(previouslyConnected)
+        private val relayReached = AtomicBoolean(false)
+        private val maintenanceMode = AtomicBoolean(false)
         private val peerOnline = AtomicBoolean(false)
         private val onlineLatchRef = AtomicReference(CountDownLatch(1))
         private val pending = ConcurrentHashMap<String, PendingCall>()
@@ -330,7 +478,8 @@ object ParentRemoteTunnel {
 
         private fun connectWs() {
             if (closed.get()) return
-            onStatusChange("connecting")
+            if (!maintenanceMode.get()) onStatusChange("connecting")
+            relayReached.set(false)
             peerOnline.set(false)
             activeLinkKey = null
             onlineLatchRef.set(CountDownLatch(1))
@@ -356,32 +505,40 @@ object ParentRemoteTunnel {
                 }
 
                 override fun onClosed(code: Int, reason: String) {
-                    handleWsDrop("reconnecting")
+                    handleWsDrop("reconnecting", reason)
                 }
 
                 override fun onFailure(message: String) {
-                    handleWsDrop("reconnecting")
+                    handleWsDrop("reconnecting", message)
                 }
             })
             synchronized(wsLock) { ws = created }
             wsReady.countDown()
             if (created == null) {
-                scheduleReconnect()
+                handleWsDrop("reconnecting", "无法连接中继服务器")
                 return
             }
             pingTask?.cancel(false)
             pingTask = scheduler.scheduleAtFixedRate({
                 if (!closed.get()) {
                     val ok = synchronized(wsLock) { ws?.sendText("""{"t":"ping"}""") == true }
-                    if (!ok) handleWsDrop("reconnecting")
+                    if (!ok) handleWsDrop("reconnecting", "心跳发送失败")
                 }
             }, 25, 25, TimeUnit.SECONDS)
         }
 
-        private fun handleWsDrop(status: String) {
+        private fun handleWsDrop(status: String, reason: String = "") {
             if (closed.get()) return
             peerOnline.set(false)
-            onStatusChange(status)
+            val unreachable = everConnected.get() &&
+                !relayReached.get() &&
+                isRelayServerUnreachable(context, bridge, reason)
+            if (unreachable) {
+                maintenanceMode.set(true)
+                onStatusChange("maintenance")
+            } else {
+                onStatusChange(if (maintenanceMode.get()) "maintenance" else status)
+            }
             synchronized(wsLock) {
                 try { ws?.close(1000, "drop") } catch (_: Exception) { }
                 ws = null
@@ -401,6 +558,9 @@ object ParentRemoteTunnel {
             val env = try { JSONObject(text) } catch (_: Exception) { return }
             when (env.optString("t")) {
                 "ready" -> {
+                    relayReached.set(true)
+                    maintenanceMode.set(false)
+                    everConnected.set(true)
                     val linkKey = ecdh.deriveLinkKey(keys.roomId, env.optString("pub"))
                     if (linkKey == null) {
                         handleWsDrop("error")
@@ -426,7 +586,11 @@ object ParentRemoteTunnel {
                         onStatusChange("offline")
                     }
                 }
-                "err" -> onStatusChange("error")
+                "err" -> {
+                    relayReached.set(true)
+                    maintenanceMode.set(false)
+                    onStatusChange("error")
+                }
                 "msg" -> {
                     val linkKey = activeLinkKey ?: return
                     val plain = ParentRemoteCrypto.decrypt(linkKey, keys.roomId, "s2c", env.optString("d")) ?: return
@@ -521,7 +685,13 @@ object ParentRemoteTunnel {
 
                 val tunnelResp = invokeOverTunnel(method, target, contentType, reqBody)
                 if (tunnelResp == null) {
-                    val body = if (target.startsWith("/api/")) """{"error":"remote_offline","message":"设备暂不在线，请稍后重试"}""" else "设备暂不在线"
+                    val isMaint = maintenanceMode.get()
+                    val body = if (target.startsWith("/api/")) {
+                        if (isMaint) """{"error":"relay_maintenance","message":"$MAINTENANCE_MESSAGE"}"""
+                        else """{"error":"remote_offline","message":"设备暂不在线，请稍后重试"}"""
+                    } else {
+                        if (isMaint) MAINTENANCE_MESSAGE else "设备暂不在线"
+                    }
                     writeHttp(sock, 503, if (target.startsWith("/api/")) "application/json; charset=utf-8" else "text/plain; charset=utf-8", body.toByteArray())
                     return
                 }

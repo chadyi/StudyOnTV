@@ -56,14 +56,25 @@ internal object ParentRemoteConsoleDialog {
         lateinit var statusLabel: TextView
         lateinit var progressBar: ProgressBar
         var proxy: ParentRemoteTunnel.RemoteLoopbackProxy? = null
+        var maintenanceToastShown = false
         val filePicker = ParentRemoteFilePickerSession(activity, bridge)
 
         fun updateStatusUi(st: String) {
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 val (color, label) = when (st) {
-                    "online" -> p.green to "远程已连"
+                    "online" -> {
+                        maintenanceToastShown = false
+                        p.green to "远程已连"
+                    }
                     "offline" -> p.amber to "设备离线"
+                    "maintenance" -> {
+                        if (!maintenanceToastShown) {
+                            maintenanceToastShown = true
+                            Toast.makeText(activity, ParentRemoteTunnel.MAINTENANCE_MESSAGE, Toast.LENGTH_LONG).show()
+                        }
+                        p.amber to "维护中"
+                    }
                     "error" -> p.amber to "连接异常"
                     else -> p.accent to "连接中…"
                 }
@@ -172,7 +183,12 @@ internal object ParentRemoteConsoleDialog {
         }
 
         val startedProxy = try {
-            ParentRemoteTunnel.RemoteLoopbackProxy(activity, bridge, device.pairCode) { st -> updateStatusUi(st) }.also {
+            ParentRemoteTunnel.RemoteLoopbackProxy(
+                context = activity,
+                bridge = bridge,
+                pairCode = device.pairCode,
+                previouslyConnected = device.lastSeenAt > 0L
+            ) { st -> updateStatusUi(st) }.also {
                 it.start()
             }
         } catch (e: Exception) {

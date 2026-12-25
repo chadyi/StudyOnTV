@@ -2,6 +2,8 @@ package com.studyontv.parent.runtime
 
 import com.studyontv.parent.host.ParentHostBridge
 import com.studyontv.parent.host.ParentHostEnv
+import com.studyontv.parent.host.ParentHostWebSocket
+import com.studyontv.parent.host.ParentHostWebSocketListener
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -89,5 +91,105 @@ class ParentRemoteCryptoTest {
         val blockedResp = entry.handleConsoleBridge("saveRemotePair", JSONObject().put("pairCode", pairCode).toString(), devJson)
         assertFalse(JSONObject(blockedResp!!).optBoolean("ok"))
         entry.onStop()
+    }
+
+    @Test
+    fun previouslyConnectedRemoteShowsMaintenanceOnlyWhenRelayServerUnreachable() {
+        val rawKey = ByteArray(32) { i -> (i + 31).toByte() }
+        val pairCode = "sotv1:${ParentRemoteCrypto.encodeBase64Url(rawKey)}@wss://relay.example.com/ws"
+        val roomId = ParentRemoteCrypto.deriveKeys(rawKey).roomId
+        val previouslyConnectedDev = ParentRemoteTunnel.RemoteDevice(
+            id = "dev-tv-1",
+            name = "客厅电视",
+            pairCode = pairCode,
+            relayUrl = "wss://relay.example.com/ws",
+            roomId = roomId,
+            version = "0.7.7",
+            isTv = true,
+            questions = 200,
+            lastSeenAt = 1_700_000_000_000L
+        )
+
+        fun failingBridge(failureMsg: String): ParentHostBridge = object : ParentHostBridge {
+            override val env = ParentHostEnv("0.7.6", 85, localOnly = false, debug = true)
+            override fun log(level: String, tag: String, message: String) {}
+            override fun openWebSocket(
+                url: String,
+                headersJson: String,
+                listener: ParentHostWebSocketListener
+            ): ParentHostWebSocket {
+                listener.onFailure(failureMsg)
+                return object : ParentHostWebSocket {
+                    override fun sendText(text: String): Boolean = false
+                    override fun sendBinary(data: ByteArray): Boolean = false
+                    override fun close(code: Int, reason: String) {}
+                }
+            }
+        }
+
+        // 1. Previously connected + ECONNREFUSED -> confirmed relay server unreachable -> maintenance message.
+        val refused = ParentRemoteTunnel.probeRemote(
+            bridge = failingBridge("failed to connect to /192.0.2.1 (port 8443): connect failed: ECONNREFUSED"),
+            rawPairCode = pairCode,
+            existing = previouslyConnectedDev
+        )
+        assertFalse(refused.ok)
+        assertTrue(refused.relayUnreachable)
+        assertEquals(ParentRemoteTunnel.MAINTENANCE_MESSAGE, refused.error)
+
+        // 2. Previously connected + timeout + general internet OK -> maintenance message.
+        val timeoutInternetOk = ParentRemoteTunnel.probeRemote(
+            bridge = failingBridge("failed to connect to /192.0.2.1 after 10000ms: SocketTimeoutException"),
+            rawPairCode = pairCode,
+            existing = previouslyConnectedDev,
+            internetProbe = { true }
+        )
+        assertTrue(timeoutInternetOk.relayUnreachable)
+        assertEquals(ParentRemoteTunnel.MAINTENANCE_MESSAGE, timeoutInternetOk.error)
+
+        // 3. Previously connected + timeout + general internet DOWN -> phone offline, NOT maintenance.
+        val timeoutInternetDown = ParentRemoteTunnel.probeRemote(
+            bridge = failingBridge("failed to connect to /192.0.2.1 after 10000ms: SocketTimeoutException"),
+            rawPairCode = pairCode,
+            existing = previouslyConnectedDev,
+            internetProbe = { false }
+        )
+        assertFalse(timeoutInternetDown.relayUnreachable)
+
+        // 4. Never connected before -> does NOT trigger maintenance message.
+        val neverConnected = ParentRemoteTunnel.probeRemote(
+            bridge = failingBridge("connect failed: ECONNREFUSED"),
+            rawPairCode = pairCode,
+            existing = null
+        )
+        assertFalse(neverConnected.relayUnreachable)
+
+        // 5. Relay server IS reachable and reports device offline -> device offline, NOT maintenance.
+        val serverEcdh = ParentRemoteCrypto.EphemeralEcdh()
+        val relayReachableBridge = object : ParentHostBridge {
+            override val env = ParentHostEnv("0.7.6", 85, localOnly = false, debug = true)
+            override fun log(level: String, tag: String, message: String) {}
+            override fun openWebSocket(
+                url: String,
+                headersJson: String,
+                listener: ParentHostWebSocketListener
+            ): ParentHostWebSocket {
+                listener.onOpen()
+                listener.onText(JSONObject().put("t", "ready").put("pub", serverEcdh.publicKeyBase64).put("online", false).toString())
+                return object : ParentHostWebSocket {
+                    override fun sendText(text: String): Boolean = true
+                    override fun sendBinary(data: ByteArray): Boolean = true
+                    override fun close(code: Int, reason: String) {}
+                }
+            }
+        }
+        val devOffline = ParentRemoteTunnel.probeRemote(
+            bridge = relayReachableBridge,
+            rawPairCode = pairCode,
+            existing = previouslyConnectedDev
+        )
+        assertTrue(devOffline.ok)
+        assertFalse(devOffline.online)
+        assertFalse(devOffline.relayUnreachable)
     }
 }

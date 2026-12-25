@@ -158,4 +158,71 @@ class RemoteRelayProtocolTest {
             assertFalse(wsOpened)
         }
     }
+
+    @Test
+    fun deviceRelayReportsMaintenanceOnlyAfterPriorConnectionAndServerUnreachable() {
+        val rawKey = ByteArray(32) { i -> (i + 5).toByte() }
+        val keyB64 = RemoteRelayCrypto.encodeBase64Url(rawKey)
+        val kv = HashMap<String, String>()
+        kv["rt_secret_remote_relay"] = JSONObject()
+            .put("enabled", true)
+            .put("relayUrl", "wss://relay.example.com/ws")
+            .put("key", keyB64)
+            .put("everConnected", true)
+            .toString()
+
+        var listenerRef: HostWebSocketListener? = null
+        val bridge = object : HostBridge {
+            override val env = HostEnv("tv", "0.7.7", 86, localOnly = false, debug = true)
+            override fun log(level: String, tag: String, message: String) {}
+            override fun configJson(): String = "{}"
+            override fun isTv(): Boolean = true
+            override fun showGate(reason: String): Boolean = false
+            override fun hideGates() {}
+            override fun refreshGateNow() {}
+            override fun kvGet(key: String, childScoped: Boolean): String = kv[key].orEmpty()
+            override fun kvSet(key: String, value: String, childScoped: Boolean): Boolean {
+                kv[key] = value; return true
+            }
+            override fun openWebSocket(url: String, headersJson: String, listener: HostWebSocketListener): HostWebSocket {
+                listenerRef = listener
+                return object : HostWebSocket {
+                    override fun sendText(text: String): Boolean = true
+                    override fun sendBinary(data: ByteArray): Boolean = true
+                    override fun close(code: Int, reason: String) {}
+                }
+            }
+        }
+
+        RuntimeRemoteRelay.start(bridge)
+        assertNotNull(listenerRef)
+        listenerRef!!.onFailure("failed to connect to /192.0.2.1 (port 8443): connect failed: ECONNREFUSED")
+
+        val statusResp = RuntimeRemoteRelay.handleApi(
+            RuntimeApiRequest("GET", "/api/remote-relay", emptyMap(), "", isParent = true, isDevice = false, isLocal = true),
+            bridge
+        )
+        val json = JSONObject(statusResp!!.jsonBody)
+        assertEquals("error", json.optString("status"))
+        assertEquals(RuntimeRemoteRelay.MAINTENANCE_MESSAGE, json.optString("lastError"))
+        RuntimeRemoteRelay.stop()
+
+        // Device that has never connected remotely before should stay reconnecting instead of reporting maintenance.
+        kv["rt_secret_remote_relay"] = JSONObject()
+            .put("enabled", true)
+            .put("relayUrl", "wss://relay.example.com/ws")
+            .put("key", keyB64)
+            .put("everConnected", false)
+            .toString()
+        listenerRef = null
+        RuntimeRemoteRelay.start(bridge)
+        listenerRef!!.onFailure("connect failed: ECONNREFUSED")
+        val freshResp = RuntimeRemoteRelay.handleApi(
+            RuntimeApiRequest("GET", "/api/remote-relay", emptyMap(), "", isParent = true, isDevice = false, isLocal = true),
+            bridge
+        )
+        val freshJson = JSONObject(freshResp!!.jsonBody)
+        assertEquals("reconnecting", freshJson.optString("status"))
+        assertFalse(freshJson.optString("lastError") == RuntimeRemoteRelay.MAINTENANCE_MESSAGE)
+    }
 }
