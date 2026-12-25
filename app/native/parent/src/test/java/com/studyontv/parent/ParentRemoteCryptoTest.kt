@@ -17,10 +17,20 @@ class ParentRemoteCryptoTest {
     fun derivedVectorsAndAesGcmMatchDeviceProtocol() {
         val rawKey = ByteArray(32) { i -> (i * 7 + 3).toByte() }
         val b64 = ParentRemoteCrypto.encodeBase64Url(rawKey)
-        val parsed = ParentRemoteCrypto.parsePairCode("sotv1:$b64")
+        val builtInDefault = "wss://default-relay.example.com/ws"
+        val parsed = ParentRemoteCrypto.parsePairCode("sotv1:$b64", defaultRelayUrl = builtInDefault)
         assertNotNull(parsed)
         assertArrayEquals(rawKey, parsed!!.rawKey)
-        assertEquals(ParentRemoteCrypto.DEFAULT_RELAY_URL, parsed.relayUrl)
+        assertEquals(builtInDefault, parsed.relayUrl)
+        assertEquals("sotv1:$b64", parsed.normalizedCode)
+
+        // Open-source build without built-in RELAY_URL rejects bare pair code and preserves explicit @url.
+        assertNull(ParentRemoteCrypto.parsePairCode("sotv1:$b64", defaultRelayUrl = ""))
+        val explicitCode = "sotv1:$b64@wss://relay.example.com/ws"
+        val parsedExplicit = ParentRemoteCrypto.parsePairCode(explicitCode, defaultRelayUrl = "")
+        assertNotNull(parsedExplicit)
+        assertEquals("wss://relay.example.com/ws", parsedExplicit!!.relayUrl)
+        assertEquals(explicitCode, parsedExplicit.normalizedCode)
 
         val keys = ParentRemoteCrypto.deriveKeys(rawKey)
         assertEquals(32, keys.roomId.length)
@@ -56,7 +66,7 @@ class ParentRemoteCryptoTest {
         entry.onStart(bridge)
 
         val rawKey = ByteArray(32) { i -> (i + 11).toByte() }
-        val pairCode = "sotv1:${ParentRemoteCrypto.encodeBase64Url(rawKey)}"
+        val pairCode = "sotv1:${ParentRemoteCrypto.encodeBase64Url(rawKey)}@wss://relay.example.com/ws"
         val devJson = JSONObject().put("id", "dev-tv-1").put("name", "客厅电视").put("version", "0.7.3").put("isTv", true).toString()
         val saveResp = entry.handleConsoleBridge("saveRemotePair", JSONObject().put("pairCode", pairCode).toString(), devJson)
         assertTrue(JSONObject(saveResp!!).optBoolean("ok"))

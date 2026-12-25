@@ -26,18 +26,25 @@ class RemoteRelayProtocolTest {
     fun keyDerivationPairCodeAndAesGcmRoundTrip() {
         val rawKey = ByteArray(32) { i -> (i * 7 + 3).toByte() }
         val keyB64 = RemoteRelayCrypto.encodeBase64Url(rawKey)
-        val defaultCode = RemoteRelayCrypto.formatPairCode(keyB64, RemoteRelayCrypto.DEFAULT_RELAY_URL)
+        val builtInDefault = "wss://default-relay.example.com/ws"
+        val defaultCode = RemoteRelayCrypto.formatPairCode(keyB64, builtInDefault, defaultRelayUrl = builtInDefault)
         assertTrue(defaultCode.startsWith("sotv1:"))
         assertFalse(defaultCode.contains("@"))
 
-        val parsedDefault = RemoteRelayCrypto.parsePairCode(defaultCode)
+        val parsedDefault = RemoteRelayCrypto.parsePairCode(defaultCode, defaultRelayUrl = builtInDefault)
         assertNotNull(parsedDefault)
         assertArrayEquals(rawKey, parsedDefault!!.rawKey)
-        assertEquals(RemoteRelayCrypto.DEFAULT_RELAY_URL, parsedDefault.relayUrl)
+        assertEquals(builtInDefault, parsedDefault.relayUrl)
+
+        // Open-source build without built-in RELAY_URL rejects bare pair code and emits explicit @url.
+        assertNull(RemoteRelayCrypto.parsePairCode("sotv1:$keyB64", defaultRelayUrl = ""))
+        assertEquals("", RemoteRelayCrypto.formatPairCode(keyB64, "", defaultRelayUrl = ""))
+        assertNull(RemoteRelayCrypto.normalizeRelayUrl("", defaultRelayUrl = ""))
 
         val customUrl = "wss://relay.example.com:9443/ws"
-        val customCode = RemoteRelayCrypto.formatPairCode(keyB64, customUrl)
-        val parsedCustom = RemoteRelayCrypto.parsePairCode(customCode)
+        val customCode = RemoteRelayCrypto.formatPairCode(keyB64, customUrl, defaultRelayUrl = "")
+        assertEquals("sotv1:$keyB64@$customUrl", customCode)
+        val parsedCustom = RemoteRelayCrypto.parsePairCode(customCode, defaultRelayUrl = "")
         assertNotNull(parsedCustom)
         assertEquals(customUrl, parsedCustom!!.relayUrl)
 
@@ -140,5 +147,15 @@ class RemoteRelayProtocolTest {
         val json = JSONObject(getResp!!.jsonBody)
         assertFalse(json.optBoolean("enabled"))
         assertEquals(RemoteRelayCrypto.DEFAULT_RELAY_URL, json.optString("defaultRelayUrl"))
+
+        // If build has no default relay URL, enabling without relayUrl returns 400 and never opens a socket.
+        if (RemoteRelayCrypto.DEFAULT_RELAY_URL.isEmpty()) {
+            val missingUrlResp = RuntimeRemoteRelay.handleApi(
+                RuntimeApiRequest("PUT", "/api/remote-relay", emptyMap(), """{"enabled":true}""", isParent = true, isDevice = false, isLocal = true),
+                normalBridge
+            )
+            assertEquals(400, missingUrlResp?.statusCode)
+            assertFalse(wsOpened)
+        }
     }
 }

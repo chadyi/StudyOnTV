@@ -775,8 +775,8 @@ class ParentRuntimeTest {
             override fun kvGet(key: String): String = kv[key].orEmpty()
             override fun kvSet(key: String, value: String): Boolean { kv[key] = value; return true }
         }
-        val codeA = "sotv1:${ParentRemoteCrypto.encodeBase64Url(ByteArray(32) { (it + 1).toByte() })}"
-        val codeB = "sotv1:${ParentRemoteCrypto.encodeBase64Url(ByteArray(32) { (it + 65).toByte() })}"
+        val codeA = "sotv1:${ParentRemoteCrypto.encodeBase64Url(ByteArray(32) { (it + 1).toByte() })}@wss://relay.example.com/ws"
+        val codeB = "sotv1:${ParentRemoteCrypto.encodeBase64Url(ByteArray(32) { (it + 65).toByte() })}@wss://relay.example.com/ws"
         val parsedA = ParentRemoteCrypto.parsePairCode(codeA)!!
         val parsedB = ParentRemoteCrypto.parsePairCode(codeB)!!
         val roomA = ParentRemoteCrypto.deriveKeys(parsedA.rawKey).roomId

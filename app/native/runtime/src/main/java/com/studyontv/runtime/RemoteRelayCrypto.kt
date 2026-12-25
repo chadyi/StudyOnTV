@@ -27,10 +27,12 @@ import javax.crypto.spec.SecretKeySpec
  * 中继服务器仅转发不透明密文，绝不接触明文或原始密钥。
  */
 object RemoteRelayCrypto {
-    const val DEFAULT_RELAY_URL = "wss://relay.example.com/ws"
     const val PAIR_PREFIX = "sotv1:"
     const val MAX_PAYLOAD_BYTES = 16 * 1024 * 1024
     const val CHUNK_RAW_BYTES = 262_144
+
+    /** 默认中继地址由构建期 local.properties / RELAY_URL 注入；未配置或 EU 本地版时为空串。 */
+    val DEFAULT_RELAY_URL: String = normalizeExplicitRelayUrl(BuildConfig.DEFAULT_RELAY_URL).orEmpty()
 
     private val rng = SecureRandom()
     private const val B64_STD = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -114,17 +116,25 @@ object RemoteRelayCrypto {
         return encodeBase64Url(raw)
     }
 
-    fun formatPairCode(keyBase64Url: String, relayUrl: String): String {
+    fun formatPairCode(
+        keyBase64Url: String,
+        relayUrl: String,
+        defaultRelayUrl: String = DEFAULT_RELAY_URL
+    ): String {
         val cleanKey = keyBase64Url.trim()
-        val cleanUrl = normalizeRelayUrl(relayUrl) ?: DEFAULT_RELAY_URL
-        return if (cleanUrl == DEFAULT_RELAY_URL) {
+        val cleanDefault = normalizeExplicitRelayUrl(defaultRelayUrl).orEmpty()
+        val cleanUrl = normalizeRelayUrl(relayUrl, cleanDefault) ?: return ""
+        return if (cleanDefault.isNotEmpty() && cleanUrl == cleanDefault) {
             "$PAIR_PREFIX$cleanKey"
         } else {
             "$PAIR_PREFIX$cleanKey@$cleanUrl"
         }
     }
 
-    fun parsePairCode(input: String): ParsedPairCode? {
+    fun parsePairCode(
+        input: String,
+        defaultRelayUrl: String = DEFAULT_RELAY_URL
+    ): ParsedPairCode? {
         val trimmed = input.trim()
         if (!trimmed.startsWith(PAIR_PREFIX)) return null
         val rest = trimmed.substring(PAIR_PREFIX.length)
@@ -133,19 +143,28 @@ object RemoteRelayCrypto {
         val urlPart: String
         if (atIdx < 0) {
             keyPart = rest.trim()
-            urlPart = DEFAULT_RELAY_URL
+            urlPart = normalizeExplicitRelayUrl(defaultRelayUrl) ?: return null
         } else {
             keyPart = rest.substring(0, atIdx).trim()
-            urlPart = normalizeRelayUrl(rest.substring(atIdx + 1)) ?: return null
+            urlPart = normalizeRelayUrl(rest.substring(atIdx + 1), defaultRelayUrl) ?: return null
         }
         val rawKey = decodeBase64Url(keyPart) ?: return null
         if (rawKey.size != 32) return null
         return ParsedPairCode(rawKey, urlPart)
     }
 
-    fun normalizeRelayUrl(raw: String?): String? {
+    fun normalizeRelayUrl(
+        raw: String?,
+        defaultRelayUrl: String = DEFAULT_RELAY_URL
+    ): String? {
         val trimmed = raw?.trim().orEmpty()
-        if (trimmed.isEmpty()) return DEFAULT_RELAY_URL
+        if (trimmed.isEmpty()) return normalizeExplicitRelayUrl(defaultRelayUrl)
+        return normalizeExplicitRelayUrl(trimmed)
+    }
+
+    private fun normalizeExplicitRelayUrl(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
         if (trimmed.length > 256 || trimmed.any { it.isWhitespace() || it.code < 0x20 }) return null
         val uri = try { URI(trimmed) } catch (_: Exception) { return null }
         val scheme = uri.scheme?.lowercase(Locale.US).orEmpty()

@@ -82,8 +82,8 @@ object RuntimeRemoteRelay {
                 }
             }
             config = loadConfig(hostBridge)
-            if (hostBridge.env.localOnly || !config.enabled || config.keyBase64Url.isEmpty()) {
-                disconnectLocked(if (hostBridge.env.localOnly) "disabled" else "disabled", "")
+            if (hostBridge.env.localOnly || !config.enabled || config.keyBase64Url.isEmpty() || config.relayUrl.isEmpty()) {
+                disconnectLocked("disabled", "")
                 return
             }
             connectLocked(resetBackoff = true)
@@ -125,9 +125,18 @@ object RuntimeRemoteRelay {
                 val nextEnabled = if (body.has("enabled")) body.optBoolean("enabled", current.enabled) else current.enabled
                 val nextUrl = if (body.has("relayUrl")) {
                     val rawUrl = body.optString("relayUrl").trim()
-                    RemoteRelayCrypto.normalizeRelayUrl(rawUrl)
-                        ?: return RuntimeApiResponse(400, """{"error":"invalid_relay_url","message":"中继地址需以 ws:// 或 wss:// 开头"}""")
-                } else current.relayUrl
+                    if (rawUrl.isEmpty()) {
+                        RemoteRelayCrypto.DEFAULT_RELAY_URL
+                    } else {
+                        RemoteRelayCrypto.normalizeRelayUrl(rawUrl)
+                            ?: return RuntimeApiResponse(400, """{"error":"invalid_relay_url","message":"中继地址需以 ws:// 或 wss:// 开头"}""")
+                    }
+                } else {
+                    current.relayUrl.ifEmpty { RemoteRelayCrypto.DEFAULT_RELAY_URL }
+                }
+                if (nextEnabled && nextUrl.isEmpty()) {
+                    return RuntimeApiResponse(400, """{"error":"relay_url_required","message":"未配置中继服务器地址"}""")
+                }
                 val resetKey = body.optBoolean("resetKey", false)
                 val nextKey = when {
                     resetKey -> RemoteRelayCrypto.generateKeyBase64Url()
@@ -182,7 +191,7 @@ object RuntimeRemoteRelay {
     private fun statusJson(hostBridge: HostBridge): JSONObject {
         val localOnly = hostBridge.env.localOnly
         val cfg = config
-        val pairCode = if (!localOnly && cfg.enabled && cfg.keyBase64Url.isNotEmpty()) {
+        val pairCode = if (!localOnly && cfg.enabled && cfg.keyBase64Url.isNotEmpty() && cfg.relayUrl.isNotEmpty()) {
             RemoteRelayCrypto.formatPairCode(cfg.keyBase64Url, cfg.relayUrl)
         } else ""
         return JSONObject()
@@ -206,7 +215,7 @@ object RuntimeRemoteRelay {
             val url = RemoteRelayCrypto.normalizeRelayUrl(obj.optString("relayUrl")) ?: RemoteRelayCrypto.DEFAULT_RELAY_URL
             val key = obj.optString("key").trim()
             val validKey = if (RemoteRelayCrypto.decodeBase64Url(key)?.size == 32) key else ""
-            RelayConfig(enabled && validKey.isNotEmpty(), url, validKey)
+            RelayConfig(enabled && validKey.isNotEmpty() && url.isNotEmpty(), url, validKey)
         } catch (_: Exception) {
             RelayConfig(false, RemoteRelayCrypto.DEFAULT_RELAY_URL, "")
         }
@@ -241,7 +250,7 @@ object RuntimeRemoteRelay {
 
     private fun connectLocked(resetBackoff: Boolean) {
         val hostBridge = bridge ?: return
-        if (hostBridge.env.localOnly || !config.enabled) return
+        if (hostBridge.env.localOnly || !config.enabled || config.relayUrl.isEmpty()) return
         val rawKey = RemoteRelayCrypto.decodeBase64Url(config.keyBase64Url) ?: return
         if (rawKey.size != 32) return
         val keys = RemoteRelayCrypto.deriveKeys(rawKey)

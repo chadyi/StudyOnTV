@@ -9,6 +9,8 @@ import { ListGroup, ListRow } from '@/components/ui/list';
 export type RelayState = {
   localOnly?: boolean;
   enabled?: boolean;
+  relayUrl?: string;
+  defaultRelayUrl?: string;
   pairCode?: string;
   status?: string;
   lastError?: string;
@@ -135,7 +137,14 @@ export default function DeviceRemoteRelaySection({
     },
   });
 
-  if (localOnly || data?.localOnly || query.isError) return null;
+  if (
+    localOnly ||
+    data?.localOnly ||
+    query.isError ||
+    (data && data.defaultRelayUrl === '' && !data.relayUrl && !data.enabled)
+  ) {
+    return null;
+  }
 
   const enabled = !!data?.enabled;
   const status = data?.status || (enabled ? 'connecting' : 'disabled');

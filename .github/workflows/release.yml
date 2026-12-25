@@ -115,6 +115,7 @@ jobs:
           KEY_PASS: ${{ secrets.KEY_PASS }}
           CRASH_ENDPOINT: ${{ secrets.CRASH_ENDPOINT }}
           CRASH_TOKEN: ${{ secrets.CRASH_TOKEN }}
+          RELAY_URL: ${{ secrets.RELAY_URL }}
         run: |
           python3 - <<'PY'
           import os
@@ -151,6 +152,7 @@ jobs:
               ("KEY_PASS", os.environ.get("KEY_PASS", "")),
               ("CRASH_ENDPOINT", os.environ.get("CRASH_ENDPOINT", "")),
               ("CRASH_TOKEN", os.environ.get("CRASH_TOKEN", "")),
+              ("RELAY_URL", os.environ.get("RELAY_URL", "")),
           ]
           content = "".join(f"{k}={escape_prop(v)}\n" for k, v in entries)
           Path("app/native/local.properties").write_text(content, encoding="ascii")
@@ -465,6 +467,7 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASS: ${{ secrets.KEY_PASS }}
+          RELAY_URL: ${{ secrets.RELAY_URL }}
         run: |
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/keystore.jks"
@@ -479,6 +482,7 @@ jobs:
               ("KEYSTORE_PASS", os.environ.get("KEYSTORE_PASS", "")),
               ("KEY_ALIAS", os.environ.get("KEY_ALIAS", "")),
               ("KEY_PASS", os.environ.get("KEY_PASS", "")),
+              ("RELAY_URL", os.environ.get("RELAY_URL", "")),
           ]
           Path("app/native/local.properties").write_text("".join(f"{k}={esc(v)}\n" for k, v in entries), encoding="ascii")
           PY
@@ -649,6 +653,7 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASS: ${{ secrets.KEY_PASS }}
+          RELAY_URL: ${{ secrets.RELAY_URL }}
         run: |
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/keystore.jks"
@@ -663,6 +668,7 @@ jobs:
               ("KEYSTORE_PASS", os.environ.get("KEYSTORE_PASS", "")),
               ("KEY_ALIAS", os.environ.get("KEY_ALIAS", "")),
               ("KEY_PASS", os.environ.get("KEY_PASS", "")),
+              ("RELAY_URL", os.environ.get("RELAY_URL", "")),
           ]
           Path("app/native/local.properties").write_text("".join(f"{k}={esc(v)}\n" for k, v in entries), encoding="ascii")
           PY
@@ -832,6 +838,7 @@ jobs:
           KEY_PASS: ${{ secrets.KEY_PASS }}
           CRASH_ENDPOINT: ${{ secrets.CRASH_ENDPOINT }}
           CRASH_TOKEN: ${{ secrets.CRASH_TOKEN }}
+          RELAY_URL: ${{ secrets.RELAY_URL }}
         run: |
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "${{ runner.temp }}/keystore.jks"
@@ -848,6 +855,7 @@ jobs:
               ("KEY_PASS", os.environ.get("KEY_PASS", "")),
               ("CRASH_ENDPOINT", os.environ.get("CRASH_ENDPOINT", "")),
               ("CRASH_TOKEN", os.environ.get("CRASH_TOKEN", "")),
+              ("RELAY_URL", os.environ.get("RELAY_URL", "")),
           ]
           Path("app/native/local.properties").write_text("".join(f"{k}={esc(v)}\n" for k, v in entries), encoding="ascii")
           PY

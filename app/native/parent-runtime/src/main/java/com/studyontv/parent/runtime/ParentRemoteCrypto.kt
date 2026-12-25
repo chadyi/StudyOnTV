@@ -25,10 +25,12 @@ import javax.crypto.spec.SecretKeySpec
  * 家长端端到端加密远程中继密码学原语（与电视端 `RemoteRelayCrypto` 字节级互通）。
  */
 object ParentRemoteCrypto {
-    const val DEFAULT_RELAY_URL = "wss://relay.example.com/ws"
     const val PAIR_PREFIX = "sotv1:"
     const val MAX_PAYLOAD_BYTES = 16 * 1024 * 1024
     const val CHUNK_RAW_BYTES = 262_144
+
+    /** 默认中继地址由构建期 local.properties / RELAY_URL 注入；未配置或 EU 本地版时为空串。 */
+    val DEFAULT_RELAY_URL: String = normalizeExplicitRelayUrl(BuildConfig.DEFAULT_RELAY_URL).orEmpty()
 
     private val rng = SecureRandom()
     private const val B64_STD = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -109,30 +111,47 @@ object ParentRemoteCrypto {
 
     fun isPairCodeCandidate(input: String): Boolean = input.trim().startsWith(PAIR_PREFIX)
 
-    fun parsePairCode(input: String): ParsedPairCode? {
+    fun parsePairCode(
+        input: String,
+        defaultRelayUrl: String = DEFAULT_RELAY_URL
+    ): ParsedPairCode? {
         val trimmed = input.trim()
         if (!trimmed.startsWith(PAIR_PREFIX)) return null
         val rest = trimmed.substring(PAIR_PREFIX.length)
         val atIdx = rest.indexOf('@')
+        val cleanDefault = normalizeExplicitRelayUrl(defaultRelayUrl).orEmpty()
         val keyPart: String
         val urlPart: String
         if (atIdx < 0) {
             keyPart = rest.trim()
-            urlPart = DEFAULT_RELAY_URL
+            urlPart = cleanDefault.ifEmpty { return null }
         } else {
             keyPart = rest.substring(0, atIdx).trim()
-            urlPart = normalizeRelayUrl(rest.substring(atIdx + 1)) ?: return null
+            urlPart = normalizeRelayUrl(rest.substring(atIdx + 1), cleanDefault) ?: return null
         }
         val rawKey = decodeBase64Url(keyPart) ?: return null
         if (rawKey.size != 32) return null
         val canonKey = encodeBase64Url(rawKey)
-        val normalized = if (urlPart == DEFAULT_RELAY_URL) "$PAIR_PREFIX$canonKey" else "$PAIR_PREFIX$canonKey@$urlPart"
+        val normalized = if (cleanDefault.isNotEmpty() && urlPart == cleanDefault) {
+            "$PAIR_PREFIX$canonKey"
+        } else {
+            "$PAIR_PREFIX$canonKey@$urlPart"
+        }
         return ParsedPairCode(rawKey, urlPart, normalized)
     }
 
-    fun normalizeRelayUrl(raw: String?): String? {
+    fun normalizeRelayUrl(
+        raw: String?,
+        defaultRelayUrl: String = DEFAULT_RELAY_URL
+    ): String? {
         val trimmed = raw?.trim().orEmpty()
-        if (trimmed.isEmpty()) return DEFAULT_RELAY_URL
+        if (trimmed.isEmpty()) return normalizeExplicitRelayUrl(defaultRelayUrl)
+        return normalizeExplicitRelayUrl(trimmed)
+    }
+
+    private fun normalizeExplicitRelayUrl(raw: String?): String? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
         if (trimmed.length > 256 || trimmed.any { it.isWhitespace() || it.code < 0x20 }) return null
         val uri = try { URI(trimmed) } catch (_: Exception) { return null }
         val scheme = uri.scheme?.lowercase(Locale.US).orEmpty()
