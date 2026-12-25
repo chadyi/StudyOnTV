@@ -1,21 +1,21 @@
 {
-  "version": "0.7.6",
-  "versionCode": 85,
+  "version": "0.7.7",
+  "versionCode": 86,
   "force": false,
-  "notes": "- 手机与平板新增「锁屏播放音频继续计时」开关：开启后锁屏听歌或听书按实际播放时长扣时，到点自动停播，不计时白名单应用自动豁免\n- 新增单个应用每日限时：可为指定应用单独设置每日可用分钟数，按孩子独立计时、到点拦截且跨日清零\n- 修复小米等平板开启强制全屏或玩游戏有声时后台弹窗被系统静默拦截的问题，连续未上屏自动降级为悬浮层\n- 修复手机端管理后台导出日志、备份、题库、错题与截屏失败问题，支持直接保存并一键分享到微信等应用\n- 修复华为等平板解锁瞬间屏幕状态滞后，以及部分 Android 10 设备悬浮窗弹出输入框闪退问题",
-  "publishedAt": "2026-12-23T16:26:27.980Z",
+  "notes": "- 修复多孩子家庭在电视端填写答案返回后退回选人页的问题，并修复答题输入退场瞬间的门卫竞态\n- 补齐电视端 IPTV 与无图标前台应用在「不计时的应用」与「单个应用每日限时」列表中的发现能力\n- 修复热更内核在进程被系统清理时误触发拉黑回退，以及热切后前后端资源混载的问题\n- 优化电视悬浮学习页冷启加载检测与老旧 Android 7 及以下盒子的全屏学习页展示，并修复旧 WebView 兼容性\n- 补齐系统服务重启时的屏幕状态查询异常兜底，提升后台守护稳定性",
+  "publishedAt": "2026-12-25T10:10:25.880Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.7.6.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.6/StudyOnTV-Android-TV-v0.7.6.apk",
-      "sha256": "8aebe1399c1f40a1b52f836741fd334a31a102ff6b894cc636c4d0fe69a7b7ad",
-      "size": 4541497
+      "name": "StudyOnTV-Android-TV-v0.7.7.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.7/StudyOnTV-Android-TV-v0.7.7.apk",
+      "sha256": "507b8a42f8d39ad032175524c61f19fb8b0dab412e223eeed74bdddfb45cea2a",
+      "size": 4546324
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.7.6.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.6/StudyOnTV-Mobile-v0.7.6.apk",
-      "sha256": "2100119ec0db77a926d3e64f6c718beedef866bdb895d41496ea279984b2afbc",
-      "size": 4541589
+      "name": "StudyOnTV-Mobile-v0.7.7.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.7/StudyOnTV-Mobile-v0.7.7.apk",
+      "sha256": "2ae690fb634a090db955afe1a7fed1cfeb1fc626363317577051b1502fbfd761",
+      "size": 4547480
     },
     "parent": {
       "name": "StudyOnTV-Parent-v0.7.6.apk",
