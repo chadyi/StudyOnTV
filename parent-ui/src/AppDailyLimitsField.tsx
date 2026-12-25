@@ -100,7 +100,15 @@ export default function AppDailyLimitsField({
     <div className="w-full space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <FieldTitle>{t('rules.appDailyLimitTitle')}</FieldTitle>
-        <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setOpen(true);
+            void appsQuery.refetch();
+          }}
+        >
           {t('common.t012')}
         </Button>
       </div>
@@ -204,7 +212,9 @@ export default function AppDailyLimitsField({
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{app.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{app.package}</span>
+                  {app.name !== app.package && (
+                    <span className="block truncate text-xs text-muted-foreground">{app.package}</span>
+                  )}
                 </span>
                 <Plus className="size-4 shrink-0 text-muted-foreground" />
               </button>

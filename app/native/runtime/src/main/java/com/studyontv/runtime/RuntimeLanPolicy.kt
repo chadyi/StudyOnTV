@@ -16,10 +16,12 @@ import java.util.Locale
  * 随主包内置作为离线兜底，也可通过 `runtime-v*` 原地热更新，无需重装主包。
  */
 internal class RuntimeLanPolicy(
-    private val bridgeProvider: () -> HostBridge? = { null }
+    private val bridgeProvider: () -> HostBridge? = { null },
+    private val accessControl: com.studyontv.host.AccessControlPolicy? = null
 ) : LanServerPolicy {
     override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? =
-        RuntimeQuestionFilter.intercept(request, bridgeProvider())
+        RuntimeRecentApps.interceptApps(request, bridgeProvider(), accessControl)
+            ?: RuntimeQuestionFilter.intercept(request, bridgeProvider())
             ?: RuntimeWrongBook.intercept(request, bridgeProvider())
             ?: RuntimeConfigCompat.intercept(request, bridgeProvider())
     override fun lockoutDurationMs(cumulativeFailures: Int): Long = when {
