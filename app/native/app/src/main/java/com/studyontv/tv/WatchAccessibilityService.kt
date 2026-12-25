@@ -74,7 +74,7 @@ class WatchAccessibilityService : AccessibilityService() {
             texts = texts,
             isTv = DeviceBridge.isTv(this),
             isInputMethod = isIme,
-            hasLearningActivity = Foreground.learningActivity() != null,
+            hasLearningActivity = Foreground.learningActivity() != null || Foreground.hasMultiWindowActivity(),
             hasResumedActivity = Foreground.hasResumedActivity(),
             hasGate = GateService.hasGate(),
             selfPackage = packageName,
@@ -310,16 +310,26 @@ class WatchAccessibilityService : AccessibilityService() {
             )
         }
 
-        /** 读取同屏窗口列表，检测是否有未豁免的第三方小窗 / 画中画正浮在 [anchorPackage] 上方 */
-        @Suppress("DEPRECATION")
-        fun floatingExternalPackage(
-            context: Context,
-            anchorPackage: String,
+        /** 从当前同屏可见窗口快照中识别与自家分屏/小窗并排显示的外部应用。 */
+        internal fun findCoexistingExternalPackage(
+            windows: List<WindowSnapshot>,
+            selfPackage: String,
             isExcluded: (String) -> Boolean
-        ): String? {
-            val svc = instance ?: return null
-            if (!connected || android.os.Build.VERSION.SDK_INT < 21) return null
-            val rawWindows = try { svc.windows } catch (_: Throwable) { null } ?: return null
+        ): String? = windows
+            .filter { win ->
+                val pkg = win.pkg
+                win.windowType == WINDOW_TYPE_APPLICATION &&
+                    win.width > 0 && win.height > 0 &&
+                    !pkg.isNullOrEmpty() &&
+                    pkg != selfPackage &&
+                    !isExcluded(pkg)
+            }
+            .maxByOrNull { it.layer }
+            ?.pkg
+
+        @Suppress("DEPRECATION")
+        private fun collectApplicationWindows(svc: WatchAccessibilityService): List<WindowSnapshot> {
+            val rawWindows = try { svc.windows } catch (_: Throwable) { null } ?: return emptyList()
             val snapshots = ArrayList<WindowSnapshot>(rawWindows.size)
             val rect = android.graphics.Rect()
             for (win in rawWindows) {
@@ -348,7 +358,28 @@ class WatchAccessibilityService : AccessibilityService() {
                     }
                 }
             }
-            return findFloatingExternalPackage(snapshots, anchorPackage, context.packageName, isExcluded)
+            return snapshots
+        }
+
+        /** 读取同屏窗口列表，检测是否有未豁免的第三方应用与自家分屏/小窗同屏显示 */
+        fun coexistingExternalPackage(
+            context: Context,
+            isExcluded: (String) -> Boolean
+        ): String? {
+            val svc = instance ?: return null
+            if (!connected || android.os.Build.VERSION.SDK_INT < 21) return null
+            return findCoexistingExternalPackage(collectApplicationWindows(svc), context.packageName, isExcluded)
+        }
+
+        /** 读取同屏窗口列表，检测是否有未豁免的第三方小窗 / 画中画正浮在 [anchorPackage] 上方 */
+        fun floatingExternalPackage(
+            context: Context,
+            anchorPackage: String,
+            isExcluded: (String) -> Boolean
+        ): String? {
+            val svc = instance ?: return null
+            if (!connected || android.os.Build.VERSION.SDK_INT < 21) return null
+            return findFloatingExternalPackage(collectApplicationWindows(svc), anchorPackage, context.packageName, isExcluded)
         }
 
         /** 校验 rootInActiveWindow 读到的窗口是否可作为前台应用（ST-109），策略由热更内核实现。 */

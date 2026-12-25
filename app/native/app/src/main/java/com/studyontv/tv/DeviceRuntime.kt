@@ -28,7 +28,10 @@ object DeviceRuntime {
             override fun onActivityResumed(activity: android.app.Activity) {
                 Foreground.resumeOwn(activity)
                 if (activity is MainActivity) AnswerInput.onHostActivityResumed()
-                GateService.onOwnActivityResumed(activity is MainActivity)
+                GateService.onOwnActivityResumed(
+                    isLearningActivity = activity is MainActivity,
+                    isMultiWindow = Foreground.isActivityMultiWindow(activity)
+                )
                 DebugCaptureOverlay.attachToActivity(activity)
             }
             override fun onActivityPaused(activity: android.app.Activity) {

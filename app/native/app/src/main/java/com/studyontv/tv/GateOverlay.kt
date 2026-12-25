@@ -415,9 +415,11 @@ class GateOverlay(
         @JavascriptInterface fun updateInfo(): String = ""
         @JavascriptInterface fun openParent() {
             handler.post {
+                val exitSplit = Foreground.hasMultiWindowActivity() && goHome?.invoke() == true
                 GateService.hideGates()
                 hide()
-                context.startActivity(Intent(context, ParentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val launch = Runnable { context.startActivity(Intent(context, ParentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                if (exitSplit) handler.postDelayed(launch, 180) else launch.run()
             }
         }
         @JavascriptInterface fun askParentPassword() {

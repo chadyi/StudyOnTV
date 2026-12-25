@@ -265,16 +265,28 @@ open class MainActivity : Activity() {
         }
     }
 
-    /** Android 12+ 在受控答题期间自动隐藏抖音等第三方 TYPE_APPLICATION_OVERLAY 小窗（不影响无障碍覆盖层） */
+    /** Android 12+ 在独占全屏受控答题期间隐藏第三方悬浮小窗；分屏/小窗态下必须放行，避免把自家满屏锁屏悬浮层也遮掉 */
     private fun syncHideOverlayWindows() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
-        val shouldHide = try {
-            val cfg = DeviceRuntime.store.config()
-            cfg.optBoolean("supervisionEnabled", true) && !DeviceRuntime.learning.status().optBoolean("free")
-        } catch (_: Exception) {
-            this is GateActivity
+        val shouldHide = if (Foreground.isActivityMultiWindow(this)) {
+            false
+        } else {
+            try {
+                val cfg = DeviceRuntime.store.config()
+                cfg.optBoolean("supervisionEnabled", true) && !DeviceRuntime.learning.status().optBoolean("free")
+            } catch (_: Exception) {
+                this is GateActivity
+            }
         }
         try { window.setHideOverlayWindows(shouldHide) } catch (_: Exception) { }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode)
+        syncHideOverlayWindows()
+        if (isInMultiWindowMode) MediaPause.release(this)
+        GateService.refreshNow()
     }
 
     override fun onResume() {
@@ -286,7 +298,9 @@ open class MainActivity : Activity() {
         // 前台重试一次遗留静音恢复（非前台时系统可能拦截音量写入）。
         MediaPause.recover(this)
         if (Prefs.onboarded(this)) GateService.ensureRunning(this, "app")
-        if (this is GateActivity && !DeviceRuntime.learning.status().optBoolean("free")) MediaPause.pause(this)
+        if (this is GateActivity && !Foreground.isActivityMultiWindow(this) && !DeviceRuntime.learning.status().optBoolean("free")) {
+            MediaPause.pause(this)
+        }
         if (webReleased) createWeb()
         if (this !is GateActivity) Updater.addApkReadyListener(onApkReady)
         checkUpdate()

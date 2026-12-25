@@ -372,4 +372,44 @@ class GatePresentationTest {
         assertFalse(LockScreenAudioPolicy.allowWatchGapRecovery(false, isTv = false, lockScreenAudioEnabled = true, audioPlaying = false))
         assertFalse(LockScreenAudioPolicy.allowWatchGapRecovery(false, isTv = true, lockScreenAudioEnabled = true, audioPlaying = true))
     }
+
+    @Test
+    fun multiWindowLearningActivityDoesNotBypassGateAndDetectsSplitPeer() {
+        // 分屏或自由小窗里的 MainActivity 只占部分屏幕，不能视为已全屏覆盖
+        assertTrue(Foreground.isOwnFullscreenLearning(isMainActivity = true, isMultiWindow = false))
+        assertFalse(Foreground.isOwnFullscreenLearning(isMainActivity = true, isMultiWindow = true))
+        assertFalse(Foreground.isOwnFullscreenLearning(isMainActivity = false, isMultiWindow = false))
+        assertFalse(
+            GatePresentation.gateVisible(
+                accessibilityGate = false,
+                overlayPresenting = false,
+                learningActivity = false,
+                gateExpected = true
+            )
+        )
+
+        // 分屏并排窗口（对方图层不高于自家且非画中画）必须被识别出来并计入拦截
+        val splitWindows = listOf(
+            WatchAccessibilityService.WindowSnapshot("com.studyontv.mobile", 1, layer = 5, inPictureInPicture = false, width = 1280, height = 1600),
+            WatchAccessibilityService.WindowSnapshot("com.tencent.mm", 1, layer = 3, inPictureInPicture = false, width = 1280, height = 1600),
+            WatchAccessibilityService.WindowSnapshot("com.miui.home", 1, layer = 1, inPictureInPicture = false, width = 2560, height = 1600)
+        )
+        val excluded = setOf("com.miui.home", "com.android.systemui", "com.whitelisted.course")
+        assertEquals(
+            "com.tencent.mm",
+            WatchAccessibilityService.findCoexistingExternalPackage(splitWindows, "com.studyontv.mobile") { it in excluded }
+        )
+
+        // 另一半仅为桌面、系统栏、白名单网课或 0 尺寸窗口时不误报
+        val safeWindows = listOf(
+            WatchAccessibilityService.WindowSnapshot("com.studyontv.mobile", 1, layer = 5, inPictureInPicture = false, width = 1280, height = 1600),
+            WatchAccessibilityService.WindowSnapshot("com.whitelisted.course", 1, layer = 4, inPictureInPicture = false, width = 1280, height = 1600),
+            WatchAccessibilityService.WindowSnapshot("com.tencent.mm", 1, layer = 6, inPictureInPicture = false, width = 0, height = 0),
+            WatchAccessibilityService.WindowSnapshot("com.android.systemui", 2, layer = 9, inPictureInPicture = false, width = 2560, height = 80)
+        )
+        assertEquals(
+            null,
+            WatchAccessibilityService.findCoexistingExternalPackage(safeWindows, "com.studyontv.mobile") { it in excluded }
+        )
+    }
 }

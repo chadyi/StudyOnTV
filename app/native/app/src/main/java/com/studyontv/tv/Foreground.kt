@@ -120,13 +120,26 @@ object Foreground {
 
     /** 最近一个真正的前台应用（不含系统临时窗口），供「解锁后回到原画面」使用 */
     fun lastReal(): String? = lastRealPackage?.takeUnless { it == selfPackage || (it == lastPackage && isTransient(it)) }
+    internal fun isActivityMultiWindow(activity: android.app.Activity): Boolean =
+        Build.VERSION.SDK_INT >= 24 && try { activity.isInMultiWindowMode } catch (_: Exception) { false }
+
+    internal fun isOwnFullscreenLearning(isMainActivity: Boolean, isMultiWindow: Boolean): Boolean =
+        isMainActivity && !isMultiWindow
+
     fun hasResumedActivity(): Boolean {
         val activity = ownActivity?.get() ?: return false
-        if (Build.VERSION.SDK_INT >= 24 && activity.isInMultiWindowMode) return false
-        return true
+        return !isActivityMultiWindow(activity)
+    }
+    fun hasMultiWindowActivity(): Boolean {
+        val activity = ownActivity?.get() ?: return false
+        return isActivityMultiWindow(activity)
     }
     fun resumedActivity(): android.app.Activity? = ownActivity?.get()
-    fun learningActivity(): android.app.Activity? = ownActivity?.get()?.takeIf { it is MainActivity }
+    /** 仅返回真正独占全屏的学习页 Activity；分屏或小窗态下只占半屏，不能视为已全屏遮挡。 */
+    fun learningActivity(): android.app.Activity? {
+        val activity = ownActivity?.get() ?: return null
+        return if (isOwnFullscreenLearning(activity is MainActivity, isActivityMultiWindow(activity))) activity else null
+    }
 
     private val launcherPackages = setOf(
         "com.android.tv.launcher", "com.google.android.tvlauncher", "com.google.android.apps.tv.launcherx",

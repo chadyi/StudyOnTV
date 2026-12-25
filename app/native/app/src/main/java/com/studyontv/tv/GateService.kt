@@ -277,7 +277,18 @@ class GateService : Service() {
             Handler(Looper.getMainLooper()).post { instance?.overlay?.hide(); WatchAccessibilityService.hideGate() }
         }
 
-        fun onOwnActivityResumed(isLearningActivity: Boolean = false) {
+        fun onOwnActivityResumed(isLearningActivity: Boolean = false, isMultiWindow: Boolean = false) {
+            if (isMultiWindow) {
+                // 分屏或小窗态下自家页面只占半屏，不能把满屏锁屏覆盖层隐藏掉，改为立即重评门卫状态
+                if (InputSupport.active) {
+                    Handler(Looper.getMainLooper()).post {
+                        instance?.overlay?.suspend(); WatchAccessibilityService.suspendGate()
+                    }
+                } else {
+                    refreshNow()
+                }
+                return
+            }
             SystemSettingsGuard.revoke()
             if (isLearningActivity) {
                 instance?.let { service ->
