@@ -1,12 +1,10 @@
 package com.studyontv.tv
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -67,9 +65,8 @@ internal fun GateService.checkForegroundImpl() {
         if (MediaPause.active) releaseMuteWithoutGateImpl("settings")
         return
     }
-    val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-    val interactive = power.isInteractive
-    val locked = (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
+    val interactive = powerInteractive()
+    val locked = keyguardLocked()
     val dispOn = displayOn()
     if (!DeviceBridge.isTv(this) && interactive && dispOn && !locked && !shuttingDown) screenOn = true
     val awake = screenOn && dispOn && !shuttingDown && !locked &&
@@ -283,8 +280,7 @@ internal fun GateService.ensureGateVisibleImpl(state: GateTickState) {
         return
     }
     // 关机态或遥控器电源键退让宽限期内禁止拉起全屏页或覆盖层（ST-002 / #143）
-    val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-    if (!GatePresentation.fullscreenLaunchAllowed(power.isInteractive, screenOn, shuttingDown, now, powerExitUntil)) {
+    if (!GatePresentation.fullscreenLaunchAllowed(powerInteractive(fallback = false), screenOn, shuttingDown, now, powerExitUntil)) {
         return
     }
     val shouldShow = (protecting || settingsBlocked) && gateReason.isNotEmpty()
@@ -344,9 +340,9 @@ internal fun GateService.ensureGateVisibleImpl(state: GateTickState) {
 /** 主动改用全屏学习页展示 Gate（#122 海信 VIDAA；Android 7 及以下老盒子避免走失败分支刷降级通知）。 */
 internal fun GateService.openFullscreenGateImpl(gateReason: String, forced: Boolean, legacySdk: Boolean = false): Boolean = try {
     val now = SystemClock.elapsedRealtime()
-    val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-    if (!GatePresentation.fullscreenLaunchAllowed(power.isInteractive, screenOn, shuttingDown, now, powerExitUntil)) {
-        Diag.info("Gate", "跳过全屏学习页拉起（关机或电源键退让期 interactive=${power.isInteractive} screenOn=$screenOn shuttingDown=$shuttingDown）")
+    val interactive = powerInteractive(fallback = false)
+    if (!GatePresentation.fullscreenLaunchAllowed(interactive, screenOn, shuttingDown, now, powerExitUntil)) {
+        Diag.info("Gate", "跳过全屏学习页拉起（关机或电源键退让期 interactive=$interactive screenOn=$screenOn shuttingDown=$shuttingDown）")
         false
     } else {
         lastFallbackActivityAt = now

@@ -33,9 +33,8 @@ internal fun GateService.recoverWatchGapImpl() {
     lastBeatAt = 0L
     beatCounting = false
     if (!beat.active) return
-    val power = getSystemService(Context.POWER_SERVICE) as PowerManager
     val allowGap = LockScreenAudioPolicy.allowWatchGapRecovery(
-        interactive = power.isInteractive,
+        interactive = powerInteractive(fallback = false),
         isTv = DeviceBridge.isTv(this),
         lockScreenAudioEnabled = DeviceRuntime.store.config().optBoolean("lockScreenAudioEnabled", false),
         audioPlaying = Playback.hasActive(this) && !SpeechReader.speakingRecently()
@@ -119,6 +118,16 @@ internal fun GateService.displayOn(): Boolean = try {
     // 拿不到显示状态时按亮着处理，避免误停计时
     state == null || state != android.view.Display.STATE_OFF
 } catch (_: Exception) { true }
+
+/** 读取屏幕交互态；system_server 重启或异常时 PowerManager 可能抛 DeadSystemException，按兜底值退让 */
+internal fun GateService.powerInteractive(fallback: Boolean = screenOn): Boolean = try {
+    (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: fallback
+} catch (_: Exception) { fallback }
+
+/** 读取锁屏状态；KeyguardManager 跨进程异常时按未锁屏兜底，不拖垮门卫轮询 */
+internal fun GateService.keyguardLocked(): Boolean = try {
+    (getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isKeyguardLocked ?: false
+} catch (_: Exception) { false }
 
 internal fun GateService.exempt(pkg: String, includeLauncher: Boolean = true): Boolean {
     if (pkg == packageName || pkg == "com.android.systemui" || pkg == "android" || pkg.contains("packageinstaller")) return true

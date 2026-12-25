@@ -171,8 +171,10 @@ internal fun LanServer.registerQuestionRoutes() {
         json(ctx, 200, JSONObject().put("deleted", deleted))
     }
     router.post("/api/questions/delete") { ctx ->
-        val ids = JSONObject(ctx.body).getJSONArray("ids")
-        require(ids.length() in 1..50000) { "请选择要删除的题目" }
+        val body = ctx.body.trim()
+        require(body.isNotEmpty()) { "请选择要删除的题目" }
+        val ids = try { JSONObject(body).optJSONArray("ids") } catch (_: Exception) { null }
+        require(ids != null && ids.length() in 1..50000) { "请选择要删除的题目" }
         val deleted = DeviceRuntime.learning.deleteQuestions(
             (0 until ids.length()).map { ids.getString(it) }, ctx.query["expectedChild"]
         )

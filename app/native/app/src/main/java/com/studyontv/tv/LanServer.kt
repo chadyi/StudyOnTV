@@ -278,12 +278,13 @@ class LanServer(
             ) {
                 return
             }
-            if (e is IllegalArgumentException) {
+            if (e is IllegalArgumentException || e is org.json.JSONException) {
                 Diag.warn("HTTP", "$method $path rejected: ${msg.take(160)}")
             } else {
                 Diag.error("HTTP", "$method $path failed", e)
             }
-            return json(out, 400, JSONObject().put("error", "bad_request").put("message", e.message ?: "请求格式错误"), origin)
+            val clientMsg = if (e is org.json.JSONException) "请求内容格式错误" else (e.message ?: "请求格式错误")
+            return json(out, 400, JSONObject().put("error", "bad_request").put("message", clientMsg), origin)
         }
 
         if (method != "GET") return json(out, 405, err("method_not_allowed"), origin)
