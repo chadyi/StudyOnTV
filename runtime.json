@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.19",
-  "runtimeCode": 27,
+  "runtimeVersion": "1.4.20",
+  "runtimeCode": 28,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "StudyOnTV Runtime v1.4.19\n\n- 修复手机浏览器打开后台导入题库或恢复备份时因系统 MIME 识别异常导致 .json / .docx 文件发灰无法选中的问题\n- 导入文档新增二进制文件校验，误选图片或压缩包时明确提示格式不支持",
-  "publishedAt": "2026-12-25T13:09:35.547Z",
+  "notes": "- 已配对设备在远程控制中继服务器连不上时，明确提示「正在维护中，请稍后再试。」\n- 更新与关于页补回「手动下载」按钮，安装受阻时可直接下载安装包用于 U 盘安装\n- 优化保活与防卸载的 ADB 引导文案，优先提示通过安卓家长端无线处理",
+  "publishedAt": "2026-12-25T17:29:10.848Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.19.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/58e9743e8d6f6f8678d638e3ede0c812a5e33908/StudyOnTV-Runtime-v1.4.19.apk",
-    "sha256": "09e4367ee608bdb338ab2fd62371f237fcb1db5a131a6b60161f8bf2976e02d5",
-    "size": 2190832,
+    "name": "StudyOnTV-Runtime-v1.4.20.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/9ce099a745521d477c55561c200f3b0f365943f0/StudyOnTV-Runtime-v1.4.20.apk",
+    "sha256": "3c0f5a421340e300739c5e4a1c75370591a53495dd694c4f14affbe1942185ad",
+    "size": 2196213,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
