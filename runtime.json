@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.16",
-  "runtimeCode": 24,
+  "runtimeVersion": "1.4.17",
+  "runtimeCode": 25,
   "minHostApi": 5,
   "maxHostApi": 5,
-  "notes": "StudyOnTV Runtime v1.4.16\n\n- 修复多孩家庭在答题途中发生页面重建或切窗时跳回「是谁在学？」的问题，优先恢复当前孩子正在进行的题目并承接待注入答案\n- 修复刚通关获得可用时长后因地址残留锁屏参数误清空已选孩子的问题",
-  "publishedAt": "2026-12-24T08:14:06.471Z",
+  "notes": "StudyOnTV Runtime v1.4.17\n\n- 记录最近打开过的真实前台应用并置顶合并进应用选择列表，修复电视端纯 TV 版 IPTV、运营商自带直播或无桌面图标信号源播放器在不计时应用里找不到的问题\n- 家长面板打开不计时应用与单应用限时选择弹窗时立即刷新列表，刚在电视上打开过的应用马上可见",
+  "publishedAt": "2026-12-25T01:31:59.126Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.16.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/176b4f890b311ff96d665dfa774838b7f7c0054f/StudyOnTV-Runtime-v1.4.16.apk",
-    "sha256": "9cc7910c94b16860afd4449f50f432e9926c4c9d7bcc6900f5872339071cc971",
-    "size": 2188266,
+    "name": "StudyOnTV-Runtime-v1.4.17.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/fa5574623c9ad680dac8d8b73a41f0ff4e3bc26b/StudyOnTV-Runtime-v1.4.17.apk",
+    "sha256": "ff67a0d6fc262c01dab3b8cde739dc4da6a691b32d09b6c88af9c18e502ecc50",
+    "size": 2190765,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
