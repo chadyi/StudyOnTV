@@ -11,6 +11,7 @@ import com.studyontv.parent.runtime.LanDeviceUpgrader
 import com.studyontv.parent.runtime.ParentFileExporter
 import com.studyontv.parent.runtime.ParentHomeRuntimeView
 import com.studyontv.parent.runtime.ParentRemoteCrypto
+import com.studyontv.parent.runtime.ParentRemoteFileChooser
 import com.studyontv.parent.runtime.ParentRemoteTunnel
 import com.studyontv.parent.runtime.ParentRuntimeEntryImpl
 import com.studyontv.parent.runtime.TargetApkPreloader
@@ -808,5 +809,25 @@ class ParentRuntimeTest {
         assertEquals("application/octet-stream", ParentFileExporter.resolveShareMime("backup.json"))
         assertEquals("application/octet-stream", ParentFileExporter.resolveShareMime("wrong.md"))
         assertEquals("application/octet-stream", ParentFileExporter.resolveMediaStoreMime("wrong.md"))
+    }
+
+    @Test
+    fun remoteFileChooserResolvesBroadMimeForDocumentsAndHandlesEmptyCancel() {
+        assertEquals("*/*", ParentRemoteFileChooser.resolveFileChooserMimeType(null))
+        assertEquals("*/*", ParentRemoteFileChooser.resolveFileChooserMimeType(emptyArray()))
+        assertEquals(
+            "*/*",
+            ParentRemoteFileChooser.resolveFileChooserMimeType(arrayOf(".json", ".docx", ".pdf", ".txt", "application/json"))
+        )
+        assertEquals(
+            "*/*",
+            ParentRemoteFileChooser.resolveFileChooserMimeType(arrayOf("image/*", ".json"))
+        )
+        assertEquals("image/*", ParentRemoteFileChooser.resolveFileChooserMimeType(arrayOf("image/*", ".svg", "image/svg+xml")))
+        assertEquals("audio/*", ParentRemoteFileChooser.resolveFileChooserMimeType(arrayOf(".mp3", "audio/wav")))
+        assertEquals("video/*", ParentRemoteFileChooser.resolveFileChooserMimeType(arrayOf("video/mp4", ".webm")))
+
+        assertNull(ParentRemoteFileChooser.extractSelectedUris(android.app.Activity.RESULT_CANCELED, null))
+        assertNull(ParentRemoteFileChooser.extractSelectedUris(android.app.Activity.RESULT_OK, null))
     }
 }

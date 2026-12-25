@@ -35,6 +35,10 @@ export default function DeviceBackupSection() {
 
   async function readBackupFile(file: File) {
     if (backupBusy) return;
+    if (file.size > 50 * 1024 * 1024) {
+      toast.error(t('device.t004', { p1: t('device.t003') }));
+      return;
+    }
     setReadingBackup(true);
     try {
       const text = (await readFileText(file)).replace(/^\uFEFF/, '').trim();
@@ -96,10 +100,10 @@ export default function DeviceBackupSection() {
           className="flex items-center justify-end gap-2 rounded-md data-[file-drag]:bg-accent"
           {...(canDrop ? singleFileDrop(readBackupFile, backupBusy) : {})}
         >
+          {/* 不写 accept 过滤，避免微信/国产 ROM 把 .json 标成 application/octet-stream 导致备份文件发灰选不动 */}
           <input
             ref={backupFileRef}
             type="file"
-            accept=".json,application/json,text/plain"
             tabIndex={-1}
             className="sr-only"
             onChange={event => {
@@ -109,7 +113,17 @@ export default function DeviceBackupSection() {
             }}
           />
           {canDrop && <span className="hidden text-xs text-muted-foreground can-hover:inline">{t('device.t012')}</span>}
-          <Button size="sm" variant="outline" disabled={backupBusy} onClick={() => backupFileRef.current?.click()}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={backupBusy}
+            onClick={() => {
+              if (backupFileRef.current) {
+                backupFileRef.current.value = '';
+                backupFileRef.current.click();
+              }
+            }}
+          >
             {readingBackup ? <LoaderCircle className="animate-spin" /> : null}
             {readingBackup ? t('device.t013') : t('device.t014')}
           </Button>

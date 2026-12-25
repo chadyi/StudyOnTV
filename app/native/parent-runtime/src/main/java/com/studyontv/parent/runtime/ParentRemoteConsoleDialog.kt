@@ -19,6 +19,7 @@ import android.view.Window
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.JsResult
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
@@ -55,6 +56,7 @@ internal object ParentRemoteConsoleDialog {
         lateinit var statusLabel: TextView
         lateinit var progressBar: ProgressBar
         var proxy: ParentRemoteTunnel.RemoteLoopbackProxy? = null
+        val filePicker = ParentRemoteFilePickerSession(activity, bridge)
 
         fun updateStatusUi(st: String) {
             activity.runOnUiThread {
@@ -159,6 +161,7 @@ internal object ParentRemoteConsoleDialog {
                 } else false
             }
             setOnDismissListener {
+                filePicker.cancel()
                 try { proxy?.close() } catch (_: Exception) { }
                 proxy = null
                 try {
@@ -256,6 +259,7 @@ internal object ParentRemoteConsoleDialog {
             javaScriptEnabled = true
             domStorageEnabled = true
             allowFileAccess = false
+            allowContentAccess = true
             useWideViewPort = true
             loadWithOverviewMode = true
             setSupportZoom(false)
@@ -289,6 +293,12 @@ internal object ParentRemoteConsoleDialog {
                 progressBar.progress = newProgress
                 progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
             }
+
+            override fun onShowFileChooser(
+                webView: WebView,
+                filePathCallback: ValueCallback<Array<Uri>>,
+                fileChooserParams: FileChooserParams
+            ): Boolean = filePicker.open(filePathCallback, fileChooserParams)
 
             override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
                 AlertDialog.Builder(activity)

@@ -108,7 +108,8 @@ export default function QuestionImportDialog({open,onOpenChange,meta,defaultBank
       <Field label={t('bank.t264')}><Input list="bank-subjects" value={importSubject} onChange={e=>setImportSubject(e.target.value)} placeholder={t('bank.t206')}/></Field>
       <Field label={t('bank.t265')}><Input list="bank-levels" value={importLevel} onChange={e=>setImportLevel(e.target.value)} placeholder={t('bank.t207')}/></Field>
      </FieldGroup>
-     <input className="sr-only" tabIndex={-1} type="file" ref={file} accept=".json,.docx,.pdf,.txt,application/json,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={e=>{
+     {/* 不写 accept 过滤，避免国产手机浏览器把 .json / .docx 标成 octet-stream 导致文件发灰无法选中 */}
+     <input className="sr-only" tabIndex={-1} type="file" ref={file} onChange={e=>{
       const selected=e.currentTarget.files?.[0];
       e.currentTarget.value='';
       if(selected)void readDocument(selected);
