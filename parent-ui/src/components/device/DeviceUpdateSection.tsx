@@ -1,4 +1,4 @@
-import { t } from '@/i18n';
+import { t, useI18n } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, LoaderCircle } from 'lucide-react';
@@ -15,6 +15,7 @@ const formatTime = (value: number) => (value ? new Date(value).toLocaleString('z
 type UpdateInfo = {
   hasUpdate?: boolean;
   latest?: string;
+  url?: string;
   notes?: string;
   checking?: boolean;
   checkedAt?: number;
@@ -38,6 +39,7 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
   onSaveState?: (saving: boolean) => void;
 }) {
   const client = useQueryClient();
+  const { locale } = useI18n();
   const [polling, setPolling] = useState(false);
   const pollTimer = useRef<number | null>(null);
   useEffect(() => () => { if (pollTimer.current !== null) window.clearTimeout(pollTimer.current); }, []);
@@ -123,6 +125,10 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
     item => item && !item.ok && !String(item.message || '').includes(t('device.t175')),
   );
   const notes = info?.hasUpdate ? String(info.notes || '').replace(/\[force\]/gi, '').trim() : '';
+  const fallbackDownloadUrl = locale.startsWith('zh')
+    ? (deviceData?.flavor === 'mobile' ? 'https://www.pgyer.com/StudyOnTVMobile' : 'https://www.pgyer.com/StudyOnTVTV')
+    : 'https://github.com/chadyi/StudyOnTV/releases/latest';
+  const manualDownloadUrl = (info?.url && /^https?:\/\//i.test(info.url) ? info.url : '') || fallbackDownloadUrl;
   const runtime = info?.runtime || (deviceData?.runtimeVersion ? { version: deviceData.runtimeVersion, code: deviceData.runtimeCode, source: deviceData.runtimeSource } : undefined);
 
   const installLabel =
@@ -152,13 +158,19 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
 
       {!localOnly && info?.hasUpdate && info.latest && (
         <ListRow
+          stacked
           title={t('device.t182', { p1: info.latest })}
           hint={apkReady && readyVersion ? <Badge variant="outline"><Check />{t('device.t184')}{readyVersion}</Badge> : undefined}
         >
-          <Button disabled={installUpdate.isPending || installingNow} onClick={() => installUpdate.mutate()}>
-            {installUpdate.isPending || installingNow ? <LoaderCircle className="animate-spin" /> : null}
-            {installLabel}
-          </Button>
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+            <Button variant="outline" size="sm" asChild>
+              <a href={manualDownloadUrl} target="_blank" rel="noopener noreferrer">{t('device.manualDownload')}</a>
+            </Button>
+            <Button size="sm" disabled={installUpdate.isPending || installingNow} onClick={() => installUpdate.mutate()}>
+              {installUpdate.isPending || installingNow ? <LoaderCircle className="animate-spin" /> : null}
+              {installLabel}
+            </Button>
+          </div>
         </ListRow>
       )}
 
@@ -186,7 +198,21 @@ export default function DeviceUpdateSection({ sessionId, deviceData, onSaveState
         </div>
       )}
       {!localOnly && notes && <ListRow title={t('device.t204')} hint={<span className="whitespace-pre-line">{notes}</span>} />}
-      {!localOnly && info?.installError && <ListRow title={t('device.t209')} hint={t('device.t210', { p1: info.installError })} />}
+      {!localOnly && info?.installError && (
+        <ListRow
+          stacked={!info?.hasUpdate}
+          title={t('device.t209')}
+          hint={t('device.t210', { p1: info.installError })}
+        >
+          {!info?.hasUpdate && (
+            <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+              <Button variant="outline" size="sm" asChild>
+                <a href={manualDownloadUrl} target="_blank" rel="noopener noreferrer">{t('device.manualDownload')}</a>
+              </Button>
+            </div>
+          )}
+        </ListRow>
+      )}
       {!localOnly && failedSources.length > 0 && (
         <ListRow title={t('device.t211')} hint={failedSources.map(item => `${item.source}：${item.message}`).join('；')} />
       )}
