@@ -184,7 +184,9 @@ internal class RuntimeGatePolicy(
     override fun evaluateTick(input: GateTickInput): GateTickDecision {
         lastTickIsTv = input.isTv
         lastTickHasGate = input.hasGate
-        RuntimeAppDailyLimits.onTick(bridgeProvider(), input)
+        val bridge = bridgeProvider()
+        RuntimeRecentApps.onTick(bridge, input)
+        RuntimeAppDailyLimits.onTick(bridge, input)
         val pkg = input.pkg
         val dictationGate = RuntimeDictation.needsGateOverlay() && !input.ownForeground && input.awake && input.monitoring
         val active = input.awake && input.monitoring && !input.ownForeground && !input.whitelistedNow && when {

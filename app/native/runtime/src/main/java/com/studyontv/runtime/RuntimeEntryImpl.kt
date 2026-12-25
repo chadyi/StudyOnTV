@@ -30,11 +30,12 @@ class RuntimeEntryImpl : RuntimeModule {
     override val gate: GatePolicy = gatePolicy
     override val learning: LearningPolicy = RuntimeLearningPolicy()
     override val protocols: ServiceProtocolPolicy = RuntimeServiceProtocolPolicy()
-    override val lan: LanServerPolicy = RuntimeLanPolicy { bridge }
+    override val lan: LanServerPolicy = RuntimeLanPolicy({ bridge }, accessControl)
 
     override fun onStart(bridge: HostBridge) {
         this.bridge = bridge
         gatePolicy.resetState()
+        RuntimeRecentApps.resetInMemoryState()
         RuntimeAppDailyLimits.resetInMemoryState()
         RuntimeRemoteRelay.start(bridge)
         RuntimeDictation.startRuntime(bridge)
@@ -43,6 +44,7 @@ class RuntimeEntryImpl : RuntimeModule {
 
     override fun onStop() {
         gatePolicy.resetState()
+        RuntimeRecentApps.resetInMemoryState()
         RuntimeAppDailyLimits.resetInMemoryState()
         RuntimeDictation.stopRuntime()
         RuntimeRemoteRelay.stop()

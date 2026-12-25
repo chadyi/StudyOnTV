@@ -53,17 +53,33 @@ internal fun LanServer.registerDeviceRoutes() {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
         )
         val seen = HashSet<String>()
-        val items = queries.asSequence()
-            .flatMap { pm.queryIntentActivities(it, 0).asSequence() }
-            .mapNotNull { info ->
-                val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
-                if (pkg == context.packageName || !seen.add(pkg)) return@mapNotNull null
-                pkg to info.loadLabel(pm).toString().trim().take(60)
+        val entries = ArrayList<Pair<String, String>>()
+        for (intent in queries) {
+            for (info in pm.queryIntentActivities(intent, 0)) {
+                val pkg = info.activityInfo?.packageName ?: continue
+                if (pkg == context.packageName || !seen.add(pkg)) continue
+                entries.add(pkg to info.loadLabel(pm).toString().trim().take(60))
             }
+        }
+        // 电视端内置直播 / IPTV / HDMI 信号源服务不一定有桌面图标，一并纳入可选列表
+        for (svc in pm.queryIntentServices(Intent("android.media.tv.TvInputService"), 0)) {
+            val pkg = svc.serviceInfo?.packageName ?: continue
+            if (pkg == context.packageName || !seen.add(pkg)) continue
+            val label = svc.loadLabel(pm)?.toString()?.trim().orEmpty().take(60)
+                .ifEmpty { AppAccessPolicy.appLabel(context, pkg).take(60) }
+            entries.add(pkg to label)
+        }
+        // 补入当前及最近识别到的真实前台应用，覆盖无图标运营商 IPTV 与厂商信号源播放器
+        for (pkg in listOfNotNull(Foreground.current(context), Foreground.lastReal(), GateService.rememberedActive())) {
+            if (pkg == context.packageName || Foreground.isLauncher(pkg) || Foreground.isTransient(pkg) ||
+                SystemSettingsGuard.isSettings(context, pkg) || !seen.add(pkg)
+            ) continue
+            entries.add(pkg to AppAccessPolicy.appLabel(context, pkg).take(60))
+        }
+        val items = entries
             .sortedBy { it.second }
             .take(500)
             .map { (pkg, label) -> JSONObject().put("package", pkg).put("name", label.ifEmpty { pkg }) }
-            .toList()
         json(ctx, 200, JSONObject().put("items", JSONArray(items)))
     }
     router.post("/api/system-settings") { ctx ->

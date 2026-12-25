@@ -95,10 +95,14 @@ internal class RuntimeHostBridge(private val appCtx: Context) : HostBridge {
 
     override fun installedAppsJson(): String = try {
         val pm = appCtx.packageManager
-        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val queries = listOf(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+        )
         val seen = HashSet<String>()
         val out = JSONArray()
-        pm.queryIntentActivities(main, 0).asSequence()
+        queries.asSequence()
+            .flatMap { pm.queryIntentActivities(it, 0).asSequence() }
             .mapNotNull { info ->
                 val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
                 if (pkg == appCtx.packageName || !seen.add(pkg)) return@mapNotNull null
