@@ -3,11 +3,16 @@ package com.studyontv.runtime
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.graphics.Color
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import java.io.File
+import java.util.Locale
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.Button
@@ -28,6 +33,8 @@ import org.json.JSONObject
  */
 object RuntimeOsController {
     @Volatile private var kernelRef: OsKernel? = null
+    @Volatile private var lastPendingInstallSessionId: Int = -1
+    @Volatile private var lastFallbackInstallSessionId: Int = -1
 
     fun attach(kernel: OsKernel) {
         kernelRef = kernel
@@ -97,6 +104,54 @@ object RuntimeOsController {
     fun createActivityDelegate(slot: String, activity: Activity): OsActivityDelegate? {
         if (slot == "proxy:runtime_info") return RuntimeInfoActivityDelegate(activity)
         return null
+    }
+
+    /** 兼容已发布的 v0.7.8（versionCode=87）底座：Android 5/6 若会话安装未弹窗即被 ROM 秒拒，由热更兜底拉起 ACTION_VIEW。 */
+    fun onBroadcast(context: Context, slot: String, intent: Intent?): Boolean {
+        val k = kernelRef ?: return false
+        if (slot != "install_result" || intent == null || k.env.localOnly) return false
+        if (k.env.versionCode != 87 || Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) return false
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, Int.MIN_VALUE)
+        val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            if (sessionId > 0) lastPendingInstallSessionId = sessionId
+            return false
+        }
+        val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty().uppercase(Locale.US)
+        val rejected = msg.contains("INSTALL_FAILED_USER_RESTRICTED") ||
+            msg.contains("INSTALL_CANCELED_BY_USER") ||
+            status == PackageInstaller.STATUS_FAILURE_ABORTED ||
+            status == PackageInstaller.STATUS_FAILURE_BLOCKED
+        if (!rejected || (sessionId > 0 && (sessionId == lastPendingInstallSessionId || sessionId == lastFallbackInstallSessionId))) {
+            return false
+        }
+        val apk = File(context.cacheDir, "updates/update.apk")
+        if (!apk.isFile || apk.length() <= 0L) return false
+        val extDir = try { context.externalCacheDir } catch (_: Throwable) { null }
+        val target = if (extDir != null && (extDir.exists() || extDir.mkdirs())) {
+            val shared = File(extDir, "studyontv-update.apk")
+            val copied = runCatching {
+                apk.inputStream().use { i -> shared.outputStream().use { o -> i.copyTo(o, 64 * 1024) } }
+                shared.setReadable(true, false)
+                shared.length() == apk.length()
+            }.getOrDefault(false)
+            if (copied) shared else apk
+        } else apk
+        if (target === apk) {
+            runCatching { context.cacheDir.setExecutable(true, false); apk.parentFile?.setExecutable(true, false); apk.setReadable(true, false) }
+        }
+        return try {
+            if (sessionId > 0) lastFallbackInstallSessionId = sessionId
+            val viewIntent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.fromFile(target), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(viewIntent)
+            k.log("warn", "RuntimeInstall", "v0.7.8 legacy api=${Build.VERSION.SDK_INT} session rejected (status=$status), fell back to ACTION_VIEW")
+            true
+        } catch (t: Throwable) {
+            k.log("warn", "RuntimeInstall", "legacy ACTION_VIEW fallback failed: ${t.javaClass.simpleName}")
+            false
+        }
     }
 
     private class RuntimeInfoActivityDelegate(private val activity: Activity) : OsActivityDelegate {

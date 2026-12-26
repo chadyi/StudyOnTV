@@ -29,6 +29,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
         val host = foregroundHostRef.get()
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            if (sessionId > 0) lastPendingUserActionSessionId = sessionId
             // 优先借前台 UpdateActivity 拉起确认页，绕过 Android 10+ 广播接收器后台启动界面限制。
             val confirm = if (android.os.Build.VERSION.SDK_INT >= 33)
                 intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
@@ -72,6 +73,30 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             Updater.onInstallResult(success = true, message = "安装成功")
             return
         }
+        val sawConfirm = (sessionId > 0 && sessionId == lastPendingUserActionSessionId) ||
+            UpdateDownload.currentInstallSnapshot().waitingUser
+        val commitAt = ApkInstaller.lastSessionCommitAtMs
+        val elapsedMs = if (commitAt > 0L) (System.currentTimeMillis() - commitAt).coerceAtLeast(0L) else -1L
+        val alreadyFellBack = sessionId > 0 && sessionId == lastFallbackSessionId
+        if (shouldFallbackToViewOnFailure(status, message, sawConfirm, elapsedMs, alreadyFellBack)) {
+            if (sessionId > 0) lastFallbackSessionId = sessionId
+            Diag.warn("Install", "session rejected without confirm (status=$status elapsed=${elapsedMs}ms message=$message), falling back to ACTION_VIEW")
+            val fellBack = (host != null && host.fallbackToViewInstaller()) || run {
+                InstallStateStore.abandonTrackedSession(context)
+                ApkInstaller.fallbackToView(context)
+            }
+            if (fellBack) {
+                val targetVer = Updater.cachedInfo(context)?.latest.orEmpty()
+                UpdateDownload.updateInstallState(
+                    state = "installing",
+                    progress = 100,
+                    message = "系统安装会话受限，已改用系统安装器，请在设备屏幕上确认安装",
+                    version = targetVer,
+                    waitingUser = true
+                )
+                return
+            }
+        }
         val detail = formatInstallFailure(status, message)
         Diag.error("Install", "install failed status=$status message=$message")
         val trimmed = detail.take(300)
@@ -105,6 +130,18 @@ class UpdateInstallReceiver : BroadcastReceiver() {
 
     companion object {
         private val foregroundHostRef = AtomicReference<ForegroundHost?>(null)
+        @Volatile private var lastPendingUserActionSessionId: Int = -1
+        @Volatile private var lastFallbackSessionId: Int = -1
+
+        internal fun onSessionCommitted(sessionId: Int) {
+            if (sessionId > 0) {
+                if (lastPendingUserActionSessionId == sessionId) lastPendingUserActionSessionId = -1
+                if (lastFallbackSessionId == sessionId) lastFallbackSessionId = -1
+            } else {
+                lastPendingUserActionSessionId = -1
+                lastFallbackSessionId = -1
+            }
+        }
 
         internal fun attachForegroundHost(host: ForegroundHost) {
             foregroundHostRef.set(host)
@@ -218,9 +255,33 @@ class UpdateInstallReceiver : BroadcastReceiver() {
         }
 
         internal const val SESSION_NO_POPUP_MS = 8_000L
+        internal const val SESSION_EARLY_REJECT_MS = 5_000L
         private const val SESSION_POLL_MS = 2_000L
         private const val SESSION_TIMEOUT_MS = 25_000L
         private const val SESSION_RESUME_GRACE_MS = 4_000L
+
+        /**
+         * 会话未弹出任何用户确认页就被 ROM 秒拒（常见于老电视固件拦截第三方 PackageInstaller），
+         * 自动退回系统 `ACTION_VIEW` 安装器；若用户已见过确认页后主动取消或已回退过则不再重复弹窗。
+         */
+        internal fun shouldFallbackToViewOnFailure(
+            status: Int,
+            message: String,
+            sawPendingUserAction: Boolean,
+            elapsedSinceCommitMs: Long,
+            alreadyFellBack: Boolean
+        ): Boolean {
+            if (sawPendingUserAction || alreadyFellBack) return false
+            val upper = message.trim().uppercase(java.util.Locale.US)
+            val restrictedOrAborted =
+                upper.contains("INSTALL_FAILED_USER_RESTRICTED") ||
+                upper.contains("INSTALL_CANCELED_BY_USER") ||
+                status == PackageInstaller.STATUS_FAILURE_ABORTED ||
+                status == PackageInstaller.STATUS_FAILURE_BLOCKED
+            if (!restrictedOrAborted) return false
+            return upper.contains("INSTALL_FAILED_USER_RESTRICTED") ||
+                (elapsedSinceCommitMs in 0L..SESSION_EARLY_REJECT_MS)
+        }
 
         /** 主动放弃旧会话或已切换新会话时，忽略旧会话滞后到达的失败/中止回调，避免误打断回退安装。 */
         internal fun shouldIgnoreSessionCallback(

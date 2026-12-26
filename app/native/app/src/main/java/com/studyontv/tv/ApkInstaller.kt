@@ -44,6 +44,9 @@ object ApkInstaller {
     @Volatile var lastInstallUsedSession = false
         private set
 
+    @Volatile var lastSessionCommitAtMs = 0L
+        private set
+
     /**
      * 取一个 PackageInfo 里所有能读到的证书指纹。
      *
@@ -321,27 +324,46 @@ object ApkInstaller {
         // 立刻清掉本应用，system_server 随即撤销授权，安装器读包时抛 SecurityException（#220）。
         // PackageInstaller 会话会把 APK 复制进系统自己的暂存目录：确认页和安装过程读的都是系统
         // 暂存文件，不再依赖本进程的 URI 授权，进程被杀也不会让安装失败；也不需要存储权限。
-        if (usesSessionInstall()) {
-            if (installSession(ctx, file)) { lastInstallUsedSession = true; return true }
-            return installView(ctx, file)
+        when (resolveInstallStrategy(isDeviceOwner = UninstallGuard.owner(ctx))) {
+            InstallStrategy.SESSION_FIRST -> {
+                if (installSession(ctx, file)) { lastInstallUsedSession = true; return true }
+                return installView(ctx, file)
+            }
+            InstallStrategy.SESSION_IF_CONFIRM_EXISTS -> {
+                if (confirmInstallActivityAvailable(ctx) && installSession(ctx, file)) {
+                    lastInstallUsedSession = true
+                    return true
+                }
+                return installView(ctx, file)
+            }
+            InstallStrategy.VIEW_ONLY -> return installView(ctx, file)
         }
-        if (confirmInstallActivityAvailable(ctx) && installSession(ctx, file)) {
-            lastInstallUsedSession = true
-            return true
-        }
-        return installView(ctx, file)
     }
 
+    internal enum class InstallStrategy { SESSION_FIRST, SESSION_IF_CONFIRM_EXISTS, VIEW_ONLY }
+
     /**
-     * Android 9 及以下是否优先走 PackageInstaller 会话。
-     *
-     * 这些系统没有 `MediaStore.Downloads`（要 WRITE_EXTERNAL_STORAGE），私有 provider 的 URI
-     * 授权又会被系统清理进程时撤销。会话安装把包写进系统暂存目录，确认页/安装都不再依赖本进程
-     * 存活，也不需要额外权限。部分 ROM 仍会返回 `STATUS_PENDING_USER_ACTION` 要求用户确认，
-     * 由 [UpdateInstallReceiver] 拉起系统确认页即可。
+     * 按系统版本与权限决定安装交付路径：
+     * - Device Owner：优先会话安装以支持静默更新；
+     * - Android 5 / 6（API 21–23）：走 `externalCacheDir` 的 `file://` 不受进程被杀丢 URI 授权影响，
+     *   且可避开早期电视 ROM 直接秒拒 `PackageInstaller` 会话（`INSTALL_FAILED_USER_RESTRICTED`）；
+     * - Android 7–9（API 24–28）：无公共下载目录且私有 FileProvider 授权会随进程被杀失效（#220），优先会话安装；
+     * - Android 10+（API 29+）：已有公共下载目录，仅确认页存在时走会话（#201/#203），否则直走 `ACTION_VIEW`。
      */
-    internal fun usesSessionInstall(sdk: Int = Build.VERSION.SDK_INT): Boolean =
-        !ApkExporter.supportsPublicDownloads(sdk)
+    internal fun resolveInstallStrategy(
+        sdk: Int = Build.VERSION.SDK_INT,
+        isDeviceOwner: Boolean = false
+    ): InstallStrategy = when {
+        isDeviceOwner -> InstallStrategy.SESSION_FIRST
+        sdk < Build.VERSION_CODES.N -> InstallStrategy.VIEW_ONLY
+        !ApkExporter.supportsPublicDownloads(sdk) -> InstallStrategy.SESSION_FIRST
+        else -> InstallStrategy.SESSION_IF_CONFIRM_EXISTS
+    }
+
+    internal fun usesSessionInstall(
+        sdk: Int = Build.VERSION.SDK_INT,
+        isDeviceOwner: Boolean = false
+    ): Boolean = resolveInstallStrategy(sdk, isDeviceOwner) == InstallStrategy.SESSION_FIRST
 
     /**
      * 本次安装提交的系统会话是否仍在系统里等待确认。
@@ -440,6 +462,8 @@ object ApkInstaller {
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE
                 else android.app.PendingIntent.FLAG_UPDATE_CURRENT
                 val pending = android.app.PendingIntent.getBroadcast(ctx, sessionId, intent, flags)
+                UpdateInstallReceiver.onSessionCommitted(sessionId)
+                lastSessionCommitAtMs = System.currentTimeMillis()
                 session.commit(pending.intentSender)
             }
             Diag.info("Install", "install session committed size=${file.length()} api=${Build.VERSION.SDK_INT}")

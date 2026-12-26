@@ -5,6 +5,7 @@
 ## 1. 在线更新与安装器
 
 - **小米电视 Android 14 缺失 `CONFIRM_INSTALL` · #201 / #203**：部分 ROM 的系统安装器未注册 `android.content.pm.action.CONFIRM_INSTALL`。若直接执行 `PackageInstaller.Session.commit()`，系统对同包 `force-stop` 会清空 `ApkProvider` 的临时 URI 授权，随后退回 `ACTION_VIEW` 会直接触发 `SecurityException` 闪退。**必须先探测确认页是否存在**，并在 Manifest `<queries>` 中声明，否则直接走 `ACTION_VIEW`。
+- **Android 5 / 6 老电视秒拒 `PackageInstaller` 会话（API 21–23）**：部分国产 Android 5.1 固件不支持第三方应用走 `PackageInstaller.Session.commit()`，不发 `STATUS_PENDING_USER_ACTION` 确认页，在几百毫秒内直接返回 `status=7 INSTALL_FAILED_USER_RESTRICTED: Failed INSTALL_CANCELED_BY_USER`。Android 5 / 6 本来就走 `externalCacheDir` 的 `file://` 不受 `FileProvider` 临时授权失效影响，非 Device Owner 时必须直接走 `ACTION_VIEW`；其他版本未弹窗即秒拒 `USER_RESTRICTED` / `ABORTED` 时也须在 `UpdateInstallReceiver` 自动降级 `ACTION_VIEW`。
 - **Android 9 / 10 签名校验 · #190**：旧版 `getPackageArchiveInfo` 在部分固件上读不到 APK 证书集合。签名比对遇到空集合时只能视为无法判定即返回 `null`，绝不能误判为签名冲突拦截升级。
 - **MIUI / HyperOS 后台拉起限制 · #202**：平板或手机后台由 HTTP 线程拉起 `UpdateActivity` 可能被厂商 `ActivityStarterImpl` 拦截，需要依托前台可见窗口或显式通知引导。
 

@@ -208,4 +208,67 @@ class UpdateActivityTest {
             )
         )
     }
+
+    @Test
+    fun `early session rejection without confirm falls back to ACTION_VIEW without re-prompting real cancels`() {
+        // Android 5.1 实机日志：提交 426ms 内未弹窗即返回 INSTALL_FAILED_USER_RESTRICTED，应自动退回 ACTION_VIEW
+        assertTrue(
+            UpdateInstallReceiver.shouldFallbackToViewOnFailure(
+                status = PackageInstaller.STATUS_FAILURE_ABORTED,
+                message = "INSTALL_FAILED_USER_RESTRICTED: Failed INSTALL_CANCELED_BY_USER",
+                sawPendingUserAction = false,
+                elapsedSinceCommitMs = 426L,
+                alreadyFellBack = false
+            )
+        )
+        // 未收到确认页且 5 秒内被系统直接中止/拦截，同样自动降级
+        assertTrue(
+            UpdateInstallReceiver.shouldFallbackToViewOnFailure(
+                status = PackageInstaller.STATUS_FAILURE_BLOCKED,
+                message = "blocked by oem installer",
+                sawPendingUserAction = false,
+                elapsedSinceCommitMs = 1_200L,
+                alreadyFellBack = false
+            )
+        )
+        // 已经弹过确认页，用户主动点取消，绝不能再二次拉起安装器
+        assertFalse(
+            UpdateInstallReceiver.shouldFallbackToViewOnFailure(
+                status = PackageInstaller.STATUS_FAILURE_ABORTED,
+                message = "INSTALL_FAILED_USER_RESTRICTED: Failed INSTALL_CANCELED_BY_USER",
+                sawPendingUserAction = true,
+                elapsedSinceCommitMs = 426L,
+                alreadyFellBack = false
+            )
+        )
+        // 已经回退过一次，防止循环弹窗
+        assertFalse(
+            UpdateInstallReceiver.shouldFallbackToViewOnFailure(
+                status = PackageInstaller.STATUS_FAILURE_ABORTED,
+                message = "INSTALL_FAILED_USER_RESTRICTED",
+                sawPendingUserAction = false,
+                elapsedSinceCommitMs = 300L,
+                alreadyFellBack = true
+            )
+        )
+        // 真实冲突/空间不足/损坏包，不误走回退
+        assertFalse(
+            UpdateInstallReceiver.shouldFallbackToViewOnFailure(
+                status = PackageInstaller.STATUS_FAILURE_STORAGE,
+                message = "INSTALL_FAILED_INSUFFICIENT_STORAGE",
+                sawPendingUserAction = false,
+                elapsedSinceCommitMs = 300L,
+                alreadyFellBack = false
+            )
+        )
+        assertFalse(
+            UpdateInstallReceiver.shouldFallbackToViewOnFailure(
+                status = PackageInstaller.STATUS_FAILURE_CONFLICT,
+                message = "INSTALL_FAILED_UPDATE_INCOMPATIBLE",
+                sawPendingUserAction = false,
+                elapsedSinceCommitMs = 300L,
+                alreadyFellBack = false
+            )
+        )
+    }
 }

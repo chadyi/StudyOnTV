@@ -1,6 +1,8 @@
 package com.studyontv.runtime
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import com.studyontv.host.AccessControlPolicy
 import com.studyontv.host.AccessibilityPolicy
 import com.studyontv.host.GatePolicy
@@ -45,6 +47,9 @@ class RuntimeEntryImpl : RuntimeModule {
 
     override fun createActivityDelegate(slot: String, activity: Activity): OsActivityDelegate? =
         RuntimeOsController.createActivityDelegate(slot, activity)
+
+    override fun onBroadcast(context: Context, slot: String, intent: Intent?): Boolean =
+        RuntimeOsController.onBroadcast(context, slot, intent)
 
     override fun onStart(bridge: HostBridge) {
         this.bridge = bridge

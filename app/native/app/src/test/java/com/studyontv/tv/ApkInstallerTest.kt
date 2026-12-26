@@ -57,12 +57,25 @@ class ApkInstallerTest {
     }
 
     @Test
-    fun android9AndBelowUseSessionInstallWithoutStoragePermission() {
-        // Android 9 及以下没有公共下载目录，私有 provider 授权又会被系统杀进程撤销，
-        // 只能走 PackageInstaller 会话（APK 复制进系统暂存目录，不依赖本进程存活）
-        assertTrue(ApkInstaller.usesSessionInstall(21))
+    fun installStrategyAvoidsBrokenLegacySessionOnApi21To23WhileKeepingAndroid7To9AndDeviceOwner() {
+        // Android 5 / 6（API 21–23）走 externalCacheDir file://，避免老电视 ROM 秒拒 PackageInstaller 会话
+        assertEquals(ApkInstaller.InstallStrategy.VIEW_ONLY, ApkInstaller.resolveInstallStrategy(sdk = 21, isDeviceOwner = false))
+        assertEquals(ApkInstaller.InstallStrategy.VIEW_ONLY, ApkInstaller.resolveInstallStrategy(sdk = 22, isDeviceOwner = false))
+        assertEquals(ApkInstaller.InstallStrategy.VIEW_ONLY, ApkInstaller.resolveInstallStrategy(sdk = 23, isDeviceOwner = false))
+        assertFalse(ApkInstaller.usesSessionInstall(21))
+        assertFalse(ApkInstaller.usesSessionInstall(22))
+        assertFalse(ApkInstaller.usesSessionInstall(23))
+        // Device Owner 即使在旧系统仍走会话支持静默安装
+        assertEquals(ApkInstaller.InstallStrategy.SESSION_FIRST, ApkInstaller.resolveInstallStrategy(sdk = 22, isDeviceOwner = true))
+        assertTrue(ApkInstaller.usesSessionInstall(22, isDeviceOwner = true))
+        // Android 7–9（API 24–28）无公共下载目录，私有 provider 授权会随强杀失效，继续优先走会话
+        assertEquals(ApkInstaller.InstallStrategy.SESSION_FIRST, ApkInstaller.resolveInstallStrategy(sdk = 24, isDeviceOwner = false))
+        assertEquals(ApkInstaller.InstallStrategy.SESSION_FIRST, ApkInstaller.resolveInstallStrategy(sdk = 28, isDeviceOwner = false))
+        assertTrue(ApkInstaller.usesSessionInstall(24))
         assertTrue(ApkInstaller.usesSessionInstall(28))
-        // Android 10+ 仍用公共「下载」目录的 media URI
+        // Android 10+ 有公共下载目录，仅确认页存在时走会话
+        assertEquals(ApkInstaller.InstallStrategy.SESSION_IF_CONFIRM_EXISTS, ApkInstaller.resolveInstallStrategy(sdk = 29, isDeviceOwner = false))
+        assertEquals(ApkInstaller.InstallStrategy.SESSION_IF_CONFIRM_EXISTS, ApkInstaller.resolveInstallStrategy(sdk = 34, isDeviceOwner = false))
         assertFalse(ApkInstaller.usesSessionInstall(29))
         assertFalse(ApkInstaller.usesSessionInstall(34))
     }
