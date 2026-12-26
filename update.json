@@ -1,21 +1,21 @@
 {
-  "version": "0.7.8",
-  "versionCode": 87,
+  "version": "0.7.9",
+  "versionCode": 88,
   "force": false,
-  "notes": "- 升级应用底层热更新架构，后续多数功能更新与问题修复可直接在线生效，减少电视与平板反复手动安装升级\n- 更新与关于页补回「手动下载」按钮，安装受阻时可直接下载安装包用于 U 盘安装\n- 已配对设备在远程控制中继服务器连不上时，明确提示「正在维护中，请稍后再试。」\n- 优化保活与防卸载的引导说明，优先提示通过安卓家长端无线处理\n- 扩展本地文件导出格式支持，补齐热更新兼容校验与异常自动回退保护",
-  "publishedAt": "2026-12-26T03:13:23.732Z",
+  "notes": "- 修复部分老旧 Android 5 与 Android 6 电视在线升级时提示安装已取消或受限的问题，改用兼容度更高的系统安装器直装\n- 当系统未弹出安装确认页却直接拦截在线安装时，自动降级拉起系统安装器完成更新，不再直接报错中断\n- 包含 v0.7.8 全部热更新底层架构升级、更新页手动下载按钮与远程控制维护提示",
+  "publishedAt": "2026-12-26T04:46:48.830Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.7.8.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.8/StudyOnTV-Android-TV-v0.7.8.apk",
-      "sha256": "23c3869436580581afc49fc5c66a2f238f9f5f64e0bc3a50f527dacb99123621",
-      "size": 4572690
+      "name": "StudyOnTV-Android-TV-v0.7.9.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.9/StudyOnTV-Android-TV-v0.7.9.apk",
+      "sha256": "173e975362c546286227a86c4ae958d83c3eae1da28dca240de1e6b015b28d90",
+      "size": 4575482
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.7.8.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.8/StudyOnTV-Mobile-v0.7.8.apk",
-      "sha256": "60b05c007b971a65790f927399a6fdbb2ae12068bff4a3314a52295906886a31",
-      "size": 4573363
+      "name": "StudyOnTV-Mobile-v0.7.9.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.9/StudyOnTV-Mobile-v0.7.9.apk",
+      "sha256": "8bb3da0006442d7a48a5a8c59650e4af0da714eb55846afe5357da5e9cc513ba",
+      "size": 4576603
     },
     "parent": {
       "name": "StudyOnTV-Parent-v0.7.7.apk",
