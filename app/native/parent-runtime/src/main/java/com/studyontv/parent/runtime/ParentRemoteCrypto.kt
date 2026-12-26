@@ -113,7 +113,8 @@ object ParentRemoteCrypto {
 
     fun parsePairCode(
         input: String,
-        defaultRelayUrl: String = DEFAULT_RELAY_URL
+        defaultRelayUrl: String = DEFAULT_RELAY_URL,
+        allowEmptyRelayUrl: Boolean = false
     ): ParsedPairCode? {
         val trimmed = input.trim()
         if (!trimmed.startsWith(PAIR_PREFIX)) return null
@@ -124,7 +125,7 @@ object ParentRemoteCrypto {
         val urlPart: String
         if (atIdx < 0) {
             keyPart = rest.trim()
-            urlPart = cleanDefault.ifEmpty { return null }
+            urlPart = cleanDefault.ifEmpty { if (allowEmptyRelayUrl) "" else return null }
         } else {
             keyPart = rest.substring(0, atIdx).trim()
             urlPart = normalizeRelayUrl(rest.substring(atIdx + 1), cleanDefault) ?: return null
@@ -132,7 +133,7 @@ object ParentRemoteCrypto {
         val rawKey = decodeBase64Url(keyPart) ?: return null
         if (rawKey.size != 32) return null
         val canonKey = encodeBase64Url(rawKey)
-        val normalized = if (cleanDefault.isNotEmpty() && urlPart == cleanDefault) {
+        val normalized = if (urlPart.isEmpty() || (cleanDefault.isNotEmpty() && urlPart == cleanDefault)) {
             "$PAIR_PREFIX$canonKey"
         } else {
             "$PAIR_PREFIX$canonKey@$urlPart"

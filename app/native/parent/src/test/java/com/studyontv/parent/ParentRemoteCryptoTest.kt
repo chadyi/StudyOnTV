@@ -192,4 +192,90 @@ class ParentRemoteCryptoTest {
         assertFalse(devOffline.online)
         assertFalse(devOffline.relayUnreachable)
     }
+
+    @Test
+    fun parentEncryptedCdnEndpointDecryptsNodeVectorMigratesOfficialAndPreservesSavedDuringMaintenance() {
+        try {
+            val testKeyHex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+            val keyBytes = ParentRelayEndpoint.decodeKey(testKeyHex)!!
+            val nodeVector = """
+                {
+                  "v": 1,
+                  "alg": "A256GCM",
+                  "kid": "k1",
+                  "iv": "R2c6jQxvwVPK5m_w",
+                  "ct": "5eHkL3Zn_Yc5x4ERzDkzsEgclKNbVTUuWkKKGqxq4RmzoX2dymBnDGXLRCqrcSC_VZatCnc-jyqu9lAE9xazDLiyopsfWQak2RGHKMvno1a9e-BoQvBcud9_YY5LKSlHVw2HLBTVd1eYB_n73_vhHu7WCN1tuouy4cu5Y16wxS5UELnayMqCXwh8BPXyDH2-NPyvO61pChjeNohUVcxrlpd-Owpfmhg2LJJ2MkUYYSKkEF8NxJF2Vah4RmfBPSVMnBtnvrPOWlh5aPwfDivwPy0MRZasez6D4Rwt7YmSf1DhQjLozPvH1UHbKkMBfusvJbWbZkOZHcSn5VzdIBKFKVG5xieU3sj_BqmlFgE8CS4EEPlFB2Ni3LCIJJqBcYL_W3ytsyLI2R5y"
+                }
+            """.trimIndent()
+            val parsed = ParentRelayEndpoint.decryptEnvelope(nodeVector, keyBytes, source = "jsdelivr")
+            assertNotNull(parsed)
+            assertEquals("wss://new-relay.example.com:9443/ws", parsed!!.relayUrl)
+            assertTrue("ws://old-relay.example.com:8443/ws" in parsed.retiredUrls)
+            assertNull(ParentRelayEndpoint.decryptEnvelope(nodeVector.replace("\"k1\"", "\"k9\""), keyBytes))
+
+            ParentRelayEndpoint.resetForTest(parsed)
+            val rawKey = ByteArray(32) { i -> (i + 5).toByte() }
+            val barePair = "sotv1:${ParentRemoteCrypto.encodeBase64Url(rawKey)}"
+            val retiredPair = "$barePair@ws://old-relay.example.com:8443/ws"
+            val customPair = "$barePair@wss://selfhosted.example.org/ws"
+
+            assertEquals("wss://new-relay.example.com:9443/ws", ParentRelayEndpoint.resolveForPair(barePair, "").relayUrl)
+            assertEquals("wss://new-relay.example.com:9443/ws", ParentRelayEndpoint.resolveForPair(retiredPair, "ws://old-relay.example.com:8443/ws").relayUrl)
+            val customRes = ParentRelayEndpoint.resolveForPair(customPair, "wss://selfhosted.example.org/ws")
+            assertFalse(customRes.usingOfficial)
+            assertEquals("wss://selfhosted.example.org/ws", customRes.relayUrl)
+
+            // During maintenance with empty relayUrl, saved bare pair code stays visible and probe returns maintenance immediately without opening WS.
+            val maintEnv = ParentRelayEndpoint.encryptEnvelope(
+                JSONObject().put("v", 1).put("relayUrl", "").put("maintenance", true).put("maintenanceMessage", "正在维护中，请稍后再试。").toString(),
+                keyBytes
+            )
+            val maintParsed = ParentRelayEndpoint.decryptEnvelope(maintEnv, keyBytes)!!
+            ParentRelayEndpoint.resetForTest(maintParsed)
+            var wsCalls = 0
+            val kv = HashMap<String, String>()
+            val bridge = object : ParentHostBridge {
+                override val env = ParentHostEnv("0.7.7", 86, localOnly = false, debug = true)
+                override fun log(level: String, tag: String, message: String) {}
+                override fun kvGet(key: String): String = kv[key].orEmpty()
+                override fun kvSet(key: String, value: String): Boolean { kv[key] = value; return true }
+                override fun openWebSocket(url: String, headersJson: String, listener: ParentHostWebSocketListener): ParentHostWebSocket? {
+                    wsCalls++; return null
+                }
+            }
+            val savedDev = ParentRemoteTunnel.RemoteDevice(
+                id = "remote:test1",
+                name = "客厅电视",
+                pairCode = barePair,
+                relayUrl = "",
+                roomId = ParentRemoteCrypto.deriveKeys(rawKey).roomId,
+                version = "0.7.9",
+                isTv = true,
+                questions = 10,
+                lastSeenAt = 1_700_000_000_000L
+            )
+            ParentRemoteTunnel.saveOrUpdate(bridge, savedDev)
+            val loaded = ParentRemoteTunnel.loadSaved(bridge)
+            assertEquals(1, loaded.size)
+            assertEquals("客厅电视", loaded[0].name)
+
+            val probeRes = ParentRemoteTunnel.probeRemote(bridge, barePair, existing = loaded[0])
+            assertFalse(probeRes.ok)
+            assertTrue(probeRes.relayUnreachable)
+            assertEquals("正在维护中，请稍后再试。", probeRes.error)
+            assertEquals(0, wsCalls)
+
+            // EU localOnly never initiates HTTP CDN refresh.
+            var euHttpCalls = 0
+            val euBridge = object : ParentHostBridge by bridge {
+                override val env = ParentHostEnv("0.7.7", 86, localOnly = true, debug = true)
+                override fun httpRequest(reqJson: String): String { euHttpCalls++; return """{"ok":false,"status":0}""" }
+            }
+            ParentRelayEndpoint.resetForTest()
+            assertFalse(ParentRelayEndpoint.refresh(euBridge, force = true, keyRaw = testKeyHex))
+            assertEquals(0, euHttpCalls)
+        } finally {
+            ParentRelayEndpoint.resetForTest()
+        }
+    }
 }

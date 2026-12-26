@@ -25,7 +25,13 @@ val defaultRelayUrl = if (localOnly) {
 } else {
     (localProps.getProperty("RELAY_URL") ?: System.getenv("RELAY_URL") ?: "").trim()
 }
+val relayEndpointKey = if (localOnly) {
+    ""
+} else {
+    (localProps.getProperty("RELAY_ENDPOINT_KEY") ?: System.getenv("RELAY_ENDPOINT_KEY") ?: "").trim()
+}
 val escapedRelayUrl = defaultRelayUrl.replace("\\", "\\\\").replace("\"", "\\\"")
+val escapedEndpointKey = relayEndpointKey.replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
     namespace = "com.studyontv.runtime"
@@ -37,6 +43,7 @@ android {
         buildConfigField("int", "RUNTIME_CODE", "$runtimeCode")
         buildConfigField("int", "HOST_API_VERSION", "$hostApiVersion")
         buildConfigField("String", "DEFAULT_RELAY_URL", "\"$escapedRelayUrl\"")
+        buildConfigField("String", "RELAY_ENDPOINT_KEY", "\"$escapedEndpointKey\"")
     }
 
     compileOptions {

@@ -190,13 +190,17 @@ object ParentRemoteTunnel {
 
     fun loadSaved(bridge: ParentHostBridge): List<RemoteDevice> {
         if (bridge.env.localOnly) return emptyList()
+        if (ParentRelayEndpoint.current() == null) ParentRelayEndpoint.loadCached(bridge)
+        val defaultUrl = ParentRelayEndpoint.currentDefaultRelayUrl()
         val raw = bridge.kvGet(KV_REMOTE_DEVICES)
         val arr = try { JSONArray(raw.ifBlank { "[]" }) } catch (_: Exception) { return emptyList() }
         val out = ArrayList<RemoteDevice>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val pairCode = o.optString("pairCode").trim()
-            val parsed = ParentRemoteCrypto.parsePairCode(pairCode) ?: continue
+            val fallbackUrl = defaultUrl.ifEmpty { o.optString("relayUrl").trim() }
+            val parsed = ParentRemoteCrypto.parsePairCode(pairCode, defaultRelayUrl = fallbackUrl, allowEmptyRelayUrl = true) ?: continue
+            val resolved = ParentRelayEndpoint.resolveForPair(pairCode, parsed.relayUrl)
             val keys = ParentRemoteCrypto.deriveKeys(parsed.rawKey)
             val id = o.optString("id").trim().ifEmpty { "remote:${keys.roomId.take(12)}" }
             out.add(
@@ -204,7 +208,7 @@ object ParentRemoteTunnel {
                     id = id,
                     name = o.optString("name").trim().ifEmpty { "远程设备" },
                     pairCode = parsed.normalizedCode,
-                    relayUrl = parsed.relayUrl,
+                    relayUrl = resolved.relayUrl.ifEmpty { parsed.relayUrl },
                     roomId = keys.roomId,
                     version = LanDeviceUpgrader.cleanVersion(o.optString("version")),
                     isTv = o.optBoolean("isTv", true),
@@ -258,8 +262,48 @@ object ParentRemoteTunnel {
         internetProbe: (() -> Boolean)? = null
     ): ProbeResult {
         if (bridge.env.localOnly) return ProbeResult(ok = false, online = false, error = "仅本地隐私版不支持远程连接")
-        val parsed = ParentRemoteCrypto.parsePairCode(rawPairCode)
-            ?: return ProbeResult(ok = false, online = false, error = "配对码格式无效")
+        if (ParentRelayEndpoint.current() == null) {
+            ParentRelayEndpoint.loadCached(bridge)
+            if (ParentRelayEndpoint.current() == null) ParentRelayEndpoint.refresh(bridge, force = false)
+        }
+        val parsed = ParentRemoteCrypto.parsePairCode(
+            rawPairCode,
+            defaultRelayUrl = ParentRelayEndpoint.currentDefaultRelayUrl().ifEmpty { existing?.relayUrl.orEmpty() },
+            allowEmptyRelayUrl = true
+        ) ?: return ProbeResult(ok = false, online = false, error = "配对码格式无效")
+        var resolved = ParentRelayEndpoint.resolveForPair(rawPairCode, parsed.relayUrl)
+        if (resolved.usingOfficial && resolved.maintenanceMessage == null && resolved.relayUrl.isEmpty()) {
+            ParentRelayEndpoint.refresh(bridge, force = true)
+            resolved = ParentRelayEndpoint.resolveForPair(rawPairCode, parsed.relayUrl)
+        }
+        if (resolved.maintenanceMessage != null) {
+            return ProbeResult(ok = false, online = false, device = existing, error = resolved.maintenanceMessage!!, relayUnreachable = true)
+        }
+        if (resolved.relayUrl.isEmpty()) {
+            return ProbeResult(ok = false, online = false, device = existing, error = MAINTENANCE_MESSAGE, relayUnreachable = true)
+        }
+        val first = probeWithUrl(bridge, parsed, resolved.relayUrl, timeoutMs, existing, context, internetProbe)
+        if (!first.ok && resolved.usingOfficial && ParentRelayEndpoint.refresh(bridge, force = true)) {
+            val updated = ParentRelayEndpoint.resolveForPair(rawPairCode, parsed.relayUrl)
+            if (updated.maintenanceMessage != null) {
+                return ProbeResult(ok = false, online = false, device = existing, error = updated.maintenanceMessage, relayUnreachable = true)
+            }
+            if (updated.relayUrl.isNotEmpty() && updated.relayUrl != resolved.relayUrl) {
+                return probeWithUrl(bridge, parsed, updated.relayUrl, timeoutMs, existing, context, internetProbe)
+            }
+        }
+        return first
+    }
+
+    private fun probeWithUrl(
+        bridge: ParentHostBridge,
+        parsed: ParentRemoteCrypto.ParsedPairCode,
+        targetRelayUrl: String,
+        timeoutMs: Long,
+        existing: RemoteDevice?,
+        context: Context?,
+        internetProbe: (() -> Boolean)?
+    ): ProbeResult {
         val keys = ParentRemoteCrypto.deriveKeys(parsed.rawKey)
         val ecdh = ParentRemoteCrypto.EphemeralEcdh()
         val linkKeyRef = AtomicReference<ByteArray?>(null)
@@ -287,7 +331,7 @@ object ParentRemoteTunnel {
             return res
         }
 
-        val ws = bridge.openWebSocket(parsed.relayUrl, "{}", object : ParentHostWebSocketListener {
+        val ws = bridge.openWebSocket(targetRelayUrl, "{}", object : ParentHostWebSocketListener {
             override fun onOpen() {
                 try { wsReady.await(2, TimeUnit.SECONDS) } catch (_: InterruptedException) { return }
                 val reg = JSONObject()
@@ -324,7 +368,7 @@ object ParentRemoteTunnel {
                                         id = fallbackId(),
                                         name = "远程设备",
                                         pairCode = parsed.normalizedCode,
-                                        relayUrl = parsed.relayUrl,
+                                        relayUrl = targetRelayUrl,
                                         roomId = keys.roomId,
                                         version = "",
                                         isTv = true,
@@ -358,7 +402,7 @@ object ParentRemoteTunnel {
                                         id = devId,
                                         name = devName,
                                         pairCode = parsed.normalizedCode,
-                                        relayUrl = parsed.relayUrl,
+                                        relayUrl = targetRelayUrl,
                                         roomId = keys.roomId,
                                         version = devVer,
                                         isTv = devIsTv,
@@ -391,13 +435,13 @@ object ParentRemoteTunnel {
                 id = fallbackId(),
                 name = "远程设备",
                 pairCode = parsed.normalizedCode,
-                relayUrl = parsed.relayUrl,
+                relayUrl = targetRelayUrl,
                 roomId = keys.roomId,
                 version = "",
                 isTv = true,
                 questions = 0,
                 lastSeenAt = System.currentTimeMillis()
-            )).copy(lastSeenAt = System.currentTimeMillis())
+            )).copy(relayUrl = targetRelayUrl, lastSeenAt = System.currentTimeMillis())
             return ProbeResult(ok = true, online = true, device = merged)
         }
         return decorateFailure(ProbeResult(ok = false, online = false, error = "连接超时"))
@@ -424,7 +468,14 @@ object ParentRemoteTunnel {
             @Volatile var result: TunnelResponse? = null
         }
 
-        private val parsed = requireNotNull(ParentRemoteCrypto.parsePairCode(pairCode)) { "invalid pair code" }
+        private val rawPairCode = pairCode.trim()
+        private val parsed = requireNotNull(
+            ParentRemoteCrypto.parsePairCode(
+                rawPairCode,
+                defaultRelayUrl = ParentRelayEndpoint.currentDefaultRelayUrl(),
+                allowEmptyRelayUrl = true
+            )
+        ) { "invalid pair code" }
         private val keys = ParentRemoteCrypto.deriveKeys(parsed.rawKey)
         private val authSecret = ParentRemoteCrypto.randomHex(16)
         private val cacheDir = File(context.cacheDir, "sotv-remote-assets").apply { mkdirs() }
@@ -478,6 +529,14 @@ object ParentRemoteTunnel {
 
         private fun connectWs() {
             if (closed.get()) return
+            val target = ParentRelayEndpoint.resolveForPair(rawPairCode, parsed.relayUrl)
+            if (target.maintenanceMessage != null || target.relayUrl.isEmpty()) {
+                maintenanceMode.set(true)
+                onStatusChange("maintenance")
+                if (target.usingOfficial) ParentRelayEndpoint.refreshAsync(bridge, force = true)
+                scheduleReconnect(delaySec = 15L)
+                return
+            }
             if (!maintenanceMode.get()) onStatusChange("connecting")
             relayReached.set(false)
             peerOnline.set(false)
@@ -485,7 +544,7 @@ object ParentRemoteTunnel {
             onlineLatchRef.set(CountDownLatch(1))
             val ecdh = ParentRemoteCrypto.EphemeralEcdh()
             val wsReady = CountDownLatch(1)
-            val created = bridge.openWebSocket(parsed.relayUrl, "{}", object : ParentHostWebSocketListener {
+            val created = bridge.openWebSocket(target.relayUrl, "{}", object : ParentHostWebSocketListener {
                 override fun onOpen() {
                     try { wsReady.await(2, TimeUnit.SECONDS) } catch (_: InterruptedException) { return }
                     if (closed.get()) return
@@ -544,13 +603,16 @@ object ParentRemoteTunnel {
                 ws = null
             }
             for (call in pending.values) call.latch.countDown()
+            if (ParentRelayEndpoint.usesOfficialRelay(rawPairCode, parsed.relayUrl)) {
+                ParentRelayEndpoint.refreshAsync(bridge, force = true)
+            }
             scheduleReconnect()
         }
 
-        private fun scheduleReconnect() {
+        private fun scheduleReconnect(delaySec: Long = 2L) {
             if (closed.get()) return
             try {
-                scheduler.schedule({ if (!closed.get()) connectWs() }, 2, TimeUnit.SECONDS)
+                scheduler.schedule({ if (!closed.get()) connectWs() }, delaySec, TimeUnit.SECONDS)
             } catch (_: Exception) { }
         }
 

@@ -43,7 +43,8 @@ object RuntimeRemoteRelay {
         val enabled: Boolean,
         val relayUrl: String,
         val keyBase64Url: String,
-        val everConnected: Boolean = false
+        val everConnected: Boolean = false,
+        val customUrl: Boolean? = null
     )
 
     private class PendingUpload(
@@ -97,12 +98,41 @@ object RuntimeRemoteRelay {
                     Thread(r, "sotv-relay-dispatch").apply { isDaemon = true }
                 }
             }
+            RelayEndpointConfig.loadCached(hostBridge)
             config = loadConfig(hostBridge)
-            if (hostBridge.env.localOnly || !config.enabled || config.keyBase64Url.isEmpty() || config.relayUrl.isEmpty()) {
+            if (!hostBridge.env.localOnly) {
+                workerPool.execute {
+                    if (RelayEndpointConfig.refresh(hostBridge, force = false)) {
+                        onEndpointRefreshed(hostBridge)
+                    }
+                }
+            }
+            if (hostBridge.env.localOnly || !config.enabled || config.keyBase64Url.isEmpty()) {
                 disconnectLocked("disabled", "")
                 return
             }
             connectLocked(resetBackoff = true)
+        }
+    }
+
+    private fun onEndpointRefreshed(hostBridge: HostBridge) {
+        synchronized(lock) {
+            if (bridge !== hostBridge || !config.enabled || hostBridge.env.localOnly) return
+            val target = RelayEndpointConfig.resolveTarget(config.relayUrl, config.customUrl)
+            if (!target.usingOfficial) return
+            if (target.maintenanceMessage != null) {
+                if (state != "error" || lastError != target.maintenanceMessage || activeWs != null) {
+                    connectLocked(resetBackoff = false)
+                }
+                return
+            }
+            if (target.relayUrl.isNotEmpty() && (activeWs == null || target.relayUrl != config.relayUrl)) {
+                if (target.relayUrl != config.relayUrl) {
+                    config = config.copy(relayUrl = target.relayUrl, customUrl = false)
+                    saveConfig(hostBridge, config)
+                }
+                connectLocked(resetBackoff = true)
+            }
         }
     }
 
@@ -139,18 +169,30 @@ object RuntimeRemoteRelay {
                 if (bridge == null) start(hostBridge)
                 val current = loadConfig(hostBridge)
                 val nextEnabled = if (body.has("enabled")) body.optBoolean("enabled", current.enabled) else current.enabled
-                val nextUrl = if (body.has("relayUrl")) {
+                val defaultRelay = RelayEndpointConfig.currentDefaultRelayUrl().ifEmpty {
+                    RelayEndpointConfig.refresh(hostBridge, force = true)
+                    RelayEndpointConfig.currentDefaultRelayUrl()
+                }
+                val nextCustomUrl: Boolean
+                val nextUrl: String
+                if (body.has("relayUrl")) {
                     val rawUrl = body.optString("relayUrl").trim()
                     if (rawUrl.isEmpty()) {
-                        RemoteRelayCrypto.DEFAULT_RELAY_URL
+                        nextUrl = defaultRelay
+                        nextCustomUrl = false
                     } else {
-                        RemoteRelayCrypto.normalizeRelayUrl(rawUrl)
+                        val norm = RemoteRelayCrypto.normalizeRelayUrl(rawUrl, defaultRelay)
                             ?: return RuntimeApiResponse(400, """{"error":"invalid_relay_url","message":"中继地址需以 ws:// 或 wss:// 开头"}""")
+                        nextUrl = norm
+                        nextCustomUrl = !RelayEndpointConfig.isOfficialUrl(norm, customUrl = null)
                     }
                 } else {
-                    current.relayUrl.ifEmpty { RemoteRelayCrypto.DEFAULT_RELAY_URL }
+                    val keepOfficial = RelayEndpointConfig.isOfficialUrl(current.relayUrl, current.customUrl)
+                    nextCustomUrl = !keepOfficial
+                    nextUrl = if (keepOfficial) defaultRelay.ifEmpty { current.relayUrl } else current.relayUrl
                 }
-                if (nextEnabled && nextUrl.isEmpty()) {
+                val inOfficialMaintenance = !nextCustomUrl && RelayEndpointConfig.current()?.maintenance == true
+                if (nextEnabled && nextUrl.isEmpty() && !inOfficialMaintenance) {
                     return RuntimeApiResponse(400, """{"error":"relay_url_required","message":"未配置中继服务器地址"}""")
                 }
                 val resetKey = body.optBoolean("resetKey", false)
@@ -160,8 +202,8 @@ object RuntimeRemoteRelay {
                     nextEnabled -> RemoteRelayCrypto.generateKeyBase64Url()
                     else -> ""
                 }
-                val keepEverConnected = current.everConnected && !resetKey && nextUrl == current.relayUrl
-                val updated = RelayConfig(nextEnabled, nextUrl, nextKey, keepEverConnected)
+                val keepEverConnected = current.everConnected && !resetKey && (nextUrl == current.relayUrl || !nextCustomUrl)
+                val updated = RelayConfig(nextEnabled, nextUrl, nextKey, keepEverConnected, nextCustomUrl)
                 saveConfig(hostBridge, updated)
                 config = updated
                 val respBody = statusJson(hostBridge).toString()
@@ -208,14 +250,22 @@ object RuntimeRemoteRelay {
     private fun statusJson(hostBridge: HostBridge): JSONObject {
         val localOnly = hostBridge.env.localOnly
         val cfg = config
-        val pairCode = if (!localOnly && cfg.enabled && cfg.keyBase64Url.isNotEmpty() && cfg.relayUrl.isNotEmpty()) {
-            RemoteRelayCrypto.formatPairCode(cfg.keyBase64Url, cfg.relayUrl)
+        val target = RelayEndpointConfig.resolveTarget(cfg.relayUrl, cfg.customUrl)
+        val defaultUrl = RelayEndpointConfig.currentDefaultRelayUrl()
+        val displayUrl = if (target.usingOfficial) defaultUrl else target.relayUrl
+        val pairCode = if (!localOnly && cfg.enabled && cfg.keyBase64Url.isNotEmpty()) {
+            if (target.usingOfficial) {
+                "${RemoteRelayCrypto.PAIR_PREFIX}${cfg.keyBase64Url}"
+            } else if (target.relayUrl.isNotEmpty()) {
+                RemoteRelayCrypto.formatPairCode(cfg.keyBase64Url, target.relayUrl, defaultUrl)
+            } else ""
         } else ""
         return JSONObject()
             .put("localOnly", localOnly)
             .put("enabled", !localOnly && cfg.enabled)
-            .put("relayUrl", cfg.relayUrl)
-            .put("defaultRelayUrl", RemoteRelayCrypto.DEFAULT_RELAY_URL)
+            .put("relayUrl", displayUrl)
+            .put("defaultRelayUrl", defaultUrl)
+            .put("maintenance", !localOnly && target.maintenanceMessage != null)
             .put("pairCode", pairCode)
             .put("status", if (localOnly) "disabled" else state)
             .put("connectedAt", connectedAt)
@@ -224,18 +274,24 @@ object RuntimeRemoteRelay {
     }
 
     private fun loadConfig(hostBridge: HostBridge): RelayConfig {
+        val defaultUrl = RelayEndpointConfig.currentDefaultRelayUrl()
         val raw = hostBridge.kvGet(KV_KEY, childScoped = false)
-        if (raw.isBlank()) return RelayConfig(false, RemoteRelayCrypto.DEFAULT_RELAY_URL, "")
+        if (raw.isBlank()) return RelayConfig(false, defaultUrl, "", customUrl = false)
         return try {
             val obj = JSONObject(raw)
             val enabled = obj.optBoolean("enabled", false)
-            val url = RemoteRelayCrypto.normalizeRelayUrl(obj.optString("relayUrl")) ?: RemoteRelayCrypto.DEFAULT_RELAY_URL
+            val customUrl: Boolean? = if (obj.has("customUrl")) obj.optBoolean("customUrl", false) else null
+            val storedUrl = RemoteRelayCrypto.normalizeRelayUrl(obj.optString("relayUrl"), defaultRelayUrl = "").orEmpty()
+            val effectiveUrl = if (RelayEndpointConfig.isOfficialUrl(storedUrl, customUrl)) {
+                defaultUrl.ifEmpty { storedUrl }
+            } else storedUrl
             val key = obj.optString("key").trim()
             val validKey = if (RemoteRelayCrypto.decodeBase64Url(key)?.size == 32) key else ""
             val everConnected = obj.optBoolean("everConnected", false)
-            RelayConfig(enabled && validKey.isNotEmpty() && url.isNotEmpty(), url, validKey, everConnected && validKey.isNotEmpty())
+            val canStayEnabled = validKey.isNotEmpty() && (effectiveUrl.isNotEmpty() || RelayEndpointConfig.isOfficialUrl(storedUrl, customUrl))
+            RelayConfig(enabled && canStayEnabled, effectiveUrl, validKey, everConnected && validKey.isNotEmpty(), customUrl)
         } catch (_: Exception) {
-            RelayConfig(false, RemoteRelayCrypto.DEFAULT_RELAY_URL, "")
+            RelayConfig(false, defaultUrl, "", customUrl = false)
         }
     }
 
@@ -245,8 +301,8 @@ object RuntimeRemoteRelay {
             .put("relayUrl", cfg.relayUrl)
             .put("key", cfg.keyBase64Url)
             .put("everConnected", cfg.everConnected)
-            .toString()
-        hostBridge.kvSet(KV_KEY, json, childScoped = false)
+        if (cfg.customUrl != null) json.put("customUrl", cfg.customUrl)
+        hostBridge.kvSet(KV_KEY, json.toString(), childScoped = false)
     }
 
     private fun disconnectLocked(newState: String, errorMsg: String) {
@@ -269,10 +325,10 @@ object RuntimeRemoteRelay {
 
     private fun connectLocked(resetBackoff: Boolean) {
         val hostBridge = bridge ?: return
-        if (hostBridge.env.localOnly || !config.enabled || config.relayUrl.isEmpty()) return
+        if (hostBridge.env.localOnly || !config.enabled) return
         val rawKey = RemoteRelayCrypto.decodeBase64Url(config.keyBase64Url) ?: return
         if (rawKey.size != 32) return
-        val keys = RemoteRelayCrypto.deriveKeys(rawKey)
+        val target = RelayEndpointConfig.resolveTarget(config.relayUrl, config.customUrl)
         val gen = generation.incrementAndGet()
         reconnectTask?.cancel(false)
         reconnectTask = null
@@ -281,17 +337,31 @@ object RuntimeRemoteRelay {
         try { activeWs?.close(1000, "reconnect") } catch (_: Exception) { }
         activeWs = null
         activeLinkKey = null
+        connectedAt = 0L
+        onlineParents = 0
+        if (target.maintenanceMessage != null || target.relayUrl.isEmpty()) {
+            state = "error"
+            lastError = target.maintenanceMessage ?: MAINTENANCE_MESSAGE
+            if (target.usingOfficial && !workerPool.isShutdown) {
+                workerPool.execute {
+                    if (RelayEndpointConfig.refresh(hostBridge, force = true)) {
+                        onEndpointRefreshed(hostBridge)
+                    }
+                }
+            }
+            scheduleReconnectLocked(gen, minDelaySec = 60L)
+            return
+        }
+        val keys = RemoteRelayCrypto.deriveKeys(rawKey)
         val preserveMaintenance = !resetBackoff && state == "error" && lastError == MAINTENANCE_MESSAGE
         derived = keys
         if (!preserveMaintenance) {
             state = "connecting"
             lastError = ""
         }
-        connectedAt = 0L
-        onlineParents = 0
         if (resetBackoff) backoffSec.set(2)
 
-        val relayUrl = config.relayUrl
+        val relayUrl = target.relayUrl
         val ecdh = RemoteRelayCrypto.EphemeralEcdh()
         val wsReady = java.util.concurrent.CountDownLatch(1)
         val listener = object : HostWebSocketListener {
@@ -464,6 +534,16 @@ object RuntimeRemoteRelay {
             }
             scheduleReconnectLocked(gen)
         }
+        val currentBridge = bridge
+        if (currentBridge != null && !currentBridge.env.localOnly && !workerPool.isShutdown &&
+            RelayEndpointConfig.isOfficialUrl(config.relayUrl, config.customUrl)
+        ) {
+            workerPool.execute {
+                if (RelayEndpointConfig.refresh(currentBridge, force = true)) {
+                    onEndpointRefreshed(currentBridge)
+                }
+            }
+        }
         val checkBridge = needInternetCheck
         if (checkBridge != null && !workerPool.isShutdown) {
             workerPool.execute {
@@ -479,9 +559,10 @@ object RuntimeRemoteRelay {
         }
     }
 
-    private fun scheduleReconnectLocked(expectedGen: Long) {
+    private fun scheduleReconnectLocked(expectedGen: Long, minDelaySec: Long = 0L) {
         reconnectTask?.cancel(false)
-        val delay = backoffSec.getAndUpdate { cur -> (cur * 2).coerceAtMost(30) }.toLong()
+        val computed = backoffSec.getAndUpdate { cur -> (cur * 2).coerceAtMost(30) }.toLong()
+        val delay = if (minDelaySec > computed) minDelaySec else computed
         reconnectTask = scheduler?.schedule({
             synchronized(lock) {
                 if (generation.get() == expectedGen && config.enabled && bridge?.env?.localOnly == false) {

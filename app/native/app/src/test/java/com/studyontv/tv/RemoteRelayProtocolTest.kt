@@ -20,6 +20,7 @@ class RemoteRelayProtocolTest {
     @After
     fun tearDown() {
         RuntimeRemoteRelay.stop()
+        RelayEndpointConfig.resetForTest()
     }
 
     @Test
@@ -224,5 +225,91 @@ class RemoteRelayProtocolTest {
         val freshJson = JSONObject(freshResp!!.jsonBody)
         assertEquals("reconnecting", freshJson.optString("status"))
         assertFalse(freshJson.optString("lastError") == RuntimeRemoteRelay.MAINTENANCE_MESSAGE)
+    }
+
+    @Test
+    fun encryptedCdnEndpointDecryptsNodeVectorRejectsTamperMigratesRetiredAndHonorsLocalOnly() {
+        val testKeyHex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+        val keyBytes = RelayEndpointConfig.decodeKey(testKeyHex)!!
+        assertEquals(32, keyBytes.size)
+
+        // Real AES-256-GCM vector produced by private/ops/relay-endpoint.mjs (Node crypto)
+        val nodeVector = """
+            {
+              "v": 1,
+              "alg": "A256GCM",
+              "kid": "k1",
+              "iv": "R2c6jQxvwVPK5m_w",
+              "ct": "5eHkL3Zn_Yc5x4ERzDkzsEgclKNbVTUuWkKKGqxq4RmzoX2dymBnDGXLRCqrcSC_VZatCnc-jyqu9lAE9xazDLiyopsfWQak2RGHKMvno1a9e-BoQvBcud9_YY5LKSlHVw2HLBTVd1eYB_n73_vhHu7WCN1tuouy4cu5Y16wxS5UELnayMqCXwh8BPXyDH2-NPyvO61pChjeNohUVcxrlpd-Owpfmhg2LJJ2MkUYYSKkEF8NxJF2Vah4RmfBPSVMnBtnvrPOWlh5aPwfDivwPy0MRZasez6D4Rwt7YmSf1DhQjLozPvH1UHbKkMBfusvJbWbZkOZHcSn5VzdIBKFKVG5xieU3sj_BqmlFgE8CS4EEPlFB2Ni3LCIJJqBcYL_W3ytsyLI2R5y"
+            }
+        """.trimIndent()
+        val parsed = RelayEndpointConfig.decryptEnvelope(nodeVector, keyBytes, source = "jsdelivr")
+        assertNotNull(parsed)
+        assertEquals("wss://new-relay.example.com:9443/ws", parsed!!.relayUrl)
+        assertEquals(listOf("wss://backup-relay.example.com/ws"), parsed.fallbackUrls)
+        assertTrue("ws://old-relay.example.com:8443/ws" in parsed.retiredUrls)
+        assertFalse(parsed.maintenance)
+
+        // Tampered kid (AAD mismatch), wrong key, and flipped ciphertext byte all fail GCM authentication.
+        assertNull(RelayEndpointConfig.decryptEnvelope(nodeVector.replace("\"k1\"", "\"k2\""), keyBytes))
+        assertNull(RelayEndpointConfig.decryptEnvelope(nodeVector, ByteArray(32) { 0x55 }))
+        val envObj = JSONObject(nodeVector)
+        val rawCt = RemoteRelayCrypto.decodeBase64Url(envObj.getString("ct"))!!
+        rawCt[0] = (rawCt[0].toInt() xor 0x01).toByte()
+        envObj.put("ct", RemoteRelayCrypto.encodeBase64Url(rawCt))
+        assertNull(RelayEndpointConfig.decryptEnvelope(envObj.toString(), keyBytes))
+
+        // CDN refresh updates cache; retired official URL migrates automatically while custom self-hosted URL stays untouched.
+        val kv = HashMap<String, String>()
+        var httpCalls = 0
+        val bridge = object : HostBridge {
+            override val env = HostEnv("tv", "0.7.9", 88, localOnly = false, debug = true)
+            override fun log(level: String, tag: String, message: String) {}
+            override fun configJson(): String = "{}"
+            override fun isTv(): Boolean = true
+            override fun showGate(reason: String): Boolean = false
+            override fun hideGates() {}
+            override fun refreshGateNow() {}
+            override fun kvGet(key: String, childScoped: Boolean): String = kv[key].orEmpty()
+            override fun kvSet(key: String, value: String, childScoped: Boolean): Boolean { kv[key] = value; return true }
+            override fun httpRequest(reqJson: String): String {
+                httpCalls++
+                return JSONObject().put("ok", true).put("status", 200).put("body", nodeVector).toString()
+            }
+        }
+        assertTrue(RelayEndpointConfig.refresh(bridge, force = true, keyRaw = testKeyHex, urls = listOf("https://cdn.example/relay-endpoint.json")))
+        assertEquals(1, httpCalls)
+        assertEquals(nodeVector, kv["rt_relay_endpoint_cache_v1"])
+
+        val migrated = RelayEndpointConfig.resolveTarget("ws://old-relay.example.com:8443/ws", customUrl = null)
+        assertTrue(migrated.usingOfficial)
+        assertEquals("wss://new-relay.example.com:9443/ws", migrated.relayUrl)
+        assertNull(migrated.maintenanceMessage)
+
+        val selfHosted = RelayEndpointConfig.resolveTarget("wss://my-own-relay.example.org/ws", customUrl = true)
+        assertFalse(selfHosted.usingOfficial)
+        assertEquals("wss://my-own-relay.example.org/ws", selfHosted.relayUrl)
+
+        // Maintenance envelope with empty relayUrl enters maintenance for official users only.
+        val maintEnv = RelayEndpointConfig.encryptEnvelope(
+            JSONObject().put("v", 1).put("relayUrl", "").put("maintenance", true).put("maintenanceMessage", "计划维护中").toString(),
+            keyBytes
+        )
+        val maintParsed = RelayEndpointConfig.decryptEnvelope(maintEnv, keyBytes)
+        assertNotNull(maintParsed)
+        assertTrue(maintParsed!!.maintenance)
+        RelayEndpointConfig.resetForTest(maintParsed)
+        assertEquals("计划维护中", RelayEndpointConfig.resolveTarget("ws://old-relay.example.com:8443/ws", customUrl = false).maintenanceMessage)
+        assertNull(RelayEndpointConfig.resolveTarget("wss://my-own-relay.example.org/ws", customUrl = true).maintenanceMessage)
+
+        // EU localOnly strictly blocks any CDN fetch.
+        var localOnlyCalls = 0
+        val euBridge = object : HostBridge by bridge {
+            override val env = HostEnv("tv", "0.7.9", 88, localOnly = true, debug = true)
+            override fun httpRequest(reqJson: String): String { localOnlyCalls++; return """{"ok":false,"status":0}""" }
+        }
+        RelayEndpointConfig.resetForTest()
+        assertFalse(RelayEndpointConfig.refresh(euBridge, force = true, keyRaw = testKeyHex))
+        assertEquals(0, localOnlyCalls)
     }
 }
