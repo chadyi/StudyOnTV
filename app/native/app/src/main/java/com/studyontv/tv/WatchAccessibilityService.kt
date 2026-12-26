@@ -10,6 +10,7 @@ import com.studyontv.host.A11yWindowEvent
 import com.studyontv.host.WindowInfo
 
 class WatchAccessibilityService : AccessibilityService() {
+    private val osShell by lazy { OsA11yShell(this) }
     private var gate: GateOverlay? = null
     private val navigationKeys = NavigationKeyFilter { LearningNavigation.shouldBlockHome() }
     /** 当前的按键过滤状态；只在需要拦 Home / 任务键时打开（#162） */
@@ -41,6 +42,7 @@ class WatchAccessibilityService : AccessibilityService() {
     }
 
     public override fun onKeyEvent(event: KeyEvent): Boolean {
+        osShell.onKeyEvent(event)?.let { return it }
         val consumed = navigationKeys.handle(event)
         if (consumed && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             when (event.keyCode) {
@@ -53,6 +55,7 @@ class WatchAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (osShell.onAccessibilityEvent(event)) return
         if (event == null) return
         val isWinChanged = event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
         val isStateChanged = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -116,13 +119,14 @@ class WatchAccessibilityService : AccessibilityService() {
         try { rootInActiveWindow } catch (_: Exception) { null }?.let { collectNodeTexts(it, merged) }
         return merged
     }
-    override fun onInterrupt() = Unit
+    override fun onInterrupt() { if (!osShell.onInterrupt()) Unit }
 
     /**
      * 被解绑（用户/系统关掉无障碍、或服务自身出问题被系统摘掉）时先走这里，
      * 留下一条记录，#120 这类「无障碍自己关闭」才能分清是解绑还是进程被杀（进程被杀不会走到任何回调）。
      */
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        if (osShell.onUnbind(intent)) return super.onUnbind(intent)
         navigationKeys.reset()
         Diag.warn("A11y", "service unbound action=${intent?.action}")
         return super.onUnbind(intent)
@@ -130,6 +134,9 @@ class WatchAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         connected = true
+        OsKernelImpl.registerAccessibilityService(this)
+        DeviceRuntime.ensure(this)
+        if (osShell.attachOnConnected()) return
         Diag.info("A11y", "service connected")
         val overlayType = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP_MR1)
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
@@ -144,15 +151,25 @@ class WatchAccessibilityService : AccessibilityService() {
     }
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (osShell.isActive) { osShell.onTrimMemory(level); return }
         trimHiddenGate(level)
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
+        if (osShell.isActive) { osShell.onLowMemory(); return }
         trimHiddenGate(android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
     }
 
     override fun onDestroy() {
+        OsKernelImpl.registerAccessibilityService(null)
+        if (osShell.isActive) {
+            osShell.onDestroy()
+            instance = null
+            connected = false
+            super.onDestroy()
+            return
+        }
         navigationKeys.reset()
         Diag.info("A11y", "service destroyed connected=$connected")
         gate?.destroy(); gate = null

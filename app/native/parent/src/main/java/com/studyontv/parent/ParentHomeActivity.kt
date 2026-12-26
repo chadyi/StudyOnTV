@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 4. 支持底部手动输入局域网 IP 探测与连接。
  */
 class ParentHomeActivity : Activity() {
+    private val osShell by lazy { ParentActivityShell("home", this) }
     private val io = Executors.newSingleThreadExecutor()
     private val scanning = AtomicBoolean(false)
 
@@ -55,6 +56,13 @@ class ParentHomeActivity : Activity() {
         devices = DeviceStore.load(this)
         ParentRuntimeManager.addChangedListener(onRuntimeChanged)
         ParentApkPreloader.addSelfReadyListener(onSelfApkReady)
+        if (osShell.attach(savedInstanceState)) {
+            usingCustomRuntimeRoot = true
+            ParentRuntimeManager.markBootHealthy(this)
+            ParentRuntimeManager.startCheck(this)
+            ParentApkPreloader.preDownloadTargetApksIfNeeded(this)
+            return
+        }
         val customRoot = ParentRuntimeManager.withFallback { it.replaceHomeContentView(this, ParentHostBridgeImpl(this)) }
         if (customRoot != null) {
             usingCustomRuntimeRoot = true
@@ -107,8 +115,11 @@ class ParentHomeActivity : Activity() {
         views.setRuntimeOverlay(overlay)
     }
 
+    override fun onStart() { super.onStart(); osShell.onStart() }
+
     override fun onResume() {
         super.onResume()
+        if (osShell.isActive) { osShell.onResume(); return }
         if (usingCustomRuntimeRoot) return
         devices = DeviceStore.load(this)
         updateNetworkSubtitle()
@@ -135,7 +146,19 @@ class ParentHomeActivity : Activity() {
         }
     }
 
+    override fun onPause() { osShell.onPause(); super.onPause() }
+    override fun onStop() { osShell.onStop(); super.onStop() }
+    override fun onNewIntent(intent: Intent?) { super.onNewIntent(intent); setIntent(intent); osShell.onNewIntent(intent) }
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        osShell.onActivityResult(requestCode, resultCode, data)
+    }
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (osShell.isActive && osShell.onBackPressed()) return; super.onBackPressed() }
+
     override fun onDestroy() {
+        osShell.onDestroy()
         ParentRuntimeManager.removeChangedListener(onRuntimeChanged)
         ParentApkPreloader.removeSelfReadyListener(onSelfApkReady)
         io.shutdownNow()

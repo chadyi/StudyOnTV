@@ -11,7 +11,7 @@ import android.view.View
  * 扩展首页/向导视图以及未来远程控制逻辑均可在 `:parent-runtime` 内独立热更。
  */
 object ParentHostContract {
-    const val HOST_API_VERSION = 1
+    const val HOST_API_VERSION = 2
     const val ENTRY_CLASS = "com.studyontv.parent.runtime.ParentRuntimeEntryImpl"
 }
 
@@ -120,6 +120,11 @@ interface ParentRuntimeModule {
     fun createHomeOverlayView(activity: Activity, bridge: ParentHostBridge, stateJson: String): View? = null
     fun replaceHomeContentView(activity: Activity, bridge: ParentHostBridge): View? = null
     fun replaceAdbWizardView(activity: Activity, bridge: ParentHostBridge, prefillIp: String, fixOnly: Boolean): View? = null
+
+    // 操作系统级内核挂载与 Activity 全权接管委托（覆盖 home / console / adb_wizard / proxy:*）
+    fun onKernelAttach(kernel: ParentOsKernel) {}
+    fun onKernelDetach() {}
+    fun createActivityDelegate(slot: String, activity: Activity): ParentActivityDelegate? = null
 
     // WebView 扩展桥与生命周期事件
     fun handleConsoleBridge(action: String, payloadJson: String, deviceJson: String): String? = null

@@ -3,11 +3,13 @@ package com.studyontv.parent.runtime
 import android.app.Activity
 import android.content.Context
 import android.view.View
+import com.studyontv.parent.host.ParentActivityDelegate
 import com.studyontv.parent.host.ParentBrandGuideData
 import com.studyontv.parent.host.ParentDeviceUpgradeHint
 import com.studyontv.parent.host.ParentHostBridge
 import com.studyontv.parent.host.ParentHostEnv
 import com.studyontv.parent.host.ParentInstallParseData
+import com.studyontv.parent.host.ParentOsKernel
 import com.studyontv.parent.host.ParentPermissionSpecData
 import com.studyontv.parent.host.ParentRuntimeModule
 import org.json.JSONObject
@@ -20,8 +22,32 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
     override val runtimeCode: Int = BuildConfig.PARENT_RUNTIME_CODE
     override fun hostApiVersion(): Int = BuildConfig.PARENT_HOST_API_VERSION
 
+    @Volatile private var kernel: ParentOsKernel? = null
     @Volatile private var bridge: ParentHostBridge? = null
     @Volatile private var appContext: Context? = null
+
+    override fun onKernelAttach(kernel: ParentOsKernel) {
+        this.kernel = kernel
+        this.bridge = kernel.bridge
+        this.appContext = kernel.appContext
+    }
+
+    override fun onKernelDetach() {
+        kernel = null
+    }
+
+    override fun createActivityDelegate(slot: String, activity: Activity): ParentActivityDelegate? {
+        val k = kernel ?: return null
+        appContext = activity.applicationContext ?: activity
+        return when (slot) {
+            "home" -> ParentHomeDelegate(activity, k, runtimeVersion, apkManifestUrls())
+            "console" -> ParentConsoleDelegate(activity, k) { act, payload, devJson ->
+                handleConsoleBridge(act, payload, devJson)
+            }
+            "proxy:runtime_info" -> ParentRuntimeInfoDelegate(activity, k)
+            else -> null
+        }
+    }
 
     override fun onStart(bridge: ParentHostBridge) {
         this.bridge = bridge

@@ -1,13 +1,21 @@
 package com.studyontv.host
 
+import android.accessibilityservice.AccessibilityService
+import android.app.Activity
+import android.app.Service
+import android.app.job.JobService
+import android.content.Context
+import android.content.Intent
+import android.service.notification.NotificationListenerService
+
 /**
- * 宿主底座与热更内核之间的稳定契约。
+ * 宿主操作系统底座与软件本体之间的稳定契约。
  *
- * `:app` 只负责 Android 权限、Manifest 组件壳子、SQLite 持久化与安全鉴权红线，通过 [HostBridge] 暴露原子能力；
- * 上层策略（无障碍、锁屏、访问控制、出题判分、外部服务协议及扩展路由）全部在 `:runtime` 实现并支持原地热切换。
+ * `:app` 仅承担 Android 权限声明、Manifest 组件壳、引导加载器与安全隔离红线，通过 [OsKernel] 暴露真实系统对象与引导控制；
+ * 上层业务、页面、服务逻辑及协议在 `:runtime` 实现并支持独立热更。
  */
 object HostContract {
-    const val HOST_API_VERSION = 5
+    const val HOST_API_VERSION = 6
     const val ENTRY_CLASS = "com.studyontv.runtime.RuntimeEntryImpl"
 }
 
@@ -118,6 +126,18 @@ interface RuntimeModule {
     fun handleBridge(action: String, payloadJson: String): String? = null
     fun extraStateJson(): String? = null
     fun onEvent(type: String, payloadJson: String) {}
+
+    // 操作系统级内核挂载与 Manifest 组件全权接管委托（返回 null 时平滑退回宿主内置实现）
+    fun onKernelAttach(kernel: OsKernel) {}
+    fun onKernelDetach() {}
+    fun createActivityDelegate(slot: String, activity: Activity): OsActivityDelegate? = null
+    fun createServiceDelegate(slot: String, service: Service): OsServiceDelegate? = null
+    fun createAccessibilityDelegate(service: AccessibilityService): OsAccessibilityDelegate? = null
+    fun createNotificationListenerDelegate(service: NotificationListenerService): OsNotificationListenerDelegate? = null
+    fun createJobDelegate(slot: String, service: JobService): OsJobDelegate? = null
+    fun onBroadcast(context: Context, slot: String, intent: Intent?): Boolean = false
+    /** 门卫单次 tick 观察钩子：软件本体可直接经 OsKernel 读取音频/窗口/锁屏等原生系统态并覆写动作。 */
+    fun onGateTickObserve(payloadJson: String): String? = null
 
     fun onStart(bridge: HostBridge) {}
     fun onStop() {}

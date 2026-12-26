@@ -97,7 +97,10 @@ class ParentApkProvider : ContentProvider() {
         const val EXPORTS_SEGMENT = "exports"
         const val MIME_APK = "application/vnd.android.package-archive"
         private val SAFE_NAME_RE = Regex("^[A-Za-z0-9._-]+\\.apk$")
-        private val EXPORT_EXTS = setOf("zip", "json", "md", "txt", "jpg", "jpeg", "png")
+        private val EXPORT_EXTS = setOf(
+            "zip", "json", "md", "txt", "jpg", "jpeg", "png",
+            "pdf", "csv", "html", "docx", "mp3", "wav", "m4a"
+        )
 
         internal fun isSafeApkFileName(name: String): Boolean =
             name.isNotEmpty() &&
@@ -124,6 +127,13 @@ class ParentApkProvider : ContentProvider() {
             "txt" -> "text/plain"
             "jpg", "jpeg" -> "image/jpeg"
             "png" -> "image/png"
+            "pdf" -> "application/pdf"
+            "csv" -> "text/csv"
+            "html" -> "text/html"
+            "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            "mp3" -> "audio/mpeg"
+            "wav" -> "audio/wav"
+            "m4a" -> "audio/mp4"
             else -> "application/octet-stream"
         }
 

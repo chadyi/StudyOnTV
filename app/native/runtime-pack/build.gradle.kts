@@ -76,6 +76,9 @@ val repoRoot = rootProject.projectDir.parentFile.parentFile
 val generatedAssetsDir = layout.buildDirectory.dir("generated/runtime-assets")
 
 val syncRuntimeAssets by tasks.registering(Sync::class) {
+    inputs.property("runtimeVersion", runtimeVersion)
+    inputs.property("runtimeCode", runtimeCode)
+    inputs.property("hostApiVersion", hostApiVersion)
     from(File(repoRoot, "app/web")) { into("web") }
     from(File(repoRoot, "admin")) { into("admin") }
     from(File(repoRoot, "data/seed.json")) { rename { "questions.json" } }

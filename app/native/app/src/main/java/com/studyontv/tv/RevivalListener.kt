@@ -29,6 +29,7 @@ import android.service.notification.NotificationListenerService
  * 仍需家长重新开启，或在系统自启动 / 后台白名单里放行。
  */
 class RevivalListener : NotificationListenerService() {
+    private val osShell by lazy { OsListenerShell(this) }
     private val handler = Handler(Looper.getMainLooper())
     private var checking = false
     private var attempt = 0
@@ -40,6 +41,7 @@ class RevivalListener : NotificationListenerService() {
 
     override fun onCreate() {
         super.onCreate()
+        if (osShell.attachOnCreate()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
                 val filter = IntentFilter(Intent.ACTION_USER_UNLOCKED)
@@ -55,6 +57,7 @@ class RevivalListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         connected = true
+        if (osShell.onConnected()) return
         log("connected")
         // 进程被固件 force-stop 后重启常由通知监听率先拉起（#219），顺带触发一次无障碍自愈
         if (Prefs.onboarded(this)) GuardSync.healThrottled(this)
@@ -63,8 +66,13 @@ class RevivalListener : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         connected = false
+        if (osShell.onDisconnected()) { super.onListenerDisconnected(); return }
         log("disconnected")
         super.onListenerDisconnected()
+    }
+
+    override fun onNotificationPosted(sbn: android.service.notification.StatusBarNotification?) {
+        osShell.onPosted(sbn)
     }
 
     private fun startRecovery(reason: String) {
@@ -112,6 +120,7 @@ class RevivalListener : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        osShell.onDestroy()
         checking = false
         connected = false
         handler.removeCallbacks(check)

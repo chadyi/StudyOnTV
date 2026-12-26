@@ -49,7 +49,8 @@
 | `TvUi.kt` | 遥控器焦点逻辑、界面刷新 |
 | `DesktopMode.kt` / `LauncherIcon.kt` | 设为电视桌面、隐藏桌面图标 |
 | `UpdateActivity.kt` / `UpdateInstallReceiver.kt` / `Updater.kt` / `UpdateDownload.kt` / `ApkInstaller.kt` / `ApkProvider.kt` | 应用自更新、下载校验与安装 |
-| `RuntimeVerify.kt` / `RuntimeManager.kt` / `RuntimeHostBridge.kt` | 热更内核验签、双源检查、进程内原地热切换与防崩回退底座，经 `:host-api` 委托无障碍、锁屏与访问控制策略给 `:runtime` |
+| `RuntimeVerify.kt` / `RuntimeManager.kt` / `RuntimeHostBridge.kt` / `RuntimeUpdaterSources.kt` | 热更内核验签、双源检查与下载、进程内原地热切换与防崩回退引导加载器 |
+| `OsKernelImpl.kt` / `OsComponentShell.kt` / `ProxyActivity.kt` | 操作系统级内核句柄、Manifest 全组件防崩委托壳与通用占位 Activity 壳 |
 | `Pgyer.kt` | 蒲公英发布源 |
 
 ## 功能模块

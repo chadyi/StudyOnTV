@@ -30,6 +30,7 @@ import android.widget.VideoView
  * - 校验第一帧渲染（MEDIA_INFO_VIDEO_RENDERING_START），支持多条视频顺序轮换/随机切换与坏链自动跳过。
  */
 class EducationalVideoActivity : Activity() {
+    private val osShell by lazy { OsActivityShell("video", this) }
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var video: VideoView
     private lateinit var status: TextView
@@ -204,6 +205,7 @@ class EducationalVideoActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DeviceRuntime.ensure(this)
+        if (osShell.attach(savedInstanceState)) return
         openedAt = SystemClock.elapsedRealtime()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (DeviceBridge.isTv(this)) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -326,7 +328,13 @@ class EducationalVideoActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (osShell.isActive) { osShell.onWindowFocusChanged(hasFocus); return }
         if (hasFocus) enterImmersiveFullscreen()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (osShell.isActive) return osShell.dispatchKeyEvent(event) ?: super.dispatchKeyEvent(event)
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -356,6 +364,7 @@ class EducationalVideoActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (osShell.isActive) { osShell.onResume(); return }
         resumed = true
         enterImmersiveFullscreen()
         val now = SystemClock.elapsedRealtime()
@@ -372,6 +381,7 @@ class EducationalVideoActivity : Activity() {
     }
 
     override fun onPause() {
+        if (osShell.isActive) { osShell.onPause(); super.onPause(); return }
         resumed = false
         handler.removeCallbacks(tick)
         handler.removeCallbacks(hideControlsTask)
@@ -381,6 +391,7 @@ class EducationalVideoActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (osShell.isActive) { osShell.onDestroy(); super.onDestroy(); return }
         handler.removeCallbacks(tick)
         handler.removeCallbacks(hideControlsTask)
         if (::video.isInitialized) video.stopPlayback()

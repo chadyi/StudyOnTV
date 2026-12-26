@@ -47,7 +47,7 @@ internal object RuntimeVerify {
         val m = HOST_API_RE.find(notes) ?: return null
         val min = m.groupValues[1].toIntOrNull() ?: return null
         val max = m.groupValues[2].toIntOrNull() ?: min
-        return if (min > 0 && max >= min) min to max else null
+        return if (min > 0 && (max == 0 || max >= min)) min to max else null
     }
 
     fun parseRuntimeCodeTag(notes: String): Int? =
@@ -63,7 +63,7 @@ internal object RuntimeVerify {
         .trim()
 
     fun isHostApiCompatible(hostApi: Int, minHostApi: Int, maxHostApi: Int): Boolean =
-        minHostApi > 0 && maxHostApi >= minHostApi && hostApi in minHostApi..maxHostApi
+        minHostApi > 0 && hostApi >= minHostApi && (maxHostApi == 0 || (maxHostApi >= minHostApi && hostApi <= maxHostApi))
 
     /** 解析仓库 `runtime.json` 清单。 */
     fun parseRuntimeManifestJson(jsonText: String, source: String = "GitHub"): RuntimeRelease? {

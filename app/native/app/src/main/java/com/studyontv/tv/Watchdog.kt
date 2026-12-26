@@ -17,11 +17,14 @@ import org.json.JSONObject
  * 同时记录每次开机后服务是怎样、多久启动的，家长面板据此提示“开机自启可能被拦截”。
  */
 class Watchdog : JobService() {
+    private val osShell by lazy { OsJobShell("watchdog", this) }
+
     override fun onStartJob(params: JobParameters?): Boolean {
+        osShell.onStartJob(params)?.let { return it }
         GateService.ensureRunning(this, "job")
         return false
     }
-    override fun onStopJob(params: JobParameters?): Boolean = true
+    override fun onStopJob(params: JobParameters?): Boolean = osShell.onStopJob(params) ?: true
 
     companion object {
         private const val JOB_ID = 7301

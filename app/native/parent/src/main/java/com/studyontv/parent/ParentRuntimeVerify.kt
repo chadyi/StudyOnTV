@@ -52,13 +52,13 @@ internal object ParentRuntimeVerify {
     )
 
     fun isHostApiCompatible(hostApi: Int, minHostApi: Int, maxHostApi: Int): Boolean =
-        minHostApi > 0 && maxHostApi >= minHostApi && hostApi in minHostApi..maxHostApi
+        minHostApi > 0 && hostApi >= minHostApi && (maxHostApi == 0 || (maxHostApi >= minHostApi && hostApi <= maxHostApi))
 
     fun parseHostApiRange(notes: String): Pair<Int, Int>? {
         val m = HOST_API_RE.find(notes) ?: return null
         val min = m.groupValues[1].toIntOrNull() ?: return null
         val max = m.groupValues[2].toIntOrNull() ?: min
-        return if (min > 0 && max >= min) min to max else null
+        return if (min > 0 && (max == 0 || max >= min)) min to max else null
     }
 
     fun parseRuntimeCodeTag(notes: String): Int? =
@@ -381,6 +381,25 @@ internal object ParentRuntimeVerify {
                 return
             } finally {
                 conn.disconnect()
+            }
+        }
+    }
+
+    fun unpackAssets(apkFile: File, targetDir: File) {
+        if (targetDir.exists()) targetDir.deleteRecursively()
+        targetDir.mkdirs()
+        val canonicalRoot = targetDir.canonicalPath + File.separator
+        java.util.zip.ZipFile(apkFile).use { zip ->
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (entry.isDirectory || !entry.name.startsWith("assets/")) continue
+                val rel = entry.name.removePrefix("assets/")
+                if (rel.isEmpty() || rel.contains("..") || rel.contains('\\')) continue
+                val outFile = File(targetDir, rel)
+                require(outFile.canonicalPath.startsWith(canonicalRoot)) { "非法资源路径" }
+                outFile.parentFile?.mkdirs()
+                zip.getInputStream(entry).use { input -> outFile.outputStream().use { output -> input.copyTo(output, 32 * 1024) } }
             }
         }
     }

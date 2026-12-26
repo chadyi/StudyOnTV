@@ -1,5 +1,6 @@
 package com.studyontv.runtime
 
+import android.app.Activity
 import com.studyontv.host.AccessControlPolicy
 import com.studyontv.host.AccessibilityPolicy
 import com.studyontv.host.GatePolicy
@@ -7,6 +8,8 @@ import com.studyontv.host.HostBridge
 import com.studyontv.host.HostEnv
 import com.studyontv.host.LanServerPolicy
 import com.studyontv.host.LearningPolicy
+import com.studyontv.host.OsActivityDelegate
+import com.studyontv.host.OsKernel
 import com.studyontv.host.RuntimeApiRequest
 import com.studyontv.host.RuntimeApiResponse
 import com.studyontv.host.RuntimeModule
@@ -31,6 +34,17 @@ class RuntimeEntryImpl : RuntimeModule {
     override val learning: LearningPolicy = RuntimeLearningPolicy()
     override val protocols: ServiceProtocolPolicy = RuntimeServiceProtocolPolicy()
     override val lan: LanServerPolicy = RuntimeLanPolicy({ bridge }, accessControl)
+
+    override fun onKernelAttach(kernel: OsKernel) {
+        RuntimeOsController.attach(kernel)
+    }
+
+    override fun onKernelDetach() {
+        RuntimeOsController.detach()
+    }
+
+    override fun createActivityDelegate(slot: String, activity: Activity): OsActivityDelegate? =
+        RuntimeOsController.createActivityDelegate(slot, activity)
 
     override fun onStart(bridge: HostBridge) {
         this.bridge = bridge
@@ -65,6 +79,7 @@ class RuntimeEntryImpl : RuntimeModule {
     }
 
     override fun handleApi(request: RuntimeApiRequest): RuntimeApiResponse? {
+        RuntimeOsController.handleApi(request)?.let { return it }
         RuntimeRemoteRelay.handleApi(request, bridge)?.let { return it }
         RuntimeDictation.handleApi(request, bridge)?.let { return it }
         if (request.method == "GET" && (
@@ -85,7 +100,8 @@ class RuntimeEntryImpl : RuntimeModule {
                             "aiProtocol", "edgeTts", "dailyReport", "apiHook",
                             "storage", "net", "websocket", "localApi", "control",
                             "bridge", "events", "typeMix", "weekendQuota",
-                            "lanAuth", "lanRouteIntercept", "remoteRelay", "dictation", "appDailyLimits"
+                            "lanAuth", "lanRouteIntercept", "remoteRelay", "dictation", "appDailyLimits",
+                            "osKernel", "componentDelegates", "proxyActivity", "bootloaderControl"
                         )
                     )
                 )

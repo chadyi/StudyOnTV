@@ -21,6 +21,7 @@ class RegressionInstrumentation : Instrumentation() {
     private var remoteOverride = false
     private var wrongAnswerNext = false
     private var questionPaging = false
+    private var osKernel = false
     private var videoUrl = ""
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
@@ -37,12 +38,23 @@ class RegressionInstrumentation : Instrumentation() {
         remoteOverride = arguments?.getString("remoteOverride") == "1"
         wrongAnswerNext = arguments?.getString("wrongAnswerNext") == "1"
         questionPaging = arguments?.getString("questionPaging") == "1"
+        osKernel = arguments?.getString("osKernel") == "1"
         videoUrl = arguments?.getString("url") ?: ""
         start()
     }
 
     override fun onStart() {
         val results = Bundle()
+        if (osKernel) {
+            try {
+                results.putString("stream", OsKernelRegression.run(this))
+                finish(Activity.RESULT_OK, results)
+            } catch (e: Throwable) {
+                results.putString("stream", android.util.Log.getStackTraceString(e))
+                finish(Activity.RESULT_CANCELED, results)
+            }
+            return
+        }
         if (clockQuota) {
             try {
                 FeatureRegression.clockQuota(targetContext)

@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.view.View
 
 class GateService : Service() {
+    private val osShell by lazy { OsServiceShell("gate", this) }
     internal val handler = Handler(Looper.getMainLooper())
     internal var lastTickElapsed = SystemClock.elapsedRealtime()
     internal var lastTickUptime = SystemClock.uptimeMillis()
@@ -103,6 +104,12 @@ class GateService : Service() {
         // #166：2GB 内存电视被强杀后重启时 IO 慢，先抢在任何数据库/磁盘操作前调用 startForeground，避免 5 秒超时崩掉
         enterForegroundNotification()
         DeviceRuntime.ensure(this)
+        OsKernelImpl.registerGateService(this)
+        if (osShell.attach()) {
+            instance = this
+            Prefs.setServiceRunning(this, true)
+            return
+        }
         PeerDiscovery.start(this, DeviceRuntime.store)
         UninstallGuard.restoreOwnerPolicy(this)
         overlay = GateOverlay(this, GateOverlay.applicationWindowType())
@@ -165,6 +172,7 @@ class GateService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         enterForegroundNotification()
+        if (osShell.isActive) return osShell.onStartCommand(intent, flags, startId) ?: START_STICKY
         return START_STICKY
     }
 
@@ -172,6 +180,11 @@ class GateService : Service() {
 
     /** 手机上从“最近任务”划掉应用时，部分系统会连带停止服务；2 秒后自动拉起 */
     override fun onTaskRemoved(rootIntent: Intent?) {
+        if (osShell.isActive) {
+            osShell.onTaskRemoved(rootIntent)
+            super.onTaskRemoved(rootIntent)
+            return
+        }
         scheduleRestart(this, 2000)
         super.onTaskRemoved(rootIntent)
     }
@@ -179,6 +192,7 @@ class GateService : Service() {
     /** 收到系统低内存回调时立即释放后台缓存的隐藏悬浮窗 WebView，绝不碰当前正在显示或等输入的锁屏。 */
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        if (osShell.isActive) { osShell.onTrimMemory(level); return }
         if (::overlay.isInitialized && overlay.hasCachedWebView &&
             shouldTrimHiddenOverlay(level, overlay.isShowing, InputSupport.active || AnswerInput.isSettling())
         ) {
@@ -192,10 +206,19 @@ class GateService : Service() {
 
     override fun onLowMemory() {
         super.onLowMemory()
+        if (osShell.isActive) { osShell.onLowMemory(); return }
         onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
     }
 
     override fun onDestroy() {
+        OsKernelImpl.registerGateService(null)
+        if (osShell.isActive) {
+            osShell.onDestroy()
+            instance = null
+            Prefs.setServiceRunning(this, false)
+            super.onDestroy()
+            return
+        }
         try { DeviceRuntime.learning.flushUsage() } catch (_: Exception) { }
         try { PeerDiscovery.stop() } catch (_: Exception) { }
         if (Prefs.onboarded(this)) scheduleRestart(this, 5000)

@@ -18,6 +18,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 
 class ParentActivity : Activity() {
+    private val osShell by lazy { OsActivityShell("parent", this) }
     private var verified = false
     private var initialSetup = false
     /** Read by the key filter: no password/preferences lookup may happen in that callback. */
@@ -35,6 +36,7 @@ class ParentActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DeviceRuntime.ensure(this)
+        if (osShell.attach(savedInstanceState)) return
         initialSetup = !AdminAuth.configured(this)
         if (!initialSetup && AdminAuth.recentlyVerified()) { verified = true; connection() }
         else form(initialSetup)
@@ -170,6 +172,7 @@ class ParentActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (MainActivity.isPowerKey(event.keyCode)) return super.dispatchKeyEvent(event)
+        if (osShell.isActive) return osShell.dispatchKeyEvent(event) ?: super.dispatchKeyEvent(event)
         val view = web
         if (showingWeb && view != null) {
             val url = view.url.orEmpty()
@@ -190,6 +193,7 @@ class ParentActivity : Activity() {
     private var stoppedAt = 0L
 
     override fun onStop() {
+        if (osShell.isActive) { osShell.onStop(); super.onStop(); return }
         super.onStop()
         stoppedAt = android.os.SystemClock.elapsedRealtime()
     }
@@ -238,6 +242,7 @@ class ParentActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (osShell.isActive) { osShell.onActivityResult(requestCode, resultCode, data); return }
         if (requestCode != REQ_FILE_CHOOSER) return
         awaitingFileChooser = false
         val cb = pendingFileCallback
@@ -261,6 +266,7 @@ class ParentActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        if (osShell.isActive) { osShell.onStart(); return }
         // 去系统权限页转一圈回来不用重新输密码；选文件期间不超时重建，避免丢失已选文件回调
         if (!awaitingFileChooser && verified && stoppedAt > 0 && android.os.SystemClock.elapsedRealtime() - stoppedAt > 60000) {
             verified = false
@@ -269,7 +275,13 @@ class ParentActivity : Activity() {
         }
     }
 
+    override fun onResume() { super.onResume(); osShell.onResume() }
+    override fun onPause() { osShell.onPause(); super.onPause() }
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (osShell.isActive && osShell.onBackPressed()) return; super.onBackPressed() }
+
     override fun onDestroy() {
+        if (osShell.isActive) { osShell.onDestroy(); super.onDestroy(); return }
         releaseWeb()
         super.onDestroy()
     }

@@ -17,6 +17,7 @@ import org.json.JSONObject
 
 
 class UpdateActivity : Activity() {
+    private val osShell by lazy { OsActivityShell("update", this) }
     private var force = false
     private var sha256 = ""
     private var targetVersion = ""
@@ -61,6 +62,8 @@ class UpdateActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DeviceRuntime.ensure(this)
+        if (osShell.attach(savedInstanceState)) return
         UpdateDownload.attach(this)
         UpdateDownload.cancelInstallReadyNotification(this)
         if (LocalOnlyGuard.enabled) {
@@ -186,13 +189,14 @@ class UpdateActivity : Activity() {
         }
     }
 
-    override fun onStart() { super.onStart(); UpdateInstallReceiver.attachForegroundHost(installHost) }
-    override fun onStop() { UpdateInstallReceiver.detachForegroundHost(installHost); super.onStop() }
-    override fun onPause() { if (installLaunching || installHandedOff) leftForegroundSinceHandoff = true; super.onPause() }
+    override fun onStart() { super.onStart(); if (osShell.isActive) osShell.onStart() else UpdateInstallReceiver.attachForegroundHost(installHost) }
+    override fun onStop() { if (osShell.isActive) osShell.onStop() else UpdateInstallReceiver.detachForegroundHost(installHost); super.onStop() }
+    override fun onPause() { if (osShell.isActive) osShell.onPause() else if (installLaunching || installHandedOff) leftForegroundSinceHandoff = true; super.onPause() }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (osShell.isActive) { osShell.onNewIntent(intent); return }
         val data = try { JSONObject(intent.getStringExtra("payload") ?: "{}") } catch (_: Exception) { JSONObject() }
         data.optString("latest", "").trim().takeIf { it.isNotEmpty() }?.let { targetVersion = it }
         data.optString("url", "").trim().takeIf { it.isNotEmpty() }?.let { downloadUrl = it }
@@ -210,6 +214,7 @@ class UpdateActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (osShell.isActive) { osShell.onResume(); return }
         if (!::status.isInitialized) return
         val error = Prefs.updateInstallError(this)
         if (error.isNotEmpty()) {
@@ -235,6 +240,7 @@ class UpdateActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (osShell.isActive) { osShell.onDestroy(); super.onDestroy(); return }
         UpdateInstallReceiver.detachForegroundHost(installHost)
         probeToken++   // 作废仍在排队的探测任务
         if (!installHandedOff) {
@@ -464,7 +470,7 @@ class UpdateActivity : Activity() {
 
     
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { if (!force) finish() }
+    override fun onBackPressed() { if (osShell.isActive) { if (!osShell.onBackPressed()) super.onBackPressed(); return }; if (!force) finish() }
 
     @Suppress("DEPRECATION")
     private fun immersive() {

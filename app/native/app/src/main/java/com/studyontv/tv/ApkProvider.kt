@@ -105,7 +105,10 @@ class ApkProvider : ContentProvider() {
         const val EXPORTS_DIR = "exports"
         const val EXPORTS_SEGMENT = "exports"
         private val CAMERA_NAME_RE = Regex("^capture_[0-9]+\\.jpg$")
-        private val EXPORT_EXTS = setOf("zip", "json", "md", "txt", "jpg", "jpeg", "png")
+        private val EXPORT_EXTS = setOf(
+            "zip", "json", "md", "txt", "jpg", "jpeg", "png",
+            "pdf", "csv", "html", "docx", "mp3", "wav", "m4a"
+        )
 
         internal fun isSafeExportFileName(name: String): Boolean {
             if (name.isEmpty() || name.length > 120) return false
@@ -124,6 +127,13 @@ class ApkProvider : ContentProvider() {
             "txt" -> "text/plain"
             "jpg", "jpeg" -> "image/jpeg"
             "png" -> "image/png"
+            "pdf" -> "application/pdf"
+            "csv" -> "text/csv"
+            "html" -> "text/html"
+            "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            "mp3" -> "audio/mpeg"
+            "wav" -> "audio/wav"
+            "m4a" -> "audio/mp4"
             else -> "application/octet-stream"
         }
 

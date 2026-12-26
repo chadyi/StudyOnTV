@@ -185,19 +185,26 @@ internal fun GateService.checkForegroundImpl() {
         config, awake, monitoring, free, unlimited, inExemptWindow,
         statusReason, pendingFeedback, practiceMode, pkg, isLauncherPkg, isTransientPkg
     )
-    val lockedPausing = lockedAudio == LockedAudioAction.PAUSE_AUDIO
+    val osObserve = OsDelegateRegistry.observeGateTick(
+        this, awake, monitoring, free, DeviceBridge.isTv(this), pkg,
+        ownForeground, ownMultiWindow, floatingCoexist, statusReason, GateService.hasGate()
+    )
+    val obsPauseAudio = osObserve?.optBoolean("pauseAudio", false) == true
+    val obsCountActive = osObserve?.optBoolean("countActive", false) == true
+    val obsForceOverlay = osObserve?.optBoolean("forceOverlay", false) == true
+    val lockedPausing = lockedAudio == LockedAudioAction.PAUSE_AUDIO || obsPauseAudio
     lockedAudioBlockedNow = lockedPausing
-    val active = tickDecision.active || lockedAudio == LockedAudioAction.COUNT
+    val active = tickDecision.active || lockedAudio == LockedAudioAction.COUNT || obsCountActive
     val effectiveFree = tickDecision.effectiveFree && !lockedPausing
-    val protecting = tickDecision.protecting
+    val protecting = tickDecision.protecting || obsForceOverlay
     val gateReason = tickDecision.gateReason
     freeNow = effectiveFree
     if (effectiveFree && MediaPause.active) MediaPause.releaseAll(this)
     if (lockedPausing && !MediaPause.active) MediaPause.pause(this)
     else if (!lockedPausing && !awake && !gateShownImpl() && MediaPause.active) MediaPause.releaseAll(this)
-    gateExpectedNow = tickDecision.gateExpectedNow
+    gateExpectedNow = tickDecision.gateExpectedNow || obsForceOverlay
     AudioController.syncLearningActivity(effectiveFree, gateExpectedNow)
-    wasUsing = tickDecision.wasUsing || lockedAudio == LockedAudioAction.COUNT
+    wasUsing = tickDecision.wasUsing || lockedAudio == LockedAudioAction.COUNT || obsCountActive
     beatWatchImpl(wasUsing)
     if (tickDecision.shouldHideGate) {
         val hadGate = GateService.hasGate()

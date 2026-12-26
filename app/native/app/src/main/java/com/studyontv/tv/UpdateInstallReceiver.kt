@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference
  */
 class UpdateInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (OsBroadcastShell.dispatch(context, "install_result", intent)) return
         if (intent.action != ApkInstaller.ACTION_INSTALL_RESULT) return
         // 安装回调可能单独冷启动进程，仍须落盘结果并清理会话，不能依赖主界面先初始化。
         UpdateDownload.attach(context)

@@ -37,6 +37,7 @@ import java.util.Locale
  * 这里全部是系统控件，没有 androidx 依赖（整个 App 都没有）。
  */
 class HomeActivity : Activity() {
+    private val osShell by lazy { OsActivityShell("home", this) }
     private companion object {
         const val KIND_LEARN = 0
         const val KIND_APP = 1
@@ -69,6 +70,7 @@ class HomeActivity : Activity() {
         try {
             // 桌面可能是开机后第一个起来的界面，运行时和守护服务要在这里保证起来
             DeviceRuntime.ensure(this)
+            if (osShell.attach(savedInstanceState)) return
             if (!AdminAuth.configured(this)) {
                 startActivity(Intent(this, ParentActivity::class.java)); finish(); return
             }
@@ -87,11 +89,13 @@ class HomeActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (osShell.isActive) { osShell.onNewIntent(intent); return }
         renderStatus()
     }
 
     override fun onResume() {
         super.onResume()
+        if (osShell.isActive) { osShell.onResume(); return }
         renderStatus()
         handler.removeCallbacks(refresh)
         handler.postDelayed(refresh, 30_000)
@@ -99,11 +103,13 @@ class HomeActivity : Activity() {
     }
 
     override fun onPause() {
+        if (osShell.isActive) { osShell.onPause(); super.onPause(); return }
         super.onPause()
         handler.removeCallbacks(refresh)
     }
 
     override fun onDestroy() {
+        if (osShell.isActive) { osShell.onDestroy(); super.onDestroy(); return }
         handler.removeCallbacksAndMessages(null)
         super.onDestroy()
     }

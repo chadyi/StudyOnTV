@@ -27,6 +27,7 @@ class AdbWizardActivity : Activity() {
         private const val REQ_PICK_APK = 5201
     }
 
+    private val osShell by lazy { ParentActivityShell("adb_wizard", this) }
     private val worker = Executors.newSingleThreadExecutor()
     private val scanning = AtomicBoolean(false)
     private val running = AtomicBoolean(false)
@@ -55,6 +56,7 @@ class AdbWizardActivity : Activity() {
 
         val prefillIp = intent.getStringExtra(EXTRA_PREFILL_IP).orEmpty().trim()
         val fixOnly = intent.getBooleanExtra(EXTRA_FIX_ONLY, false)
+        if (osShell.attach(savedInstanceState)) return
         val customRoot = ParentRuntimeManager.withFallback {
             it.replaceAdbWizardView(this, ParentHostBridgeImpl(this), prefillIp, fixOnly)
         }
@@ -109,10 +111,16 @@ class AdbWizardActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (osShell.isActive) { osShell.onResume(); return }
         ParentDebugFab.attach(this, { "parent-adb-wizard" })
     }
 
+    override fun onPause() { osShell.onPause(); super.onPause() }
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (osShell.isActive && osShell.onBackPressed()) return; super.onBackPressed() }
+
     override fun onDestroy() {
+        osShell.onDestroy()
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -195,6 +203,7 @@ class AdbWizardActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (osShell.isActive) { osShell.onActivityResult(requestCode, resultCode, data); return }
         if (requestCode == REQ_PICK_APK && resultCode == RESULT_OK) {
             val uri: Uri = data?.data ?: return
             Toast.makeText(this, "正在校验安装包…", Toast.LENGTH_SHORT).show()

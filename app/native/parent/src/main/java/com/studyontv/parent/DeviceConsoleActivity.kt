@@ -65,6 +65,7 @@ class DeviceConsoleActivity : Activity() {
         }
     }
 
+    private val osShell by lazy { ParentActivityShell("console", this) }
     private val io = Executors.newSingleThreadExecutor()
 
     private lateinit var views: DeviceConsoleViews
@@ -147,6 +148,7 @@ class DeviceConsoleActivity : Activity() {
         ParentRuntimeManager.init(this)
         val palette = ParentUi.palette(this)
         ParentUi.applySystemBars(this, palette)
+        if (osShell.attach(savedInstanceState)) return
 
         val ip = intent.getStringExtra(EXTRA_IP).orEmpty()
         val scheme = intent.getStringExtra(EXTRA_SCHEME).orEmpty().lowercase().let { if (it == "https") "https" else "http" }
@@ -205,6 +207,7 @@ class DeviceConsoleActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (osShell.isActive) { osShell.onResume(); return }
         ParentDebugFab.attach(this, { currentRouteLabel() }, { targetHost.host })
     }
 
@@ -408,6 +411,7 @@ class DeviceConsoleActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (osShell.isActive) { osShell.onActivityResult(requestCode, resultCode, data); return }
         if (requestCode == REQ_FILE_CHOOSER) {
             val cb = pendingFileCallback
             pendingFileCallback = null
@@ -433,6 +437,10 @@ class DeviceConsoleActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (osShell.isActive) {
+            if (!osShell.onBackPressed()) super.onBackPressed()
+            return
+        }
         if (this::views.isInitialized && !views.isOfflineVisible() && views.webView.canGoBack()) {
             views.webView.goBack()
         } else {
@@ -441,11 +449,13 @@ class DeviceConsoleActivity : Activity() {
     }
 
     override fun onPause() {
+        if (osShell.isActive) { osShell.onPause(); super.onPause(); return }
         super.onPause()
         try { CookieManager.getInstance().flush() } catch (_: Exception) { }
     }
 
     override fun onDestroy() {
+        if (osShell.isActive) { osShell.onDestroy(); io.shutdownNow(); super.onDestroy(); return }
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
         io.shutdownNow()

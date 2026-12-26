@@ -57,6 +57,14 @@
         <intent><action android:name="android.content.pm.action.CONFIRM_INSTALL" /></intent>
         <!-- 手机 / 平板拍照提交答案：Android 11+ 探测系统相机，无需申请 CAMERA 敏感权限 -->
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <!-- OS 底座预埋非敏感查询：文件导入导出、系统分享、外部链接与音频媒体服务，避免软件层升级时被 Android 11+ 包可见性拦截 -->
+        <intent><action android:name="android.intent.action.OPEN_DOCUMENT" /><data android:mimeType="*/*" /></intent>
+        <intent><action android:name="android.intent.action.CREATE_DOCUMENT" /><data android:mimeType="*/*" /></intent>
+        <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="*/*" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="http" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/vnd.android.package-archive" /></intent>
+        <intent><action android:name="android.media.browse.MediaBrowserService" /></intent>
     </queries>
 
     <application
@@ -133,6 +141,22 @@
             android:screenOrientation="unspecified" />
 
         <activity android:name=".ParentActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+
+        <!-- OS 通用占位 Activity 壳：软件本体（:runtime）未来新增任意全屏页或半透明弹窗页都可直接复用，无需再改 Manifest 重装底座 -->
+        <activity
+            android:name=".ProxyActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:screenOrientation="unspecified"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".TranslucentProxyActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:screenOrientation="unspecified"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".GateService"

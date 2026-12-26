@@ -19,6 +19,7 @@ import android.widget.Toast
  * 每行右侧显示“已开启 / 去开启”，从系统设置返回后自动刷新。手机上为单列。
  */
 class OnboardingActivity : Activity() {
+    private val osShell by lazy { OsActivityShell("onboarding", this) }
     private data class Item(val row: TvUi.Row, val enabled: () -> Boolean, val optional: Boolean)
     private val items = mutableListOf<Item>()
     private lateinit var modeTitle: TextView
@@ -38,10 +39,11 @@ class OnboardingActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DeviceRuntime.ensure(this)
+        if (osShell.attach(savedInstanceState)) return
         if (!AdminAuth.configured(this)) {
             startActivity(Intent(this, ParentActivity::class.java)); finish(); return
         }
-        DeviceRuntime.ensure(this)
         if (tv) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         val p = TvUi.palette(this)
         window.decorView.setBackgroundColor(p.bg)
@@ -222,6 +224,7 @@ class OnboardingActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (osShell.isActive) { osShell.onResume(); return }
         // 从系统设置回来必须重新探测悬浮窗：长虹等机型 Settings.canDrawOverlays 永远返回 false，
         // 只有真实 addView 探针能确认，否则家长授权完回到这里仍看到「未开启」（issue #92）。
         OverlayAccess.invalidate()
@@ -230,7 +233,12 @@ class OnboardingActivity : Activity() {
     }
 
     override fun onPause() {
+        if (osShell.isActive) { osShell.onPause(); super.onPause(); return }
         handler.removeCallbacks(refreshStatus)
         super.onPause()
     }
+
+    override fun onDestroy() { osShell.onDestroy(); super.onDestroy() }
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (osShell.isActive && osShell.onBackPressed()) return; super.onBackPressed() }
 }

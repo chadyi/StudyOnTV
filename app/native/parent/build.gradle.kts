@@ -32,6 +32,7 @@ android {
         applicationId = "com.studyontv.parent"
         minSdk = 21
         targetSdk = 34
+        testInstrumentationRunner = "com.studyontv.parent.ParentOsKernelInstrumentation"
         versionCode = parentVersionCode
         versionName = parentVersionName
         val localOnly = (project.findProperty("localOnly")?.toString()?.toBoolean() == true) ||

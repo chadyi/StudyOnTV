@@ -16,6 +16,7 @@ import android.webkit.WebView
 import java.io.File
 
 open class MainActivity : Activity() {
+    private val osShell by lazy { OsActivityShell(if (this is GateActivity) "gate" else "main", this) }
     protected var web: WebView? = null
     private var webReleased = false
     private var webLoadRetries = 0
@@ -52,14 +53,15 @@ open class MainActivity : Activity() {
         // 进程被杀 / 升级后先恢复上次遗留的媒体流静音，避免电视一直无声（issue #116）。
         // 放在配置检查之前：即使还没完成设置，也不该让整机保持静音。
         MediaPause.recover(this)
+        if (handleWatchdogRevive(intent)) return
+        DeviceRuntime.ensure(this)
+        if (osShell.attach(savedInstanceState)) return
         if (!AdminAuth.configured(this)) {
             startActivity(Intent(this, ParentActivity::class.java)); finish(); return
         }
         if (!Prefs.onboarded(this)) {
             startActivity(Intent(this, OnboardingActivity::class.java)); finish(); return
         }
-        if (handleWatchdogRevive(intent)) return
-        DeviceRuntime.ensure(this)
         syncHideOverlayWindows()
         checkCrashReport()   // 检测上次崩溃标记，有则弹窗
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -223,7 +225,10 @@ open class MainActivity : Activity() {
         AnswerInput.deliverPending(created)
     }
 
+    override fun onStart() { super.onStart(); osShell.onStart() }
+
     override fun onStop() {
+        if (osShell.isActive) { osShell.onStop(); super.onStop(); return }
         super.onStop()
         MediaPause.release(this)
         SpeechReader.stop()
@@ -243,6 +248,7 @@ open class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (osShell.isActive) { osShell.onNewIntent(intent); return }
         if (handleWatchdogRevive(intent)) return
         val reason = intent?.getStringExtra("reason")
         page = if (this is GateActivity && reason != null) gateLearningPage(reason) else "quiz"
@@ -254,6 +260,7 @@ open class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        if (osShell.isActive) { osShell.onPause(); super.onPause(); return }
         super.onPause()
         InlineVoiceInput.cancel()
         Updater.removeApkReadyListener(onApkReady)
@@ -284,6 +291,7 @@ open class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean) {
         super.onMultiWindowModeChanged(isInMultiWindowMode)
+        if (osShell.isActive) { osShell.onMultiWindowModeChanged(isInMultiWindowMode); return }
         syncHideOverlayWindows()
         if (isInMultiWindowMode) MediaPause.release(this)
         GateService.refreshNow()
@@ -291,6 +299,7 @@ open class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (osShell.isActive) { osShell.onResume(); return }
         mainHandler.removeCallbacks(clearCameraChooserTask)
         cameraChooserActive = false
         syncHideOverlayWindows()
@@ -323,6 +332,7 @@ open class MainActivity : Activity() {
             }
             return super.dispatchKeyEvent(event)
         }
+        if (osShell.isActive) return osShell.dispatchKeyEvent(event) ?: super.dispatchKeyEvent(event)
         if (DebugCaptureOverlay.handleRemoteKey(this, event)) return true
         // 手机 / 平板把方向键和回车交给网页输入框，仅拦截返回键给 window.TV.back()
         if (!DeviceBridge.isTv(this) && event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
@@ -381,6 +391,7 @@ open class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (osShell.isActive) { osShell.onActivityResult(requestCode, resultCode, data); super.onActivityResult(requestCode, resultCode, data); return }
         if (requestCode == REQ_MEDIA_CHOOSER) {
             val cb = fileChooserCallback
             val camUri = pendingCameraUri
@@ -404,11 +415,19 @@ open class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (osShell.isActive) { osShell.onRequestPermissionsResult(requestCode, permissions, grantResults); super.onRequestPermissionsResult(requestCode, permissions, grantResults); return }
         if (InlineVoiceInput.onPermissionResult(this, requestCode, grantResults)) return
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (osShell.isActive && osShell.onBackPressed()) return
+        super.onBackPressed()
+    }
+
     override fun onDestroy() {
+        if (osShell.isActive) { osShell.onDestroy(); super.onDestroy(); return }
         mainHandler.removeCallbacks(clearCameraChooserTask)
         cameraChooserActive = false
         fileChooserCallback?.onReceiveValue(null)
