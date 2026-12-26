@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.21",
-  "runtimeCode": 29,
-  "minHostApi": 6,
+  "runtimeVersion": "1.4.22",
+  "runtimeCode": 30,
+  "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 远程控制服务器支持动态切换，后续迁移或维护服务器时已配对设备自动跟随，无需重新配对或重装安装包\n- 远程服务维护期间自动提示维护状态并降低无效重连消耗",
-  "publishedAt": "2026-12-26T05:53:49.228Z",
+  "notes": "- 自动恢复旧版本设备的远程控制连接，无需重装安装包或重新配对\n- 远程控制服务器支持动态切换，后续迁移或维护时所有已配对设备自动跟随",
+  "publishedAt": "2026-12-26T10:23:48.484Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.21.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/5423cf1e44ecafaf8294749587daf462636ce7f2/StudyOnTV-Runtime-v1.4.21.apk",
-    "sha256": "a09fa186a667c2a38362ab24c2488739175a4c6e7195a37bb4d5bbbadff0cc40",
-    "size": 2208002,
+    "name": "StudyOnTV-Runtime-v1.4.22.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/b82bff9c8d223c030b2c8d501c65f4a524883994/StudyOnTV-Runtime-v1.4.22.apk",
+    "sha256": "468b7187fe579f727386a390e13c69ff5ee2d2299604ff06335f1b626d6916f8",
+    "size": 2208116,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
