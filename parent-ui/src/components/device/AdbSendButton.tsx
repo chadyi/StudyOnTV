@@ -7,12 +7,8 @@ import { t } from '@/i18n';
 import { adbHintToDeviceCommands } from '@/lib/adb-command';
 import { Button } from '@/components/ui/button';
 
-type Props = {
-  /** 原始电脑端 adb 提示文本；经 adbHintToDeviceCommands 翻译后发到设备 shell */
-  command: string;
-};
-
-export default function AdbSendButton({ command }: Props) {
+/** 把电脑端 adb 提示翻成设备 shell 命令并发送；输出交给调用方放在按钮行下方展示。 */
+export function useAdbSend(command: string) {
   const [output, setOutput] = useState<string | null>(null);
 
   const send = useMutation({
@@ -32,19 +28,23 @@ export default function AdbSendButton({ command }: Props) {
     },
   });
 
+  return { output, pending: send.isPending, send: () => send.mutate() };
+}
+
+export function AdbSendButton({ pending, onSend, size = 'sm' }: { pending: boolean; onSend: () => void; size?: 'sm' | 'default' }) {
   return (
-    <div className="space-y-2">
-      <div className="flex justify-end">
-        <Button variant="outline" disabled={send.isPending} onClick={() => send.mutate()}>
-          {send.isPending ? <LoaderCircle className="animate-spin" /> : <Send />}
-          {send.isPending ? t('device.adbSendRunning') : t('device.adbSend')}
-        </Button>
-      </div>
-      {output !== null && (
-        <pre className="max-h-40 overflow-y-auto overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
-          {output}
-        </pre>
-      )}
-    </div>
+    <Button size={size} variant="outline" disabled={pending} onClick={onSend}>
+      {pending ? <LoaderCircle className="animate-spin" /> : <Send />}
+      {pending ? t('device.adbSendRunning') : t('device.adbSend')}
+    </Button>
+  );
+}
+
+export function AdbSendOutput({ output }: { output: string | null }) {
+  if (output === null) return null;
+  return (
+    <pre className="max-h-40 overflow-y-auto overflow-x-auto rounded-lg border border-border/70 bg-muted/40 p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
+      {output}
+    </pre>
   );
 }
