@@ -10,6 +10,7 @@ import { ListRow } from '@/components/ui/list';
 import { cn } from '@/lib/utils';
 import type { CheckLevel, KeepAliveCheck } from '@/keepalive';
 import { buildCheckGuide } from './keepalive-guides';
+import { AdbSendButton, AdbSendOutput, useAdbSend } from './AdbSendButton';
 
 function levelStyle(level: CheckLevel) {
   if (level === 'ok') return { Icon: CircleCheck, label: t('device.t137'), className: 'text-status-success' };
@@ -38,6 +39,7 @@ export default function DeviceCheckRow({ check, device }: { check: KeepAliveChec
   const [open, setOpen] = useState(false);
   const { Icon, label, className } = levelStyle(check.level);
   const guide = check.level !== 'ok' ? buildCheckGuide(check.id, device) : {};
+  const adb = useAdbSend(guide.adbCommand || '');
   const shell = getParentShell();
   const hasAdbBridge = !!shell?.openAdbFix;
 
@@ -67,9 +69,12 @@ export default function DeviceCheckRow({ check, device }: { check: KeepAliveChec
           {check.level !== 'ok' && (
             <div className="flex flex-wrap justify-end gap-2">
               {guide.adbCommand && (
-                <Button size="sm" variant="outline" onClick={() => copyCommand(guide.adbCommand!)}>
-                  {t('device.guardCopyCmd')}
-                </Button>
+                <>
+                  <AdbSendButton pending={adb.pending} onSend={adb.send} />
+                  <Button size="sm" variant="outline" onClick={() => copyCommand(guide.adbCommand!)}>
+                    {t('device.guardCopyCmd')}
+                  </Button>
+                </>
               )}
               {hasAdbBridge ? (
                 <Button size="sm" onClick={() => shell?.openAdbFix?.()}>
@@ -84,6 +89,7 @@ export default function DeviceCheckRow({ check, device }: { check: KeepAliveChec
               )}
             </div>
           )}
+          <AdbSendOutput output={adb.output} />
         </div>
       )}
     </div>

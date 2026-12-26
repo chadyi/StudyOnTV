@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { mutationSaveState } from '@/components/settings/save-state';
 import { debugStatus } from '@/keepalive';
 import { copyCommand } from './DeviceCheckRow';
+import { AdbSendButton, AdbSendOutput, useAdbSend } from './AdbSendButton';
 import { ListRow } from '@/components/ui/list';
 
 type PendingConfirm = 'hide-launcher' | 'enable-desktop' | 'disable-desktop' | null;
@@ -34,6 +35,7 @@ export default function DeviceControlRows({
   const hasAdbBridge = !!shell?.openAdbFix;
   const pkg = deviceData?.flavor === 'mobile' ? 'com.studyontv.mobile' : 'com.studyontv.tv';
   const adbCmd = `adb connect ${deviceData?.ip || t('device.t177')}:5555\nadb shell dpm set-device-owner ${pkg}/com.studyontv.tv.UninstallGuard`;
+  const adb = useAdbSend(adbCmd);
   const refresh = () => client.invalidateQueries({ queryKey: ['device', sessionId] });
   const onError = (error: any) => toast.error(error.message);
 
@@ -119,6 +121,7 @@ export default function DeviceControlRows({
                   </Button>
                 ) : (
                   <>
+                    <AdbSendButton pending={adb.pending} onSend={adb.send} size="default" />
                     <Button variant="outline" onClick={() => copyCommand(adbCmd)}>
                       {t('device.guardCopyCmd')}
                     </Button>
@@ -131,6 +134,7 @@ export default function DeviceControlRows({
                 )}
               </div>
             )}
+            <AdbSendOutput output={adb.output} />
           </div>
         )}
       </div>
