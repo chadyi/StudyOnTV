@@ -176,7 +176,8 @@ if (existsSync(parentManifest)) {
   }
 }
 
-// 5 & 6. 校验 Android Kotlin 业务源文件行数与命名
+// 5 & 6. 校验 Android Kotlin 业务源文件行数、命名与 API 21 兼容性（禁 API 24+ java.util.function 崩溃接口）
+const API24_FUNCTION_RE = /\b(?:getAndUpdate|updateAndGet|accumulateAndGet|getAndAccumulate|computeIfAbsent|computeIfPresent|removeIf)\s*[({]|java\.util\.function\./;
 const ktFiles = [
   ...walk(join(repoRoot, 'app/native/app/src/main/java'), (_, name) => name.endsWith('.kt')),
   ...walk(join(repoRoot, 'app/native/parent/src/main/java'), (_, name) => name.endsWith('.kt')),
@@ -185,6 +186,20 @@ for (const file of ktFiles) {
   const rel = relative(repoRoot, file).replace(/\\/g, '/');
   const raw = readFileSync(file, 'utf8');
   checkNameAndLines(rel, raw, 450);
+}
+const allRuntimeKtFiles = [
+  ...ktFiles,
+  ...walk(join(repoRoot, 'app/native/runtime/src/main/java'), (_, name) => name.endsWith('.kt')),
+  ...walk(join(repoRoot, 'app/native/parent-runtime/src/main/java'), (_, name) => name.endsWith('.kt')),
+];
+for (const file of allRuntimeKtFiles) {
+  const rel = relative(repoRoot, file).replace(/\\/g, '/');
+  const clean = stripJsComments(readFileSync(file, 'utf8'));
+  clean.split('\n').forEach((line, idx) => {
+    if (API24_FUNCTION_RE.test(line)) {
+      failures.push(`[android-api21-compat] ${rel}:${idx + 1} 禁止调用 Android 7.0+ (API 24) 函数式集合/原子接口，老电视会抛 NoClassDefFoundError`);
+    }
+  });
 }
 
 // 7. 校验四端多语言词条对齐、占位符一致、XML 转义合法

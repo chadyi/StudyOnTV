@@ -561,7 +561,12 @@ object RuntimeRemoteRelay {
 
     private fun scheduleReconnectLocked(expectedGen: Long, minDelaySec: Long = 0L) {
         reconnectTask?.cancel(false)
-        val computed = backoffSec.getAndUpdate { cur -> (cur * 2).coerceAtMost(30) }.toLong()
+        // Android 5/6 (API 21-23) 不存在 java.util.function.IntUnaryOperator，禁止用 AtomicInteger.getAndUpdate
+        var cur = backoffSec.get()
+        while (!backoffSec.compareAndSet(cur, (cur * 2).coerceAtMost(30))) {
+            cur = backoffSec.get()
+        }
+        val computed = cur.toLong()
         val delay = if (minDelaySec > computed) minDelaySec else computed
         reconnectTask = scheduler?.schedule({
             synchronized(lock) {
@@ -673,14 +678,17 @@ object RuntimeRemoteRelay {
             rawBody = if (gz) RemoteRelayCrypto.gunzip(chunkBytes) ?: return else chunkBytes
         } else {
             val key = "$sid:$reqId"
-            val upload = pendingUploads.computeIfAbsent(key) {
-                PendingUpload(
+            // Android 5/6 (API 21-23) 不存在 java.util.function.Function，用 putIfAbsent 替代 computeIfAbsent
+            var upload = pendingUploads[key]
+            if (upload == null) {
+                val fresh = PendingUpload(
                     method = inner.optString("m", "POST").uppercase(Locale.US),
                     path = inner.optString("p", ""),
                     contentType = inner.optString("ct", ""),
                     gzipped = inner.optBoolean("gz", false),
                     totalChunks = total
                 )
+                upload = pendingUploads.putIfAbsent(key, fresh) ?: fresh
             }
             if (idx !in 0 until upload.totalChunks) return
             val completeBytes: ByteArray? = synchronized(upload) {
