@@ -1,21 +1,21 @@
 {
-  "version": "0.7.7",
-  "versionCode": 86,
+  "version": "0.7.8",
+  "versionCode": 87,
   "force": false,
-  "notes": "- 修复多孩子家庭在电视端填写答案返回后退回选人页的问题，并修复答题输入退场瞬间的门卫竞态\n- 补齐电视端 IPTV 与无图标前台应用在「不计时的应用」与「单个应用每日限时」列表中的发现能力\n- 修复热更内核在进程被系统清理时误触发拉黑回退，以及热切后前后端资源混载的问题\n- 优化电视悬浮学习页冷启加载检测与老旧 Android 7 及以下盒子的全屏学习页展示，并修复旧 WebView 兼容性\n- 补齐系统服务重启时的屏幕状态查询异常兜底，提升后台守护稳定性",
-  "publishedAt": "2026-12-25T10:10:25.880Z",
+  "notes": "- 升级应用底层热更新架构，后续多数功能更新与问题修复可直接在线生效，减少电视与平板反复手动安装升级\n- 更新与关于页补回「手动下载」按钮，安装受阻时可直接下载安装包用于 U 盘安装\n- 已配对设备在远程控制中继服务器连不上时，明确提示「正在维护中，请稍后再试。」\n- 优化保活与防卸载的引导说明，优先提示通过安卓家长端无线处理\n- 扩展本地文件导出格式支持，补齐热更新兼容校验与异常自动回退保护",
+  "publishedAt": "2026-12-26T03:13:23.732Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.7.7.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.7/StudyOnTV-Android-TV-v0.7.7.apk",
-      "sha256": "507b8a42f8d39ad032175524c61f19fb8b0dab412e223eeed74bdddfb45cea2a",
-      "size": 4546324
+      "name": "StudyOnTV-Android-TV-v0.7.8.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.8/StudyOnTV-Android-TV-v0.7.8.apk",
+      "sha256": "23c3869436580581afc49fc5c66a2f238f9f5f64e0bc3a50f527dacb99123621",
+      "size": 4572690
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.7.7.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.7/StudyOnTV-Mobile-v0.7.7.apk",
-      "sha256": "2ae690fb634a090db955afe1a7fed1cfeb1fc626363317577051b1502fbfd761",
-      "size": 4547480
+      "name": "StudyOnTV-Mobile-v0.7.8.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.8/StudyOnTV-Mobile-v0.7.8.apk",
+      "sha256": "60b05c007b971a65790f927399a6fdbb2ae12068bff4a3314a52295906886a31",
+      "size": 4573363
     },
     "parent": {
       "name": "StudyOnTV-Parent-v0.7.6.apk",
