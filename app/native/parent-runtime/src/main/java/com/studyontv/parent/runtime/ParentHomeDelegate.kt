@@ -14,6 +14,38 @@ import com.studyontv.parent.host.ParentOsKernel
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * 隔离持有 `ParentOsKernel` 的挂点：仅在 `parentHostApi >= 2` 底座调用 `onKernelAttach` 时才触发类加载，
+ * 避免 `parentHostApi = 1` 旧底座加载 `ParentRuntimeEntryImpl` 时引用缺失的 API 2 类型。
+ */
+internal object ParentOsKernelHost {
+    @Volatile private var kernelRef: ParentOsKernel? = null
+
+    fun attach(kernel: ParentOsKernel) {
+        kernelRef = kernel
+    }
+
+    fun detach() {
+        kernelRef = null
+    }
+
+    fun createActivityDelegate(
+        slot: String,
+        activity: Activity,
+        runtimeVersion: String,
+        manifestUrls: List<String>,
+        consoleBridgeHandler: (String, String, String) -> String?
+    ): ParentActivityDelegate? {
+        val k = kernelRef ?: return null
+        return when (slot) {
+            "home" -> ParentHomeDelegate(activity, k, runtimeVersion, manifestUrls)
+            "console" -> ParentConsoleDelegate(activity, k, consoleBridgeHandler)
+            "proxy:runtime_info" -> ParentRuntimeInfoDelegate(activity, k)
+            else -> null
+        }
+    }
+}
+
 /** 家长端首页与通用占位 Activity 槽位委托：均运行在 `:parent-runtime`，可独立热更。 */
 class ParentHomeDelegate(
     private val activity: Activity,

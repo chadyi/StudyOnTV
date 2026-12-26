@@ -16,6 +16,7 @@ val runtimeProps = Properties().also { props ->
 val runtimeVersion = runtimeProps.getProperty("parentRuntimeVersion", "1.0.0").trim()
 val runtimeCode = runtimeProps.getProperty("parentRuntimeCode", "1").trim().toInt()
 val hostApiVersion = runtimeProps.getProperty("parentHostApi", "1").trim().toInt()
+val minHostApiVersion = runtimeProps.getProperty("minParentHostApi", hostApiVersion.toString()).trim().toInt()
 
 android {
     namespace = "com.studyontv.parentruntimepack"
@@ -77,6 +78,7 @@ val generatedAssetsDir = layout.buildDirectory.dir("generated/parent-runtime-ass
 val syncParentRuntimeAssets by tasks.registering {
     inputs.property("runtimeVersion", runtimeVersion)
     inputs.property("runtimeCode", runtimeCode)
+    inputs.property("minHostApiVersion", minHostApiVersion)
     inputs.property("hostApiVersion", hostApiVersion)
     val optionalWeb = file("src/main/parent-web")
     if (optionalWeb.isDirectory) inputs.dir(optionalWeb)
@@ -103,7 +105,7 @@ val syncParentRuntimeAssets by tasks.registering {
             {
               "runtimeVersion": "$runtimeVersion",
               "runtimeCode": $runtimeCode,
-              "minHostApi": $hostApiVersion,
+              "minHostApi": $minHostApiVersion,
               "maxHostApi": $hostApiVersion,
               "assetsSha256": "$assetsSha"
             }

@@ -23,6 +23,7 @@ const prop = (k) => propsText.match(new RegExp(`^${k}\\s*=\\s*(.+)$`, 'm'))?.[1]
 const runtimeVersion = prop('runtimeVersion');
 const runtimeCode = Number(prop('runtimeCode'));
 const hostApi = Number(prop('hostApi') || '1');
+const minHostApi = Number(prop('minHostApi') || String(hostApi));
 if (!runtimeVersion || !runtimeCode) throw new Error('runtime-version.properties 缺少 runtimeVersion 或 runtimeCode');
 
 const tag = flag('--tag') || `runtime-v${runtimeVersion}`;
@@ -39,7 +40,7 @@ const cleanNotes = notes
 const manifest = {
   runtimeVersion,
   runtimeCode,
-  minHostApi: hostApi,
+  minHostApi,
   maxHostApi: hostApi,
   notes: cleanNotes,
   publishedAt: new Date().toISOString(),
@@ -52,4 +53,4 @@ const manifest = {
 };
 
 writeFileSync(join(root, 'runtime.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
-console.log(`runtime.json -> v${runtimeVersion} (#${runtimeCode}, hostApi=${hostApi}, sha256=${sha256.slice(0, 12)})`);
+console.log(`runtime.json -> v${runtimeVersion} (#${runtimeCode}, hostApi=${minHostApi}-${hostApi}, sha256=${sha256.slice(0, 12)})`);

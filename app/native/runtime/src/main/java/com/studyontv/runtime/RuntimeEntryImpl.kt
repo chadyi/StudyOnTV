@@ -25,9 +25,11 @@ import org.json.JSONObject
 class RuntimeEntryImpl : RuntimeModule {
     override val runtimeVersion: String = BuildConfig.RUNTIME_VERSION
     override val runtimeCode: Int = BuildConfig.RUNTIME_CODE
-    override fun hostApiVersion(): Int = BuildConfig.HOST_API_VERSION
+    // 返回兼容下界 MIN_HOST_API，使 hostApi=5 旧底座的精确校验与 hostApi=6 新底座的范围校验同时通过
+    override fun hostApiVersion(): Int = BuildConfig.MIN_HOST_API
 
     @Volatile private var bridge: HostBridge? = null
+    @Volatile private var kernelAttached: Boolean = false
 
     private val gatePolicy = RuntimeGatePolicy { bridge }
     override val accessControl: AccessControlPolicy = RuntimeAccessControlPolicy { bridge }
@@ -38,18 +40,21 @@ class RuntimeEntryImpl : RuntimeModule {
     override val lan: LanServerPolicy = RuntimeLanPolicy({ bridge }, accessControl)
 
     override fun onKernelAttach(kernel: OsKernel) {
+        kernelAttached = true
         RuntimeOsController.attach(kernel)
     }
 
     override fun onKernelDetach() {
+        if (!kernelAttached) return
+        kernelAttached = false
         RuntimeOsController.detach()
     }
 
     override fun createActivityDelegate(slot: String, activity: Activity): OsActivityDelegate? =
-        RuntimeOsController.createActivityDelegate(slot, activity)
+        if (kernelAttached) RuntimeOsController.createActivityDelegate(slot, activity) else null
 
     override fun onBroadcast(context: Context, slot: String, intent: Intent?): Boolean =
-        RuntimeOsController.onBroadcast(context, slot, intent)
+        if (kernelAttached) RuntimeOsController.onBroadcast(context, slot, intent) else false
 
     override fun onStart(bridge: HostBridge) {
         this.bridge = bridge
@@ -84,7 +89,7 @@ class RuntimeEntryImpl : RuntimeModule {
     }
 
     override fun handleApi(request: RuntimeApiRequest): RuntimeApiResponse? {
-        RuntimeOsController.handleApi(request)?.let { return it }
+        if (kernelAttached) RuntimeOsController.handleApi(request)?.let { return it }
         RuntimeRemoteRelay.handleApi(request, bridge)?.let { return it }
         RuntimeDictation.handleApi(request, bridge)?.let { return it }
         if (request.method == "GET" && (

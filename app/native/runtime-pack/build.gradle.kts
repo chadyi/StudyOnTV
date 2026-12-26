@@ -16,6 +16,7 @@ val runtimeProps = Properties().also { props ->
 val runtimeVersion = runtimeProps.getProperty("runtimeVersion", "1.0.0").trim()
 val runtimeCode = runtimeProps.getProperty("runtimeCode", "1").trim().toInt()
 val hostApiVersion = runtimeProps.getProperty("hostApi", "1").trim().toInt()
+val minHostApiVersion = runtimeProps.getProperty("minHostApi", hostApiVersion.toString()).trim().toInt()
 
 android {
     namespace = "com.studyontv.runtimepack"
@@ -78,6 +79,7 @@ val generatedAssetsDir = layout.buildDirectory.dir("generated/runtime-assets")
 val syncRuntimeAssets by tasks.registering(Sync::class) {
     inputs.property("runtimeVersion", runtimeVersion)
     inputs.property("runtimeCode", runtimeCode)
+    inputs.property("minHostApiVersion", minHostApiVersion)
     inputs.property("hostApiVersion", hostApiVersion)
     from(File(repoRoot, "app/web")) { into("web") }
     from(File(repoRoot, "admin")) { into("admin") }
@@ -100,7 +102,7 @@ val syncRuntimeAssets by tasks.registering(Sync::class) {
             {
               "runtimeVersion": "$runtimeVersion",
               "runtimeCode": $runtimeCode,
-              "minHostApi": $hostApiVersion,
+              "minHostApi": $minHostApiVersion,
               "maxHostApi": $hostApiVersion,
               "assetsSha256": "$assetsSha"
             }

@@ -16,6 +16,7 @@ val runtimeProps = Properties().also { props ->
 val runtimeVersion = runtimeProps.getProperty("runtimeVersion", "1.0.0").trim()
 val runtimeCode = runtimeProps.getProperty("runtimeCode", "1").trim().toInt()
 val hostApiVersion = runtimeProps.getProperty("hostApi", "1").trim().toInt()
+val minHostApiVersion = runtimeProps.getProperty("minHostApi", hostApiVersion.toString()).trim().toInt()
 val localOnly = (project.findProperty("localOnly")?.toString()?.toBoolean() == true) ||
     (System.getenv("LOCAL_ONLY")?.equals("true", ignoreCase = true) == true)
 // 默认远程中继地址仅在打包时由 local.properties 或环境变量 RELAY_URL 注入，不入库；
@@ -42,6 +43,7 @@ android {
         buildConfigField("String", "RUNTIME_VERSION", "\"$runtimeVersion\"")
         buildConfigField("int", "RUNTIME_CODE", "$runtimeCode")
         buildConfigField("int", "HOST_API_VERSION", "$hostApiVersion")
+        buildConfigField("int", "MIN_HOST_API", "$minHostApiVersion")
         buildConfigField("String", "DEFAULT_RELAY_URL", "\"$escapedRelayUrl\"")
         buildConfigField("String", "RELAY_ENDPOINT_KEY", "\"$escapedEndpointKey\"")
     }

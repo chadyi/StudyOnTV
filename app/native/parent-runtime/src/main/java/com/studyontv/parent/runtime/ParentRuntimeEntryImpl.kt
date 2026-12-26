@@ -20,32 +20,31 @@ import org.json.JSONObject
 class ParentRuntimeEntryImpl : ParentRuntimeModule {
     override val runtimeVersion: String = BuildConfig.PARENT_RUNTIME_VERSION
     override val runtimeCode: Int = BuildConfig.PARENT_RUNTIME_CODE
-    override fun hostApiVersion(): Int = BuildConfig.PARENT_HOST_API_VERSION
+    // 返回兼容下界 MIN_PARENT_HOST_API，使 parentHostApi=1 旧底座与 parentHostApi=2 新底座共用同一热更包
+    override fun hostApiVersion(): Int = BuildConfig.MIN_PARENT_HOST_API
 
-    @Volatile private var kernel: ParentOsKernel? = null
+    @Volatile private var kernelAttached: Boolean = false
     @Volatile private var bridge: ParentHostBridge? = null
     @Volatile private var appContext: Context? = null
 
     override fun onKernelAttach(kernel: ParentOsKernel) {
-        this.kernel = kernel
+        kernelAttached = true
+        ParentOsKernelHost.attach(kernel)
         this.bridge = kernel.bridge
         this.appContext = kernel.appContext
     }
 
     override fun onKernelDetach() {
-        kernel = null
+        if (!kernelAttached) return
+        kernelAttached = false
+        ParentOsKernelHost.detach()
     }
 
     override fun createActivityDelegate(slot: String, activity: Activity): ParentActivityDelegate? {
-        val k = kernel ?: return null
+        if (!kernelAttached) return null
         appContext = activity.applicationContext ?: activity
-        return when (slot) {
-            "home" -> ParentHomeDelegate(activity, k, runtimeVersion, apkManifestUrls())
-            "console" -> ParentConsoleDelegate(activity, k) { act, payload, devJson ->
-                handleConsoleBridge(act, payload, devJson)
-            }
-            "proxy:runtime_info" -> ParentRuntimeInfoDelegate(activity, k)
-            else -> null
+        return ParentOsKernelHost.createActivityDelegate(slot, activity, runtimeVersion, apkManifestUrls()) { action, payload, devJson ->
+            handleConsoleBridge(action, payload, devJson)
         }
     }
 

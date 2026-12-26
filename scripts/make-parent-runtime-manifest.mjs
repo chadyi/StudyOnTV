@@ -23,6 +23,7 @@ const prop = (k) => propsText.match(new RegExp(`^${k}\\s*=\\s*(.+)$`, 'm'))?.[1]
 const runtimeVersion = prop('parentRuntimeVersion');
 const runtimeCode = Number(prop('parentRuntimeCode'));
 const hostApi = Number(prop('parentHostApi') || '1');
+const minHostApi = Number(prop('minParentHostApi') || String(hostApi));
 if (!runtimeVersion || !runtimeCode) {
   throw new Error('parent-runtime-version.properties 缺少 parentRuntimeVersion 或 parentRuntimeCode');
 }
@@ -40,7 +41,7 @@ const cleanNotes = notes
 const manifest = {
   runtimeVersion,
   runtimeCode,
-  minHostApi: hostApi,
+  minHostApi,
   maxHostApi: hostApi,
   notes: cleanNotes,
   publishedAt: new Date().toISOString(),
@@ -53,4 +54,4 @@ const manifest = {
 };
 
 writeFileSync(join(root, 'parent-runtime.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
-console.log(`parent-runtime.json -> v${runtimeVersion} (#${runtimeCode}, hostApi=${hostApi}, sha256=${sha256.slice(0, 12)})`);
+console.log(`parent-runtime.json -> v${runtimeVersion} (#${runtimeCode}, hostApi=${minHostApi}-${hostApi}, sha256=${sha256.slice(0, 12)})`);
