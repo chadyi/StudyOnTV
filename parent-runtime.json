@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.10",
-  "runtimeCode": 11,
-  "minHostApi": 1,
-  "maxHostApi": 1,
-  "notes": "- 已配对远程设备在确认远程中继服务器连不上时，首页与远程控制台提示「正在维护中，请稍后再试。」",
-  "publishedAt": "2026-12-25T17:31:17.626Z",
+  "runtimeVersion": "1.0.11",
+  "runtimeCode": 12,
+  "minHostApi": 2,
+  "maxHostApi": 2,
+  "notes": "- 远程控制服务器支持动态切换，后续迁移或维护服务器时已配对设备自动跟随，无需重新配对或重装家长端\n- 远程服务维护期间自动展示维护状态提示",
+  "publishedAt": "2026-12-26T05:55:18.955Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.10.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/15383a2678045f3757cd6bf792258b650effa4b2/StudyOnTV-ParentRuntime-v1.0.10.apk",
-    "sha256": "c544a889d3f86d4b4ab0cdfc5120f6334424d3759da7ddeb7aee5fd7f371e1cc",
-    "size": 144356,
+    "name": "StudyOnTV-ParentRuntime-v1.0.11.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/aaf925e031c9337dc66413accb681cc69dc46679/StudyOnTV-ParentRuntime-v1.0.11.apk",
+    "sha256": "fce37cf7854dd48cecace888dfeb3bcdbd07fe3a4f1b6459539c56ecac5f7418",
+    "size": 164442,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
