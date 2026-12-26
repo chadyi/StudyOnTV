@@ -31,13 +31,28 @@ class RuntimeEntryImpl : RuntimeModule {
     @Volatile private var bridge: HostBridge? = null
     @Volatile private var kernelAttached: Boolean = false
 
-    private val gatePolicy = RuntimeGatePolicy { bridge }
-    override val accessControl: AccessControlPolicy = RuntimeAccessControlPolicy { bridge }
-    override val accessibility: AccessibilityPolicy = RuntimeAccessibilityPolicy(accessControl)
+    private val accessControlPolicy = RuntimeAccessControlPolicy { bridge }
+    private val accessibilityPolicy = RuntimeAccessibilityPolicy(
+        accessControl = accessControlPolicy,
+        bridgeProvider = { bridge },
+        overlayEventVerifier = { pkg, cls ->
+            if (kernelAttached) RuntimeOsController.isNonApplicationOverlayEvent(pkg, cls, accessControlPolicy) else false
+        }
+    )
+    private val gatePolicy = RuntimeGatePolicy(
+        bridgeProvider = { bridge },
+        stickyWhitelistPausedProvider = { accessControlPolicy.isStickyWhitelistPausedConfirmed() },
+        staleWhitelistVerifier = { pkg, isTv, whitelist ->
+            if (kernelAttached) RuntimeOsController.verifyWhitelistedForeground(pkg, isTv, whitelist, accessControlPolicy)
+            else RuntimeWhitelistVerifier.StaleReason.NONE
+        }
+    )
+    override val accessControl: AccessControlPolicy = accessControlPolicy
+    override val accessibility: AccessibilityPolicy = accessibilityPolicy
     override val gate: GatePolicy = gatePolicy
     override val learning: LearningPolicy = RuntimeLearningPolicy()
     override val protocols: ServiceProtocolPolicy = RuntimeServiceProtocolPolicy()
-    override val lan: LanServerPolicy = RuntimeLanPolicy({ bridge }, accessControl)
+    override val lan: LanServerPolicy = RuntimeLanPolicy({ bridge }, accessControlPolicy)
 
     override fun onKernelAttach(kernel: OsKernel) {
         kernelAttached = true
@@ -59,6 +74,9 @@ class RuntimeEntryImpl : RuntimeModule {
     override fun onStart(bridge: HostBridge) {
         this.bridge = bridge
         gatePolicy.resetState()
+        accessControlPolicy.resetStickyState()
+        accessibilityPolicy.resetState()
+        if (kernelAttached) RuntimeOsController.resetWhitelistProbe()
         RuntimeRecentApps.resetInMemoryState()
         RuntimeAppDailyLimits.resetInMemoryState()
         RuntimeRemoteRelay.start(bridge)
@@ -68,6 +86,9 @@ class RuntimeEntryImpl : RuntimeModule {
 
     override fun onStop() {
         gatePolicy.resetState()
+        accessControlPolicy.resetStickyState()
+        accessibilityPolicy.resetState()
+        if (kernelAttached) RuntimeOsController.resetWhitelistProbe()
         RuntimeRecentApps.resetInMemoryState()
         RuntimeAppDailyLimits.resetInMemoryState()
         RuntimeDictation.stopRuntime()

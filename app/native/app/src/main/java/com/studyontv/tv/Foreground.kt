@@ -9,6 +9,8 @@ import android.os.SystemClock
 object Foreground {
     /** 缓存超过这个时间就不再直接采信：无障碍事件可能早就停了，缓存里的包早已不在前台（#93） */
     const val STALE_MS = 30 * 60 * 1000L
+    /** 白名单应用收到 PAUSED 后等待确认退后台的防抖窗口，避免同应用内 ActivityA -> ActivityB 切换误闪锁屏 */
+    internal const val PAUSED_WHITELIST_GRACE_MS = 2_500L
 
     @Volatile var lastPackage: String? = null
         private set
@@ -98,6 +100,7 @@ object Foreground {
         lastPackage = null; lastClass = null; lastRealPackage = null; lastRealClass = null
         lastPackageAt = 0L; lastRealAt = 0L
         usageLatest = null; usageLatestClass = null; usageQueriedAt = 0L; usageLatestAt = 0L
+        usageLatestPaused = false; usageLatestPausedAt = 0L; usageLastEventWallMs = 0L
     }
 
     /** 仅供 instrumentation 回归使用：把缓存时间戳往前挪，验证「明显陈旧时不再采信旧值」 */
@@ -160,6 +163,21 @@ object Foreground {
      * 也不返回不可信的值」是安全的：返回自身包名会让 exempt() 恒真，计时和拦截同时失效
      * （issue #93 Sony 20/21），返回陈旧包名会让判定停在早已退出的应用上。
      */
+    private fun isWhitelistedPkg(pkg: String?): Boolean {
+        if (pkg.isNullOrEmpty()) return false
+        return try {
+            WatchWhitelist.of(DeviceRuntime.store.config()).contains(pkg)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun isUsageConfirmedPausedFor(pkg: String, nowElapsed: Long = SystemClock.elapsedRealtime()): Boolean {
+        if (usageLatest != pkg || !usageLatestPaused) return false
+        val pausedAt = usageLatestPausedAt
+        return pausedAt <= 0L || nowElapsed < pausedAt || nowElapsed - pausedAt >= PAUSED_WHITELIST_GRACE_MS
+    }
+
     @Suppress("DEPRECATION")
     fun current(context: Context): String? {
         val self = context.packageName
@@ -171,21 +189,45 @@ object Foreground {
             if (Build.VERSION.SDK_INT < 24 || !it.isInMultiWindowMode) return null
         }
         if (WatchAccessibilityService.connected) {
-            val cached = lastPackage
-            // 缓存里是系统临时窗口 / 我们自己 / 已经很久没更新时不采信，先用实时窗口与使用情况统计重新确认，
-            // 再退到最近一个「真正的前台应用」。否则小米电视上会被卡在 com.android.systemui 上
-            // 一直判定为系统界面而不再计时（issue #69），或者在旧包名上永远不停（#93）。
-            if (cached != null && cached != self && !isTransient(cached) && !isInputMethod(context, cached) && fresh(lastPackageAt)) return cached
+            // 优先读取实时焦点应用窗口：防止切回桌面/其他应用漏事件，或后台白名单浮窗劫持 lastPackage 后卡死 30 分钟
             WatchAccessibilityService.activeWindowPackage(context)?.let { live ->
-                update(live, if (live == lastPackage) lastClass else null)
+                if (live != lastPackage || !fresh(lastPackageAt)) {
+                    update(live, if (live == lastPackage) lastClass else null)
+                }
                 return live
             }
+            val cached = lastPackage
+            if (cached != null && cached != self && !isTransient(cached) && !isInputMethod(context, cached) && fresh(lastPackageAt)) {
+                if (!isWhitelistedPkg(cached)) return cached
+                // 缓存为白名单应用但拿不到焦点窗口时，交叉核验可见窗口与 UsageEvents，防止退后台后继续免计时
+                val visibleApps = WatchAccessibilityService.visibleApplicationPackages(context)
+                if (visibleApps.isNotEmpty() && cached !in visibleApps) {
+                    val other = visibleApps.firstOrNull { it != self && !isTransient(it) && !isInputMethod(context, it) }
+                    if (other != null) {
+                        update(other, if (other == lastPackage) lastClass else null)
+                        return other
+                    }
+                    return null
+                }
+                if (hasUsageAccess(context)) {
+                    val fromUsage = usageFallback(context)?.takeUnless { it == self || isTransient(it) || isInputMethod(context, it) }
+                    if (fromUsage != null && fromUsage != cached) {
+                        update(fromUsage, null)
+                        return fromUsage
+                    }
+                    if (isUsageConfirmedPausedFor(cached)) {
+                        lastPackage = null
+                        return null
+                    }
+                }
+                return cached
+            }
             if (hasUsageAccess(context)) usageFallback(context)?.takeUnless { it == self || isTransient(it) || isInputMethod(context, it) }?.let { return it }
-            // 兜底时不能返回本应用自己：那会被当成「在自家学习页」而停扣时长。
-            lastRealPackage?.takeIf { it != self && !isInputMethod(context, it) && fresh(lastRealAt) }?.let { return it }
+            // 兜底时不能返回本应用自己或白名单应用：避免无焦点且无有效统计时把旧白名单当成当前前台继续免计时
+            lastRealPackage?.takeIf { it != self && !isInputMethod(context, it) && !isWhitelistedPkg(it) && fresh(lastRealAt) }?.let { return it }
             return null
         }
-        if (!hasUsageAccess(context)) return lastRealPackage?.takeIf { it != self && !isInputMethod(context, it) && fresh(lastRealAt) }
+        if (!hasUsageAccess(context)) return lastRealPackage?.takeIf { it != self && !isInputMethod(context, it) && !isWhitelistedPkg(it) && fresh(lastRealAt) }
         return usageFallback(context)?.takeUnless { it == self || isTransient(it) || isInputMethod(context, it) }
     }
 
@@ -200,54 +242,87 @@ object Foreground {
         return try {
             val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val now = System.currentTimeMillis()
+            val nowElapsed = SystemClock.elapsedRealtime()
+            if (usageQueriedAt > 0L && now < usageQueriedAt) {
+                usageLastEventWallMs = 0L
+            }
             // 以前每秒都查询过去 24 小时的全部事件，在电视上很耗 CPU；现在只查上次之后的新事件
             val from = if (usageQueriedAt <= 0 || now - usageQueriedAt > 3600000 || now < usageQueriedAt) now - 86400000 else usageQueriedAt - 2000
             val events = manager.queryEvents(from, now)
             val event = UsageEvents.Event()
-            var latest: String? = null
-            var latestClass: String? = null
-            var latestAge = 0L
+            var curPkg = usageLatest
+            var curClass = usageLatestClass
+            var curAt = usageLatestAt
+            var paused = usageLatestPaused
+            var pausedAt = usageLatestPausedAt
+            var lastWall = usageLastEventWallMs
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
+                if (event.timeStamp > 0L && event.timeStamp < lastWall) continue
+                if (event.timeStamp > lastWall) lastWall = event.timeStamp
                 val pkg = event.packageName ?: continue
                 if (isTransientWindow(pkg, event.className) || isInputMethod(context, pkg) || pkg == context.packageName) continue
+                val age = (now - event.timeStamp).coerceAtLeast(0L)
+                val eventElapsed = (nowElapsed - age).coerceAtLeast(1L)
                 if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
                     (Build.VERSION.SDK_INT >= 29 && event.eventType == UsageEvents.Event.ACTIVITY_RESUMED)) {
-                    latest = pkg
-                    latestClass = event.className
-                    latestAge = (now - event.timeStamp).coerceAtLeast(0)
-                    usageLatestPaused = false
-                } else if ((event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
-                        (Build.VERSION.SDK_INT >= 29 && event.eventType == UsageEvents.Event.ACTIVITY_PAUSED)) &&
-                    pkg == (latest ?: usageLatest)) {
-                    usageLatestPaused = true
+                    curPkg = pkg
+                    curClass = event.className
+                    curAt = eventElapsed
+                    paused = false
+                    pausedAt = 0L
+                } else if (event.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
+                    (Build.VERSION.SDK_INT >= 29 && event.eventType == UsageEvents.Event.ACTIVITY_PAUSED)) {
+                    if (curPkg == null) {
+                        curPkg = pkg
+                        curClass = event.className
+                        curAt = eventElapsed
+                        paused = true
+                        pausedAt = eventElapsed
+                    } else if (pkg == curPkg && (event.className.isNullOrEmpty() || curClass.isNullOrEmpty() || event.className == curClass)) {
+                        if (!paused) pausedAt = eventElapsed
+                        paused = true
+                    }
+                } else if (Build.VERSION.SDK_INT >= 29 && event.eventType == UsageEvents.Event.ACTIVITY_STOPPED) {
+                    // 仅精确匹配当前前台 Activity 类名才记退后台，避免同应用内 A -> B 切换后延迟到达的 STOPPED(A) 误判
+                    if (pkg == curPkg && !event.className.isNullOrEmpty() && !curClass.isNullOrEmpty() && event.className == curClass) {
+                        if (!paused) pausedAt = eventElapsed
+                        paused = true
+                    }
                 }
             }
             usageQueriedAt = now
-            if (latest != null) {
-                usageLatest = latest
-                usageLatestClass = latestClass
-                usageLatestAt = (SystemClock.elapsedRealtime() - latestAge).coerceAtLeast(1L)
-            }
+            usageLastEventWallMs = lastWall
+            usageLatest = curPkg
+            usageLatestClass = curClass
+            usageLatestAt = curAt
+            usageLatestPaused = paused
+            usageLatestPausedAt = pausedAt
             val sticky = usageLatest
             // #173 / #208：连续使用同一款不计时应用超过 30 分钟不切应用时继续沿用；
-            // 但过滤掉临时浮窗，且不让系统设置包借底层视频播放态无限续期。
-            val stickyWhitelisted = sticky != null && try {
-                WatchWhitelist.of(DeviceRuntime.store.config()).contains(sticky)
-            } catch (_: Throwable) { false }
+            // 但过滤掉临时浮窗，且不让系统设置包借底层视频播放态无限续期；已退后台的应用确认后立即停止沿用。
+            val stickyWhitelisted = isWhitelistedPkg(sticky)
             val stickySettings = sticky != null && try {
                 SystemSettingsGuard.isSettings(context, sticky)
             } catch (_: Throwable) { false }
+            val effectivePaused = usageLatestPaused && (
+                !stickyWhitelisted ||
+                    usageLatestPausedAt <= 0L ||
+                    nowElapsed < usageLatestPausedAt ||
+                    nowElapsed - usageLatestPausedAt >= PAUSED_WHITELIST_GRACE_MS
+                )
             if (sticky != null && !isTransientWindow(sticky, usageLatestClass) && !isInputMethod(context, sticky) &&
                 shouldKeepStickyUsage(
                     isFresh = fresh(usageLatestAt),
-                    paused = usageLatestPaused,
+                    paused = effectivePaused,
                     playbackActive = Playback.hasActive(context),
                     whitelisted = stickyWhitelisted,
                     isSettingsPkg = stickySettings
                 )) {
                 return sticky
             }
+            // 已经明确观测到最近前台应用退到后台且无新应用接棒时，禁止用 queryUsageStats 把刚退后台的应用复活回来
+            if (sticky != null && effectivePaused) return null
             // 没有可用事件（例如刚开机还没有新事件）时，退到最近真的用过的应用；
             // 只接受 STALE_MS 内用过的，避免把早已退出的应用当成当前前台（#93），同时过滤输入法避免污染 usageLatest（ST-104）。
             val recent = try {
@@ -287,11 +362,13 @@ object Foreground {
         .maxByOrNull { it.lastTimeUsed }
 
     @Volatile private var usageQueriedAt = 0L
+    @Volatile private var usageLastEventWallMs = 0L
     @Volatile private var usageLatest: String? = null
     @Volatile private var usageLatestClass: String? = null
     /** usageLatest 是什么时候被确认的（elapsedRealtime） */
     @Volatile private var usageLatestAt = 0L
     @Volatile private var usageLatestPaused = false
+    @Volatile private var usageLatestPausedAt = 0L
 
     fun hasUsageAccess(context: Context): Boolean = try {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager

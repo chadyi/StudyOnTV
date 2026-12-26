@@ -101,7 +101,7 @@ class WatchAccessibilityService : AccessibilityService() {
                 }
             }
             A11yAction.UPDATE_FOREGROUND -> {
-                if (!GateService.hasGate() || pkg != packageName) {
+                if (!AccessibilityWindowProbe.isNonApplicationWindowEvent(event) && (!GateService.hasGate() || pkg != packageName)) {
                     val cls = rawCls?.takeIf { it.isNotBlank() }
                     Foreground.update(pkg, cls)
                     SystemSettingsGuard.onExternalWindowChanged(this, pkg)
@@ -237,8 +237,15 @@ class WatchAccessibilityService : AccessibilityService() {
         val layer: Int,
         val inPictureInPicture: Boolean,
         val width: Int,
-        val height: Int
-    )
+        val height: Int,
+        val left: Int = 0,
+        val top: Int = 0,
+        val right: Int = width,
+        val bottom: Int = height
+    ) {
+        fun covers(other: WindowSnapshot): Boolean =
+            left <= other.left && top <= other.top && right >= other.right && bottom >= other.bottom
+    }
 
     companion object {
         private val DEFAULT_SELF_LABELS = setOf("题了个题", "StudyOnTV")
@@ -310,85 +317,50 @@ class WatchAccessibilityService : AccessibilityService() {
                 Diag.info("Gate", "trimmed hidden accessibility overlay webview level=$level")
             }
         }
-        internal const val WINDOW_TYPE_APPLICATION = 1
+        internal const val WINDOW_TYPE_APPLICATION = AccessibilityWindowProbe.WINDOW_TYPE_APPLICATION
 
-        /** 从当前同屏可见窗口快照中识别浮在基准应用上方的第三方画中画 / 厂商小窗，策略由热更内核实现。 */
         internal fun findFloatingExternalPackage(
             windows: List<WindowSnapshot>,
             anchorPackage: String,
             selfPackage: String,
             isExcluded: (String) -> Boolean
-        ): String? = RuntimeManager.withFallback {
-            it.accessibility.findFloatingExternalPackage(
-                windows = windows.map { w -> WindowInfo(w.pkg, w.windowType, w.layer, w.inPictureInPicture, w.width, w.height) },
-                anchorPackage = anchorPackage,
-                selfPackage = selfPackage,
-                isExcluded = isExcluded
-            )
-        }
+        ): String? = AccessibilityWindowProbe.findFloatingExternalPackage(windows, anchorPackage, selfPackage, isExcluded)
 
-        /** 从当前同屏可见窗口快照中识别与自家分屏/小窗并排显示的外部应用。 */
         internal fun findCoexistingExternalPackage(
             windows: List<WindowSnapshot>,
             selfPackage: String,
             isExcluded: (String) -> Boolean
-        ): String? = windows
-            .filter { win ->
-                val pkg = win.pkg
-                win.windowType == WINDOW_TYPE_APPLICATION &&
-                    win.width > 0 && win.height > 0 &&
-                    !pkg.isNullOrEmpty() &&
-                    pkg != selfPackage &&
-                    !isExcluded(pkg)
-            }
-            .maxByOrNull { it.layer }
-            ?.pkg
+        ): String? = AccessibilityWindowProbe.findCoexistingExternalPackage(windows, selfPackage, isExcluded)
 
-        @Suppress("DEPRECATION")
-        private fun collectApplicationWindows(svc: WatchAccessibilityService): List<WindowSnapshot> {
-            val rawWindows = try { svc.windows } catch (_: Throwable) { null } ?: return emptyList()
-            val snapshots = ArrayList<WindowSnapshot>(rawWindows.size)
-            val rect = android.graphics.Rect()
-            for (win in rawWindows) {
-                try {
-                    val type = win.type
-                    win.getBoundsInScreen(rect)
-                    val w = rect.width()
-                    val h = rect.height()
-                    if (type != WINDOW_TYPE_APPLICATION || w <= 0 || h <= 0) continue
-                    val root = try { win.root } catch (_: Exception) { null }
-                    val pkg = try {
-                        root?.packageName?.toString()
-                    } finally {
-                        if (root != null && android.os.Build.VERSION.SDK_INT < 34) {
-                            try { root.recycle() } catch (_: Exception) { }
-                        }
-                    }
-                    val inPip = if (android.os.Build.VERSION.SDK_INT >= 26) {
-                        try { win.isInPictureInPictureMode } catch (_: Exception) { false }
-                    } else false
-                    snapshots.add(WindowSnapshot(pkg, type, win.layer, inPip, w, h))
-                } catch (_: Exception) {
-                } finally {
-                    if (android.os.Build.VERSION.SDK_INT < 34) {
-                        try { win.recycle() } catch (_: Exception) { }
-                    }
-                }
-            }
-            return snapshots
+        internal fun findExposedExternalPackageOverAnchor(
+            windows: List<WindowSnapshot>,
+            anchorPackage: String,
+            selfPackage: String,
+            isExcluded: (String) -> Boolean
+        ): String? = AccessibilityWindowProbe.findExposedExternalPackageOverAnchor(windows, anchorPackage, selfPackage, isExcluded)
+
+        fun visibleApplicationPackages(context: Context): List<String> =
+            if (!connected) emptyList() else AccessibilityWindowProbe.visibleApplicationPackages(instance)
+
+        fun exposedExternalPackageOverAnchor(
+            context: Context,
+            anchorPackage: String,
+            isExcluded: (String) -> Boolean
+        ): String? {
+            val svc = instance ?: return null
+            if (!connected || android.os.Build.VERSION.SDK_INT < 21) return null
+            return findExposedExternalPackageOverAnchor(AccessibilityWindowProbe.collectApplicationWindows(svc), anchorPackage, context.packageName, isExcluded)
         }
 
-        /** 读取同屏窗口列表，检测是否有未豁免的第三方应用与自家分屏/小窗同屏显示 */
         fun coexistingExternalPackage(
             context: Context,
             isExcluded: (String) -> Boolean
         ): String? {
             val svc = instance ?: return null
             if (!connected || android.os.Build.VERSION.SDK_INT < 21) return null
-            return findCoexistingExternalPackage(collectApplicationWindows(svc), context.packageName, isExcluded)
+            return findCoexistingExternalPackage(AccessibilityWindowProbe.collectApplicationWindows(svc), context.packageName, isExcluded)
         }
 
-        /** 读取同屏窗口列表，检测是否有未豁免的第三方小窗 / 画中画正浮在 [anchorPackage] 上方 */
         fun floatingExternalPackage(
             context: Context,
             anchorPackage: String,
@@ -396,10 +368,9 @@ class WatchAccessibilityService : AccessibilityService() {
         ): String? {
             val svc = instance ?: return null
             if (!connected || android.os.Build.VERSION.SDK_INT < 21) return null
-            return findFloatingExternalPackage(collectApplicationWindows(svc), anchorPackage, context.packageName, isExcluded)
+            return findFloatingExternalPackage(AccessibilityWindowProbe.collectApplicationWindows(svc), anchorPackage, context.packageName, isExcluded)
         }
 
-        /** 校验 rootInActiveWindow 读到的窗口是否可作为前台应用（ST-109），策略由热更内核实现。 */
         internal fun isAcceptableActiveWindow(
             pkg: String?,
             selfPackage: String,
@@ -411,42 +382,6 @@ class WatchAccessibilityService : AccessibilityService() {
             it.accessibility.isAcceptableActiveWindow(pkg, selfPackage, isTransient, isInputMethod, isVendorSecurityCenter, windowType)
         }
 
-        /** 实时读取当前活动窗口包名：同一应用停留超过 30 分钟无切窗事件时用于续命，避免白名单应用误掉回 pkg=null */
-        @Suppress("DEPRECATION")
-        fun activeWindowPackage(context: Context): String? {
-            val svc = instance ?: return null
-            val root = try { svc.rootInActiveWindow } catch (_: Exception) { null } ?: return null
-            var pkg: String? = null
-            var windowType: Int? = null
-            try {
-                pkg = root.packageName?.toString()
-                windowType = if (android.os.Build.VERSION.SDK_INT >= 21) {
-                    try {
-                        val win = root.window
-                        if (win != null) {
-                            val type = win.type
-                            if (android.os.Build.VERSION.SDK_INT < 34) {
-                                try { win.recycle() } catch (_: Throwable) { }
-                            }
-                            type
-                        } else null
-                    } catch (_: Throwable) { null }
-                } else null
-            } finally {
-                if (android.os.Build.VERSION.SDK_INT < 34) {
-                    try { root.recycle() } catch (_: Exception) { }
-                }
-            }
-            if (!isAcceptableActiveWindow(
-                    pkg = pkg,
-                    selfPackage = context.packageName,
-                    isTransient = Foreground.isTransient(pkg),
-                    isInputMethod = Foreground.isInputMethod(context, pkg),
-                    isVendorSecurityCenter = SystemSettingsGuard.isVendorSecurityCenter(pkg),
-                    windowType = windowType
-                )
-            ) return null
-            return pkg
-        }
+        fun activeWindowPackage(context: Context): String? = AccessibilityWindowProbe.activeWindowPackage(instance, context)
     }
 }

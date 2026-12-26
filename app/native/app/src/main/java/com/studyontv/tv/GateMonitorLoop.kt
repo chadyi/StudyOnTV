@@ -97,14 +97,15 @@ internal fun GateService.checkForegroundImpl() {
     val splitPkg = if (ownMultiWindow && !DeviceBridge.isTv(this) && awake && WatchAccessibilityService.connected) {
         WatchAccessibilityService.coexistingExternalPackage(this, excludeCoexisting)
     } else null
-    val floatingPkg = if (splitPkg == null && !DeviceBridge.isTv(this) && awake && WatchAccessibilityService.connected) {
-        val anchorPkg = when {
-            rawOwnForeground && Foreground.learningActivity() != null -> packageName
-            rawMobileHome -> rawPkg
+    val floatingPkg = if (splitPkg == null && awake && WatchAccessibilityService.connected) {
+        when {
+            !DeviceBridge.isTv(this) && rawOwnForeground && Foreground.learningActivity() != null ->
+                WatchAccessibilityService.floatingExternalPackage(this, packageName, excludeCoexisting)
+            !DeviceBridge.isTv(this) && rawMobileHome && rawPkg != null ->
+                WatchAccessibilityService.floatingExternalPackage(this, rawPkg, excludeCoexisting)
+            !rawOwnForeground && rawPkg != null && whitelistNow.contains(rawPkg) ->
+                WatchAccessibilityService.exposedExternalPackageOverAnchor(this, rawPkg, excludeCoexisting)
             else -> null
-        }
-        anchorPkg?.let { anchor ->
-            WatchAccessibilityService.floatingExternalPackage(this, anchor, excludeCoexisting)
         }
     } else null
     val floatingCoexist = floatingPkg != null

@@ -1,16 +1,25 @@
 package com.studyontv.runtime
 
+import android.accessibilityservice.AccessibilityService
 import android.app.Activity
+import android.app.AppOpsManager
 import android.app.KeyguardManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.graphics.Color
+import android.graphics.Rect
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
+import android.view.inputmethod.InputMethodManager
+import com.studyontv.host.AccessControlPolicy
 import java.io.File
 import java.util.Locale
 import android.util.TypedValue
@@ -35,13 +44,28 @@ object RuntimeOsController {
     @Volatile private var kernelRef: OsKernel? = null
     @Volatile private var lastPendingInstallSessionId: Int = -1
     @Volatile private var lastFallbackInstallSessionId: Int = -1
+    @Volatile private var lastUsageQueriedWallMs: Long = 0L
+    @Volatile private var cachedLauncherPkg: String? = null
+    @Volatile private var cachedLauncherAtMs: Long = 0L
+    @Volatile private var cachedImePkgs: Set<String> = emptySet()
+    @Volatile private var cachedImeAtMs: Long = 0L
+    @Volatile private var cachedSettingsPkgs: Set<String> = emptySet()
+    @Volatile private var cachedSettingsAtMs: Long = 0L
+    private val usageTracker = RuntimeWhitelistVerifier.UsageEventTracker()
 
     fun attach(kernel: OsKernel) {
         kernelRef = kernel
+        resetWhitelistProbe()
     }
 
     fun detach() {
         kernelRef = null
+        resetWhitelistProbe()
+    }
+
+    fun resetWhitelistProbe() {
+        lastUsageQueriedWallMs = 0L
+        usageTracker.reset()
     }
 
     fun currentKernel(): OsKernel? = kernelRef
@@ -104,6 +128,291 @@ object RuntimeOsController {
     fun createActivityDelegate(slot: String, activity: Activity): OsActivityDelegate? {
         if (slot == "proxy:runtime_info") return RuntimeInfoActivityDelegate(activity)
         return null
+    }
+
+    /**
+     * 通过 OsKernel 读取实时无障碍窗口与独立 UsageEvents 状态机，核验宿主上报的白名单前台是否已退后台或被覆盖。
+     * 返回非 NONE 时，RuntimeGatePolicy 会立即恢复计时、角标与锁屏拦截。
+     */
+    fun verifyWhitelistedForeground(
+        whitelistedPkg: String,
+        isTv: Boolean,
+        whitelist: Set<String>,
+        accessControl: AccessControlPolicy
+    ): RuntimeWhitelistVerifier.StaleReason {
+        val k = kernelRef ?: return RuntimeWhitelistVerifier.StaleReason.NONE
+        val ctx = k.appContext
+        val selfPkg = ctx.packageName
+        val launcher = resolveLauncherPackage(ctx)
+        val audioPlaying = isAudioActive(ctx)
+        val isExcluded: (String) -> Boolean = { pkg ->
+            isExcludedPackage(ctx, pkg, selfPkg, accessControl)
+        }
+        val isLauncher: (String) -> Boolean = { pkg ->
+            RuntimeWhitelistVerifier.isKnownLauncher(pkg, launcher)
+        }
+
+        val a11y = k.activeAccessibilityService()
+        if (a11y != null) {
+            val active = readActiveWindow(a11y)
+            val windows = collectVisibleWindows(a11y)
+            val windowReason = RuntimeWhitelistVerifier.evaluateVisibleWindows(
+                whitelistedPkg = whitelistedPkg,
+                isTv = isTv,
+                whitelist = whitelist,
+                activeWindowPkg = active?.first,
+                activeWindowType = active?.second,
+                windows = windows,
+                isExcluded = isExcluded,
+                isLauncher = isLauncher,
+                audioPlaying = audioPlaying
+            )
+            if (windowReason != RuntimeWhitelistVerifier.StaleReason.NONE) return windowReason
+        }
+
+        if (hasUsageAccess(ctx)) {
+            syncUsageEvents(ctx, selfPkg, accessControl)
+            val usageReason = usageTracker.evaluate(
+                whitelistedPkg = whitelistedPkg,
+                isTv = isTv,
+                whitelist = whitelist,
+                nowElapsedMs = SystemClock.elapsedRealtime(),
+                isExcluded = isExcluded,
+                isLauncher = isLauncher,
+                audioPlaying = audioPlaying
+            )
+            if (usageReason != RuntimeWhitelistVerifier.StaleReason.NONE) return usageReason
+        }
+
+        return RuntimeWhitelistVerifier.StaleReason.NONE
+    }
+
+    /** 校验一条无障碍窗口事件是否属于后台应用的非应用级悬浮窗，防止其覆写宿主 lastPackage。 */
+    fun isNonApplicationOverlayEvent(
+        pkg: String,
+        className: String?,
+        accessControl: AccessControlPolicy
+    ): Boolean {
+        val k = kernelRef ?: return false
+        val a11y = k.activeAccessibilityService() ?: return false
+        val ctx = k.appContext
+        val selfPkg = ctx.packageName
+        val active = readActiveWindow(a11y)
+        val windows = collectVisibleWindows(a11y)
+        return RuntimeWhitelistVerifier.isNonApplicationOverlayEvent(
+            pkg = pkg,
+            className = className,
+            activeWindowPkg = active?.first,
+            activeWindowType = active?.second,
+            windows = windows,
+            isExcluded = { p -> isExcludedPackage(ctx, p, selfPkg, accessControl) }
+        )
+    }
+
+    private fun isExcludedPackage(
+        ctx: Context,
+        pkg: String,
+        selfPkg: String,
+        accessControl: AccessControlPolicy
+    ): Boolean {
+        if (pkg == selfPkg) return true
+        if (accessControl.isTransientPackage(pkg)) return true
+        if (accessControl.isKnownSettingsPackage(pkg)) return true
+        if (RuntimeWhitelistVerifier.isDialerPackage(pkg)) return true
+        if (isInputMethod(ctx, pkg)) return true
+        return pkg in resolveSettingsPackages(ctx, selfPkg)
+    }
+
+    private fun isAudioActive(ctx: Context): Boolean = try {
+        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val music = am?.isMusicActive == true
+        val players = if (am != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try { am.activePlaybackConfigurations.isNotEmpty() } catch (_: Throwable) { false }
+        } else false
+        music || players
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun resolveLauncherPackage(ctx: Context): String? {
+        val now = SystemClock.elapsedRealtime()
+        if (cachedLauncherAtMs > 0L && now - cachedLauncherAtMs < 15_000L) return cachedLauncherPkg
+        val resolved = try {
+            ctx.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+                ?.activityInfo?.packageName
+        } catch (_: Throwable) {
+            null
+        }
+        cachedLauncherPkg = resolved
+        cachedLauncherAtMs = now
+        return resolved
+    }
+
+    private fun isInputMethod(ctx: Context, pkg: String): Boolean {
+        if (RuntimeWhitelistVerifier.isInputMethodName(pkg)) return true
+        val now = SystemClock.elapsedRealtime()
+        if (cachedImeAtMs == 0L || now - cachedImeAtMs > 60_000L) {
+            cachedImePkgs = try {
+                val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.enabledInputMethodList?.mapNotNull { it.packageName }?.toSet() ?: emptySet()
+            } catch (_: Throwable) {
+                emptySet()
+            }
+            cachedImeAtMs = now
+        }
+        return pkg in cachedImePkgs
+    }
+
+    private fun resolveSettingsPackages(ctx: Context, selfPkg: String): Set<String> {
+        val now = SystemClock.elapsedRealtime()
+        if (cachedSettingsAtMs > 0L && now - cachedSettingsAtMs < 300_000L) return cachedSettingsPkgs
+        val out = HashSet<String>(4)
+        try {
+            val pm = ctx.packageManager
+            val pkg = pm.resolveActivity(Intent(android.provider.Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName
+            if (!pkg.isNullOrEmpty() && pkg != "android" && pkg != selfPkg) out.add(pkg)
+        } catch (_: Throwable) { }
+        cachedSettingsPkgs = out
+        cachedSettingsAtMs = now
+        return out
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readActiveWindow(svc: AccessibilityService): Pair<String?, Int?>? {
+        val root = try { svc.rootInActiveWindow } catch (_: Throwable) { null } ?: return null
+        var pkg: String? = null
+        var type: Int? = null
+        try {
+            pkg = root.packageName?.toString()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                val win = try { root.window } catch (_: Throwable) { null }
+                if (win != null) {
+                    try {
+                        type = win.type
+                    } finally {
+                        if (Build.VERSION.SDK_INT < 34) {
+                            try { win.recycle() } catch (_: Throwable) { }
+                        }
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        } finally {
+            if (Build.VERSION.SDK_INT < 34) {
+                try { root.recycle() } catch (_: Throwable) { }
+            }
+        }
+        return pkg to type
+    }
+
+    @Suppress("DEPRECATION")
+    private fun collectVisibleWindows(svc: AccessibilityService): List<RuntimeWhitelistVerifier.VisibleWindow> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return emptyList()
+        val raw = try { svc.windows } catch (_: Throwable) { null } ?: return emptyList()
+        val out = ArrayList<RuntimeWhitelistVerifier.VisibleWindow>(raw.size)
+        val rect = Rect()
+        for (win in raw) {
+            try {
+                val type = win.type
+                win.getBoundsInScreen(rect)
+                if (type != RuntimeWhitelistVerifier.WINDOW_TYPE_APPLICATION || rect.width() <= 0 || rect.height() <= 0) {
+                    continue
+                }
+                val root = try { win.root } catch (_: Throwable) { null }
+                val pkg = try {
+                    root?.packageName?.toString()
+                } finally {
+                    if (root != null && Build.VERSION.SDK_INT < 34) {
+                        try { root.recycle() } catch (_: Throwable) { }
+                    }
+                }
+                val inPip = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    try { win.isInPictureInPictureMode } catch (_: Throwable) { false }
+                } else false
+                out.add(
+                    RuntimeWhitelistVerifier.VisibleWindow(
+                        pkg = pkg,
+                        windowType = type,
+                        layer = win.layer,
+                        inPictureInPicture = inPip,
+                        left = rect.left,
+                        top = rect.top,
+                        right = rect.right,
+                        bottom = rect.bottom
+                    )
+                )
+            } catch (_: Throwable) {
+            } finally {
+                if (Build.VERSION.SDK_INT < 34) {
+                    try { win.recycle() } catch (_: Throwable) { }
+                }
+            }
+        }
+        return out
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hasUsageAccess(ctx: Context): Boolean = try {
+        val appOps = ctx.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        } else {
+            appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        }
+        mode == AppOpsManager.MODE_ALLOWED
+    } catch (_: Throwable) {
+        false
+    }
+
+    @Suppress("DEPRECATION")
+    private fun syncUsageEvents(ctx: Context, selfPkg: String, accessControl: AccessControlPolicy) {
+        try {
+            val manager = ctx.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
+            val nowWall = System.currentTimeMillis()
+            val nowElapsed = SystemClock.elapsedRealtime()
+            val prev = lastUsageQueriedWallMs
+            if (prev > 0L && nowWall < prev) {
+                usageTracker.onWallClockJumpBack()
+            }
+            val from = if (prev <= 0L || nowWall - prev > 3_600_000L || nowWall < prev) {
+                (nowWall - 86_400_000L).coerceAtLeast(0L)
+            } else {
+                (prev - 2_000L).coerceAtLeast(0L)
+            }
+            val events = manager.queryEvents(from, nowWall) ?: return
+            val ev = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(ev)
+                val kind = when {
+                    ev.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
+                        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ev.eventType == UsageEvents.Event.ACTIVITY_RESUMED) ->
+                        RuntimeWhitelistVerifier.UsageEventKind.RESUMED
+                    ev.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
+                        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ev.eventType == UsageEvents.Event.ACTIVITY_PAUSED) ->
+                        RuntimeWhitelistVerifier.UsageEventKind.PAUSED
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ev.eventType == UsageEvents.Event.ACTIVITY_STOPPED ->
+                        RuntimeWhitelistVerifier.UsageEventKind.STOPPED
+                    else -> null
+                } ?: continue
+                val ageMs = (nowWall - ev.timeStamp).coerceAtLeast(0L)
+                val eventElapsed = (nowElapsed - ageMs).coerceAtLeast(1L)
+                usageTracker.onEvent(
+                    pkg = ev.packageName,
+                    className = ev.className,
+                    kind = kind,
+                    eventWallMs = ev.timeStamp,
+                    eventElapsedMs = eventElapsed,
+                    isIgnored = { p, cls ->
+                        p == selfPkg ||
+                            accessControl.isTransientPackage(p) ||
+                            accessControl.isTransientClassName(cls) ||
+                            isInputMethod(ctx, p)
+                    }
+                )
+            }
+            lastUsageQueriedWallMs = nowWall
+        } catch (_: Throwable) {
+        }
     }
 
     /** 兼容已发布的 v0.7.8（versionCode=87）底座：Android 5/6 若会话安装未弹窗即被 ROM 秒拒，由热更兜底拉起 ACTION_VIEW。 */

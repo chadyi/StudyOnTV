@@ -4,6 +4,7 @@ import com.studyontv.host.A11yAction
 import com.studyontv.host.A11yWindowEvent
 import com.studyontv.host.AccessControlPolicy
 import com.studyontv.host.AccessibilityPolicy
+import com.studyontv.host.HostBridge
 import com.studyontv.host.WindowInfo
 import java.util.Locale
 
@@ -11,13 +12,37 @@ import java.util.Locale
  * 无障碍事件过滤、自卸载识别、海信按键策略与画中画浮窗判定，随 runtime-v* 热更生效。
  */
 internal class RuntimeAccessibilityPolicy(
-    private val accessControl: AccessControlPolicy
+    private val accessControl: AccessControlPolicy,
+    private val bridgeProvider: () -> HostBridge? = { null },
+    private val overlayEventVerifier: (String, String?) -> Boolean = { _, _ -> false }
 ) : AccessibilityPolicy {
 
     companion object {
         private const val WINDOW_TYPE_APPLICATION = 1
         private const val WINDOWS_CHANGED_MIN_INTERVAL_MS = 350L
+        private const val WHITELIST_CACHE_MS = 2_000L
         private val DEFAULT_SELF_LABELS = setOf("题了个题", "StudyOnTV")
+    }
+
+    @Volatile private var lastAcceptedPkg: String? = null
+    @Volatile private var cachedWhitelist: Set<String> = emptySet()
+    @Volatile private var cachedWhitelistAtMs: Long = 0L
+
+    internal fun resetState() {
+        lastAcceptedPkg = null
+        cachedWhitelist = emptySet()
+        cachedWhitelistAtMs = 0L
+    }
+
+    private fun currentWhitelist(nowElapsedMs: Long): Set<String> {
+        val bridge = bridgeProvider() ?: return emptySet()
+        if (cachedWhitelistAtMs > 0L && nowElapsedMs >= cachedWhitelistAtMs && nowElapsedMs - cachedWhitelistAtMs < WHITELIST_CACHE_MS) {
+            return cachedWhitelist
+        }
+        val parsed = RuntimeWhitelistVerifier.parseWatchWhitelist(bridge.configJson())
+        cachedWhitelist = parsed
+        cachedWhitelistAtMs = nowElapsedMs.coerceAtLeast(1L)
+        return parsed
     }
 
     override fun decideWindowEvent(event: A11yWindowEvent): A11yAction {
@@ -39,6 +64,22 @@ internal class RuntimeAccessibilityPolicy(
         if (shouldIgnoreOverlayWindow(pkg, event.className, isVendorSec)) return A11yAction.IGNORE
         val ownOverlay = pkg == event.selfPackage && !event.hasResumedActivity
         if (ownOverlay) return A11yAction.IGNORE
+        if (pkg != null && pkg != event.selfPackage) {
+            // 白名单应用转到后台后若刷新裸 View/Layout 悬浮窗，禁止其劫持前台包名（真正切回前台时会收到 Activity 事件）
+            val last = lastAcceptedPkg
+            if (last != null && last != pkg &&
+                RuntimeWhitelistVerifier.isBareViewClass(event.className) &&
+                pkg in currentWhitelist(event.nowElapsedMs)
+            ) {
+                return A11yAction.IGNORE
+            }
+            if (overlayEventVerifier(pkg, event.className)) {
+                return A11yAction.IGNORE
+            }
+            if (!accessControl.isTransientPackage(pkg)) {
+                lastAcceptedPkg = pkg
+            }
+        }
         return A11yAction.UPDATE_FOREGROUND
     }
 

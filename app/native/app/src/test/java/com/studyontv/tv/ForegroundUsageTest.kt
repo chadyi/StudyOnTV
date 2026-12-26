@@ -68,14 +68,16 @@ class ForegroundUsageTest {
 
     @Test
     fun stickyUsageNeverExtendsSystemSettingsViaBackgroundPlayback() {
-        // 30 分钟内正常采信
+        // 30 分钟内未退后台正常采信
         assertTrue(Foreground.shouldKeepStickyUsage(isFresh = true, paused = false, playbackActive = false, whitelisted = false, isSettingsPkg = true))
-        // 超过 30 分钟后：白名单应用继续续期，普通播放应用继续续期（#173）
+        // 超过 30 分钟后：未退后台的白名单应用继续续期，普通播放应用继续续期（#173）
         assertTrue(Foreground.shouldKeepStickyUsage(isFresh = false, paused = false, playbackActive = false, whitelisted = true, isSettingsPkg = false))
         assertTrue(Foreground.shouldKeepStickyUsage(isFresh = false, paused = false, playbackActive = true, whitelisted = false, isSettingsPkg = false))
         // 超过 30 分钟后：系统设置包绝不能借底层视频播放态无限续期（#208）
         assertFalse(Foreground.shouldKeepStickyUsage(isFresh = false, paused = false, playbackActive = true, whitelisted = false, isSettingsPkg = true))
-        // 已退后台的应用不再续期
+        // 已退后台的应用无论是否在 30 分钟内都绝不再续期（防止不计时应用退后台后永久停计时）
+        assertFalse(Foreground.shouldKeepStickyUsage(isFresh = true, paused = true, playbackActive = true, whitelisted = true, isSettingsPkg = false))
+        assertFalse(Foreground.shouldKeepStickyUsage(isFresh = true, paused = true, playbackActive = false, whitelisted = false, isSettingsPkg = false))
         assertFalse(Foreground.shouldKeepStickyUsage(isFresh = false, paused = true, playbackActive = true, whitelisted = true, isSettingsPkg = false))
     }
 }
