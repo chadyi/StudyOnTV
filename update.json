@@ -18,14 +18,14 @@
       "size": 4573363
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.7.6.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.6/StudyOnTV-Parent-v0.7.6.apk",
-      "sha256": "cd3785fcb25f868f2b69d82d257d94c3e2330630f9e7dd607a282171df55c7b1",
-      "size": 1087449,
-      "version": "0.7.6",
-      "versionCode": 85,
-      "notes": "- 无线安装扫描改用真实 ADB 协议探测，彻底过滤 VPN 或代理导致的假端口列表\n- 无线安装检测到设备已装手机/平板版时自动覆盖同形态，避免同机出现双图标\n- 修复家长端首页局域网扫描与检查更新偶发遗漏新版问题",
-      "publishedAt": "2026-12-21T16:20:21.764Z",
+      "name": "StudyOnTV-Parent-v0.7.7.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.7/StudyOnTV-Parent-v0.7.7.apk",
+      "sha256": "6f329e3a92ac76cdc95347583530abead3616afc1ce6f86c83e7d3cf02320d60",
+      "size": 1127598,
+      "version": "0.7.7",
+      "versionCode": 86,
+      "notes": "- 升级家长端热更新底层架构，首页、设备控制台与扩展页面均支持后续在线热更，无需频繁重新安装\n- 已配对远程设备在中继服务器连不上时，首页与远程控制台提示「正在维护中，请稍后再试。」\n- 优化无线装机与权限处理流程，支持更多常用格式文件的导出与分享\n- 补齐热更新异常自动回退与本地资产解压支持，保持仅申请网络与安装所需基础权限",
+      "publishedAt": "2026-12-26T03:13:55.529Z",
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
       "pgyerKey": "cf1fecd88600b38eeea69bea4cc8d1e1"
     }
