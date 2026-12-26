@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.20",
-  "runtimeCode": 28,
-  "minHostApi": 5,
-  "maxHostApi": 5,
-  "notes": "- 已配对设备在远程控制中继服务器连不上时，明确提示「正在维护中，请稍后再试。」\n- 更新与关于页补回「手动下载」按钮，安装受阻时可直接下载安装包用于 U 盘安装\n- 优化保活与防卸载的 ADB 引导文案，优先提示通过安卓家长端无线处理",
-  "publishedAt": "2026-12-25T17:29:10.848Z",
+  "runtimeVersion": "1.4.21",
+  "runtimeCode": 29,
+  "minHostApi": 6,
+  "maxHostApi": 6,
+  "notes": "- 远程控制服务器支持动态切换，后续迁移或维护服务器时已配对设备自动跟随，无需重新配对或重装安装包\n- 远程服务维护期间自动提示维护状态并降低无效重连消耗",
+  "publishedAt": "2026-12-26T05:53:49.228Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.20.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/9ce099a745521d477c55561c200f3b0f365943f0/StudyOnTV-Runtime-v1.4.20.apk",
-    "sha256": "3c0f5a421340e300739c5e4a1c75370591a53495dd694c4f14affbe1942185ad",
-    "size": 2196213,
+    "name": "StudyOnTV-Runtime-v1.4.21.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/5423cf1e44ecafaf8294749587daf462636ce7f2/StudyOnTV-Runtime-v1.4.21.apk",
+    "sha256": "a09fa186a667c2a38362ab24c2488739175a4c6e7195a37bb4d5bbbadff0cc40",
+    "size": 2208002,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
