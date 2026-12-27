@@ -9,7 +9,11 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
 import org.json.JSONObject
@@ -19,6 +23,99 @@ import java.util.concurrent.TimeUnit
 
 /** Explicitly destructive test setup, restricted to a disposable debug emulator. */
 object HomeNavigationUiRegression {
+    /** #250：只挂载调试版的真实窗口，题目和网络响应留在内存，不启动管控服务、不读写题库。 */
+    fun overlayInput(instrumentation: Instrumentation): String {
+        val context = instrumentation.targetContext
+        check(BuildConfig.DEBUG && context.packageName == "com.studyontv.tv.debug" && Build.HARDWARE in listOf("ranchu", "goldfish"))
+        val micGranted = context.checkCallingOrSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        check(!micGranted || !android.speech.SpeechRecognizer.isRecognitionAvailable(context)) {
+            "请在没有麦克风权限或无系统语音识别器的 TV 模拟器上验证键盘回退"
+        }
+        val html = context.assets.open("web/index.html").bufferedReader().use { it.readText() }
+        lateinit var overlay: GateOverlay
+        lateinit var web: WebView
+        onMain(instrumentation) { overlay = GateOverlay(context, GateOverlay.applicationWindowType()) }
+        try {
+            onMain(instrumentation) {
+                check(overlay.show("timeup")) { "请先给 TV debug 包开启悬浮窗权限：${overlay.lastError}" }
+                web = GateOverlay::class.java.getDeclaredField("web").apply { isAccessible = true }.get(overlay) as WebView
+                web.stopLoading()
+                web.webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                        val path = request.url.path.orEmpty()
+                        if (path.startsWith("/assets/")) {
+                            val mime = when (path.substringAfterLast('.')) {
+                                "css" -> "text/css"
+                                "js" -> "application/javascript"
+                                else -> "application/json"
+                            }
+                            return WebResourceResponse(mime, "utf-8", context.assets.open("web$path"))
+                        }
+                        val reply = when (path) {
+                            "/api/state", "/api/learning/state" -> """{"learning":{"reason":"timeup"},"config":{"playMode":"round","language":"zh-CN"}}"""
+                            "/api/quiz/start" -> """{"id":"test","nonce":"n1","question":{"id":1,"type":"text","q":"2+2=?"}}"""
+                            "/api/quiz/answer" -> """{"correct":true,"correctIndices":[],"next":{"id":"test","nonce":"n2","answered":1,"question":{"id":2,"type":"text","q":"3+2=?"}}}"""
+                            else -> "{}"
+                        }
+                        return WebResourceResponse("application/json", "utf-8", reply.byteInputStream())
+                    }
+                }
+                web.loadDataWithBaseURL(Prefs.localBase(context), html, "text/html", "utf-8", null)
+            }
+            waitForJavascript(instrumentation, web, "!!document.getElementById('writtenAnswer')", "未进入填空题")
+            lateinit var host: ViewGroup
+            onMain(instrumentation) { host = web.parent as ViewGroup }
+            fun remote(key: Int) = onMain(instrumentation) {
+                check(web.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key)))
+                web.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+            }
+            javascript(instrumentation, web, "window.deliveries=0; window.saveInput=SOTV_INPUT;" +
+                "window.SOTV_INPUT=function(v){deliveries++; saveInput(v);}; true")
+            for (i in 1..4) {
+                val viaVoice = i % 2 == 0
+                val action = if (viaVoice) "voice" else "type-answer"
+                javascript(instrumentation, web, "SOTVApp.focusDefault(); true")
+                if (viaVoice) remote(KeyEvent.KEYCODE_DPAD_DOWN)
+                waitForJavascript(instrumentation, web, "!!document.querySelector('.focused[data-action=$action]')", "遥控器未到达 $action")
+                remote(KeyEvent.KEYCODE_DPAD_CENTER)
+                waitUntil(instrumentation) {
+                    check(!InputSupport.active && overlay.isShowing) { "$action 不应切走悬浮学习页" }
+                    descendants(host).any { it is EditText && it.hasFocus() }
+                }
+                onMain(instrumentation) {
+                    val edit = descendants(host).filterIsInstance<EditText>().single()
+                    check(edit.text.toString() == (if (i == 1) "" else "${i - 1}"))
+                    edit.selectAll()
+                    val ime = checkNotNull(edit.onCreateInputConnection(EditorInfo()))
+                    check(ime.commitText("$i", 1))
+                    val confirm = descendants(host).filterIsInstance<Button>().first()
+                    if (i <= 2) confirm.performClick() else {
+                        ime.performEditorAction(EditorInfo.IME_ACTION_DONE)
+                        confirm.performClick() // 迟到的第二次确定不能重复回填
+                    }
+                }
+                waitForJavascript(instrumentation, web,
+                    "deliveries===$i && TV.state.draft.text==='$i' && !!document.querySelector('.focused[data-action=submit]')",
+                    "第 $i 次输入未在原题回填一次并聚焦提交")
+            }
+            javascript(instrumentation, web, "SOTVNative.answerInput(false); true")
+            waitUntil(instrumentation) { descendants(host).any { it is EditText } }
+            onMain(instrumentation) {
+                descendants(host).filterIsInstance<EditText>().single().dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+                check(overlay.isShowing && web.isShown && !InputSupport.active)
+            }
+            waitForJavascript(instrumentation, web, "deliveries===4 && TV.state.draft.text==='4' && !SOTVApp.questionInputBlocked()", "返回丢失草稿")
+            remote(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitForJavascript(instrumentation, web, "!!TV.state.feedback && TV.state.feedback.next.nonce==='n2'", "提交后未收到下一题")
+            remote(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitForJavascript(instrumentation, web, "TV.state.round.nonce==='n2' && TV.state.draft.text===''", "未进入下一题或串入了旧答案")
+            return "PASS: TV 悬浮输入、键盘回退、连续重新编辑、完成与确定只回填一次、返回保留草稿、提交和下一题\n"
+        } finally {
+            onMain(instrumentation) { overlay.destroy() }
+        }
+    }
+
     fun freeQuotaGate(instrumentation: Instrumentation): String {
         check(BuildConfig.DEBUG && Build.HARDWARE in listOf("ranchu", "goldfish"))
         val context = instrumentation.targetContext

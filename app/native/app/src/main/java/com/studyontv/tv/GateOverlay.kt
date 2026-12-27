@@ -262,14 +262,6 @@ class GateOverlay(
         attachAt = 0L
     }
 
-    private fun showInlineInput(draft: String, prompt: String, passwordMode: Boolean) {
-        val host = container ?: return
-        val targetWeb = web ?: return
-        if (!attached) return
-        inlineInput.show(host, targetWeb, draft, prompt, passwordMode)
-        DebugCaptureOverlay.bringToFront(host)
-    }
-
     private fun dismissInlineInput(notifyCancel: Boolean) {
         inlineInput.dismiss(web, notifyCancel)
     }
@@ -335,24 +327,33 @@ class GateOverlay(
     }
 
     private inner class Bridge {
-        private fun openExternalInput(open: (WebView) -> Unit) {
+        // 小米电视上独立输入页退出时系统可能在答案回填前强停进程（#250）。
+        // 语音识别不可用时也会显示键盘，不能只让 answerText 留在悬浮层。
+        private fun openInput(
+            draft: String, prompt: String, passwordMode: Boolean = false, voiceLanguage: String? = null,
+            external: (WebView) -> Unit
+        ) {
+            // JS 调用排队期间窗口可能已收起，此时不要从后台另起输入页。
+            if (!attached) return
+            val target = web ?: return
             pageReady = true
-            web?.let(open)
+            if (DeviceBridge.isTv(context)) {
+                val host = container ?: return
+                inlineInput.show(host, target, draft, prompt, passwordMode, voiceLanguage)
+                DebugCaptureOverlay.bringToFront(host)
+                return
+            }
+            external(target)
             if (InputSupport.active) suspend()
         }
         @JavascriptInterface fun apiToken(): String = AdminAuth.deviceToken
         @JavascriptInterface fun deviceInfo(): String = org.json.JSONObject()
             .put("platform", if (DeviceBridge.isTv(context)) "android-tv" else "android").put("night", TvUi.systemNight(context)).toString()
         @JavascriptInterface fun answerInput(voice: Boolean) {
-            handler.post { openExternalInput { InputSupport.open(context, it, voice) } }
+            handler.post { openInput("", "") { InputSupport.open(context, it, voice) } }
         }
         @JavascriptInterface fun answerText(draft: String, prompt: String) {
-            handler.post {
-                if (DeviceBridge.isTv(context) && attached) {
-                    pageReady = true
-                    showInlineInput(draft, prompt, passwordMode = false)
-                } else openExternalInput { InputSupport.openText(context, it, draft, prompt) }
-            }
+            handler.post { openInput(draft, prompt) { InputSupport.openText(context, it, draft, prompt) } }
         }
         private fun canExitNow(): Boolean = try {
             DeviceRuntime.learning.status().optBoolean("canExit")
@@ -404,7 +405,11 @@ class GateOverlay(
         }
         @JavascriptInterface fun watchLesson() { handler.post { VideoLessons.open(context);hide() } }
         @JavascriptInterface fun answerVoice(draft: String, prompt: String, language: String) {
-            handler.post { openExternalInput { InputSupport.openVoice(context, it, draft, prompt, SpeechReader.recognitionLanguage(language)) } }
+            handler.post {
+                openInput(draft, prompt, voiceLanguage = language) {
+                    InputSupport.openVoice(context, it, draft, prompt, SpeechReader.recognitionLanguage(language))
+                }
+            }
         }
         @JavascriptInterface fun toggleInlineVoice(language: String) {
             handler.post { web?.let { InlineVoiceInput.toggle(context, it, language) } }
@@ -427,10 +432,7 @@ class GateOverlay(
                 val allowed = try { DeviceRuntime.store.config().optBoolean("allowQuizUnlock", false) } catch (_: Throwable) { false }
                 if (!allowed) return@post
                 val prompt = context.getString(R.string.bridge_prompt_quiz_unlock, DeviceBridge.QUIZ_UNLOCK_MINUTES)
-                if (DeviceBridge.isTv(context) && attached) {
-                    pageReady = true
-                    showInlineInput("", prompt, passwordMode = true)
-                } else openExternalInput { InputSupport.openPassword(context, it, prompt) }
+                openInput("", prompt, passwordMode = true) { InputSupport.openPassword(context, it, prompt) }
             }
         }
         @JavascriptInterface fun quizUnlock(value: String): String {
@@ -452,10 +454,7 @@ class GateOverlay(
         @JavascriptInterface fun askSettingsPassword() {
             handler.post {
                 val prompt = context.getString(R.string.bridge_prompt_settings_unlock)
-                if (DeviceBridge.isTv(context) && attached) {
-                    pageReady = true
-                    showInlineInput("", prompt, passwordMode = true)
-                } else openExternalInput { InputSupport.openPassword(context, it, prompt) }
+                openInput("", prompt, passwordMode = true) { InputSupport.openPassword(context, it, prompt) }
             }
         }
         @JavascriptInterface fun settingsUnlock(value: String): String {

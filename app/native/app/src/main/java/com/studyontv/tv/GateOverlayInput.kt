@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -22,17 +23,29 @@ import org.json.JSONObject
  */
 internal class GateOverlayInput(private val context: Context) {
     private var panel: View? = null
+    private var editor: EditText? = null
+    private var voice: InlineVoiceSession? = null
 
     fun show(
         host: FrameLayout,
         targetWeb: WebView,
         draft: String,
         prompt: String,
-        passwordMode: Boolean
+        passwordMode: Boolean,
+        voiceLanguage: String? = null
     ) {
         dismiss(targetWeb, notifyCancel = false)
         val dp = context.resources.displayMetrics.density
-        val scroll = ScrollView(context).apply {
+        val language = voiceLanguage?.takeUnless { passwordMode }
+        val scroll = object : ScrollView(context) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (language != null && (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)) {
+                    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) toggleVoice(language)
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+        }.apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             setBackgroundColor(TvUi.background(context))
@@ -71,6 +84,7 @@ internal class GateOverlayInput(private val context: Context) {
         TvUi.field(edit)
         edit.setText(draft)
         edit.setSelection(edit.text.length)
+        edit.setOnClickListener { showKeyboard(edit) }
         edit.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_DONE) {
                 commit(edit, targetWeb, accepted = true)
@@ -96,7 +110,18 @@ internal class GateOverlayInput(private val context: Context) {
         addActionButton(row, edit, targetWeb, dp, if (passwordMode) "验证解锁" else "确定", primary = true) {
             commit(edit, targetWeb, accepted = true)
         }
+        if (language != null) {
+            val button = addActionButton(row, edit, targetWeb, dp, "语音输入 / 重录", primary = false) {
+                toggleVoice(language)
+            }
+            val notice = TvUi.text(context, "", 16f, TvUi.muted(context)).apply { visibility = View.GONE }
+            content.addView(notice)
+            voice = InlineVoiceSession { state, text ->
+                if (editor === edit) updateVoice(button, edit, notice, state, text)
+            }
+        }
         addActionButton(row, edit, targetWeb, dp, "清空", primary = false) {
+            voice?.cancel()
             edit.setText("")
         }
         addActionButton(row, edit, targetWeb, dp, "取消", primary = false) {
@@ -106,16 +131,48 @@ internal class GateOverlayInput(private val context: Context) {
         scroll.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         host.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panel = scroll
+        editor = edit
         edit.requestFocus()
         edit.post {
-            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-            imm?.showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
+            if (editor !== edit) return@post
+            if (language != null) toggleVoice(language) else showKeyboard(edit)
         }
     }
 
-    private fun commit(edit: EditText, targetWeb: WebView, accepted: Boolean) {
+    private fun toggleVoice(language: String) {
+        val session = voice ?: return
+        if (!session.stopIfActive()) session.start(context, SpeechReader.recognitionLanguage(language))
+    }
+
+    private fun updateVoice(button: Button, edit: EditText, notice: TextView, state: String, text: String) {
+        button.text = when (state) {
+            "recording", "partial" -> "停止并识别"
+            "checking" -> "正在识别…"
+            else -> "语音输入 / 重录"
+        }
+        if (state != "idle") notice.visibility = View.GONE
+        if (state == "result" || state == "partial") {
+            edit.setText(text)
+            edit.setSelection(edit.text.length)
+        } else if (state == "error") {
+            // 悬浮窗没有 Activity 可申请权限；识别不可用时，保留原稿并在原地打开键盘。
+            notice.text = text
+            notice.visibility = View.VISIBLE
+            showKeyboard(edit)
+        }
+    }
+
+    private fun showKeyboard(edit: EditText) {
+        if (editor !== edit) return
+        voice?.cancel()
+        edit.requestFocus()
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.hideSoftInputFromWindow(edit.windowToken, 0)
+        imm?.showSoftInput(edit, 0)
+    }
+
+    private fun commit(edit: EditText, targetWeb: WebView, accepted: Boolean) {
+        // 输入法「完成」与遥控器「确定」可能相继送达，只接受当前面板的一次回填。
+        if (editor !== edit) return
         val text = edit.text?.toString().orEmpty()
         dismiss(targetWeb, notifyCancel = false)
         if (accepted) {
@@ -140,7 +197,7 @@ internal class GateOverlayInput(private val context: Context) {
         label: String,
         primary: Boolean,
         action: () -> Unit
-    ) {
+    ): Button {
         val btn = TvUi.button(context, label, primary, action)
         btn.setOnKeyListener { _, keyCode, event ->
             if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
@@ -154,11 +211,15 @@ internal class GateOverlayInput(private val context: Context) {
             leftMargin = (8 * dp).toInt()
             rightMargin = (8 * dp).toInt()
         })
+        return btn
     }
 
     fun dismiss(targetWeb: WebView?, notifyCancel: Boolean) {
         val current = panel ?: return
         panel = null
+        editor = null
+        voice?.cancel()
+        voice = null
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         val token = current.findFocus()?.windowToken ?: current.windowToken
         if (token != null) imm?.hideSoftInputFromWindow(token, 0)

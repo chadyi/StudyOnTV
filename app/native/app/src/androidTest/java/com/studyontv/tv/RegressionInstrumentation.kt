@@ -16,6 +16,7 @@ class RegressionInstrumentation : Instrumentation() {
     private var launcher = false
     private var home = false
     private var homeUi = false
+    private var overlayInput = false
     private var freeQuotaGate = false
     private var st60x = false
     private var remoteOverride = false
@@ -33,6 +34,7 @@ class RegressionInstrumentation : Instrumentation() {
         launcher = arguments?.getString("launcher") == "1"
         home = arguments?.getString("home") == "1"
         homeUi = arguments?.getString("homeUi") == "1"
+        overlayInput = arguments?.getString("overlayInput") == "1"
         freeQuotaGate = arguments?.getString("freeQuotaGate") == "1"
         st60x = arguments?.getString("st60x") == "1"
         remoteOverride = arguments?.getString("remoteOverride") == "1"
@@ -76,7 +78,7 @@ class RegressionInstrumentation : Instrumentation() {
             }
             return
         }
-        if (home || homeUi || freeQuotaGate || remoteOverride || wrongAnswerNext || questionPaging) {
+        if (home || homeUi || overlayInput || freeQuotaGate || remoteOverride || wrongAnswerNext || questionPaging) {
             try {
                 val output = when {
                     questionPaging -> {
@@ -92,6 +94,7 @@ class RegressionInstrumentation : Instrumentation() {
                         "PASS: 到本次关机解锁、待机与应用重建、不扣余额、断电/重启恢复、孩子隔离、无法识别开机时恢复规则、手动取消及旧定时操作\n"
                     }
                     freeQuotaGate -> HomeNavigationUiRegression.freeQuotaGate(this)
+                    overlayInput -> HomeNavigationUiRegression.overlayInput(this)
                     homeUi -> HomeNavigationUiRegression.run(this)
                     else -> {
                         HomeNavigationRegression.run(targetContext)
