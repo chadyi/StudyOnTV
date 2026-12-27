@@ -1923,13 +1923,10 @@
   "remote.adbPlaceholder": "adb 명령 입력(예: pm list packages)",
   "remote.adbRun": "실행",
   "remote.adbRunning": "실행 중…",
-  "remote.adbConfirmText": "명령 창은 기기의 최고 권한으로 임의의 명령을 실행합니다. 잘못 사용하면 기기에 영향을 줄 수 있습니다. 주의하세요.",
-  "remote.adbConfirmYes": "알겠습니다. 계속",
   "remote.adbEmpty": "명령을 입력하세요",
   "remote.adbHistory": "기록",
   "remote.adbClearHistory": "기록 지우기",
   "remote.adbOutputEmpty": "명령 출력이 여기에 표시됩니다",
-  "remote.adbNeedConnect": "먼저 리모컨(무선 ADB)을 연결하세요",
   "remote.adbRunFailed": "명령 실행 실패",
   "device.adbInstall": "ADB로 설치",
   "device.adbInstallRunning": "ADB로 설치 중…",
@@ -1939,5 +1936,8 @@
   "device.adbSendRunning": "전송 중…",
   "device.adbSendOk": "성공",
   "device.adbSendFail": "실패",
-  "device.adbSendEmpty": "실행 가능한 명령이 없습니다"
+  "device.adbSendEmpty": "실행 가능한 명령이 없습니다",
+  "remote.adbDangerConfirm": "시스템이나 앱 동작에 영향을 줄 수 있는 명령입니다. 실행할까요?",
+  "remote.adbDangerConfirmBtn": "실행",
+  "device.adbInstallRestarting": "설치를 요청했습니다. 앱이 재시작 중이니 잠시 후 새로고침하세요"
 }

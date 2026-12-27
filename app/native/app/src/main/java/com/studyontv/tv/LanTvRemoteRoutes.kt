@@ -61,7 +61,8 @@ internal fun LanServer.registerTvRemoteRoutes() {
     }
 
     router.post("/api/tv-remote/shell") { ctx ->
-        val input = JSONObject(ctx.body)
+        val input = if (ctx.body.isBlank()) JSONObject() else JSONObject(ctx.body)
+        UsageTelemetrySummary.record(store, "tv_remote_use")
         json(ctx, 200, TvRemoteService.shell(context, store, input.optString("command", "")))
     }
 }

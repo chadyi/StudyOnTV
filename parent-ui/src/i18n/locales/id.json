@@ -1923,13 +1923,10 @@
   "remote.adbPlaceholder": "Ketik perintah adb, mis. pm list packages",
   "remote.adbRun": "Jalankan",
   "remote.adbRunning": "Menjalankan…",
-  "remote.adbConfirmText": "Jendela perintah menjalankan perintah apa pun dengan hak tertinggi perangkat. Penyalahgunaan dapat memengaruhi perangkat. Gunakan dengan hati-hati.",
-  "remote.adbConfirmYes": "Saya paham, lanjutkan",
   "remote.adbEmpty": "Silakan masukkan perintah",
   "remote.adbHistory": "Riwayat",
   "remote.adbClearHistory": "Hapus riwayat",
   "remote.adbOutputEmpty": "Output perintah muncul di sini",
-  "remote.adbNeedConnect": "Hubungkan remote (ADB nirkabel) terlebih dahulu",
   "remote.adbRunFailed": "Gagal menjalankan perintah",
   "device.adbInstall": "Pasang via ADB",
   "device.adbInstallRunning": "Memasang via ADB…",
@@ -1939,5 +1936,8 @@
   "device.adbSendRunning": "Mengirim…",
   "device.adbSendOk": "Berhasil",
   "device.adbSendFail": "Gagal",
-  "device.adbSendEmpty": "Tidak ada perintah yang dapat dieksekusi"
+  "device.adbSendEmpty": "Tidak ada perintah yang dapat dieksekusi",
+  "remote.adbDangerConfirm": "Perintah ini dapat memengaruhi sistem atau aplikasi. Tetap jalankan?",
+  "remote.adbDangerConfirmBtn": "Tetap jalankan",
+  "device.adbInstallRestarting": "Instalasi dikirim; aplikasi sedang dimulai ulang, segarkan sebentar lagi"
 }

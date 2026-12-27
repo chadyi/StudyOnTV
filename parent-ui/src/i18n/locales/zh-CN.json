@@ -1923,13 +1923,10 @@
   "remote.adbPlaceholder": "输入 adb 命令，如 pm list packages",
   "remote.adbRun": "执行",
   "remote.adbRunning": "执行中…",
-  "remote.adbConfirmText": "命令窗口会以设备最高权限执行任意命令，误操作可能影响设备，请谨慎使用。",
-  "remote.adbConfirmYes": "我已知晓，继续",
   "remote.adbEmpty": "请输入命令",
   "remote.adbHistory": "历史命令",
   "remote.adbClearHistory": "清空历史",
   "remote.adbOutputEmpty": "命令输出会显示在这里",
-  "remote.adbNeedConnect": "请先连接遥控器（无线 ADB）",
   "remote.adbRunFailed": "命令执行失败",
   "device.adbInstall": "用 ADB 安装",
   "device.adbInstallRunning": "正在通过 ADB 安装…",
@@ -1939,5 +1936,8 @@
   "device.adbSendRunning": "发送中…",
   "device.adbSendOk": "执行成功",
   "device.adbSendFail": "执行失败",
-  "device.adbSendEmpty": "无可执行的命令"
+  "device.adbSendEmpty": "无可执行的命令",
+  "remote.adbDangerConfirm": "该命令可能影响系统或应用运行，确认执行？",
+  "remote.adbDangerConfirmBtn": "确认执行",
+  "device.adbInstallRestarting": "已提交安装，设备正在重启应用，请稍候刷新"
 }

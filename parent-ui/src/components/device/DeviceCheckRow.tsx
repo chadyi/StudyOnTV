@@ -1,5 +1,6 @@
 import { t } from '@/i18n';
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck, CircleHelp } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
@@ -37,9 +38,12 @@ export async function copyCommand(text: string) {
 /** 一项自检：点开在原位看原因与处理办法，不弹窗。 */
 export default function DeviceCheckRow({ check, device }: { check: KeepAliveCheck; device: any }) {
   const [open, setOpen] = useState(false);
+  const client = useQueryClient();
   const { Icon, label, className } = levelStyle(check.level);
   const guide = check.level !== 'ok' ? buildCheckGuide(check.id, device) : {};
-  const adb = useAdbSend(guide.adbCommand || '');
+  const adb = useAdbSend(guide.adbCommand || '', () => {
+    void client.invalidateQueries({ queryKey: ['device'] });
+  });
   const shell = getParentShell();
   const hasAdbBridge = !!shell?.openAdbFix;
 

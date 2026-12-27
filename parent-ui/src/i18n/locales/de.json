@@ -1923,13 +1923,10 @@
   "remote.adbPlaceholder": "adb-Befehl eingeben, z. B. pm list packages",
   "remote.adbRun": "Ausführen",
   "remote.adbRunning": "Wird ausgeführt…",
-  "remote.adbConfirmText": "Das Befehlsfenster führt beliebige Befehle mit höchsten Geräteberechtigungen aus. Fehlbedienung kann das Gerät beeinträchtigen. Vorsichtig verwenden.",
-  "remote.adbConfirmYes": "Verstanden, fortfahren",
   "remote.adbEmpty": "Bitte einen Befehl eingeben",
   "remote.adbHistory": "Verlauf",
   "remote.adbClearHistory": "Verlauf löschen",
   "remote.adbOutputEmpty": "Die Befehlsausgabe erscheint hier",
-  "remote.adbNeedConnect": "Zuerst die Fernbedienung (WLAN-ADB) verbinden",
   "remote.adbRunFailed": "Befehlsausführung fehlgeschlagen",
   "device.adbInstall": "Per ADB installieren",
   "device.adbInstallRunning": "Installation per ADB…",
@@ -1939,5 +1936,8 @@
   "device.adbSendRunning": "Wird gesendet…",
   "device.adbSendOk": "Erfolgreich",
   "device.adbSendFail": "Fehlgeschlagen",
-  "device.adbSendEmpty": "Kein ausführbarer Befehl"
+  "device.adbSendEmpty": "Kein ausführbarer Befehl",
+  "remote.adbDangerConfirm": "Dieser Befehl kann System oder App beeinträchtigen. Trotzdem ausführen?",
+  "remote.adbDangerConfirmBtn": "Trotzdem ausführen",
+  "device.adbInstallRestarting": "Installation gestartet; App startet neu, bitte gleich aktualisieren"
 }

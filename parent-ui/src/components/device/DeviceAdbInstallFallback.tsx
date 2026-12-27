@@ -1,11 +1,30 @@
 import { t } from '@/i18n';
-import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, Terminal } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { Button } from '@/components/ui/button';
 import { ListRow } from '@/components/ui/list';
+
+type InstallResult = { status: 'ok' | 'restarting' | 'error'; output: string };
+
+function isLikelySelfRestartDisconnect(error: any, elapsedMs: number): boolean {
+  if (elapsedMs < 1200) return false;
+  const msg = String(error?.message || '').toLowerCase();
+  const status = Number(error?.status || 0);
+  if (status === 502 || status === 503 || status === 504) return true;
+  return (
+    status === 0 &&
+    (msg.includes('fetch') ||
+      msg.includes('network') ||
+      msg.includes('abort') ||
+      msg.includes('eof') ||
+      msg.includes('reset') ||
+      msg.includes('超时') ||
+      msg.includes('连接'))
+  );
+}
 
 /**
  * 更新页「用 ADB 安装」兜底：APK 已下载但系统安装器失败时，
@@ -18,29 +37,69 @@ export default function DeviceAdbInstallFallback({
   visible: boolean;
   disabled: boolean;
 }) {
-  const [result, setResult] = useState<{ ok: boolean; output: string } | null>(null);
+  const client = useQueryClient();
+  const startedAtRef = useRef(0);
+  const [result, setResult] = useState<InstallResult | null>(null);
+
+  const scheduleRefresh = () => {
+    window.setTimeout(() => {
+      void client.invalidateQueries({ queryKey: ['device'] });
+      void client.invalidateQueries({ queryKey: ['update'] });
+    }, 3500);
+  };
 
   const installAdb = useMutation({
-    mutationFn: () => api('/api/update/install-adb', 'POST', {}, 210000),
+    mutationFn: () => {
+      startedAtRef.current = Date.now();
+      return api('/api/update/install-adb', 'POST', {}, 210000);
+    },
     onSuccess: (res: any) => {
       const ok = Boolean(res?.ok);
       const output = typeof res?.output === 'string' ? res.output : '';
-      setResult({ ok, output });
-      if (ok) toast.success(t('device.adbInstallSuccess'));
-      else toast.error(t('device.adbInstallFailed'));
+      setResult({ status: ok ? 'ok' : 'error', output });
+      if (ok) {
+        toast.success(t('device.adbInstallSuccess'));
+        scheduleRefresh();
+      } else {
+        toast.error(t('device.adbInstallFailed'));
+      }
     },
     onError: (error: any) => {
-      setResult({ ok: false, output: error?.message || t('device.adbInstallFailed') });
-      toast.error(error?.message || t('device.adbInstallFailed'));
+      const elapsed = Date.now() - startedAtRef.current;
+      // 覆盖安装自身时系统会在提交瞬间重启应用进程，HTTP 连接被断开通常代表安装已触发
+      if (isLikelySelfRestartDisconnect(error, elapsed)) {
+        const notice = t('device.adbInstallRestarting');
+        setResult({ status: 'restarting', output: notice });
+        toast.message(notice);
+        scheduleRefresh();
+        return;
+      }
+      const msg = error?.message || t('device.adbInstallFailed');
+      setResult({ status: 'error', output: msg });
+      toast.error(msg);
     },
   });
 
   if (!visible) return null;
 
+  const statusTone =
+    result?.status === 'ok'
+      ? 'text-status-success'
+      : result?.status === 'restarting'
+        ? 'text-foreground'
+        : 'text-destructive';
+  const statusLabel =
+    result?.status === 'ok'
+      ? t('device.adbInstallSuccess')
+      : result?.status === 'restarting'
+        ? t('device.adbInstallRestarting')
+        : t('device.adbInstallFailed');
+
   return (
     <>
       <ListRow title={t('device.adbInstall')}>
         <Button
+          size="sm"
           variant="outline"
           disabled={installAdb.isPending || disabled}
           onClick={() => installAdb.mutate()}
@@ -51,16 +110,12 @@ export default function DeviceAdbInstallFallback({
       </ListRow>
       {result && (
         <div className="space-y-1.5 py-3">
-          <span
-            className={`text-xs font-medium ${
-              result.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'
-            }`}
-          >
-            {result.ok ? t('device.adbInstallSuccess') : t('device.adbInstallFailed')}
-          </span>
-          <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border/70 bg-muted/40 p-2 font-mono text-[11px] leading-5">
-            {result.output}
-          </pre>
+          <span className={`text-xs font-medium ${statusTone}`}>{statusLabel}</span>
+          {result.output && result.output !== statusLabel && (
+            <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border/70 bg-muted/40 p-2.5 font-mono text-xs leading-5">
+              {result.output}
+            </pre>
+          )}
         </div>
       )}
     </>

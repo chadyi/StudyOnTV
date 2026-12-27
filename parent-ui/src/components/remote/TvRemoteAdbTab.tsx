@@ -1,12 +1,13 @@
 import { t } from '@/i18n';
 import { useRef, useState } from 'react';
-import { History, LoaderCircle, Send, Terminal, Trash2 } from 'lucide-react';
+import { History, LoaderCircle, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
+import { isDangerousAdbCommand } from '@/lib/adb-command';
 import { Button } from '@/components/ui/button';
+import { InlineConfirmBar } from '@/components/ui/inline-confirm';
 import { Input } from '@/components/ui/input';
 
-const CONFIRM_KEY = 'sotv_adb_shell_confirmed';
 const HISTORY_KEY = 'sotv_adb_shell_history';
 const HISTORY_MAX = 20;
 const SHELL_TIMEOUT_MS = 45000;
@@ -31,36 +32,17 @@ function writeHistory(items: string[]) {
   }
 }
 
-/** 遥控器里的 ADB 命令窗口：家长手动执行任意回环 ADB 命令，输出原样回显。 */
+/** 遥控器里的 ADB 命令窗口：家长手动执行回环 ADB 命令，高风险命令触发行内确认。 */
 export default function TvRemoteAdbTab({ connected }: { connected: boolean }) {
-  const [confirmed, setConfirmed] = useState(() => {
-    try {
-      return window.localStorage.getItem(CONFIRM_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
   const [command, setCommand] = useState('');
+  const [pendingDanger, setPendingDanger] = useState<string | null>(null);
   const [output, setOutput] = useState('');
   const [running, setRunning] = useState(false);
   const [history, setHistory] = useState<string[]>(readHistory);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const confirm = () => {
-    try {
-      window.localStorage.setItem(CONFIRM_KEY, '1');
-    } catch {
-      // 忽略
-    }
-    setConfirmed(true);
-  };
-
-  const run = async (raw?: string) => {
-    const cmd = (raw ?? command).trim();
-    if (!cmd) {
-      toast.error(t('remote.adbEmpty'));
-      return;
-    }
+  const execute = async (cmd: string) => {
+    setPendingDanger(null);
     setRunning(true);
     setOutput('');
     try {
@@ -69,7 +51,6 @@ export default function TvRemoteAdbTab({ connected }: { connected: boolean }) {
       const next = [cmd, ...history.filter(h => h !== cmd)].slice(0, HISTORY_MAX);
       setHistory(next);
       writeHistory(next);
-      if (raw !== undefined) setCommand(cmd);
     } catch (e: any) {
       setOutput(e?.message || t('remote.adbRunFailed'));
     } finally {
@@ -77,26 +58,29 @@ export default function TvRemoteAdbTab({ connected }: { connected: boolean }) {
     }
   };
 
+  const submit = () => {
+    const cmd = command.trim();
+    if (!cmd) {
+      toast.error(t('remote.adbEmpty'));
+      return;
+    }
+    if (isDangerousAdbCommand(cmd)) {
+      setPendingDanger(cmd);
+      return;
+    }
+    void execute(cmd);
+  };
+
+  const pickHistory = (cmd: string) => {
+    setCommand(cmd);
+    setPendingDanger(null);
+    inputRef.current?.focus();
+  };
+
   const clearHistory = () => {
     setHistory([]);
     writeHistory([]);
   };
-
-  if (!confirmed) {
-    return (
-      <div className="space-y-4 py-8 text-center">
-        <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-secondary/70 text-muted-foreground">
-          <Terminal className="size-6" />
-        </div>
-        <p className="mx-auto max-w-xs text-sm leading-relaxed text-muted-foreground">
-          {t('remote.adbConfirmText')}
-        </p>
-        <Button type="button" onClick={confirm}>
-          {t('remote.adbConfirmYes')}
-        </Button>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-3">
@@ -108,11 +92,14 @@ export default function TvRemoteAdbTab({ connected }: { connected: boolean }) {
           className="h-9 flex-1 bg-card font-mono text-xs"
           disabled={!connected || running}
           value={command}
-          onChange={e => setCommand(e.target.value)}
+          onChange={e => {
+            setCommand(e.target.value);
+            if (pendingDanger) setPendingDanger(null);
+          }}
           onKeyDown={e => {
             if (e.key === 'Enter') {
               e.preventDefault();
-              void run();
+              submit();
             }
           }}
         />
@@ -121,23 +108,27 @@ export default function TvRemoteAdbTab({ connected }: { connected: boolean }) {
           size="sm"
           className="h-9 shrink-0 gap-1 px-3"
           disabled={!connected || running || !command.trim()}
-          onClick={() => void run()}
+          onClick={submit}
         >
           {running ? <LoaderCircle className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
           {running ? t('remote.adbRunning') : t('remote.adbRun')}
         </Button>
       </div>
 
-      {!connected && (
-        <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
-          {t('remote.adbNeedConnect')}
-        </p>
+      {pendingDanger && (
+        <InlineConfirmBar
+          message={t('remote.adbDangerConfirm')}
+          confirmLabel={t('remote.adbDangerConfirmBtn')}
+          pending={running}
+          onConfirm={() => execute(pendingDanger)}
+          onCancel={() => setPendingDanger(null)}
+        />
       )}
 
       {history.length > 0 && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <History className="size-3" />
               {t('remote.adbHistory')}
             </span>
@@ -145,7 +136,7 @@ export default function TvRemoteAdbTab({ connected }: { connected: boolean }) {
               type="button"
               size="sm"
               variant="ghost"
-              className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground"
+              className="h-6 gap-1 px-1.5 text-xs text-muted-foreground"
               onClick={clearHistory}
             >
               <Trash2 className="size-3" />
@@ -158,8 +149,8 @@ export default function TvRemoteAdbTab({ connected }: { connected: boolean }) {
                 key={cmd}
                 type="button"
                 disabled={running}
-                onClick={() => void run(cmd)}
-                className="max-w-full truncate rounded-md border border-border/70 bg-secondary/40 px-2 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+                onClick={() => pickHistory(cmd)}
+                className="max-w-full truncate rounded-md border border-border/70 bg-secondary/40 px-2 py-1 font-mono text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
               >
                 {cmd}
               </button>
@@ -168,7 +159,7 @@ export default function TvRemoteAdbTab({ connected }: { connected: boolean }) {
         </div>
       )}
 
-      <pre className="min-h-[7rem] whitespace-pre-wrap break-words rounded-lg border border-border/70 bg-muted/40 p-3 font-mono text-xs leading-5 text-foreground">
+      <pre className="min-h-[7rem] max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border/70 bg-muted/40 p-3 font-mono text-xs leading-5 text-foreground">
         {output || t('remote.adbOutputEmpty')}
       </pre>
     </div>

@@ -35,8 +35,8 @@ export default function DeviceControlRows({
   const hasAdbBridge = !!shell?.openAdbFix;
   const pkg = deviceData?.flavor === 'mobile' ? 'com.studyontv.mobile' : 'com.studyontv.tv';
   const adbCmd = `adb connect ${deviceData?.ip || t('device.t177')}:5555\nadb shell dpm set-device-owner ${pkg}/com.studyontv.tv.UninstallGuard`;
-  const adb = useAdbSend(adbCmd);
   const refresh = () => client.invalidateQueries({ queryKey: ['device', sessionId] });
+  const adb = useAdbSend(adbCmd, () => { void refresh(); });
   const onError = (error: any) => toast.error(error.message);
 
   const enableGuard = useMutation({

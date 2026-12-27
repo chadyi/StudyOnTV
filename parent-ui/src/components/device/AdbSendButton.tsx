@@ -4,23 +4,24 @@ import { LoaderCircle, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { t } from '@/i18n';
-import { adbHintToDeviceCommands } from '@/lib/adb-command';
+import { adbHintToDeviceCommands, joinDeviceCommands } from '@/lib/adb-command';
 import { Button } from '@/components/ui/button';
 
 /** 把电脑端 adb 提示翻成设备 shell 命令并发送；输出交给调用方放在按钮行下方展示。 */
-export function useAdbSend(command: string) {
+export function useAdbSend(command: string, onSuccess?: () => void) {
   const [output, setOutput] = useState<string | null>(null);
 
   const send = useMutation({
     mutationFn: () => {
       const device = adbHintToDeviceCommands(command);
       if (device.length === 0) throw new Error(t('device.adbSendEmpty'));
-      return api('/api/tv-remote/shell', 'POST', { command: device.join('\n') }, 60000);
+      return api('/api/tv-remote/shell', 'POST', { command: joinDeviceCommands(device) }, 60000);
     },
     onSuccess: (result: any) => {
       const ok = !!result?.ok;
-      const text = String(result?.output || '');
+      const text = String(result?.output || '').trim();
       setOutput(text || (ok ? t('device.adbSendOk') : t('device.adbSendFail')));
+      if (ok) onSuccess?.();
     },
     onError: (error: any) => {
       setOutput(error?.message || t('device.adbSendFail'));

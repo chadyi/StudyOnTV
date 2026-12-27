@@ -1923,13 +1923,10 @@
   "remote.adbPlaceholder": "Введите команду adb, напр. pm list packages",
   "remote.adbRun": "Выполнить",
   "remote.adbRunning": "Выполняется…",
-  "remote.adbConfirmText": "Окно команд выполняет произвольные команды с максимальными правами устройства. Неверное использование может повлиять на устройство. Будьте осторожны.",
-  "remote.adbConfirmYes": "Понятно, продолжить",
   "remote.adbEmpty": "Введите команду",
   "remote.adbHistory": "История",
   "remote.adbClearHistory": "Очистить историю",
   "remote.adbOutputEmpty": "Вывод команды появится здесь",
-  "remote.adbNeedConnect": "Сначала подключите пульт (беспроводной ADB)",
   "remote.adbRunFailed": "Не удалось выполнить команду",
   "device.adbInstall": "Установить через ADB",
   "device.adbInstallRunning": "Установка через ADB…",
@@ -1939,5 +1936,8 @@
   "device.adbSendRunning": "Отправка…",
   "device.adbSendOk": "Успешно",
   "device.adbSendFail": "Ошибка",
-  "device.adbSendEmpty": "Нет исполняемой команды"
+  "device.adbSendEmpty": "Нет исполняемой команды",
+  "remote.adbDangerConfirm": "Команда может повлиять на работу системы или приложения. Выполнить?",
+  "remote.adbDangerConfirmBtn": "Выполнить",
+  "device.adbInstallRestarting": "Установка отправлена; приложение перезапускается, обновите чуть позже"
 }

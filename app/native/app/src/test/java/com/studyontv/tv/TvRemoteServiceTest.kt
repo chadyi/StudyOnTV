@@ -21,7 +21,9 @@ class TvRemoteServiceTest {
             "POST" to "/api/tv-remote/swipe",
             "POST" to "/api/tv-remote/text",
             "POST" to "/api/tv-remote/action",
-            "GET" to "/api/tv-remote/screenshot"
+            "GET" to "/api/tv-remote/screenshot",
+            "POST" to "/api/tv-remote/shell",
+            "POST" to "/api/update/install-adb"
         )
         for ((method, path) in routes) {
             assertEquals("unauth $method $path", 401, LanServer.checkApiAccess(method, path, false, false, null)?.first)
@@ -47,6 +49,21 @@ class TvRemoteServiceTest {
     fun `ascii input encoding escapes spaces and single quotes safely`() {
         assertEquals("'hello%sworld'", TvRemoteService.encodeAsciiForInputText("hello world"))
         assertEquals("'a'\\''b'", TvRemoteService.encodeAsciiForInputText("a'b"))
+    }
+
+    @Test
+    fun `shell command validator and adb install command builder enforce bounds and quoting`() {
+        assertEquals("pm list packages", TvRemoteService.validateShellCommand("  pm list packages\r\n"))
+        assertTrue(runCatching { TvRemoteService.validateShellCommand("   ") }.isFailure)
+        assertTrue(runCatching { TvRemoteService.validateShellCommand("a".repeat(2001)) }.isFailure)
+        assertTrue(runCatching { TvRemoteService.validateShellCommand("id\u0000whoami") }.isFailure)
+
+        assertEquals("'/sdcard/Download/a'\\''b.apk'", TvRemoteService.shellQuote("/sdcard/Download/a'b.apk"))
+        val installCmd = TvRemoteService.buildAdbInstallCommand("/sdcard/Download/StudyOnTV-0.7.9.apk")
+        assertTrue(installCmd.contains("cp '/sdcard/Download/StudyOnTV-0.7.9.apk' /data/local/tmp/studyontv-update.apk"))
+        assertTrue(installCmd.contains("pm install -r /data/local/tmp/studyontv-update.apk"))
+        assertTrue(installCmd.contains("rm -f /data/local/tmp/studyontv-update.apk"))
+        assertTrue(installCmd.contains("else pm install -r '/sdcard/Download/StudyOnTV-0.7.9.apk'"))
     }
 
     @Test

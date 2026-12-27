@@ -1923,13 +1923,10 @@
   "remote.adbPlaceholder": "Nhập lệnh adb, ví dụ pm list packages",
   "remote.adbRun": "Chạy",
   "remote.adbRunning": "Đang chạy…",
-  "remote.adbConfirmText": "Cửa sổ lệnh chạy các lệnh tùy ý với quyền cao nhất của thiết bị. Dùng sai có thể ảnh hưởng thiết bị. Hãy thận trọng.",
-  "remote.adbConfirmYes": "Tôi đã biết, tiếp tục",
   "remote.adbEmpty": "Vui lòng nhập lệnh",
   "remote.adbHistory": "Lịch sử",
   "remote.adbClearHistory": "Xóa lịch sử",
   "remote.adbOutputEmpty": "Đầu ra của lệnh sẽ hiển thị ở đây",
-  "remote.adbNeedConnect": "Hãy kết nối điều khiển (ADB không dây) trước",
   "remote.adbRunFailed": "Chạy lệnh thất bại",
   "device.adbInstall": "Cài qua ADB",
   "device.adbInstallRunning": "Đang cài qua ADB…",
@@ -1939,5 +1936,8 @@
   "device.adbSendRunning": "Đang gửi…",
   "device.adbSendOk": "Thành công",
   "device.adbSendFail": "Thất bại",
-  "device.adbSendEmpty": "Không có lệnh khả dụng"
+  "device.adbSendEmpty": "Không có lệnh khả dụng",
+  "remote.adbDangerConfirm": "Lệnh này có thể ảnh hưởng hệ thống hoặc ứng dụng. Vẫn chạy?",
+  "remote.adbDangerConfirmBtn": "Vẫn chạy",
+  "device.adbInstallRestarting": "Đã gửi cài đặt; ứng dụng đang khởi động lại, hãy làm mới sau ít giây"
 }
