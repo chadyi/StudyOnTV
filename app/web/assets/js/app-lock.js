@@ -4,19 +4,111 @@
   var $ = app.$;
   var state = app.state;
   var T = function (k, p) { return window.SOTV_T ? window.SOTV_T(k, p) : k; };
+  var REST_DEFAULT_IMAGE = 'assets/img/rest-vista.jpg';
+  var restLoadedUrl = '';
+  var restPendingSeq = 0;
+
+  function restBackdropEl() {
+    var el = $('restBackdrop');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'restBackdrop';
+    el.className = 'rest-backdrop';
+    el.setAttribute('aria-hidden', 'true');
+    var bg = document.querySelector('.bg');
+    if (bg && bg.parentNode) bg.parentNode.insertBefore(el, bg.nextSibling);
+    else document.body.insertBefore(el, document.body.firstChild);
+    return el;
+  }
+
+  function setRestVisualClass(on) {
+    var cls = document.body.className || '';
+    var has = (' ' + cls + ' ').indexOf(' on-rest-visual ') >= 0;
+    if (on && !has) document.body.className = (cls ? cls + ' ' : '') + 'on-rest-visual';
+    else if (!on && has) document.body.className = (' ' + cls + ' ').replace(' on-rest-visual ', ' ').replace(/^\s+|\s+$/g, '');
+  }
+
+  function clearRestVisual() {
+    restPendingSeq++;
+    setRestVisualClass(false);
+    var el = $('restBackdrop');
+    if (el) el.style.display = 'none';
+  }
+
+  function resolveRestImageUrl() {
+    var cfg = state.config || {};
+    var mode = cfg.restImageMode || 'vista';
+    if (mode === 'none') return '';
+    if (mode === 'custom') {
+      var custom = cfg.restImage || '';
+      if (custom.indexOf('/api/media/') === 0) return custom;
+    }
+    return REST_DEFAULT_IMAGE;
+  }
+
+  function applyRestVisual() {
+    var url = resolveRestImageUrl();
+    if (!url) { clearRestVisual(); return; }
+    var el = restBackdropEl();
+    if (restLoadedUrl === url && el.style.backgroundImage) {
+      el.style.display = 'block';
+      setRestVisualClass(true);
+      return;
+    }
+    var seq = ++restPendingSeq;
+    var probe = new Image();
+    probe.onload = function () {
+      if (seq !== restPendingSeq || state.screen !== 'lock' || state.lockReason !== 'rest') return;
+      restLoadedUrl = url;
+      el.style.backgroundImage = 'url("' + url.replace(/"/g, '%22') + '")';
+      el.style.display = 'block';
+      setRestVisualClass(true);
+    };
+    probe.onerror = function () {
+      if (seq !== restPendingSeq) return;
+      if (url !== REST_DEFAULT_IMAGE) {
+        var fallbackSeq = ++restPendingSeq;
+        var fb = new Image();
+        fb.onload = function () {
+          if (fallbackSeq !== restPendingSeq || state.screen !== 'lock' || state.lockReason !== 'rest') return;
+          restLoadedUrl = REST_DEFAULT_IMAGE;
+          el.style.backgroundImage = 'url("' + REST_DEFAULT_IMAGE + '")';
+          el.style.display = 'block';
+          setRestVisualClass(true);
+        };
+        fb.onerror = function () {
+          if (fallbackSeq === restPendingSeq) clearRestVisual();
+        };
+        fb.src = REST_DEFAULT_IMAGE;
+        return;
+      }
+      clearRestVisual();
+    };
+    probe.src = url;
+  }
 
   function lock(reason) {
     app.nativeCall('stopReading');
     if (app.isPureStudyMode() && reason !== 'settings' && reason !== 'app_restricted') { app.renderHub(); return; }
     if (app.hideFeedback) app.hideFeedback();
     state.busy = false;
+    var alreadyRest = reason === 'rest' && state.screen === 'lock' && state.lockReason === 'rest';
     state.lockReason = reason;
+    if (alreadyRest) {
+      $('lockTitle').textContent = T('lock.restTitle');
+      $('lockDesc').textContent = T('lock.restDesc', { minutes: Math.ceil((state.learning.restSeconds || 0) / 60) });
+      $('lockNote').textContent = T('lock.restNote');
+      applyRestVisual();
+      return;
+    }
     app.show('lock'); state.round = null; app.clearRound();
     if (reason === 'feedback') { app.start(); return; }
     if (reason === 'rest') {
       $('lockTitle').textContent = T('lock.restTitle');
       $('lockDesc').textContent = T('lock.restDesc', { minutes: Math.ceil((state.learning.restSeconds || 0) / 60) });
-      $('lockNote').textContent = T('lock.restNote'); $('lockActions').innerHTML = ''; app.focusDefault(); return;
+      $('lockNote').textContent = T('lock.restNote'); $('lockActions').innerHTML = '';
+      applyRestVisual();
+      app.focusDefault(); return;
     }
     if (reason === 'settings') {
       app.setTopNav('', '');
@@ -210,6 +302,7 @@
   }
 
   app.lock = lock;
+  app.clearRestVisual = clearRestVisual;
   app.appendUnlockButton = appendUnlockButton;
   app.pair = pair;
   app.openLocalAdmin = openLocalAdmin;

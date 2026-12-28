@@ -166,9 +166,12 @@ class RuntimeEntryImpl : RuntimeModule {
             val parentCls = kernel?.componentClass("parent")
                 ?: return JSONObject().put("ok", false).put("handled", false).toString()
             gatePolicy.beginParentLaunchGrace(gatePolicy.nowElapsedMs(), 3_000L)
+            if (shouldDelegateOpenParentToActivity(payloadJson)) {
+                return JSONObject().put("ok", true).put("handled", false).toString()
+            }
             return try {
                 kernel.appContext.startActivity(
-                    Intent(kernel.appContext, parentCls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    Intent(kernel.appContext, parentCls).addFlags(parentLaunchIntentFlags())
                 )
                 JSONObject().put("ok", true).put("handled", true).toString()
             } catch (t: Throwable) {
@@ -202,4 +205,21 @@ class RuntimeEntryImpl : RuntimeModule {
 
     override fun describe(env: HostEnv): String =
         "runtime=$runtimeVersion($runtimeCode) host=${env.flavor}/${env.versionName}(${env.versionCode}) api=${hostApiVersion()}"
+
+    companion object {
+        /** 前台 Activity 已持有任务栈时交还宿主 DeviceBridge.openParent 压栈，避免 NEW_TASK 复用旧 MainActivity 任务。 */
+        fun shouldDelegateOpenParentToActivity(payloadJson: String): Boolean {
+            if (payloadJson.isBlank()) return false
+            return try {
+                val obj = JSONObject(payloadJson)
+                obj.has("overlay") && !obj.optBoolean("overlay", true)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        /** 从悬浮窗后台拉起 ParentActivity 必须带 MULTIPLE_TASK，避免 Android 复用已存在的 MainActivity 任务栈导致闪回锁屏。 */
+        fun parentLaunchIntentFlags(): Int =
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+    }
 }

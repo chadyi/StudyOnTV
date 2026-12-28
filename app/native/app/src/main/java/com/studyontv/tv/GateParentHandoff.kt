@@ -53,7 +53,8 @@ internal class GateParentHandoff(
             handler.postDelayed(fallback, GateService.PARENT_FALLBACK_DELAY_MS)
             try {
                 context.startActivity(
-                    Intent(context, ParentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    Intent(context, ParentActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 )
             } catch (e: Exception) {
                 Diag.warn("Gate", "openParent startActivity failed: ${e.javaClass.simpleName}: ${e.message ?: ""}")
@@ -72,7 +73,7 @@ internal class GateParentHandoff(
     fun enterAdmin(view: WebView): String {
         cancelPending()
         inOverlayAdmin = true
-        val url = Prefs.localBase(context) + "admin/"
+        val url = Prefs.localBase(context) + "admin/?overlay_fallback=1"
         view.loadUrl(url)
         view.requestFocus()
         return url

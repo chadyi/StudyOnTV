@@ -193,7 +193,7 @@ export default function RulesPage({
           {topic === 'when' && (
             <>
               <ScheduleRules id="setting-adv-time" form={form} c={c} change={change} toggle={toggle} status={status} />
-              {mode !== 'study' && <RestRules c={c} toggle={toggle} number={number} />}
+              {mode !== 'study' && <RestRules c={c} change={change} toggle={toggle} number={number} />}
             </>
           )}
           {topic === 'apps' && (
@@ -203,6 +203,7 @@ export default function RulesPage({
               c={c}
               deviceData={deviceData}
               appUsageToday={state?.appUsageToday}
+              indefiniteOverride={state?.learning?.override?.mode === 'indefinite'}
               supportsLockScreenAudio={deviceData?.flavor !== 'tv' && (state?.config == null || 'lockScreenAudioEnabled' in state.config)}
               toggle={toggle}
               status={status}

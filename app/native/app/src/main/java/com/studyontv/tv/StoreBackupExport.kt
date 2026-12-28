@@ -11,7 +11,7 @@ internal fun LocalStore.exportBackupImpl(includeQuestions: Boolean): JSONObject 
         while (c.moveToNext()) {
             val k = c.getString(0) ?: continue
             if (k in LocalStore.SECRET_KV_KEYS || k.startsWith("rt_secret_") || k.contains(":rt_secret_") || LocalStore.isEphemeralKvKey(k)) continue
-            kvObj.put(k, c.getString(1) ?: "")
+            kvObj.put(k, inlineKvMediaForBackup(mediaDir, k, c.getString(1) ?: ""))
         }
     }
     val exportedQuestions = JSONArray()
@@ -121,7 +121,7 @@ internal fun LocalStore.exportScopedSyncImpl(scopes: Set<String>): JSONObject {
             while (c.moveToNext()) {
                 val k = c.getString(0) ?: continue
                 if (!LocalStore.isConfigSyncKvKey(k)) continue
-                kvObj.put(k, c.getString(1) ?: "")
+                kvObj.put(k, inlineKvMediaForBackup(mediaDir, k, c.getString(1) ?: ""))
             }
         }
         source.put("kv", kvObj)

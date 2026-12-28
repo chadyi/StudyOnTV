@@ -157,21 +157,24 @@ internal class RuntimeAccessControlPolicy(
         isSystemExempt: Boolean,
         hasLauncherActivity: Boolean
     ): Boolean {
-        val bypassed = !supervisionEnabled || unlimited || inExemptWindow || recentlyVerified ||
+        val baseBypassed = !supervisionEnabled || unlimited || inExemptWindow ||
             pkg.isNullOrEmpty() || pkg == ownPackage || isSystemExempt || pkg in watchWhitelist
-        RuntimeAppDailyLimits.noteAccessDecision(pkg, bypassed)
-        if (bypassed) {
+        // 家长刚在本机验证完密码设置 1 分钟测试限时时，应用每日限时必须立刻开始计时和生效，不受 2 分钟验密宽限跳过
+        RuntimeAppDailyLimits.noteAccessDecision(pkg, baseBypassed)
+        if (baseBypassed) {
             RuntimeAppDailyLimits.noteBlockedResult(pkg, blocked = false, byDailyLimit = false)
             return false
         }
-        val blockedByList = when (mode.trim()) {
-            MODE_BLACKLIST -> pkg in restrictedApps
-            MODE_ALLOWLIST -> restrictedApps.isNotEmpty() && hasLauncherActivity && pkg !in restrictedApps
-            else -> false
-        }
-        if (blockedByList) {
-            RuntimeAppDailyLimits.noteBlockedResult(pkg, blocked = true, byDailyLimit = false)
-            return true
+        if (!recentlyVerified) {
+            val blockedByList = when (mode.trim()) {
+                MODE_BLACKLIST -> pkg in restrictedApps
+                MODE_ALLOWLIST -> restrictedApps.isNotEmpty() && hasLauncherActivity && pkg !in restrictedApps
+                else -> false
+            }
+            if (blockedByList) {
+                RuntimeAppDailyLimits.noteBlockedResult(pkg, blocked = true, byDailyLimit = false)
+                return true
+            }
         }
         val blockedByLimit = RuntimeAppDailyLimits.isLimitReached(bridgeProvider(), pkg)
         RuntimeAppDailyLimits.noteBlockedResult(pkg, blocked = blockedByLimit, byDailyLimit = blockedByLimit)

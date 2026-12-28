@@ -174,4 +174,14 @@ delete preLockAudio.lockScreenAudioEnabled;
 assert.equal(ruleSchema.parse(preLockAudio).lockScreenAudioEnabled,false);
 assert.equal(ruleSchema.parse({...defaults,lockScreenAudioEnabled:true}).lockScreenAudioEnabled,true);
 assert.equal(normalizeRules({lockScreenAudioEnabled:true}).lockScreenAudioEnabled,true);
+// #252：强制休息页远眺图配置向后兼容默认值与校验
+const preRestVisual={...defaults} as Record<string,unknown>;
+delete preRestVisual.restImageMode;delete preRestVisual.restImage;
+const parsedRestVisual=ruleSchema.parse(preRestVisual);
+assert.equal(parsedRestVisual.restImageMode,'vista');
+assert.equal(parsedRestVisual.restImage,'');
+assert.equal(ruleSchema.parse({...defaults,restImageMode:'none'}).restImageMode,'none');
+assert.equal(ruleSchema.parse({...defaults,restImageMode:'custom',restImage:'/api/media/'+'a'.repeat(64)+'.jpg'}).restImageMode,'custom');
+assert.equal(ruleSchema.safeParse({...defaults,restImageMode:'video'}).success,false);
+assert.equal(normalizeRules({restImageMode:'invalid' as any}).restImageMode,'vista');
 console.log('PASS schedule validation, quotas, rest/review/font bounds, video settings, watch whitelist, question order, study modes and backward-compatible defaults');

@@ -29,7 +29,7 @@ button { font-family: inherit; }
 .topbar { position: relative; z-index: 5; justify-content: space-between; }
 .topleft { flex-shrink: 0; }
 .topright { min-width: 0; }
-.brand { font-weight: 800; white-space: nowrap; }
+.brand { font-weight: 800; white-space: nowrap; padding: 8px 12px 8px 0; margin: -8px 0; }
 .pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .clock, .counter { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* 答题时右上角只留第几题 */

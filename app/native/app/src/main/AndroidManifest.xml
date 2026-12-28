@@ -140,7 +140,15 @@
             android:configChanges="orientation|screenSize|keyboardHidden|navigation"
             android:screenOrientation="unspecified" />
 
-        <activity android:name=".ParentActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ParentActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|screenLayout|smallestScreenSize"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:screenOrientation="unspecified"
+            android:taskAffinity="com.studyontv.tv.parent"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- OS 通用占位 Activity 壳：软件本体（:runtime）未来新增任意全屏页或半透明弹窗页都可直接复用，无需再改 Manifest 重装底座 -->
         <activity

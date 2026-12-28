@@ -307,7 +307,14 @@ open class MainActivity : Activity() {
         // 前台重试一次遗留静音恢复（非前台时系统可能拦截音量写入）。
         MediaPause.recover(this)
         if (Prefs.onboarded(this)) GateService.ensureRunning(this, "app")
-        if (this is GateActivity && !Foreground.isActivityMultiWindow(this) && !DeviceRuntime.learning.status().optBoolean("free")) {
+        val restrictedGate = GatePresentation.isFullscreenRestrictedGate(
+            isGateActivity = this is GateActivity,
+            isMultiWindow = Foreground.isActivityMultiWindow(this),
+            launchReason = intent?.getStringExtra("reason")
+        )
+        if (this is GateActivity && !Foreground.isActivityMultiWindow(this) &&
+            (restrictedGate || !DeviceRuntime.learning.status().optBoolean("free"))
+        ) {
             MediaPause.pause(this)
         }
         if (webReleased) createWeb()

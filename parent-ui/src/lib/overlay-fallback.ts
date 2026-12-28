@@ -12,6 +12,15 @@ export function isOverlayFallbackMode(search: string): boolean {
   }
 }
 
+/** 锁屏兜底入口与学习页共享 WebView 存储，必须强制重验密码且绝不写入免密登录态。 */
+export function shouldRestoreOverlaySession(search: string): boolean {
+  return !isOverlayFallbackMode(search);
+}
+
+export function shouldPersistOverlaySession(search: string): boolean {
+  return !isOverlayFallbackMode(search);
+}
+
 export function shouldExitOverlayAdminOnBack(pathname: string, hash: string, historyLength: number): boolean {
   const cleanHash = (hash || '').replace(/^#\/?/, '').trim();
   if (cleanHash.length > 0 && cleanHash !== 'remote' && cleanHash !== 'login') return false;
@@ -19,7 +28,7 @@ export function shouldExitOverlayAdminOnBack(pathname: string, hash: string, his
   return historyLength <= 2;
 }
 
-export function installOverlayFallbackBridge(): void {
+export function installOverlayFallbackBridge(onExit?: () => void): void {
   if (typeof window === 'undefined' || !isOverlayFallbackMode(window.location.search)) return;
   const win = window as unknown as {
     SOTVNative?: { runtimeCall?: (action: string, payload: string) => string };
@@ -31,6 +40,7 @@ export function installOverlayFallbackBridge(): void {
   const exitToLock = () => {
     if (exited) return;
     exited = true;
+    try { onExit?.(); } catch {}
     try { win.SOTVNative?.runtimeCall?.('exitOverlayAdmin', ''); } catch {}
     window.location.replace('/#/lock');
   };

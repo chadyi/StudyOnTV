@@ -83,16 +83,25 @@ export function AppGuardRules({
   c,
   deviceData,
   appUsageToday,
+  indefiniteOverride = false,
   supportsLockScreenAudio = false,
   toggle,
   status,
 }: Omit<ScheduleProps, 'change'> & {
   deviceData: any;
   appUsageToday?: Record<string, number>;
+  indefiniteOverride?: boolean;
   supportsLockScreenAudio?: boolean;
 }) {
   const missingMonitorPerm =
     !!deviceData?.monitor && !deviceData.monitor.accessibility && !deviceData.monitor.usage;
+  const hasDailyLimits = Object.keys(c.appDailyLimits || {}).length > 0;
+  const dailyLimitNotices: string[] = [];
+  if (hasDailyLimits) {
+    if (missingMonitorPerm) dailyLimitNotices.push(t('rules.t126'));
+    if (c.supervisionEnabled === false) dailyLimitNotices.push(t('rules.appDailyLimitStudyMode'));
+    else if (indefiniteOverride) dailyLimitNotices.push(t('rules.appDailyLimitIndefinite'));
+  }
 
   return (
     <ListGroup id={id} title={t('v4.advancedAppGuard')} status={status}>
@@ -178,11 +187,16 @@ export function AppGuardRules({
             <AppDailyLimitsField
               value={field.value || {}}
               usageToday={appUsageToday}
+              watchWhitelist={c.watchWhitelist || []}
               warning={
-                Object.keys(c.appDailyLimits || {}).length > 0 && missingMonitorPerm ? (
-                  <p className="text-xs leading-5 text-status-warning">
-                    {t('rules.t126')}
-                  </p>
+                dailyLimitNotices.length > 0 ? (
+                  <div className="space-y-1">
+                    {dailyLimitNotices.map((msg, i) => (
+                      <p key={i} className="text-xs leading-5 text-status-warning">
+                        {msg}
+                      </p>
+                    ))}
+                  </div>
                 ) : null
               }
               onChange={field.onChange}

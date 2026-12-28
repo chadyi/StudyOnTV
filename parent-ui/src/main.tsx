@@ -27,11 +27,16 @@ import TvRemoteSheet from './components/remote/TvRemoteSheet';
 import PanelSearchDialog from './PanelSearchDialog';
 import type { SearchEntry } from './panel-search';
 import { consumeUpgradeNotice } from './lib/upgrade-notice';
-import { installOverlayFallbackBridge } from './lib/overlay-fallback';
+import {
+  installOverlayFallbackBridge,
+  isOverlayFallbackMode,
+  shouldPersistOverlaySession,
+  shouldRestoreOverlaySession,
+} from './lib/overlay-fallback';
 import RemoteRelayPromptDialog from './components/device/RemoteRelayPromptDialog';
 import './styles.css';
 
-installOverlayFallbackBridge();
+installOverlayFallbackBridge(() => setToken('', false));
 
 const StudyPage = lazy(() => import('./StudyPage'));
 const RulesPage = lazy(() => import('./RulesPage'));
@@ -96,6 +101,7 @@ class ErrorBoundary extends Component<{ resetKey?: string; children: ReactNode }
 }
 
 function restoreSession(): boolean {
+  if (typeof window !== 'undefined' && !shouldRestoreOverlaySession(window.location.search)) return false;
   const restored = restoreInitialSession();
   if (!restored) return false;
   try {
@@ -161,7 +167,8 @@ function App() {
 
 function Login({ onLogin }: { onLogin: () => void }) {
   const parentShell = useUnifiedParentTopBar();
-  const [host, updateHost] = useState(getHost()), [secret, setSecret] = useState(''), [remember, setRemember] = useState(() => getRememberPreference());
+  const overlayFallback = typeof window !== 'undefined' && isOverlayFallbackMode(window.location.search);
+  const [host, updateHost] = useState(getHost()), [secret, setSecret] = useState(''), [remember, setRemember] = useState(() => (overlayFallback ? false : getRememberPreference()));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [visible, setVisible] = useState(false);
   const [crashReports, setCrashReports] = useState(true), [crashTouched, setCrashTouched] = useState(false);
   async function submit(e: any) {
@@ -172,9 +179,13 @@ function Login({ onLogin }: { onLogin: () => void }) {
     if (secret.length < 6) return setError(t('app.t095'));
     setBusy(true);
     try {
-      setHost(host); setRememberPreference(remember);
-      const result = await api('/api/auth', 'POST', { passphrase: secret, remember });
-      setToken(result.token, false); saveHostSession(getHost(), result.token, remember);
+      const canPersist = typeof window === 'undefined' || shouldPersistOverlaySession(window.location.search);
+      const persist = canPersist && remember;
+      setHost(host);
+      if (canPersist) setRememberPreference(remember);
+      const result = await api('/api/auth', 'POST', { passphrase: secret, remember: persist });
+      setToken(result.token, false);
+      if (persist) saveHostSession(getHost(), result.token, true);
       if (crashTouched && !result?.localOnly) {
         const deviceInfo = await api('/api/device').catch(() => null);
         if (!deviceInfo?.localOnly) await api('/api/device/crash', 'PUT', { consent: crashReports }).catch(() => {});
@@ -211,10 +222,12 @@ function Login({ onLogin }: { onLogin: () => void }) {
                 </InputGroup>
               </Field>
               <FieldGroup className="gap-3 pt-1">
-                <Field orientation="horizontal" className="items-start gap-3">
-                  <Checkbox id="login-remember" className="mt-0.5" checked={remember} onCheckedChange={(value) => setRemember(value === true)} />
-                  <FieldContent><FieldLabel htmlFor="login-remember" className="font-normal">{t('app.t105')}</FieldLabel></FieldContent>
-                </Field>
+                {!overlayFallback && (
+                  <Field orientation="horizontal" className="items-start gap-3">
+                    <Checkbox id="login-remember" className="mt-0.5" checked={remember} onCheckedChange={(value) => setRemember(value === true)} />
+                    <FieldContent><FieldLabel htmlFor="login-remember" className="font-normal">{t('app.t105')}</FieldLabel></FieldContent>
+                  </Field>
+                )}
                 <Field orientation="horizontal" className="items-start gap-3">
                   <Checkbox id="crash-reports" className="mt-0.5" checked={crashReports} onCheckedChange={(value) => { setCrashReports(value === true); setCrashTouched(true); }} />
                   <FieldContent><FieldLabel htmlFor="crash-reports" className="font-normal text-muted-foreground">{t('device.t104')}</FieldLabel></FieldContent>
@@ -293,11 +306,24 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
         const u = await api('/api/update');
         if (stop) return;
         client.setQueryData(['update', sessionId], u);
-        if (!u.checking) {
-          if (!u.hasUpdate || !u.latest) { clearInterval(timer); return; }
-          if (u.apkReady) { clearInterval(timer); toast.message(t('app.t133', { p1: u.latest }), { action: { label: t('common.t022'), onClick: () => go('settings', 'about', 'setting-update') } }); return; }
-          if (!u.autoDownload) { clearInterval(timer); toast.message(t('app.t134', { p1: u.latest }), { action: { label: t('app.t135'), onClick: () => go('settings', 'about', 'setting-update') } }); return; }
-          if (u.installState !== 'downloading' && ++idleMisses >= 2) { clearInterval(timer); return; }
+        const rt = u.runtime;
+        if (!u.checking && !rt?.checking) {
+          if (u.hasUpdate && u.latest) {
+            if (u.apkReady) { clearInterval(timer); toast.message(t('app.t133', { p1: u.latest }), { action: { label: t('common.t022'), onClick: () => go('settings', 'about', 'setting-update') } }); return; }
+            if (!u.autoDownload) { clearInterval(timer); toast.message(t('app.t134', { p1: u.latest }), { action: { label: t('app.t135'), onClick: () => go('settings', 'about', 'setting-update') } }); return; }
+            if (u.installState !== 'downloading' && ++idleMisses >= 2) { clearInterval(timer); return; }
+          } else if (rt?.hasUpdate && rt.latestVersion && !rt.updating && !rt.stagedVersion) {
+            clearInterval(timer);
+            if (!u.autoDownload) {
+              toast.message(t('device.runtimeFound', { p1: rt.latestVersion }), {
+                action: { label: t('app.t135'), onClick: () => go('settings', 'about', 'setting-update') },
+              });
+            }
+            return;
+          } else {
+            clearInterval(timer);
+            return;
+          }
         }
       } catch {}
       if (tries >= maxTries) clearInterval(timer);

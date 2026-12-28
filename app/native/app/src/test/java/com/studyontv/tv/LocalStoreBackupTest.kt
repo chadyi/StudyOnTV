@@ -6,6 +6,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 
 class LocalStoreBackupTest {
 
@@ -131,6 +133,35 @@ class LocalStoreBackupTest {
             assertEquals("", cleanedBroken.getString("audio"))
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun configRestImageInlinesOnExportAndRestoresOnFreshMediaDir() {
+        val srcDir = Files.createTempDirectory("sotv-rest-export-src").toFile()
+        val dstDir = Files.createTempDirectory("sotv-rest-export-dst").toFile()
+        try {
+            val pngUrl = "data:image/png;base64," + MediaStore.encodeBase64(byteArrayOf(137.toByte(), 80, 78, 71, 9, 8, 7))
+            val storedPath = MediaStore.saveDataUrl(srcDir, pngUrl)
+            val cfgJson = JSONObject().put("restEnabled", true).put("restImageMode", "custom").put("restImage", storedPath).toString()
+
+            val exported = inlineKvMediaForBackup(srcDir, "config", cfgJson)
+            assertTrue(JSONObject(exported).getString("restImage").startsWith("data:image/png;base64,"))
+
+            val restored = restoreKvMediaFromBackup(dstDir, "config", exported)
+            val restoredPath = JSONObject(restored).getString("restImage")
+            assertEquals(storedPath, restoredPath)
+            assertTrue(File(dstDir, restoredPath.removePrefix(MediaStore.PREFIX)).isFile)
+
+            // 外部链接与缺失文件引用在恢复时会被安全清空
+            val externalCfg = JSONObject().put("restImage", "https://evil.example/a.jpg").toString()
+            assertEquals("", JSONObject(restoreKvMediaFromBackup(dstDir, "config", externalCfg)).getString("restImage"))
+            val missingRef = "/api/media/" + "0".repeat(64) + ".jpg"
+            val missingCfg = JSONObject().put("restImage", missingRef).toString()
+            assertEquals("", JSONObject(restoreKvMediaFromBackup(dstDir, "config", missingCfg)).getString("restImage"))
+        } finally {
+            srcDir.deleteRecursively()
+            dstDir.deleteRecursively()
         }
     }
 }

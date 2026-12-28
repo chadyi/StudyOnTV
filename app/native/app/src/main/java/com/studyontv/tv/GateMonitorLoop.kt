@@ -198,15 +198,17 @@ internal fun GateService.checkForegroundImpl() {
     val obsForceOverlay = osObserve?.optBoolean("forceOverlay", false) == true
     val lockedPausing = lockedAudio == LockedAudioAction.PAUSE_AUDIO || obsPauseAudio
     lockedAudioBlockedNow = lockedPausing
+    val gateActivity = Foreground.resumedActivity() as? GateActivity
+    val fullscreenRestrictedGate = GatePresentation.isFullscreenRestrictedGate(gateActivity != null, ownMultiWindow, gateActivity?.intent?.getStringExtra("reason"))
     val active = tickDecision.active || lockedAudio == LockedAudioAction.COUNT || obsCountActive
-    val effectiveFree = tickDecision.effectiveFree && !lockedPausing
+    val effectiveFree = tickDecision.effectiveFree && !lockedPausing && !fullscreenRestrictedGate
     val protecting = tickDecision.protecting || obsForceOverlay
     val gateReason = tickDecision.gateReason
     freeNow = effectiveFree
     if (effectiveFree && MediaPause.active) MediaPause.releaseAll(this)
     if (lockedPausing && !MediaPause.active) MediaPause.pause(this)
     else if (!lockedPausing && !awake && !gateShownImpl() && MediaPause.active) MediaPause.releaseAll(this)
-    gateExpectedNow = tickDecision.gateExpectedNow || obsForceOverlay
+    gateExpectedNow = tickDecision.gateExpectedNow || obsForceOverlay || fullscreenRestrictedGate
     AudioController.syncLearningActivity(effectiveFree, gateExpectedNow)
     wasUsing = tickDecision.wasUsing || lockedAudio == LockedAudioAction.COUNT || obsCountActive
     beatWatchImpl(wasUsing)
@@ -218,7 +220,6 @@ internal fun GateService.checkForegroundImpl() {
     // 白名单即时生效 / 大人豁免 / 新一天免费额度到账 / 每日达标自由使用时，主动收起先前弹出的全屏学习页。
     val rememberedPkg = GateService.rememberedActive()
     val underlyingWhitelisted = rememberedPkg != null && whitelistNow.contains(rememberedPkg)
-    val gateActivity = Foreground.resumedActivity() as? GateActivity
     if (gateActivity != null && GatePresentation.shouldAutoDismissGateActivity(
             awake = awake,
             gateExpected = gateExpectedNow,

@@ -13,12 +13,15 @@ import org.junit.Test
 class RuntimeConfigCompatTest {
 
     private class FakeBridge(
-        private val hostSupportsLookFields: Boolean
+        private val hostSupportsLookFields: Boolean,
+        private val hostSupportsRestFields: Boolean = false
     ) : HostBridge {
         override val env = HostEnv("tv", "0.7.4", 83, localOnly = true, debug = false)
         var activeChild = "child-a"
         val kv = mutableMapOf<String, String>()
         var hostConfig = JSONObject().put("theme", "dark").put("version", 1)
+        var lastPutBody: String = ""
+        val mediaDir: java.io.File = java.nio.file.Files.createTempDirectory("sotv-rt-cfg-test").toFile()
 
         override fun log(level: String, tag: String, message: String) {}
         override fun configJson(): String = hostConfig.toString()
@@ -26,6 +29,11 @@ class RuntimeConfigCompatTest {
         override fun showGate(reason: String): Boolean = false
         override fun hideGates() {}
         override fun refreshGateNow() {}
+
+        override fun saveMedia(dataUrlOrBase64: String, mime: String): String {
+            val raw = if (dataUrlOrBase64.startsWith("data:")) dataUrlOrBase64 else "data:$mime;base64,$dataUrlOrBase64"
+            return MediaStore.sanitizeDrawingRef(mediaDir, raw)
+        }
 
         override fun kvGet(key: String, childScoped: Boolean): String {
             if (!isValidRuntimeKvKey(key)) return ""
@@ -53,11 +61,16 @@ class RuntimeConfigCompatTest {
         ): String {
             assertTrue(bypassIntercept)
             if (method == "PUT" && path == "/api/config") {
+                lastPutBody = bodyJson
                 val input = JSONObject(bodyJson)
                 hostConfig.put("version", hostConfig.optInt("version", 1) + 1)
                 if (hostSupportsLookFields) {
                     if (input.has("learningColor")) hostConfig.put("learningColor", input.getString("learningColor"))
                     if (input.has("learningStyle")) hostConfig.put("learningStyle", input.getString("learningStyle"))
+                }
+                if (hostSupportsRestFields) {
+                    if (input.has("restImageMode")) hostConfig.put("restImageMode", input.getString("restImageMode"))
+                    if (input.has("restImage")) hostConfig.put("restImage", input.getString("restImage"))
                 }
                 return JSONObject()
                     .put("status", 200)
@@ -135,5 +148,98 @@ class RuntimeConfigCompatTest {
         assertEquals("honey", cfg.getString("learningColor"))
         assertEquals("book", cfg.getString("learningStyle"))
         assertEquals("", bridge.kvGet("rt_cfg_learning_color", childScoped = true))
+    }
+
+    @Test
+    fun persistsRestImageAsLocalMediaOnLegacyHostAndRejectsExternalOrSvg() {
+        val bridge = FakeBridge(hostSupportsLookFields = true, hostSupportsRestFields = false)
+        try {
+            val entry = RuntimeEntryImpl()
+            entry.onStart(bridge)
+
+            // 拒绝非法模式、公网外链与 SVG（保证 EU 零外联与安全边界）
+            assertEquals(
+                400,
+                entry.lan.interceptApi(
+                    RuntimeApiRequest("PUT", "/api/config", emptyMap(), """{"restImageMode":"video"}""", isParent = true, isDevice = false, isLocal = true)
+                )?.statusCode
+            )
+            assertEquals(
+                400,
+                entry.lan.interceptApi(
+                    RuntimeApiRequest("PUT", "/api/config", emptyMap(), """{"restImage":"https://example.com/vista.jpg"}""", isParent = true, isDevice = false, isLocal = true)
+                )?.statusCode
+            )
+            assertEquals(
+                400,
+                entry.lan.interceptApi(
+                    RuntimeApiRequest("PUT", "/api/config", emptyMap(), """{"restImage":"data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="}""", isParent = true, isDevice = false, isLocal = true)
+                )?.statusCode
+            )
+
+            // 上传光栅 Data URL 时先落盘换短路径再转发宿主，不把大图透传给宿主 PUT /api/config
+            val pngDataUrl = "data:image/png;base64," + MediaStore.encodeBase64(byteArrayOf(137.toByte(), 80, 78, 71, 1, 2, 3))
+            val putBody = JSONObject().put("restImageMode", "custom").put("restImage", pngDataUrl).toString()
+            val put = entry.lan.interceptApi(
+                RuntimeApiRequest("PUT", "/api/config", emptyMap(), putBody, isParent = true, isDevice = false, isLocal = true)
+            )!!
+            assertEquals(200, put.statusCode)
+            assertTrue(!bridge.lastPutBody.contains("data:image/"))
+            val putCfg = JSONObject(put.jsonBody).getJSONObject("config")
+            assertEquals("custom", putCfg.getString("restImageMode"))
+            val savedPath = putCfg.getString("restImage")
+            assertTrue(MediaStore.isRasterMediaPath(savedPath))
+
+            // 设备端轮询状态回填自定义远眺图，第二个孩子严格隔离
+            val poll = entry.lan.interceptApi(
+                RuntimeApiRequest("GET", "/api/learning/state", emptyMap(), "", isParent = false, isDevice = true, isLocal = true)
+            )!!
+            val pollCfg = JSONObject(poll.jsonBody).getJSONObject("config")
+            assertEquals("custom", pollCfg.getString("restImageMode"))
+            assertEquals(savedPath, pollCfg.getString("restImage"))
+
+            bridge.activeChild = "child-b"
+            assertNull(
+                entry.lan.interceptApi(
+                    RuntimeApiRequest("GET", "/api/learning/state", emptyMap(), "", isParent = false, isDevice = true, isLocal = true)
+                )
+            )
+
+            // 切回默认远眺图并清空自定义图后，兼容 KV 自动回收，重新走零开销快路径
+            bridge.activeChild = "child-a"
+            val reset = entry.lan.interceptApi(
+                RuntimeApiRequest("PUT", "/api/config", emptyMap(), """{"restImageMode":"vista","restImage":""}""", isParent = true, isDevice = false, isLocal = true)
+            )!!
+            assertEquals(200, reset.statusCode)
+            assertEquals("", bridge.kvGet("rt_cfg_rest_image_mode", childScoped = true))
+            assertEquals("", bridge.kvGet("rt_cfg_rest_image", childScoped = true))
+            assertNull(
+                entry.lan.interceptApi(
+                    RuntimeApiRequest("GET", "/api/learning/state", emptyMap(), "", isParent = false, isDevice = true, isLocal = true)
+                )
+            )
+        } finally {
+            bridge.mediaDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun yieldsRestImageToNativeHostAndClearsCompatKv() {
+        val bridge = FakeBridge(hostSupportsLookFields = true, hostSupportsRestFields = true)
+        try {
+            bridge.hostConfig.put("restImageMode", "vista").put("restImage", "")
+            bridge.kvSet("rt_cfg_rest_image_mode", "none", childScoped = true)
+            val entry = RuntimeEntryImpl()
+            entry.onStart(bridge)
+
+            val put = entry.lan.interceptApi(
+                RuntimeApiRequest("PUT", "/api/config", emptyMap(), """{"restImageMode":"none"}""", isParent = true, isDevice = false, isLocal = true)
+            )!!
+            assertEquals(200, put.statusCode)
+            assertEquals("none", JSONObject(put.jsonBody).getJSONObject("config").getString("restImageMode"))
+            assertEquals("", bridge.kvGet("rt_cfg_rest_image_mode", childScoped = true))
+        } finally {
+            bridge.mediaDir.deleteRecursively()
+        }
     }
 }

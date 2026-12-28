@@ -173,10 +173,20 @@
     if (action === 'quiz') { if (state.screen === 'pair') app.nativeCall('backToQuiz'); else if (app.isHubAvailable()) app.renderHub(); else app.start(); }
   }
 
+  function isOverlayContext() {
+    try {
+      var raw = app.nativeCall('deviceInfo');
+      var info = raw ? JSON.parse(raw) : null;
+      if (info && (info.version || info.model)) return false;
+    } catch (e) {}
+    return true;
+  }
+
   function openParentFlow() {
+    var overlay = isOverlayContext();
     var res = null;
     try {
-      var raw = app.nativeCall('runtimeCall', ['openParent', '']);
+      var raw = app.nativeCall('runtimeCall', ['openParent', JSON.stringify({ overlay: overlay })]);
       if (raw) res = JSON.parse(raw);
     } catch (e) {}
     if (!res || !res.handled) {

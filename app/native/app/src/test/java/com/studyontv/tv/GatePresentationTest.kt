@@ -528,5 +528,20 @@ class GatePresentationTest {
         assertEquals("42", first.getString("text"))
         val second = org.json.JSONObject(entry.handleBridge("takeTextInputResult", "req_test_1")!!)
         assertFalse(second.getBoolean("ready"))
+
+        // 4. openParent 入口路由与任务栈隔离不变量：前台 Activity 交还原生压栈，悬浮窗须带 MULTIPLE_TASK 防复用旧 MainActivity 任务
+        assertTrue(RuntimeEntryImpl.shouldDelegateOpenParentToActivity("""{"overlay":false}"""))
+        assertFalse(RuntimeEntryImpl.shouldDelegateOpenParentToActivity("""{"overlay":true}"""))
+        assertFalse(RuntimeEntryImpl.shouldDelegateOpenParentToActivity(""))
+        val flags = RuntimeEntryImpl.parentLaunchIntentFlags()
+        assertTrue((flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
+        assertTrue((flags and android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK) != 0)
+
+        // 5. 全屏受限/设置拦截页静音不变量：即使自由时段仍需维持静音，分屏或普通学习页除外
+        assertTrue(GatePresentation.isFullscreenRestrictedGate(isGateActivity = true, isMultiWindow = false, launchReason = "app_restricted"))
+        assertTrue(GatePresentation.isFullscreenRestrictedGate(isGateActivity = true, isMultiWindow = false, launchReason = "settings"))
+        assertFalse(GatePresentation.isFullscreenRestrictedGate(isGateActivity = true, isMultiWindow = true, launchReason = "app_restricted"))
+        assertFalse(GatePresentation.isFullscreenRestrictedGate(isGateActivity = true, isMultiWindow = false, launchReason = "timeup"))
+        assertFalse(GatePresentation.isFullscreenRestrictedGate(isGateActivity = false, isMultiWindow = false, launchReason = "app_restricted"))
     }
 }

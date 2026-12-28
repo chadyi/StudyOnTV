@@ -35,9 +35,13 @@ export function sanitizeSvgToDataUrl(raw: string): string {
   return dataUrl;
 }
 
-/** 客户端压缩配图：SVG 净化直出，位图限制最大边长并转为 WebP / JPEG Data URL，确保不超过后端 500KB 限制 */
-export async function compressImageFile(file: File): Promise<string> {
+/** 客户端压缩配图：SVG 净化直出（除非要求仅光栅图），位图限制最大边长并转为 WebP / JPEG Data URL，确保不超过后端限制 */
+export async function compressImageFile(
+  file: File,
+  options?: { rasterOnly?: boolean; preferJpeg?: boolean; maxDataUrlLength?: number },
+): Promise<string> {
   if (isSvgFile(file)) {
+    if (options?.rasterOnly) throw new Error(t('rules.restImageRasterOnly'));
     return sanitizeSvgToDataUrl(await file.text());
   }
   const isHeic =
@@ -82,15 +86,22 @@ export async function compressImageFile(file: File): Promise<string> {
         canvas.height = 0;
       }
     };
-    const attempts: [number, number, string][] = [
-      [1200, 0.84, 'image/webp'],
-      [1200, 0.82, 'image/jpeg'],
-      [960, 0.72, 'image/jpeg'],
-      [720, 0.62, 'image/jpeg'],
-    ];
+    const limit = options?.maxDataUrlLength ?? MAX_DATA_URL_LENGTH;
+    const attempts: [number, number, string][] = options?.preferJpeg
+      ? [
+          [1280, 0.82, 'image/jpeg'],
+          [1024, 0.74, 'image/jpeg'],
+          [800, 0.64, 'image/jpeg'],
+        ]
+      : [
+          [1200, 0.84, 'image/webp'],
+          [1200, 0.82, 'image/jpeg'],
+          [960, 0.72, 'image/jpeg'],
+          [720, 0.62, 'image/jpeg'],
+        ];
     for (const [edge, quality, mime] of attempts) {
       const dataUrl = encode(edge, quality, mime);
-      if (dataUrl && dataUrl.length <= MAX_DATA_URL_LENGTH) return dataUrl;
+      if (dataUrl && dataUrl.length <= limit) return dataUrl;
     }
     throw new Error(t('bank.t150'));
   } finally {

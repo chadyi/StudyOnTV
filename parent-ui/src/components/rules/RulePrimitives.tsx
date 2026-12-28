@@ -24,6 +24,8 @@ export const fieldLabels: Record<string, string> = {
   get fontScale() { return t('rules.t035'); },
   get restWatchMinutes() { return t('rules.t036'); },
   get restMinutes() { return t('rules.t037'); },
+  get restImageMode() { return t('rules.restImageTitle'); },
+  get restImage() { return t('rules.restImageCustom'); },
   get sessionMinutes() { return t('rules.t038'); },
   get wrongThreshold() { return t('rules.t039'); },
   get extraQuestions() { return t('rules.t040'); },

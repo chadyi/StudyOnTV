@@ -194,15 +194,20 @@ class RuntimeAppDailyLimitsTest {
         assertTrue(checkBlocked(entry, "com.netease.party"))
         // 其它未限时应用不受影响
         assertFalse(checkBlocked(entry, "com.example.other"))
-        // 家长无限解锁 / 大人豁免 / 免计时白名单放行
+        // 家长无限解锁 / 大人豁免 / 免计时白名单放行；刚验完密码（2 分钟宽限）绝不跳过每日限时
         assertFalse(checkBlocked(entry, "com.netease.party", unlimited = true))
         assertFalse(checkBlocked(entry, "com.netease.party", inExemptWindow = true))
-        assertFalse(checkBlocked(entry, "com.netease.party", recentlyVerified = true))
+        assertTrue(checkBlocked(entry, "com.netease.party", recentlyVerified = true))
         assertFalse(checkBlocked(entry, "com.netease.party", watchWhitelist = setOf("com.netease.party")))
 
-        // 家长把限时从 2 分钟调高到 5 分钟：立刻恢复放行
+        // 刚验完密码的 2 分钟内，每日限时同样须正常累加前台时长
         bridge.hostConfig.put("appDailyLimits", JSONObject().put("com.netease.party", 5))
-        assertFalse(checkBlocked(entry, "com.netease.party"))
+        assertFalse(checkBlocked(entry, "com.netease.party", recentlyVerified = true))
+        entry.gate.evaluateTick(tickInput("com.netease.party"))
+        fakeElapsed += 10_000L
+        assertFalse(checkBlocked(entry, "com.netease.party", recentlyVerified = true))
+        entry.gate.evaluateTick(tickInput("com.netease.party"))
+        assertEquals(130L, RuntimeAppDailyLimits.usageSecondsSnapshot(bridge).getLong("com.netease.party"))
     }
 
     @Test

@@ -120,7 +120,7 @@ internal fun LocalStore.applyScopedSyncImpl(payload: JSONObject, scopes: Set<Str
                         val k = keys.next()
                         // 严格白名单：只允许学习规则 config / child:<id>:config，绝不写入任何单机运行态或密码键
                         if (!LocalStore.isConfigSyncKvKey(k)) continue
-                        val sanitized = LocalStore.sanitizeKvValueForLocalOnly(k, kv.optString(k, ""))
+                        val sanitized = restoreKvMediaFromBackup(mediaDir, k, LocalStore.sanitizeKvValueForLocalOnly(k, kv.optString(k, "")))
                         db.insertWithOnConflict("kv", null, ContentValues().apply {
                             put("k", k); put("v", sanitized)
                         }, SQLiteDatabase.CONFLICT_REPLACE)
@@ -183,7 +183,7 @@ internal fun LocalStore.applyScopedSyncImpl(payload: JSONObject, scopes: Set<Str
         }
     }
     if (strippedMedia > 0) Diag.warn("Store", "scoped sync sanitized $strippedMedia invalid media ref(s)")
-    if ("questions" in validScopes && !db.inTransaction()) { pruneMedia(); MdnsDiscovery.refreshRegistration() }
+    if (("questions" in validScopes || "config" in validScopes) && !db.inTransaction()) { pruneMedia(); MdnsDiscovery.refreshRegistration() }
     val totalQ = readableDatabase.rawQuery("SELECT COUNT(*) FROM questions", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
     return JSONObject()
         .put("ok", true)
@@ -260,7 +260,7 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
                     // 合并备份时，已有账本继续使用本机的来源和组数。
                     val field = k.substringAfterLast(':')
                     if (field in usageDayFields && (k.removeSuffix(field) + "usage_day") in priorUsageDays) continue
-                    val sanitized = LocalStore.sanitizeKvValueForLocalOnly(k, kv.optString(k, ""))
+                    val sanitized = restoreKvMediaFromBackup(mediaDir, k, LocalStore.sanitizeKvValueForLocalOnly(k, kv.optString(k, "")))
                     db.insertWithOnConflict("kv", null, ContentValues().apply {
                         put("k", k); put("v", sanitized)
                     }, if (replace) SQLiteDatabase.CONFLICT_REPLACE else SQLiteDatabase.CONFLICT_IGNORE)

@@ -276,6 +276,7 @@
       clearNextTimer(); nativeCall('stopInlineVoice');
       if (screen !== 'dictation') nativeCall('stopReading');
     }
+    if (app.clearRestVisual) app.clearRestVisual();
     if (screen === 'lock') {
       if (app.clearResult) app.clearResult();
       if ($('lockDesc')) { $('lockDesc').style.display = ''; $('lockDesc').className = 'lock-desc'; }

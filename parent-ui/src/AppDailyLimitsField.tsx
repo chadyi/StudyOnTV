@@ -24,17 +24,20 @@ const PRESETS = [5, 10, 15, 20, 30, 60];
 export default function AppDailyLimitsField({
   value,
   usageToday,
+  watchWhitelist,
   warning,
   onChange,
 }: {
   value: Record<string, number>;
   usageToday?: Record<string, number>;
+  watchWhitelist?: string[];
   warning?: ReactNode;
   onChange: (next: Record<string, number>) => void;
 }) {
   const [error, setError] = useState('');
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const whitelistSet = useMemo(() => new Set(watchWhitelist || []), [watchWhitelist]);
   const appsQuery = useQuery({
     queryKey: ['apps'],
     queryFn: () => api('/api/apps'),
@@ -118,20 +121,30 @@ export default function AppDailyLimitsField({
           {entries.map(([pkg, minutes]) => {
             const usedSec = Number(usageToday?.[pkg] || 0);
             const reached = usedSec >= minutes * 60;
-            const usedMin = Math.min(Math.max(1, Math.round(usedSec / 60)), Math.max(1, minutes - 1));
+            const whitelisted = whitelistSet.has(pkg);
+            const usedText = reached
+              ? t('rules.appDailyLimitReached')
+              : usedSec < 60
+                ? t('rules.appDailyLimitUnderMin')
+                : t('rules.appDailyLimitUsed', { p1: Math.min(Math.floor(usedSec / 60), Math.max(1, minutes - 1)) });
             return (
               <div key={pkg} className="flex items-center justify-between gap-2 px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm" title={pkg}>
                     {nameOf(pkg)}
                   </div>
-                  {usedSec > 0 && (
+                  {whitelisted && (
+                    <div className="text-xs text-status-warning">
+                      {t('rules.appDailyLimitWhitelisted')}
+                    </div>
+                  )}
+                  {!whitelisted && usedSec > 0 && (
                     <div
                       className={`text-xs tabular-nums ${
                         reached ? 'text-status-warning' : 'text-muted-foreground'
                       }`}
                     >
-                      {reached ? t('rules.appDailyLimitReached') : t('rules.appDailyLimitUsed', { p1: usedMin })}
+                      {usedText}
                     </div>
                   )}
                 </div>

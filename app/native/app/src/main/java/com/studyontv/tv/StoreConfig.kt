@@ -20,6 +20,9 @@ internal val LEARNING_COLORS = listOf("green", "teal", "blue", "violet", "clay",
 // 学习页样式：细线留白、左题右答、彩底白卡、课本，取值与 study-colors.js 一致；第一项是默认样式
 internal val LEARNING_STYLES = listOf("lines", "split", "cards", "book")
 
+// 休息页面视觉：内置远眺图、自定义图片、仅文字；默认展示护眼远眺图（#252）
+internal val REST_IMAGE_MODES = listOf("vista", "custom", "none")
+
 internal fun validateConfigIntField(input: JSONObject, key: String, range: IntRange, message: String = "$key 超出范围"): Int {
     val value = input.getDouble(key)
     require(value.isFinite() && value == value.toInt().toDouble() && value.toInt() in range) { message }
@@ -56,6 +59,7 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
         .put("typeMixWeights", JSONObject().put("single", 5).put("multiple", 2).put("boolean", 1).put("text", 1).put("subjective", 1))
         .put("ext", JSONObject())
         .put("restEnabled", false).put("restWatchMinutes", 40).put("restMinutes", 10)
+        .put("restImageMode", REST_IMAGE_MODES.first()).put("restImage", "")
         .put("wrongReviewSeconds", 0).put("wrongAnswerNext", false).put("fontScale", 100).put("childSelectLevel", false)
         .put("trafficAssistEnabled", false).put("backgroundAnchorEnabled", true)
         .put("forceFullscreenGate", false).put("lockScreenAudioEnabled", false)
@@ -79,6 +83,20 @@ internal fun LocalStore.configImpl(child: String): JSONObject {
     defaults.put("theme", when (defaults.optString("theme")) { "light", "daylight" -> "light"; "system" -> "system"; "dark", "midnight", "nord", "amber" -> "dark"; else -> if (BuildConfig.FLAVOR == "tv") "dark" else "system" })
     if (defaults.optString("learningColor") !in LEARNING_COLORS) defaults.put("learningColor", LEARNING_COLORS.first())
     if (defaults.optString("learningStyle") !in LEARNING_STYLES) defaults.put("learningStyle", LEARNING_STYLES.first())
+    // 兼容热更期存在 rt_cfg_rest_image_* 的旧配置：升级到原生支持主包后自动继承，不丢失自定义远眺图
+    if (!saved.has("restImageMode")) {
+        rawGet(scoped("rt_cfg_rest_image_mode", child), "").takeIf { it in REST_IMAGE_MODES }?.let {
+            defaults.put("restImageMode", it)
+        }
+    }
+    if (!saved.has("restImage")) {
+        rawGet(scoped("rt_cfg_rest_image", child), "").takeIf { MediaStore.isRasterMediaPath(it) }?.let {
+            defaults.put("restImage", it)
+        }
+    }
+    if (defaults.optString("restImageMode") !in REST_IMAGE_MODES) defaults.put("restImageMode", REST_IMAGE_MODES.first())
+    val savedRestImg = defaults.optString("restImage").trim()
+    defaults.put("restImage", if (MediaStore.isRasterMediaPath(savedRestImg)) savedRestImg else "")
     defaults.put("language", AppLocale.normalizeSetting(defaults.optString("language", Prefs.language(appContext))))
     // 历史版本把中文默认鼓励语直接写进了 config：未改动的旧默认归一化为空数组，以便随界面语言自动切换
     for ((key, legacy) in listOf("praisePhrases" to LocalStore.DEFAULT_PRAISE, "encouragePhrases" to LocalStore.DEFAULT_ENCOURAGE)) {
@@ -344,6 +362,25 @@ internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
         require(input.getString("learningStyle") in LEARNING_STYLES) { "未知的学习页样式" }
         next.put("learningStyle", input.getString("learningStyle"))
     }
+    if (input.has("restImageMode")) {
+        val restMode = input.optString("restImageMode").trim()
+        require(restMode in REST_IMAGE_MODES) { "未知的休息画面模式" }
+        next.put("restImageMode", restMode)
+    }
+    var restImageChanged = false
+    if (input.has("restImage")) {
+        val raw = input.optString("restImage").trim()
+        val prev = next.optString("restImage").trim()
+        val normalized = when {
+            raw.isEmpty() -> ""
+            MediaStore.isRasterMediaPath(raw) -> raw
+            MediaStore.isRasterDataUrl(raw) && raw.length <= 2_000_000 ->
+                MediaStore.saveDataUrl(mediaDir, raw, 2_000_000)
+            else -> throw IllegalArgumentException("休息图片仅支持本地上传的 JPG、PNG、WebP 或 GIF 图片")
+        }
+        next.put("restImage", normalized)
+        restImageChanged = prev != normalized && prev.isNotEmpty()
+    }
     if (input.has("language")) {
         val rawLang = input.optString("language", AppLocale.SYSTEM).trim()
         require(rawLang.isEmpty() || rawLang.equals(AppLocale.SYSTEM, ignoreCase = true) || AppLocale.matchSupported(rawLang) != null) {
@@ -368,5 +405,6 @@ internal fun LocalStore.saveConfigImpl(input: JSONObject): JSONObject {
     val snapshot = next.toString()
     set("config", snapshot)
     configCache[activeChild()] = snapshot
+    if (restImageChanged && !writableDatabase.inTransaction()) pruneMedia()
     return JSONObject(snapshot)
 }

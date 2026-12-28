@@ -1,6 +1,10 @@
 import { t } from '@/i18n';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { resolveMediaUrl } from '@/api';
 import type { Rules } from '@/schema';
+import { compressImageFile } from '@/components/bank/question-image';
+import { Button } from '@/components/ui/button';
 import QuestionTypeMixBar from './QuestionTypeMixBar';
 import { Choice } from './RulePrimitives';
 import { ListGroup, ListRow } from '@/components/ui/list';
@@ -73,13 +77,37 @@ export function QuizExperienceRules({
 
 export function RestRules({
   c,
+  change,
   toggle,
   number,
 }: {
   c: Rules;
+  change: (key: any, value: any) => void;
   toggle: (key: any) => ReactNode;
   number: (key: any, min: number, max: number) => ReactNode;
 }) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [processing, setProcessing] = useState(false);
+
+  async function onPickImage(file: File | undefined) {
+    if (!file || processing) return;
+    setProcessing(true);
+    try {
+      const dataUrl = await compressImageFile(file, {
+        rasterOnly: true,
+        preferJpeg: true,
+        maxDataUrlLength: 360000,
+      });
+      change('restImageMode', 'custom');
+      change('restImage', dataUrl);
+    } catch (err: any) {
+      toast.error(err?.message || t('bank.t148'));
+    } finally {
+      setProcessing(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  }
+
   return (
     <ListGroup id="setting-rest">
       <ListRow title={t('rules.t046')}>
@@ -93,6 +121,71 @@ export function RestRules({
           <ListRow title={t('rules.t122')}>
             {number('restMinutes', 1, 120)}
           </ListRow>
+          <ListRow title={t('rules.restImageTitle')}>
+            <Choice
+              label={t('rules.restImageTitle')}
+              value={c.restImageMode || 'vista'}
+              onChange={v => change('restImageMode', v)}
+              options={[
+                ['vista', t('rules.restImageVista')],
+                ['custom', t('rules.restImageCustom')],
+                ['none', t('rules.restImageNone')],
+              ]}
+            />
+          </ListRow>
+          {c.restImageMode === 'custom' && (
+            <>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                tabIndex={-1}
+                className="sr-only"
+                onChange={e => onPickImage(e.target.files?.[0])}
+              />
+              {c.restImage ? (
+                <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <img
+                    src={resolveMediaUrl(c.restImage)}
+                    alt={t('rules.restImageCustom')}
+                    className="h-24 w-44 max-w-full rounded-lg border object-cover"
+                  />
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={processing}
+                      onClick={() => fileRef.current?.click()}
+                    >
+                      {processing ? t('bank.t246') : t('rules.restImageReplace')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={processing}
+                      onClick={() => change('restImage', '')}
+                    >
+                      {t('bank.t184')}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <ListRow title={t('rules.restImageCustom')}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="tonal"
+                    disabled={processing}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    {processing ? t('bank.t246') : t('rules.restImageUpload')}
+                  </Button>
+                </ListRow>
+              )}
+            </>
+          )}
         </>
       )}
     </ListGroup>

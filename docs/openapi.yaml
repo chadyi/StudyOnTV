@@ -2569,6 +2569,15 @@ components:
           minimum: 1
           maximum: 120
           default: 10
+        restImageMode:
+          type: string
+          enum: [vista, custom, none]
+          default: vista
+          description: 强制休息页画面：vista 内置护眼远眺图，custom 家长上传图片，none 仅文字。
+        restImage:
+          type: string
+          default: ""
+          description: 自定义休息图片本地媒体路径（/api/media/...）；上传时支持光栅图 Data URL，服务端自动落盘。
         wrongReviewSeconds:
           type: integer
           minimum: 0

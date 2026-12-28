@@ -163,3 +163,51 @@ internal fun LocalStore.pruneMediaImpl(): Int {
     }
     return MediaStore.pruneUnreferenced(mediaDir, referenced)
 }
+
+/** 导出备份或跨设备同步时，把 config / rt_cfg_rest_image 中的本地休息图片内联为 Data URL。 */
+internal fun inlineKvMediaForBackup(mediaDir: java.io.File, key: String, value: String): String {
+    if (value.isEmpty() || !value.contains(MediaStore.PREFIX)) return value
+    if (key == "rt_cfg_rest_image" || key.endsWith(":rt_cfg_rest_image")) {
+        return MediaStore.toDataUrl(mediaDir, value)
+    }
+    if (key == "config" || key.endsWith(":config")) {
+        return try {
+            val obj = JSONObject(value)
+            val restImg = obj.optString("restImage").trim()
+            if (MediaStore.isRasterMediaPath(restImg)) {
+                obj.put("restImage", MediaStore.toDataUrl(mediaDir, restImg))
+                obj.toString()
+            } else value
+        } catch (_: Exception) { value }
+    }
+    return value
+}
+
+/** 恢复备份或跨设备同步时，把内联休息图片落盘为 /api/media/...，并剔除失效或非法引用。 */
+internal fun restoreKvMediaFromBackup(mediaDir: java.io.File, key: String, value: String): String {
+    if (value.isEmpty()) return value
+    fun restoreRef(raw: String): String {
+        val cleaned = MediaStore.sanitizeDrawingRef(mediaDir, raw)
+        if (cleaned.isEmpty()) return ""
+        val name = cleaned.removePrefix(MediaStore.PREFIX)
+        return if (java.io.File(mediaDir, name).isFile) cleaned else ""
+    }
+    if (key == "rt_cfg_rest_image" || key.endsWith(":rt_cfg_rest_image")) {
+        return restoreRef(value)
+    }
+    if (key == "config" || key.endsWith(":config")) {
+        return try {
+            val obj = JSONObject(value)
+            if (obj.has("restImage")) {
+                val raw = obj.optString("restImage").trim()
+                val restored = if (raw.isEmpty()) "" else restoreRef(raw)
+                if (restored != raw) {
+                    obj.put("restImage", restored)
+                    return obj.toString()
+                }
+            }
+            value
+        } catch (_: Exception) { value }
+    }
+    return value
+}

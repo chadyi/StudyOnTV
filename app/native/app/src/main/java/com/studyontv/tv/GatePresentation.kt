@@ -119,6 +119,10 @@ object GatePresentation {
     fun muteAllowed(gateVisible: Boolean, inputActive: Boolean, free: Boolean): Boolean =
         RuntimeManager.withFallback { it.gate.muteAllowed(gateVisible, inputActive, free) }
 
+    /** 全屏 GateActivity 正在拦截受限/限时应用或系统设置时，即使当前处于自由时段也须维持静音。 */
+    fun isFullscreenRestrictedGate(isGateActivity: Boolean, isMultiWindow: Boolean, launchReason: String?): Boolean =
+        isGateActivity && !isMultiWindow && (launchReason == "app_restricted" || launchReason == "settings")
+
     fun inconsistentMute(muteActive: Boolean, gateVisible: Boolean, inputActive: Boolean, free: Boolean): Boolean =
         muteActive && !muteAllowed(gateVisible, inputActive, free)
 
