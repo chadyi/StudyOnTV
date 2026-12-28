@@ -62,6 +62,15 @@ android {
     }
 }
 
+android {
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
 dependencies {
     compileOnly(project(":host-api"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
+    testImplementation(project(":host-api"))
 }

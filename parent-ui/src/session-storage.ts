@@ -20,6 +20,11 @@ function bridge(): ParentBridge | null {
   return ((window as unknown as { StudyOnTVParent?: ParentBridge }).StudyOnTVParent) ?? null;
 }
 
+function nativeSessionBridge(): ParentBridge | null {
+  const b = bridge();
+  return b && typeof b.getSavedToken === 'function' && typeof b.saveToken === 'function' ? b : null;
+}
+
 export function normalizeHostKey(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
@@ -87,6 +92,19 @@ export function saveHostSession(host: string, token: string, remember = true) {
     forgetHostSession(host);
     return;
   }
+  // 独立家长端 App 只把会话交给原生加密存储，不在 WebView localStorage 留明文副本。
+  const native = nativeSessionBridge();
+  if (native) {
+    let saved = false;
+    try {
+      native.saveToken!(token);
+      saved = true;
+    } catch {}
+    // 原生存储可用但写入失败时也不退回明文 localStorage；用户重新登录即可恢复。
+    clearLocalHostSessions(host);
+    if (saved) return;
+    return;
+  }
   try {
     if (typeof localStorage !== 'undefined' && key) {
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ host, token }));
@@ -101,7 +119,7 @@ export function saveHostSession(host: string, token: string, remember = true) {
   } catch {}
 }
 
-export function forgetHostSession(host?: string) {
+function clearLocalHostSessions(host?: string) {
   const key = host ? normalizeHostKey(host) : '';
   try {
     if (typeof localStorage !== 'undefined') {
@@ -120,6 +138,10 @@ export function forgetHostSession(host?: string) {
       }
     }
   } catch {}
+}
+
+export function forgetHostSession(host?: string) {
+  clearLocalHostSessions(host);
   try {
     bridge()?.saveToken?.('');
   } catch {}
@@ -134,6 +156,20 @@ export function restoreInitialSession(
 
   try {
     if (isServedByDevice && loc) {
+      const native = nativeSessionBridge();
+      if (native) {
+        const nativeToken = native.getSavedToken!()?.trim() || '';
+        // 旧版本写在 localStorage 的会话副本迁移到原生加密存储后立即清除。
+        const legacy = getSavedTokenForHost(loc.host);
+        if (!nativeToken && legacy) {
+          try {
+            native.saveToken!(legacy);
+          } catch {}
+        }
+        const token = native.getSavedToken!()?.trim() || '';
+        clearLocalHostSessions(loc.host);
+        return token ? { host: loc.host, token } : null;
+      }
       const fromMap = getSavedTokenForHost(loc.host);
       if (fromMap) return { host: loc.host, token: fromMap };
 
@@ -145,12 +181,6 @@ export function restoreInitialSession(
         return { host: loc.host, token: String(single.token) };
       }
 
-      // 独立家长端 App 按 deviceId 持久化的会话令牌：电视 DHCP 换 IP 后依然免密直进后台
-      const nativeToken = bridge()?.getSavedToken?.()?.trim() || '';
-      if (nativeToken) {
-        saveHostSession(loc.host, nativeToken, true);
-        return { host: loc.host, token: nativeToken };
-      }
       return null;
     }
 

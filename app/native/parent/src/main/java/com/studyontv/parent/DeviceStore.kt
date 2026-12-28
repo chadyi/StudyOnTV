@@ -167,7 +167,16 @@ object DeviceStore {
         if (key.isEmpty()) return
         val clean = token.trim()
         val editor = context.getSharedPreferences(PREF_SESSIONS, Context.MODE_PRIVATE).edit()
-        if (isValidSessionToken(clean)) editor.putString(key, clean) else editor.remove(key)
+        if (isValidSessionToken(clean)) {
+            val sealed = try {
+                ParentSecretCipher.encrypt(context, clean)
+            } catch (_: Exception) {
+                ""
+            }
+            if (sealed.isEmpty()) editor.remove(key) else editor.putString(key, sealed)
+        } else {
+            editor.remove(key)
+        }
         editor.apply()
     }
 
@@ -176,7 +185,16 @@ object DeviceStore {
         if (key.isEmpty()) return ""
         val saved = context.getSharedPreferences(PREF_SESSIONS, Context.MODE_PRIVATE)
             .getString(key, "").orEmpty().trim()
-        return if (isValidSessionToken(saved)) saved else ""
+        if (saved.isEmpty()) return ""
+        val plain = try {
+            ParentSecretCipher.decrypt(context, saved)
+        } catch (_: Exception) {
+            ""
+        }
+        if (plain.isEmpty()) return ""
+        // 旧版本明文 token 在首次读取时升级为密文。
+        if (!ParentSecretCipher.isEncrypted(saved)) saveSessionToken(context, key, plain)
+        return if (isValidSessionToken(plain)) plain else ""
     }
 
     fun hasSessionToken(context: Context, deviceId: String): Boolean =

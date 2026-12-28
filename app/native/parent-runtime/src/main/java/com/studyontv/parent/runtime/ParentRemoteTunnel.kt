@@ -31,7 +31,8 @@ import java.util.concurrent.atomic.AtomicReference
  * 让 3 Mbps 中继下远程打开后台也接近局域网体验。
  */
 object ParentRemoteTunnel {
-    private const val KV_REMOTE_DEVICES = "rt_remote_devices_v1"
+    private const val KV_REMOTE_DEVICES = "rt_secret_remote_devices_v1"
+    private const val LEGACY_KV_REMOTE_DEVICES = "rt_remote_devices_v1"
 
     data class RemoteDevice(
         val id: String,
@@ -203,7 +204,15 @@ object ParentRemoteTunnel {
         if (bridge.env.localOnly) return emptyList()
         if (ParentRelayEndpoint.current() == null) ParentRelayEndpoint.loadCached(bridge)
         val defaultUrl = ParentRelayEndpoint.currentDefaultRelayUrl()
-        val raw = bridge.kvGet(KV_REMOTE_DEVICES)
+        var raw = bridge.kvGet(KV_REMOTE_DEVICES)
+        if (raw.isBlank()) {
+            val legacy = bridge.kvGet(LEGACY_KV_REMOTE_DEVICES)
+            if (legacy.isNotBlank()) {
+                raw = legacy
+                // 旧键里的配对码是明文：迁入宿主加密 KV 后立即移除旧键。
+                if (bridge.kvSet(KV_REMOTE_DEVICES, legacy)) bridge.kvRemove(LEGACY_KV_REMOTE_DEVICES)
+            }
+        }
         val arr = try { JSONArray(raw.ifBlank { "[]" }) } catch (_: Exception) { return emptyList() }
         val out = ArrayList<RemoteDevice>(arr.length())
         for (i in 0 until arr.length()) {
@@ -261,7 +270,7 @@ object ParentRemoteTunnel {
     private fun persistList(bridge: ParentHostBridge, list: List<RemoteDevice>) {
         val arr = JSONArray()
         for (item in list) arr.put(item.toJson())
-        bridge.kvSet(KV_REMOTE_DEVICES, arr.toString())
+        if (bridge.kvSet(KV_REMOTE_DEVICES, arr.toString())) bridge.kvRemove(LEGACY_KV_REMOTE_DEVICES)
     }
 
     /** 探测远程配对码对应设备是否在线，并拉取加密设备信息。 */
@@ -592,6 +601,17 @@ object ParentRemoteTunnel {
                             finish(ApiCallResult(false, 503, error = "设备暂不在线"))
                             return
                         }
+                        val identity = ParentDeviceCredential.ensure(bridge)
+                        if (identity != null) {
+                            val enroll = JSONObject()
+                                .put("k", "enroll")
+                                .put("id", ParentRemoteCrypto.randomHex(8))
+                                .put("pd", identity.deviceId)
+                                .put("nm", identity.name)
+                                .put("pk", identity.publicKey)
+                            val enrollCipher = ParentRemoteCrypto.encrypt(linkKey, keys.roomId, "c2s", enroll.toString().toByteArray(Charsets.UTF_8))
+                            wsRef.get()?.sendText(JSONObject().put("t", "msg").put("d", enrollCipher).toString())
+                        }
                         val (wireBytes, gz) = ParentRemoteCrypto.gzipIfSmaller(bodyBytes, contentType)
                         val inner = JSONObject()
                             .put("k", "req")
@@ -603,6 +623,9 @@ object ParentRemoteTunnel {
                             .put("ct", contentType)
                             .put("gz", gz)
                             .put("b", ParentRemoteCrypto.encodeBase64(wireBytes))
+                        if (identity != null) {
+                            RemoteDeviceAuth.attachProof(inner, identity.privateKey, identity.deviceId, keys.roomId, linkKey, "req")
+                        }
                         val cipher = ParentRemoteCrypto.encrypt(linkKey, keys.roomId, "c2s", inner.toString().toByteArray(Charsets.UTF_8))
                         if (wsRef.get()?.sendText(JSONObject().put("t", "msg").put("d", cipher).toString()) != true) {
                             finish(ApiCallResult(false, 0, error = "指令发送失败"))
@@ -699,10 +722,15 @@ object ParentRemoteTunnel {
         private val wsLock = Any()
         @Volatile private var ws: ParentHostWebSocket? = null
         @Volatile private var activeLinkKey: ByteArray? = null
+        @Volatile private var enrolledLinkKey: ByteArray? = null
         @Volatile private var serverSocket: ServerSocket? = null
         private val acceptPool = Executors.newCachedThreadPool { r -> Thread(r, "sotv-par-proxy").apply { isDaemon = true } }
         private val scheduler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "sotv-par-ws").apply { isDaemon = true } }
         private var pingTask: ScheduledFuture<*>? = null
+        private val p2pLock = Any()
+        @Volatile private var p2p: ParentP2pClient? = null
+        private var p2pRetryTask: ScheduledFuture<*>? = null
+        private val p2pPool = Executors.newCachedThreadPool { r -> Thread(r, "sotv-par-p2p").apply { isDaemon = true } }
 
         var port: Int = 0
             private set
@@ -725,6 +753,7 @@ object ParentRemoteTunnel {
 
         fun close() {
             if (!closed.compareAndSet(false, true)) return
+            stopP2p()
             pingTask?.cancel(false)
             try { serverSocket?.close() } catch (_: Exception) { }
             synchronized(wsLock) {
@@ -735,10 +764,12 @@ object ParentRemoteTunnel {
             pending.clear()
             try { scheduler.shutdownNow() } catch (_: Exception) { }
             try { acceptPool.shutdownNow() } catch (_: Exception) { }
+            try { p2pPool.shutdownNow() } catch (_: Exception) { }
         }
 
         private fun connectWs() {
             if (closed.get()) return
+            stopP2p()
             val target = ParentRelayEndpoint.resolveForPair(rawPairCode, parsed.relayUrl)
             if (target.maintenanceMessage != null || target.relayUrl.isEmpty()) {
                 maintenanceMode.set(true)
@@ -800,6 +831,7 @@ object ParentRemoteTunnel {
         private fun handleWsDrop(status: String, reason: String = "") {
             if (closed.get()) return
             peerOnline.set(false)
+            stopP2p()
             val unreachable = everConnected.get() &&
                 !relayReached.get() &&
                 isRelayServerUnreachable(context, bridge, reason)
@@ -834,6 +866,7 @@ object ParentRemoteTunnel {
                     relayReached.set(true)
                     maintenanceMode.set(false)
                     everConnected.set(true)
+                    stopP2p()
                     val linkKey = ecdh.deriveLinkKey(keys.roomId, env.optString("pub"))
                     if (linkKey == null) {
                         handleWsDrop("error")
@@ -845,8 +878,11 @@ object ParentRemoteTunnel {
                     if (on) {
                         onlineLatchRef.get().countDown()
                         onStatusChange("online")
+                        sendEnrollment(linkKey)
+                        ensureP2pStarted()
                     } else {
                         onStatusChange("offline")
+                        stopP2p()
                     }
                 }
                 "peer" -> {
@@ -855,13 +891,17 @@ object ParentRemoteTunnel {
                     if (on) {
                         onlineLatchRef.get().countDown()
                         onStatusChange("online")
+                        activeLinkKey?.let { sendEnrollment(it) }
+                        ensureP2pStarted()
                     } else {
                         onStatusChange("offline")
+                        stopP2p()
                     }
                 }
                 "err" -> {
                     relayReached.set(true)
                     maintenanceMode.set(false)
+                    stopP2p()
                     onStatusChange("error")
                 }
                 "msg" -> {
@@ -869,6 +909,10 @@ object ParentRemoteTunnel {
                     val plain = ParentRemoteCrypto.decrypt(linkKey, keys.roomId, "s2c", env.optString("d")) ?: return
                     val obj = try { JSONObject(String(plain, Charsets.UTF_8)) } catch (_: Exception) { return }
                     val kind = obj.optString("k")
+                    if (kind == "p2p_ans") {
+                        p2p?.onAnswer(obj)
+                        return
+                    }
                     if (kind == "evt") {
                         try { onRemoteEvent(obj) } catch (_: Throwable) { }
                         return
@@ -904,6 +948,157 @@ object ParentRemoteTunnel {
                         }
                     }
                 }
+            }
+        }
+
+        private fun sendEnrollment(linkKey: ByteArray) {
+            if (enrolledLinkKey?.contentEquals(linkKey) == true) return
+            val identity = ParentDeviceCredential.ensure(bridge) ?: return
+            val enroll = JSONObject()
+                .put("k", "enroll")
+                .put("id", ParentRemoteCrypto.randomHex(8))
+                .put("pd", identity.deviceId)
+                .put("nm", identity.name)
+                .put("pk", identity.publicKey)
+            if (sendRelayInner(linkKey, enroll)) enrolledLinkKey = linkKey.copyOf()
+        }
+
+        private fun sendRelayInner(linkKey: ByteArray, obj: JSONObject): Boolean {
+            if (closed.get()) return false
+            if (activeLinkKey?.contentEquals(linkKey) != true) return false
+            return try {
+                val cipher = ParentRemoteCrypto.encrypt(
+                    linkKey,
+                    keys.roomId,
+                    "c2s",
+                    obj.toString().toByteArray(Charsets.UTF_8)
+                )
+                val envelope = JSONObject().put("t", "msg").put("d", cipher).toString()
+                synchronized(wsLock) { ws?.sendText(envelope) == true }
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        private fun ensureP2pStarted() {
+            if (closed.get() || bridge.env.localOnly || !peerOnline.get()) return
+            val linkKey = activeLinkKey ?: return
+            var created: ParentP2pClient? = null
+            synchronized(p2pLock) {
+                if (closed.get() || bridge.env.localOnly || !peerOnline.get()) return
+                if (activeLinkKey?.contentEquals(linkKey) != true) return
+                if (p2p != null) return
+                p2pRetryTask?.cancel(false)
+                p2pRetryTask = null
+                val client = ParentP2pClient(
+                    pairKey = keys.rawKey,
+                    roomId = keys.roomId,
+                    sendInner = { obj ->
+                        val kind = obj.optString("k")
+                        if (kind == "req" || kind == "p2p") {
+                            val identity = ParentDeviceCredential.ensure(bridge)
+                            if (identity != null) {
+                                RemoteDeviceAuth.attachProof(obj, identity.privateKey, identity.deviceId, keys.roomId, linkKey, kind)
+                            }
+                        }
+                        sendRelayInner(linkKey, obj)
+                    },
+                    onResponse = { obj -> handleP2pResponse(obj) },
+                    onEnded = { ended -> handleP2pEnded(ended) },
+                    log = { message ->
+                        try { bridge.log("info", "RemoteP2p", message) } catch (_: Throwable) { }
+                    }
+                )
+                p2p = client
+                created = client
+            }
+            val session = created ?: return
+            try {
+                p2pPool.execute { session.start() }
+            } catch (_: Exception) {
+                synchronized(p2pLock) { if (p2p === session) p2p = null }
+                try { session.close() } catch (_: Exception) { }
+            }
+        }
+
+        private fun handleP2pEnded(ended: ParentP2pClient) {
+            synchronized(p2pLock) {
+                if (p2p !== ended) return
+                p2p = null
+                if (closed.get() || bridge.env.localOnly || !peerOnline.get()) return
+                p2pRetryTask?.cancel(false)
+                p2pRetryTask = try {
+                    scheduler.schedule({
+                        if (!closed.get() && peerOnline.get() && !bridge.env.localOnly) ensureP2pStarted()
+                    }, 45L, TimeUnit.SECONDS)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }
+
+        private fun stopP2p() {
+            var old: ParentP2pClient? = null
+            synchronized(p2pLock) {
+                p2pRetryTask?.cancel(false)
+                p2pRetryTask = null
+                old = p2p
+                p2p = null
+            }
+            try { old?.close() } catch (_: Throwable) { }
+        }
+
+        private fun handleP2pResponse(obj: JSONObject) {
+            val reqId = obj.optString("id")
+            val call = pending[reqId] ?: return
+            val raw = ParentRemoteCrypto.decodeBase64(obj.optString("b")) ?: return
+            val bytes = if (obj.optBoolean("gz", false)) ParentRemoteCrypto.gunzip(raw) ?: return else raw
+            synchronized(call) {
+                if (call.result != null) return
+                call.result = TunnelResponse(
+                    obj.optInt("s", 200),
+                    obj.optString("ct", "application/octet-stream"),
+                    bytes
+                )
+                call.latch.countDown()
+            }
+        }
+
+        private fun trySendP2pRequest(
+            reqId: String,
+            method: String,
+            path: String,
+            contentType: String,
+            body: ByteArray
+        ): ParentP2pClient.SendOutcome {
+            val session = p2p ?: return ParentP2pClient.SendOutcome.NOT_ATTEMPTED
+            if (!session.isReady()) return ParentP2pClient.SendOutcome.NOT_ATTEMPTED
+            if (body.size > RemoteP2p.MAX_REQUEST_BODY_BYTES || path.length > 2048) {
+                return ParentP2pClient.SendOutcome.NOT_ATTEMPTED
+            }
+            return try {
+                val linkKey = activeLinkKey ?: return ParentP2pClient.SendOutcome.NOT_ATTEMPTED
+                val (wire, gz) = ParentRemoteCrypto.gzipIfSmaller(body, contentType)
+                val inner = JSONObject()
+                    .put("k", "req")
+                    .put("id", reqId)
+                    .put("m", method.uppercase(Locale.US))
+                    .put("p", path)
+                    .put("ct", contentType)
+                    .put("gz", gz)
+                    .put("b", ParentRemoteCrypto.encodeBase64(wire))
+                val identity = ParentDeviceCredential.ensure(bridge)
+                if (identity != null) {
+                    RemoteDeviceAuth.attachProof(inner, identity.privateKey, identity.deviceId, keys.roomId, linkKey, "req")
+                }
+                val payload = inner.toString().toByteArray(Charsets.UTF_8)
+                if (payload.size > RemoteP2p.MAX_MESSAGE_BYTES) {
+                    ParentP2pClient.SendOutcome.NOT_ATTEMPTED
+                } else {
+                    session.trySendRequest(payload, 6000L)
+                }
+            } catch (_: Throwable) {
+                ParentP2pClient.SendOutcome.NOT_ATTEMPTED
             }
         }
 
@@ -1007,26 +1202,38 @@ object ParentRemoteTunnel {
             val call = PendingCall()
             pending[reqId] = call
             try {
-                val (wireBytes, gz) = ParentRemoteCrypto.gzipIfSmaller(body, contentType)
-                val chunkSize = ParentRemoteCrypto.CHUNK_RAW_BYTES
-                val total = ((wireBytes.size + chunkSize - 1) / chunkSize).coerceAtLeast(1)
-                for (i in 0 until total) {
-                    val start = i * chunkSize
-                    val end = minOf(wireBytes.size, start + chunkSize)
-                    val slice = if (start < end) wireBytes.copyOfRange(start, end) else ByteArray(0)
-                    val inner = JSONObject()
-                        .put("k", "req")
-                        .put("id", reqId)
-                        .put("i", i)
-                        .put("n", total)
-                        .put("b", ParentRemoteCrypto.encodeBase64(slice))
-                    if (i == 0) {
-                        inner.put("m", method).put("p", path).put("ct", contentType).put("gz", gz)
+                val p2pOutcome = trySendP2pRequest(reqId, method, path, contentType, body)
+                if (p2pOutcome == ParentP2pClient.SendOutcome.FAILED) {
+                    // 直连发送失败时不重复经中继下发，避免同一请求被执行两次；只等可能的迟到回包。
+                    try { call.latch.await(2, TimeUnit.SECONDS) } catch (_: InterruptedException) { return null }
+                    return call.result
+                }
+                if (p2pOutcome == ParentP2pClient.SendOutcome.NOT_ATTEMPTED) {
+                    val (wireBytes, gz) = ParentRemoteCrypto.gzipIfSmaller(body, contentType)
+                    val chunkSize = ParentRemoteCrypto.CHUNK_RAW_BYTES
+                    val total = ((wireBytes.size + chunkSize - 1) / chunkSize).coerceAtLeast(1)
+                    for (i in 0 until total) {
+                        val start = i * chunkSize
+                        val end = minOf(wireBytes.size, start + chunkSize)
+                        val slice = if (start < end) wireBytes.copyOfRange(start, end) else ByteArray(0)
+                        val inner = JSONObject()
+                            .put("k", "req")
+                            .put("id", reqId)
+                            .put("i", i)
+                            .put("n", total)
+                            .put("b", ParentRemoteCrypto.encodeBase64(slice))
+                        if (i == 0) {
+                            inner.put("m", method).put("p", path).put("ct", contentType).put("gz", gz)
+                        }
+                        val linkKey = activeLinkKey ?: return null
+                        val identity = ParentDeviceCredential.ensure(bridge)
+                        if (identity != null) {
+                            RemoteDeviceAuth.attachProof(inner, identity.privateKey, identity.deviceId, keys.roomId, linkKey, "req")
+                        }
+                        val cipher = ParentRemoteCrypto.encrypt(linkKey, keys.roomId, "c2s", inner.toString().toByteArray(Charsets.UTF_8))
+                        val sent = synchronized(wsLock) { ws?.sendText(JSONObject().put("t", "msg").put("d", cipher).toString()) == true }
+                        if (!sent) return null
                     }
-                    val linkKey = activeLinkKey ?: return null
-                    val cipher = ParentRemoteCrypto.encrypt(linkKey, keys.roomId, "c2s", inner.toString().toByteArray(Charsets.UTF_8))
-                    val sent = synchronized(wsLock) { ws?.sendText(JSONObject().put("t", "msg").put("d", cipher).toString()) == true }
-                    if (!sent) return null
                 }
                 val timeoutSec = if (path.startsWith("/api/grading/") || path.startsWith("/api/questions/generate")) 90L else 25L
                 call.latch.await(timeoutSec, TimeUnit.SECONDS)

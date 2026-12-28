@@ -34,12 +34,37 @@ internal class ParentHostBridgeImpl(context: Context) : ParentHostBridge {
         }
     }
 
-    override fun kvGet(key: String): String =
-        if (isValidRuntimeKvKey(key)) kvPrefs.getString(key, "").orEmpty() else ""
+    override fun kvGet(key: String): String {
+        if (!isValidRuntimeKvKey(key)) return ""
+        val stored = kvPrefs.getString(key, "").orEmpty()
+        if (!key.startsWith("rt_secret_") || stored.isEmpty()) return stored
+        if (ParentSecretCipher.isEncrypted(stored)) {
+            return try {
+                ParentSecretCipher.decrypt(appCtx, stored)
+            } catch (_: Exception) {
+                ""
+            }
+        }
+        // 旧明文首次读取时升级为密文；失败则保持只读，不反写明文。
+        try {
+            kvPrefs.edit().putString(key, ParentSecretCipher.encrypt(appCtx, stored)).commit()
+        } catch (_: Exception) {
+        }
+        return stored
+    }
 
     override fun kvSet(key: String, value: String): Boolean {
         if (!isValidRuntimeKvKey(key) || value.length > MAX_RT_VALUE_LEN) return false
-        return kvPrefs.edit().putString(key, value).commit()
+        val stored = if (key.startsWith("rt_secret_") && value.isNotEmpty()) {
+            try {
+                ParentSecretCipher.encrypt(appCtx, value)
+            } catch (_: Exception) {
+                return false
+            }
+        } else {
+            value
+        }
+        return kvPrefs.edit().putString(key, stored).commit()
     }
 
     override fun kvRemove(key: String): Boolean {

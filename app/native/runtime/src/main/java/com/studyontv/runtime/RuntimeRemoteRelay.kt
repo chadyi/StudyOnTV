@@ -76,6 +76,8 @@ object RuntimeRemoteRelay {
     @Volatile private var lastActivityAt: Long = 0L
     @Volatile private var onlineParents: Int = 0
     @Volatile private var cachedUiHash: String? = null
+    @Volatile private var parentRegistry: RuntimeParentRegistry? = null
+    @Volatile private var remoteAudit: RuntimeRemoteAudit? = null
 
     private val generation = AtomicLong(0L)
     private val lastEventPushAt = AtomicLong(0L)
@@ -156,10 +158,94 @@ object RuntimeRemoteRelay {
         }
     }
 
+    private fun registryFor(hostBridge: HostBridge): RuntimeParentRegistry {
+        parentRegistry?.let { return it }
+        synchronized(lock) {
+            parentRegistry?.let { return it }
+            return RuntimeParentRegistry(hostBridge).also { parentRegistry = it }
+        }
+    }
+
+    private fun auditFor(hostBridge: HostBridge): RuntimeRemoteAudit {
+        remoteAudit?.let { return it }
+        synchronized(lock) {
+            remoteAudit?.let { return it }
+            return RuntimeRemoteAudit(hostBridge).also { remoteAudit = it }
+        }
+    }
+
     fun handleApi(request: RuntimeApiRequest, hostBridge: HostBridge?): RuntimeApiResponse? {
-        if (request.path != "/api/remote-relay") return null
+        val path = request.path
+        if (path != "/api/remote-relay" && path != "/api/remote-relay/parents" &&
+            path != "/api/remote-relay/parents/revoke" && path != "/api/remote-relay/audit"
+        ) return null
         if (hostBridge == null) return RuntimeApiResponse(503, """{"error":"runtime_not_ready"}""")
         if (!request.isParent) return RuntimeApiResponse(403, """{"error":"forbidden"}""")
+        if (path == "/api/remote-relay/audit") {
+            if (request.method != "GET") return RuntimeApiResponse(405, """{"error":"method_not_allowed"}""")
+            if (hostBridge.env.localOnly) {
+                return RuntimeApiResponse(403, """{"error":"local_only","message":"仅本地隐私版不支持远程中继"}""")
+            }
+            return RuntimeApiResponse(200, auditFor(hostBridge).snapshotJson().toString())
+        }
+
+        if (path == "/api/remote-relay/parents") {
+            if (request.method == "GET") {
+                return RuntimeApiResponse(200, registryFor(hostBridge).snapshotJson().toString())
+            }
+            if (request.method == "POST") {
+                if (hostBridge.env.localOnly) {
+                    return RuntimeApiResponse(403, """{"error":"local_only","message":"仅本地隐私版不支持远程中继"}""")
+                }
+                val body = try { JSONObject(request.body.ifBlank { "{}" }) } catch (_: Exception) {
+                    return RuntimeApiResponse(400, """{"error":"invalid_json"}""")
+                }
+                val registry = registryFor(hostBridge)
+                val targetId = body.optString("deviceId").trim()
+                val targetName = body.optString("name").trim()
+                val err = registry.registerByAdmin(targetId, targetName, body.optString("publicKey").trim())
+                val actor = RuntimeRemoteAudit.currentActor() ?: RemoteAuditActor(RuntimeRemoteAudit.CHANNEL_LAN)
+                auditFor(hostBridge).recordPairing(
+                    action = "register",
+                    success = err == null,
+                    actor = actor,
+                    targetId = targetId,
+                    targetName = if (err == null) registry.nameOf(targetId) else targetName,
+                    reason = err.orEmpty()
+                )
+                if (err != null) return RuntimeApiResponse(400, JSONObject().put("error", err).toString())
+                return RuntimeApiResponse(200, registry.snapshotJson().toString())
+            }
+            return RuntimeApiResponse(405, """{"error":"method_not_allowed"}""")
+        }
+        if (path == "/api/remote-relay/parents/revoke") {
+            if (request.method != "POST") return RuntimeApiResponse(405, """{"error":"method_not_allowed"}""")
+            if (hostBridge.env.localOnly) {
+                return RuntimeApiResponse(403, """{"error":"local_only","message":"仅本地隐私版不支持远程中继"}""")
+            }
+            val body = try { JSONObject(request.body.ifBlank { "{}" }) } catch (_: Exception) {
+                return RuntimeApiResponse(400, """{"error":"invalid_json"}""")
+            }
+            val id = body.optString("deviceId").trim()
+            if (id.isEmpty()) return RuntimeApiResponse(400, """{"error":"device_id_required"}""")
+            val registry = registryFor(hostBridge)
+            val targetName = registry.nameOf(id)
+            val removed = registry.revoke(id)
+            val actor = RuntimeRemoteAudit.currentActor() ?: RemoteAuditActor(RuntimeRemoteAudit.CHANNEL_LAN)
+            auditFor(hostBridge).recordPairing(
+                action = "revoke",
+                success = removed,
+                actor = actor,
+                targetId = id,
+                targetName = targetName,
+                reason = if (removed) "" else "not_found",
+                status = if (removed) 200 else 404
+            )
+            // 撤销立即生效：清掉进行中的上传和所有现有 P2P 会话，后续请求重新校验长期证明。
+            pendingUploads.clear()
+            RuntimeP2pHost.reset()
+            return RuntimeApiResponse(200, registry.snapshotJson().toString())
+        }
 
         if (request.method == "GET") {
             synchronized(lock) {
@@ -215,6 +301,15 @@ object RuntimeRemoteRelay {
                 val updated = RelayConfig(nextEnabled, nextUrl, nextKey, keepEverConnected, nextCustomUrl)
                 saveConfig(hostBridge, updated)
                 config = updated
+                val actor = RuntimeRemoteAudit.currentActor() ?: RemoteAuditActor(RuntimeRemoteAudit.CHANNEL_LAN)
+                val configAction = when {
+                    resetKey -> "reset_key"
+                    nextUrl != current.relayUrl || nextCustomUrl != current.customUrl -> "relay_url"
+                    nextEnabled && !current.enabled -> "enable"
+                    !nextEnabled && current.enabled -> "disable"
+                    else -> "update"
+                }
+                auditFor(hostBridge).recordConfig(configAction, actor)
                 val respBody = statusJson(hostBridge).toString()
                 if (updated.enabled && updated.keyBase64Url.isNotEmpty()) {
                     // 先立刻置为连接中并返回 200，建连放到后台线程，避免开关点击后等待握手卡顿
@@ -330,6 +425,7 @@ object RuntimeRemoteRelay {
         onlineParents = 0
         pendingUploads.clear()
         activeParentSids.clear()
+        RuntimeP2pHost.reset()
         try { old?.close(1000, "stop") } catch (_: Exception) { }
     }
 
@@ -350,6 +446,7 @@ object RuntimeRemoteRelay {
         connectedAt = 0L
         onlineParents = 0
         activeParentSids.clear()
+        RuntimeP2pHost.reset()
         if (target.maintenanceMessage != null || target.relayUrl.isEmpty()) {
             state = "error"
             lastError = target.maintenanceMessage ?: MAINTENANCE_MESSAGE
@@ -526,6 +623,7 @@ object RuntimeRemoteRelay {
             connectedAt = 0L
             onlineParents = 0
             activeParentSids.clear()
+            RuntimeP2pHost.reset()
             val hostBridge = bridge
             if (!config.enabled || hostBridge == null || hostBridge.env.localOnly) {
                 state = "disabled"
@@ -665,7 +763,27 @@ object RuntimeRemoteRelay {
                 activeParentSids[sid] = System.currentTimeMillis()
                 val plain = RemoteRelayCrypto.decrypt(linkKey, keys.roomId, "s2c", cipher) ?: return
                 val inner = try { JSONObject(String(plain, Charsets.UTF_8)) } catch (_: Exception) { return }
-                workerPool.execute { dispatchInnerMessage(gen, keys, sid, inner) }
+                // 首次登记必须先于同一连接上的业务请求完成，避免新家长端首页请求抢跑被拒。
+                if (inner.optString("k") == "enroll") {
+                    val hostBridge = bridge ?: return
+                    if (gen == generation.get()) {
+                        val registry = registryFor(hostBridge)
+                        val deviceId = inner.optString("pd").trim()
+                        val ok = registry.enrollFromMessage(inner)
+                        val name = if (ok) registry.nameOf(deviceId) else ""
+                        auditFor(hostBridge).recordPairing(
+                            action = "enroll",
+                            success = ok,
+                            actor = RemoteAuditActor(RuntimeRemoteAudit.CHANNEL_RELAY, deviceId, name),
+                            targetId = deviceId,
+                            targetName = name,
+                            reason = if (ok) "" else "rejected",
+                            status = if (ok) 200 else 403
+                        )
+                    }
+                    return
+                }
+                workerPool.execute { dispatchInnerMessage(gen, keys, linkKey, sid, inner) }
             }
         }
     }
@@ -673,13 +791,47 @@ object RuntimeRemoteRelay {
     private fun dispatchInnerMessage(
         gen: Long,
         keys: RemoteRelayCrypto.DerivedKeys,
+        linkKey: ByteArray,
         sid: String,
         inner: JSONObject
     ) {
         val hostBridge = bridge ?: return
         val reqId = inner.optString("id").trim()
         if (reqId.isEmpty() || reqId.length > 64) return
-        when (inner.optString("k")) {
+        val kind = inner.optString("k")
+        if (kind == "enroll") {
+            registryFor(hostBridge).enrollFromMessage(inner)
+            return
+        }
+        var auditActor: RemoteAuditActor? = null
+        if (kind == "req" || kind == "p2p") {
+            val auth = registryFor(hostBridge).authorize(kind, inner, keys.roomId, linkKey)
+            if (!auth.allowed) {
+                auditFor(hostBridge).recordAuthFailure(
+                    kind = kind,
+                    method = if (kind == "req") inner.optString("m", "GET") else "P2P",
+                    rawPath = if (kind == "req") inner.optString("p", "") else "p2p_offer",
+                    reason = auth.reason,
+                    actorId = inner.optString("pd", ""),
+                    actorName = auth.name.orEmpty()
+                )
+                if (kind == "req") {
+                    val body = JSONObject()
+                        .put("error", "parent_unauthorized")
+                        .put("message", "该家长端已被移除或未获得授权")
+                        .toString()
+                        .toByteArray(Charsets.UTF_8)
+                    sendChunkedResponse(gen, keys, sid, reqId, 403, "application/json; charset=utf-8", body)
+                }
+                return
+            }
+            auditActor = RemoteAuditActor(
+                channel = if (kind == "p2p") RuntimeRemoteAudit.CHANNEL_P2P else RuntimeRemoteAudit.CHANNEL_RELAY,
+                deviceId = auth.deviceId ?: "legacy",
+                name = auth.name.orEmpty()
+            )
+        }
+        when (kind) {
             "ping" -> {
                 val hello = try {
                     val raw = hostBridge.localApi("GET", "/api/hello", "", asParent = false)
@@ -698,7 +850,40 @@ object RuntimeRemoteRelay {
                 if (uiHash.isNotEmpty()) pong.put("uiHash", uiHash)
                 sendEncrypted(gen, keys, sid, pong.toString().toByteArray(Charsets.UTF_8))
             }
-            "req" -> handleHttpTunnelRequest(gen, keys, sid, reqId, inner, hostBridge)
+            "req" -> RuntimeRemoteAudit.withActor(auditActor) {
+                handleHttpTunnelRequest(gen, keys, sid, reqId, inner, hostBridge)
+            }
+            "p2p" -> {
+                val linkKey = activeLinkKey ?: return
+                val p2pActor = auditActor ?: RemoteAuditActor(
+                    RuntimeRemoteAudit.CHANNEL_P2P, "legacy", ""
+                )
+                val offerCandidates = inner.optJSONArray("c")
+                val generationAtOffer = gen
+                RuntimeP2pHost.onOffer(
+                    sid = sid,
+                    p2pId = reqId,
+                    offerCandidates = offerCandidates,
+                    offerVersion = inner.optInt("v", 0),
+                    pairKey = keys.rawKey,
+                    roomId = keys.roomId,
+                    isAlive = { generation.get() == generationAtOffer && activeLinkKey === linkKey },
+                    sendInner = { obj ->
+                        sendEncrypted(gen, keys, sid, obj.toString().toByteArray(Charsets.UTF_8))
+                    },
+                    executeHttp = { method, path, contentType, body ->
+                        RuntimeRemoteAudit.withActor(p2pActor) {
+                            executeLocalHttp(hostBridge, method, path, contentType, body)
+                        }
+                    },
+                    sendRelayResponse = { responseId, status, contentType, body ->
+                        sendChunkedResponse(gen, keys, sid, responseId, status, contentType, body)
+                    },
+                    log = { message ->
+                        try { hostBridge.log("info", "RemoteP2p", message) } catch (_: Throwable) { }
+                    }
+                )
+            }
         }
     }
 
@@ -871,6 +1056,12 @@ object RuntimeRemoteRelay {
             } else {
                 res.optString("body", "").toByteArray(Charsets.UTF_8)
             }
+            auditFor(hostBridge).recordApi(
+                actor = RuntimeRemoteAudit.currentActor(),
+                method = method,
+                rawPath = cleanPath,
+                status = status
+            )
             return Triple(status, ct, bytes)
         }
         val port = try { JSONObject(hostBridge.deviceSnapshotJson()).optInt("localPort", 8099) } catch (_: Exception) { 8099 }
