@@ -21,7 +21,8 @@ export function MathText({text,className='',plain=false}:{text:string,className?
   if(w.SOTV_RICH)w.SOTV_RICH(ref.current,text||'');
   else{ref.current.textContent=text||'';w.SOTV_MATH?.(ref.current);}
  },[text,plain]);
- return <div ref={ref} className={className}/>;
+ const isTruncated=/\btruncate\b/.test(className);
+ return <div ref={ref} className={(isTruncated?'':'sotv-rich ')+className}/>;
 }
 
 /** 提取题目全部有效配图（兼容单图 image、多图 images 与设备端 /api/media/ 本地路径） */

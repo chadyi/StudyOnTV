@@ -11,7 +11,8 @@
   }
 
   html {
-    @apply overflow-x-hidden;
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   html:has([data-question-filter-sheet]) {
@@ -20,6 +21,7 @@
 
   body {
     @apply min-h-svh w-full bg-background text-foreground;
+    overflow-x: clip;
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
@@ -30,7 +32,8 @@
   }
 
   body[data-scroll-locked] {
-    overflow: unset !important;
+    overflow-y: unset !important;
+    overflow-x: clip !important;
   }
 
   button:not(:disabled),
@@ -104,9 +107,17 @@
 }
 
 .katex-display {
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 10px 0;
+}
+
+.sotv-rich {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 [data-slot="sidebar-inner"] {
