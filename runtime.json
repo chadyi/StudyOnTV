@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.34",
-  "runtimeCode": 42,
+  "runtimeVersion": "1.4.35",
+  "runtimeCode": 43,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "优化家长交流群弹窗引导文案与二维码加载占位体验。",
-  "publishedAt": "2026-12-30T10:14:49.033Z",
+  "notes": "修复电视黑屏假待机期间仍扣减可使用时长的问题；新增电视端初中数学专用符号键盘，支持根号、幂次、分数、几何符号输入与判分。",
+  "publishedAt": "2026-12-30T11:47:06.248Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.34.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/17b4ca33b9dd5644c3bbd08d1bfa85c47c553aca/StudyOnTV-Runtime-v1.4.34.apk",
-    "sha256": "0af0082ebc6668a6926c1bad4de1c87cb468a5bb39a1756d775aaaf6b2ae69de",
-    "size": 2429695,
+    "name": "StudyOnTV-Runtime-v1.4.35.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/fa8ea858c0d65cdb1fbc6422d7c8c0a45275eabb/StudyOnTV-Runtime-v1.4.35.apk",
+    "sha256": "6a780f686967493fbc3d31d12b466c84d51811a1ae11d09a2a59f19e831a23b7",
+    "size": 2449927,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
