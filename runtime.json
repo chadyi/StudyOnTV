@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.32",
-  "runtimeCode": 40,
+  "runtimeVersion": "1.4.33",
+  "runtimeCode": 41,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "家长后台新增运动奖牌风学习徽章（6 枚成就）、首次未拥有交流群徽章时自动引导进群点亮、支持一键生成并分享本地高清战绩海报。",
-  "publishedAt": "2026-12-30T03:47:37.289Z",
+  "notes": "家长后台新增学习徽章、进群点亮引导与本地高清战绩海报，并修复远程连接地址配置异常。",
+  "publishedAt": "2026-12-30T05:01:21.977Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.32.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/5dffe1ab8f08365dcbb2118a93699097d12f607f/StudyOnTV-Runtime-v1.4.32.apk",
-    "sha256": "e50a35ccd4a1e87fb9d4942e164ca68a19f4de0a67c8ce68c035bda6185f3476",
-    "size": 2429373,
+    "name": "StudyOnTV-Runtime-v1.4.33.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/d1e7d94f20b0ce5bc3a94adb09f4331591a0ca1b/StudyOnTV-Runtime-v1.4.33.apk",
+    "sha256": "d2450f35d6bf09962ffc2f377bfdf6a45bd11bed5005fd1b7a3e840a2cf6745a",
+    "size": 2429453,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
