@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Copy, ExternalLink } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Copy, ExternalLink, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { t } from '@/i18n';
 import { copyText } from '@/lib/clipboard';
@@ -33,12 +33,25 @@ export default function CommunityJoinDialog({
   onClaimed?: () => void;
 }) {
   const [qrIndex, setQrIndex] = useState(0);
+  const [qrLoaded, setQrLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
   useEffect(() => {
-    if (open) setQrIndex(0);
+    if (open) {
+      setQrIndex(0);
+      setQrLoaded(false);
+    }
   }, [open]);
 
   const qrUrl = !localOnly && qrIndex < COMMUNITY_QR_URLS.length ? COMMUNITY_QR_URLS[qrIndex] : null;
+
+  useEffect(() => {
+    if (!open || !qrUrl) return;
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setQrLoaded(true);
+    }
+  }, [open, qrUrl]);
 
   const dismiss = () => {
     snoozeCommunityPrompt();
@@ -78,13 +91,32 @@ export default function CommunityJoinDialog({
         <div className="flex flex-col items-center gap-2.5 py-1">
           {qrUrl ? (
             <>
-              <div className="overflow-hidden rounded-2xl shadow-sm ring-1 ring-border/60">
+              <div className="relative flex h-56 w-40 items-center justify-center overflow-hidden rounded-2xl bg-muted/50 shadow-sm ring-1 ring-border/60">
+                {!qrLoaded && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-muted/60 px-3 text-center"
+                  >
+                    <div className="size-24 animate-pulse rounded-xl bg-muted-foreground/15" />
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Loader2 className="size-3.5 animate-spin" />
+                      {t('badges.joinQrLoading')}
+                    </span>
+                  </div>
+                )}
                 <img
+                  ref={imgRef}
+                  key={qrUrl}
                   src={qrUrl}
                   alt={t('badges.joinQrAlt')}
-                  className="block max-h-56 w-auto object-contain"
+                  className={`block h-full w-full object-contain transition-opacity duration-200 ${qrLoaded ? 'opacity-100' : 'opacity-0'}`}
                   referrerPolicy="no-referrer"
-                  onError={() => setQrIndex(prev => prev + 1)}
+                  onLoad={() => setQrLoaded(true)}
+                  onError={() => {
+                    setQrLoaded(false);
+                    setQrIndex(prev => prev + 1);
+                  }}
                 />
               </div>
               <p className="text-center text-xs leading-5 text-muted-foreground">
