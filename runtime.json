@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.31",
-  "runtimeCode": 39,
+  "runtimeVersion": "1.4.32",
+  "runtimeCode": 40,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "新增强制休息页护眼远眺画面与自定义图片，修复锁屏连点 5 下进入家长页及单应用每日限时在刚验证密码后延迟生效的问题。",
-  "publishedAt": "2026-12-28T05:28:13.491Z",
+  "notes": "家长后台新增运动奖牌风学习徽章（6 枚成就）、首次未拥有交流群徽章时自动引导进群点亮、支持一键生成并分享本地高清战绩海报。",
+  "publishedAt": "2026-12-30T03:47:37.289Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.31.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/3a835f080e1717b48c9d53b2f97e7fd9c344b1f9/StudyOnTV-Runtime-v1.4.31.apk",
-    "sha256": "f15509df3e721ef097538288bc45a3d510e7a4b7af0818565e2089fbe7a1c226",
-    "size": 2411129,
+    "name": "StudyOnTV-Runtime-v1.4.32.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/5dffe1ab8f08365dcbb2118a93699097d12f607f/StudyOnTV-Runtime-v1.4.32.apk",
+    "sha256": "e50a35ccd4a1e87fb9d4942e164ca68a19f4de0a67c8ce68c035bda6185f3476",
+    "size": 2429373,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
