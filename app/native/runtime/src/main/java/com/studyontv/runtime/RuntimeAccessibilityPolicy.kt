@@ -7,6 +7,7 @@ import com.studyontv.host.AccessibilityPolicy
 import com.studyontv.host.HostBridge
 import com.studyontv.host.WindowInfo
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 无障碍事件过滤、自卸载识别、海信按键策略与画中画浮窗判定，随 runtime-v* 热更生效。
@@ -25,13 +26,25 @@ internal class RuntimeAccessibilityPolicy(
     }
 
     @Volatile private var lastAcceptedPkg: String? = null
+    @Volatile private var lastObservedPkg: String? = null
+    @Volatile private var lastObservedClass: String? = null
+    private val lastClassByPkg = ConcurrentHashMap<String, String>()
     @Volatile private var cachedWhitelist: Set<String> = emptySet()
     @Volatile private var cachedWhitelistAtMs: Long = 0L
 
     internal fun resetState() {
         lastAcceptedPkg = null
+        lastObservedPkg = null
+        lastObservedClass = null
+        lastClassByPkg.clear()
         cachedWhitelist = emptySet()
         cachedWhitelistAtMs = 0L
+    }
+
+    internal fun observedClassFor(pkg: String?): String? {
+        if (pkg.isNullOrEmpty()) return null
+        if (pkg == lastObservedPkg && !lastObservedClass.isNullOrBlank()) return lastObservedClass
+        return lastClassByPkg[pkg]
     }
 
     private fun currentWhitelist(nowElapsedMs: Long): Set<String> {
@@ -78,6 +91,14 @@ internal class RuntimeAccessibilityPolicy(
             }
             if (!accessControl.isTransientPackage(pkg)) {
                 lastAcceptedPkg = pkg
+                val cls = event.className?.trim().orEmpty()
+                if (pkg != lastObservedPkg) {
+                    lastObservedPkg = pkg
+                    lastObservedClass = cls.ifEmpty { null }
+                } else if (cls.isNotEmpty()) {
+                    lastObservedClass = cls
+                }
+                if (cls.isNotEmpty()) lastClassByPkg[pkg] = cls
             }
         }
         return A11yAction.UPDATE_FOREGROUND

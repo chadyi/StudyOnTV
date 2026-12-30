@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import android.os.SystemClock
+import com.studyontv.runtime.RuntimeStandbyGuard
 import org.json.JSONObject
 
 /** 计算自上次采样以来的真实清醒流逝（min(elapsed差, uptime差) 天然剔除深睡并保留 OEM 节流期间的观看时长） */
@@ -124,6 +125,26 @@ internal fun GateService.powerInteractive(fallback: Boolean = screenOn): Boolean
     (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: fallback
 } catch (_: Exception) { fallback }
 
+/** 识别电视假待机黑屏（创维 com.tianci.system/WakeLockActivity 等）与息屏时钟，避免黑屏继续扣时长（#255）。 */
+internal fun GateService.isStandbyForeground(pkg: String?, cls: String?): Boolean {
+    val isTv = DeviceBridge.isTv(this)
+    val audioActive = if (RuntimeStandbyGuard.needsAudioCheck(pkg, cls, isTv)) Playback.hasActive(this) else false
+    return RuntimeStandbyGuard.isStandbyForeground(pkg, cls, isTv, audioActive)
+}
+
+internal fun GateService.resolveAwake(
+    rawOwnForeground: Boolean,
+    rawPkg: String?,
+    interactive: Boolean,
+    locked: Boolean,
+    dispOn: Boolean
+): Boolean {
+    val rawAwake = screenOn && dispOn && !shuttingDown && !locked &&
+        (interactive || (DeviceBridge.isTv(this) && Playback.hasActive(this)))
+    if (!rawAwake || rawOwnForeground) return rawAwake
+    return !isStandbyForeground(rawPkg, rawPkg?.let { Foreground.currentClass(it) })
+}
+
 /** 读取锁屏状态；KeyguardManager 跨进程异常时按未锁屏兜底，不拖垮门卫轮询 */
 internal fun GateService.keyguardLocked(): Boolean = try {
     (getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager)?.isKeyguardLocked ?: false
@@ -205,7 +226,13 @@ internal fun buildGateDiagnostics(context: Context, service: GateService?): JSON
         .put("foregroundPackage", service?.foregroundPackage ?: "")
         .put("foregroundClass", service?.foregroundPackage?.let { Foreground.currentClass(it) } ?: "")
         .put("foregroundIdentified", service?.foregroundPackage != null)
-        .put("screenOn", service?.screenOn ?: true)
+        .put(
+            "screenOn",
+            service?.let {
+                val fg = it.foregroundPackage
+                it.screenOn && (it.ownActivityForeground || !it.isStandbyForeground(fg, fg?.let { p -> Foreground.currentClass(p) }))
+            } ?: true
+        )
         .put("ownActivityForeground", service?.ownActivityForeground ?: false)
         .put("monitoringCapability", service?.monitoringNow ?: false)
         .put("mute", mute)

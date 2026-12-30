@@ -72,8 +72,12 @@ internal fun GateService.checkForegroundImpl() {
     val locked = keyguardLocked()
     val dispOn = displayOn()
     if (!DeviceBridge.isTv(this) && interactive && dispOn && !locked && !shuttingDown) screenOn = true
-    val awake = screenOn && dispOn && !shuttingDown && !locked &&
-        (interactive || (DeviceBridge.isTv(this) && Playback.hasActive(this)))
+    // 自家 Activity（学习页 / 家长设置 / 引导页）在前台时不计时也不拦截；
+    // 但手机/平板上若检测到抖音等第三方画中画或厂商小窗正浮在学习页或桌面上方，仍需计入时长并用无障碍高层覆盖遮挡。
+    val rawOwnForeground = Foreground.hasResumedActivity()
+    val ownMultiWindow = Foreground.hasMultiWindowActivity()
+    val rawPkg = Foreground.current(this)
+    val awake = resolveAwake(rawOwnForeground, rawPkg, interactive, locked, dispOn)
     if (lastAwake != awake) {
         DeviceRuntime.learning.awake(awake)
         lastAwake = awake
@@ -82,11 +86,6 @@ internal fun GateService.checkForegroundImpl() {
     val monitoring = canOverlay || WatchAccessibilityService.connected || Foreground.hasUsageAccess(this)
     // #17 次要项：新装机一个监控权限都没有时，不能一声不响（连续 5 分钟才提示一次）
     trackCapabilityImpl(monitoring, now)
-    // 自家 Activity（学习页 / 家长设置 / 引导页）在前台时不计时也不拦截；
-    // 但手机/平板上若检测到抖音等第三方画中画或厂商小窗正浮在学习页或桌面上方，仍需计入时长并用无障碍高层覆盖遮挡。
-    val rawOwnForeground = Foreground.hasResumedActivity()
-    val ownMultiWindow = Foreground.hasMultiWindowActivity()
-    val rawPkg = Foreground.current(this)
     // 不计时白名单：系统屏保、网课 App 在前台时既不扣时长，也不弹题 / 静音。
     whitelistNow = WatchWhitelist.of(DeviceRuntime.store.config())
     val rawMobileHome = !rawOwnForeground && rawPkg != null && !DeviceBridge.isTv(this) &&

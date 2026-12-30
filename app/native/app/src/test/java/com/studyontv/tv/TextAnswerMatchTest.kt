@@ -46,6 +46,37 @@ class TextAnswerMatchTest {
     }
 
     @Test
+    fun matchesJuniorHighMathSymbolsAndPreservesSemantics() {
+        // 幂次与上标等价，且绝不把 x² 误判为 x2
+        assertTrue(matchesTextAnswer("x²+1", "x^2 + 1"))
+        assertTrue(matchesTextAnswer("x³ - 2x", "x^3-2x"))
+        assertTrue(matchesTextAnswer("x⁻¹", "x^-1"))
+        assertFalse(matchesTextAnswer("x²", "x2"))
+        assertFalse(matchesTextAnswer("10³", "103"))
+
+        // 根式括号：单原子 √(2) 等价 √2，但复合式 √(x+1) 必须与 √x+1 区分
+        assertTrue(matchesTextAnswer("√(2)", "√2"))
+        assertTrue(matchesTextAnswer("2√(3)", "2 √3"))
+        assertTrue(matchesTextAnswer("∛(27)", "∛27"))
+        assertTrue(matchesTextAnswer("√(x + 1) = 3", "√(x+1)=3"))
+        assertFalse(matchesTextAnswer("√(x+1)", "√x+1"))
+
+        // 分数、方程、不等式、乘除与几何度分秒
+        assertTrue(matchesTextAnswer("½", "1/2"))
+        assertTrue(matchesTextAnswer("x = 8", "x=8"))
+        assertTrue(matchesTextAnswer("a≤b", "a <= b"))
+        assertTrue(matchesTextAnswer("a≥b", "a>=b"))
+        assertTrue(matchesTextAnswer("a≠0", "a != 0"))
+        assertTrue(matchesTextAnswer("2×3", "2*3"))
+        assertTrue(matchesTextAnswer("6÷2", "6/2"))
+        assertTrue(matchesTextAnswer("∠ABC = 60°", "∠abc=60°"))
+        assertTrue(matchesTextAnswer("30°15′", "30° 15'"))
+        assertTrue(matchesTextAnswer("±√(5)", "±√5"))
+        assertFalse(matchesTextAnswer("30°15′", "30°15"))
+        assertFalse(matchesTextAnswer("hello world", "helloworld"))
+    }
+
+    @Test
     fun handlesEmptyAndPurePunctuationSafely() {
         assertFalse(matchesTextAnswer("", "答案"))
         assertFalse(matchesTextAnswer("。。。", "答案"))

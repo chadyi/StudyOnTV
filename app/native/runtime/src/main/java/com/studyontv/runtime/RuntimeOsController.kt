@@ -194,6 +194,15 @@ object RuntimeOsController {
         return RuntimeWhitelistVerifier.StaleReason.NONE
     }
 
+    /** 识别电视假待机黑屏与息屏时钟（#255），仅在必要时才查询 AudioManager。 */
+    fun isStandbyForeground(pkg: String?, isTv: Boolean, observedClass: String?): Boolean {
+        if (!RuntimeStandbyGuard.needsAudioCheck(pkg, observedClass, isTv)) {
+            return RuntimeStandbyGuard.isStandbyForeground(pkg, observedClass, isTv, audioActive = false)
+        }
+        val audioActive = kernelRef?.let { isAudioActive(it.appContext) } ?: false
+        return RuntimeStandbyGuard.isStandbyForeground(pkg, observedClass, isTv, audioActive)
+    }
+
     /** 校验一条无障碍窗口事件是否属于后台应用的非应用级悬浮窗，防止其覆写宿主 lastPackage。 */
     fun isNonApplicationOverlayEvent(
         pkg: String,
