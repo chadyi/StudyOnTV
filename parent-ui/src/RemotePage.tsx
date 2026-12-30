@@ -9,6 +9,7 @@ import DictationDialog from './components/remote/DictationDialog';
 import RemoteSummaryCard from './components/remote/RemoteSummaryCard';
 import TodayTodoList, { permissionIssues } from './components/remote/TodayTodoList';
 import WeekPractice from './components/remote/WeekPractice';
+import HomeBadgesSection from './components/badges/HomeBadgesSection';
 import PageColumns from './components/PageColumns';
 import { Button } from '@/components/ui/button';
 import { FieldDescription } from '@/components/ui/field';
@@ -200,6 +201,9 @@ export default function RemotePage({
             ? t('remote.t028')
             : reasonText[learning.reason] || t('remote.t121');
 
+  const activeChildName =
+    (state?.children || []).find((c: any) => c.id === state?.activeChild || c.active)?.name || '';
+
   return (
     <>
       <PageColumns
@@ -238,7 +242,7 @@ export default function RemotePage({
               }
             />
             <WeekPractice
-              className="order-3"
+              className="order-4"
               days={history.data?.items || []}
               answered={Number(study.todayAnswered) || 0}
               accuracy={todayAccuracy}
@@ -256,8 +260,17 @@ export default function RemotePage({
               update={update}
               localOnly={localOnly}
             />
+            <HomeBadgesSection
+              className="order-3"
+              study={study}
+              historyDays={history.data?.items || []}
+              todayAccuracy={todayAccuracy}
+              activeChildName={activeChildName}
+              deviceReady={!!liveDevice}
+              localOnly={localOnly}
+            />
             {/* 管控中时提醒在表盘卡片里；纯学习模式没有那排操作，单独给一行入口 */}
-            {(!supervisionEnabled || !mode) && <ListGroup className="order-4">
+            {(!supervisionEnabled || !mode) && <ListGroup className="order-5">
               {!supervisionEnabled && (
                 <>
                   <ListRow title={t('reminder.entryTitle')} hint={t('reminder.entryHint')} onClick={() => setReminderOpen(true)} />
