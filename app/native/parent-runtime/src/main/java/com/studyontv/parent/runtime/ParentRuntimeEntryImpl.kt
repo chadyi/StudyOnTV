@@ -287,6 +287,10 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
             val ctx = appContext ?: return """{"ok":false,"handled":false,"error":"no_context"}"""
             return ParentFileExporter.handleAction(ctx, action, payloadJson)
         }
+        if (ParentLocalBackupStore.isBackupAction(action)) {
+            val ctx = appContext ?: return """{"ok":false,"handled":false,"error":"no_context"}"""
+            return ParentLocalBackupStore.handleAction(ctx, action, payloadJson)
+        }
         if (action == "ping") {
             return JSONObject()
                 .put("ok", true)

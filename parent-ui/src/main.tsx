@@ -27,6 +27,7 @@ import TvRemoteSheet from './components/remote/TvRemoteSheet';
 import PanelSearchDialog from './PanelSearchDialog';
 import type { SearchEntry } from './panel-search';
 import { consumeUpgradeNotice } from './lib/upgrade-notice';
+import { runAutoBackupIfDue } from './lib/local-backup-store';
 import {
   installOverlayFallbackBridge,
   isOverlayFallbackMode,
@@ -292,6 +293,17 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
   const reconnecting = offline && (installingNow || offlineSince === 0 || Date.now() - offlineSince < 15000);
   const connected = !offline;
   const localOnly = !!device.data?.localOnly;
+  const autoBackupAttempted = useRef(false);
+  useEffect(() => { autoBackupAttempted.current = false; }, [sessionId]);
+  // 连接稳定 5 秒后按周期在后台把整机数据备份到手机存储或浏览器数据库，避免设备误清数据时丢失题库与错题本
+  useEffect(() => {
+    if (!connected || !device.data || typeof state.data?.questions !== 'number' || autoBackupAttempted.current) return;
+    autoBackupAttempted.current = true;
+    const timer = window.setTimeout(() => {
+      void runAutoBackupIfDue({ device: device.data, host: getHost(), questionCount: state.data.questions });
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, [connected, !!device.data, state.data?.questions, sessionId]);
   const updateChecked = useRef(false);
   // 打开家长后台时自动检查一次版本；开启后台自动下载时等安装包下载就绪后再弹提示
   useEffect(() => {

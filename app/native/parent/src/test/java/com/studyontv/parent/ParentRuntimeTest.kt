@@ -10,6 +10,7 @@ import com.studyontv.parent.host.ParentRuntimeModule
 import com.studyontv.parent.runtime.LanDeviceUpgrader
 import com.studyontv.parent.runtime.ParentFileExporter
 import com.studyontv.parent.runtime.ParentHomeRuntimeView
+import com.studyontv.parent.runtime.ParentLocalBackupStore
 import com.studyontv.parent.runtime.ParentRemoteCrypto
 import com.studyontv.parent.runtime.ParentRemoteFileChooser
 import com.studyontv.parent.runtime.ParentRemoteTunnel
@@ -829,5 +830,143 @@ class ParentRuntimeTest {
 
         assertNull(ParentRemoteFileChooser.extractSelectedUris(android.app.Activity.RESULT_CANCELED, null))
         assertNull(ParentRemoteFileChooser.extractSelectedUris(android.app.Activity.RESULT_OK, null))
+    }
+
+    @Test
+    fun localBackupStoreHandlesGzipChunkedRoundTripDedupRetentionAndPathTraversal() {
+        val dir = java.nio.file.Files.createTempDirectory("sotv-local-backup-test").toFile()
+        try {
+            val backup1 = """{"format":"studyontv-backup","version":1,"exportedAt":1000,"children":[{"id":"c1"}],"questions":[{"id":"q1","q":"1+1"}]}"""
+            val backup1SameContentLater = """{"format":"studyontv-backup","version":1,"exportedAt":9999,"questions":[{"q":"1+1","id":"q1"}],"children":[{"id":"c1"}]}"""
+
+            // 1. 单次保存 + 自动备份去重（忽略 exportedAt 变化）
+            val save1 = org.json.JSONObject(
+                ParentLocalBackupStore.handleActionInDir(
+                    dir, null, ParentLocalBackupStore.ACTION_SAVE,
+                    org.json.JSONObject()
+                        .put("deviceKey", "tv-living")
+                        .put("deviceName", "客厅电视")
+                        .put("auto", true)
+                        .put("json", backup1)
+                        .toString(),
+                    nowMs = 10_000L
+                )
+            )
+            assertTrue(save1.optBoolean("ok"))
+            assertFalse(save1.optBoolean("deduplicated"))
+            val id1 = save1.getJSONObject("item").getString("id")
+
+            val save1Dup = org.json.JSONObject(
+                ParentLocalBackupStore.handleActionInDir(
+                    dir, null, ParentLocalBackupStore.ACTION_SAVE,
+                    org.json.JSONObject()
+                        .put("deviceKey", "tv-living")
+                        .put("deviceName", "客厅电视")
+                        .put("auto", true)
+                        .put("json", backup1SameContentLater)
+                        .toString(),
+                    nowMs = 20_000L
+                )
+            )
+            assertTrue(save1Dup.optBoolean("ok"))
+            assertTrue(save1Dup.optBoolean("deduplicated"))
+            assertEquals(id1, save1Dup.getJSONObject("item").getString("id"))
+
+            // 2. 分片写入 + 分片读取往返校验
+            val bigPayload = """{"format":"studyontv-backup","version":1,"exportedAt":3000,"children":[{"id":"c1"},{"id":"c2"}],"questions":[{"id":"q1","q":"${"题".repeat(2600)}"}]}"""
+            val start = org.json.JSONObject(
+                ParentLocalBackupStore.handleActionInDir(
+                    dir, null, ParentLocalBackupStore.ACTION_SAVE_START,
+                    org.json.JSONObject().put("deviceKey", "tv-living").put("deviceName", "客厅电视").put("auto", false).toString(),
+                    nowMs = 30_000L
+                )
+            )
+            val sid = start.getString("id")
+            val mid = bigPayload.length / 2
+            assertTrue(
+                org.json.JSONObject(
+                    ParentLocalBackupStore.handleActionInDir(
+                        dir, null, ParentLocalBackupStore.ACTION_SAVE_CHUNK,
+                        org.json.JSONObject().put("id", sid).put("chunk", bigPayload.substring(0, mid)).toString()
+                    )
+                ).optBoolean("ok")
+            )
+            assertTrue(
+                org.json.JSONObject(
+                    ParentLocalBackupStore.handleActionInDir(
+                        dir, null, ParentLocalBackupStore.ACTION_SAVE_CHUNK,
+                        org.json.JSONObject().put("id", sid).put("chunk", bigPayload.substring(mid)).toString()
+                    )
+                ).optBoolean("ok")
+            )
+            val finished = org.json.JSONObject(
+                ParentLocalBackupStore.handleActionInDir(
+                    dir, null, ParentLocalBackupStore.ACTION_SAVE_FINISH,
+                    org.json.JSONObject().put("id", sid).toString(),
+                    nowMs = 30_000L
+                )
+            )
+            assertTrue(finished.optBoolean("ok"))
+            val idBig = finished.getJSONObject("item").getString("id")
+            assertEquals(2, finished.getJSONObject("item").getInt("childrenCount"))
+
+            val assembled = StringBuilder()
+            var offset = 0
+            while (true) {
+                val r = org.json.JSONObject(
+                    ParentLocalBackupStore.handleActionInDir(
+                        dir, null, ParentLocalBackupStore.ACTION_READ,
+                        org.json.JSONObject().put("id", idBig).put("offset", offset).put("length", 1024).toString()
+                    )
+                )
+                assertTrue(r.optBoolean("ok"))
+                assembled.append(r.getString("chunk"))
+                if (r.optBoolean("done")) break
+                offset = r.getInt("nextOffset")
+            }
+            assertEquals(bigPayload, assembled.toString())
+
+            // 3. 路径穿越 ID 必须被拒绝
+            val badRead = org.json.JSONObject(
+                ParentLocalBackupStore.handleActionInDir(
+                    dir, null, ParentLocalBackupStore.ACTION_READ,
+                    org.json.JSONObject().put("id", "../index").toString()
+                )
+            )
+            assertFalse(badRead.optBoolean("ok"))
+            assertEquals("invalid_id", badRead.optString("error"))
+
+            // 4. 单设备超过 5 份时只裁剪该设备最旧快照，保留其他设备备份
+            ParentLocalBackupStore.handleActionInDir(
+                dir, null, ParentLocalBackupStore.ACTION_SAVE,
+                org.json.JSONObject().put("deviceKey", "tv-bedroom").put("deviceName", "卧室电视").put("auto", false)
+                    .put("json", """{"children":[{"id":"c1"}],"questions":[{"id":"b1"}]}""").toString(),
+                nowMs = 15_000L
+            )
+            for (i in 1..5) {
+                ParentLocalBackupStore.handleActionInDir(
+                    dir, null, ParentLocalBackupStore.ACTION_SAVE,
+                    org.json.JSONObject().put("deviceKey", "tv-living").put("deviceName", "客厅电视").put("auto", false)
+                        .put("json", """{"children":[{"id":"c1"}],"questions":[{"id":"q_$i"}]}""").toString(),
+                    nowMs = 40_000L + i * 1_000L
+                )
+            }
+            val meta = org.json.JSONObject(
+                ParentLocalBackupStore.handleActionInDir(dir, null, ParentLocalBackupStore.ACTION_META, "{}")
+            )
+            val arr = meta.getJSONArray("items")
+            var livingCount = 0
+            var bedroomCount = 0
+            for (i in 0 until arr.length()) {
+                when (arr.getJSONObject(i).getString("deviceKey")) {
+                    "tv-living" -> livingCount++
+                    "tv-bedroom" -> bedroomCount++
+                }
+            }
+            assertEquals(ParentLocalBackupStore.MAX_PER_DEVICE, livingCount)
+            assertEquals(1, bedroomCount)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 }

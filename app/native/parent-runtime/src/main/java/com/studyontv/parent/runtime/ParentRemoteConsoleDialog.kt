@@ -232,6 +232,9 @@ internal object ParentRemoteConsoleDialog {
                 if (ParentFileExporter.isExportAction(act)) {
                     return ParentFileExporter.handleAction(activity, act, payloadJson.orEmpty())
                 }
+                if (ParentLocalBackupStore.isBackupAction(act)) {
+                    return ParentLocalBackupStore.handleAction(activity, act, payloadJson.orEmpty())
+                }
                 if (act == "removeRemotePair") {
                     ParentRemoteTunnel.removeByRoomOrId(bridge, device.roomId)
                     activity.runOnUiThread { onRemoved() }

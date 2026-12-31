@@ -279,7 +279,7 @@ object ParentFileExporter {
         }
     }
 
-    private fun saveAndShareFile(
+    internal fun saveAndShareFile(
         context: Context,
         safeName: String,
         rawMime: String,
