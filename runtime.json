@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.36",
-  "runtimeCode": 44,
+  "runtimeVersion": "1.4.37",
+  "runtimeCode": 45,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "修复电视端答题输入时默认隐藏系统输入法、导致无法输入英文字母与拼音的问题；改为默认弹出系统键盘，数学符号键盘支持点击「数学符号」按需展开与切回系统键盘。",
-  "publishedAt": "2026-12-31T10:17:45.860Z",
+  "notes": "- 新增年度学习总结与离线报告长图，支持按实际使用月数自适应展示相伴足迹或月度曲线\n- 孩子答题页右上角新增已获学习徽章展示，点亮新徽章即时呈现",
+  "publishedAt": "2026-12-31T16:19:47.686Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.36.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/72beaf596f71ae20bcb8bd9406a65a6fdbc91b84/StudyOnTV-Runtime-v1.4.36.apk",
-    "sha256": "06e1f238954343ec1d3d5eec491b1fd5005e11c9c2f69af9e3843a310ae3ce37",
-    "size": 2460241,
+    "name": "StudyOnTV-Runtime-v1.4.37.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/03a01dd3f1369f47864245c63962b0ca437a8855/StudyOnTV-Runtime-v1.4.37.apk",
+    "sha256": "e60315b6d6c9dfcc778ad49b12dea8fd6533ab3c5e6bd0d7cb38d201dccac0f5",
+    "size": 2500208,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
