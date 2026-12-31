@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -94,6 +95,7 @@ object RuntimeTvTextInput {
         val requestId = input.optString("requestId").trim().ifEmpty { "rtin_${seq.incrementAndGet()}" }
         val draft = input.optString("draft")
         val prompt = input.optString("prompt")
+        val subject = input.optString("subject")
         val passwordMode = input.optBoolean("passwordMode", false)
 
         val openedFromOverlay = gatePolicy.lastTickHasGateOverlay()
@@ -106,6 +108,7 @@ object RuntimeTvTextInput {
             putString("requestId", requestId)
             putString("draft", draft)
             putString("prompt", prompt)
+            putString("subject", subject)
             putBoolean("passwordMode", passwordMode)
             putBoolean("fromOverlay", openedFromOverlay)
         }
@@ -188,8 +191,12 @@ object RuntimeTvTextInput {
             }
 
         override fun onCreate(savedInstanceState: Bundle?) {
+            val prompt = activity.intent?.getStringExtra("prompt").orEmpty()
+            val subject = activity.intent?.getStringExtra("subject").orEmpty()
+            val preferMathPad = !passwordMode && RuntimeTvMathKeyboard.looksLikeMathPrompt(prompt, subject)
             activity.window.setSoftInputMode(
-                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                (if (preferMathPad) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+                else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE) or
                     WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             )
             val dark = isDarkTheme()
@@ -208,50 +215,56 @@ object RuntimeTvTextInput {
             val root = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(dp(64), dp(36), dp(64), dp(24))
+                val hPad = dp(if (passwordMode) 64 else 36)
+                val vPad = dp(if (passwordMode) 36 else 18)
+                setPadding(hPad, vPad, hPad, dp(16))
             }
             root.addView(TextView(activity).apply {
                 text = if (passwordMode) "家长验证" else "填写答案"
-                textSize = 26f
+                textSize = if (passwordMode) 26f else 22f
                 setTextColor(fg)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             })
-            val prompt = activity.intent?.getStringExtra("prompt").orEmpty()
             if (prompt.isNotBlank()) {
                 root.addView(TextView(activity).apply {
                     text = prompt.take(200)
-                    textSize = 16f
+                    textSize = 15f
                     setTextColor(muted)
-                    maxLines = 3
-                    setPadding(0, dp(8), 0, dp(12))
+                    maxLines = if (passwordMode) 3 else 2
+                    setPadding(0, dp(4), 0, dp(6))
                 }, LinearLayout.LayoutParams(-1, -2))
             }
 
-            val input = EditText(activity).apply {
+            val input: EditText = if (passwordMode) EditText(activity) else RuntimeTvMathKeyboard.CaretEditText(activity, fg)
+            input.apply {
                 hint = if (passwordMode) "输入家长管理密码" else "用遥控器或输入法填写答案，完成后选择“确定”"
                 inputType = if (passwordMode) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-                minLines = if (passwordMode) 1 else 2
-                maxLines = if (passwordMode) 1 else 5
-                gravity = Gravity.TOP or Gravity.START
-                if (Build.VERSION.SDK_INT >= 21) showSoftInputOnFocus = true
+                minLines = 1
+                maxLines = if (passwordMode) 1 else 2
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                if (Build.VERSION.SDK_INT >= 21) showSoftInputOnFocus = !preferMathPad
                 background = StateListDrawable().apply {
                     addState(intArrayOf(android.R.attr.state_focused), shape(surface, 14, 2, fg))
                     addState(intArrayOf(), shape(surface, 14))
                 }
                 setTextColor(fg)
                 setHintTextColor(hintColor)
-                textSize = 20f
-                setPadding(dp(18), dp(16), dp(18), dp(16))
+                textSize = 19f
+                setPadding(dp(16), dp(12), dp(16), dp(12))
                 val initial = activity.intent?.getStringExtra("draft").orEmpty()
                 setText(initial)
                 setSelection(text.length)
-                setOnClickListener { showKeyboard(retryDelayed = false) }
+                setOnClickListener {
+                    if (Build.VERSION.SDK_INT >= 21) showSoftInputOnFocus = true
+                    showKeyboard(retryDelayed = false)
+                }
                 setOnKeyListener { _, keyCode, event ->
                     val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                     val active = try { imm != null && imm.isActive(this) } catch (_: Exception) { false }
                     if (shouldSummonKeyboardOnKey(keyCode, event.action, active)) {
+                        if (Build.VERSION.SDK_INT >= 21) showSoftInputOnFocus = true
                         showKeyboard(retryDelayed = false)
                         true
                     } else {
@@ -268,56 +281,77 @@ object RuntimeTvTextInput {
                 }
             }
             edit = input
-            root.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            root.addView(input, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
 
-            val row = LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-            }
-            fun addBtn(label: String, primary: Boolean, onClick: () -> Unit) {
-                val btn = Button(activity).apply {
-                    text = label
-                    textSize = 18f
-                    isAllCaps = false
-                    if (Build.VERSION.SDK_INT >= 21) {
-                        elevation = 0f
-                        stateListAnimator = null
-                        backgroundTintList = null
-                    }
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    minWidth = 0; minimumWidth = 0
-                    minHeight = dp(48); minimumHeight = dp(48)
-                    setPadding(dp(26), dp(10), dp(26), dp(10))
-                    isFocusable = true
-                    background = StateListDrawable().apply {
-                        addState(intArrayOf(android.R.attr.state_focused), shape(surface2, 14, 2, focusStroke))
-                        addState(intArrayOf(android.R.attr.state_pressed), shape(surface2, 14, 2, muted))
-                        addState(intArrayOf(), shape(if (primary) surface2 else surface, 14))
-                    }
-                    setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(fg, fg)))
-                    setOnClickListener { onClick() }
+            var initialMathFocus: View? = null
+            if (passwordMode) {
+                val row = LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
                 }
-                row.addView(btn, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8); rightMargin = dp(8) })
+                fun addBtn(label: String, primary: Boolean, onClick: () -> Unit) {
+                    val btn = Button(activity).apply {
+                        text = label
+                        textSize = 18f
+                        isAllCaps = false
+                        if (Build.VERSION.SDK_INT >= 21) {
+                            elevation = 0f
+                            stateListAnimator = null
+                            backgroundTintList = null
+                        }
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        minWidth = 0; minimumWidth = 0
+                        minHeight = dp(48); minimumHeight = dp(48)
+                        setPadding(dp(26), dp(10), dp(26), dp(10))
+                        isFocusable = true
+                        background = StateListDrawable().apply {
+                            addState(intArrayOf(android.R.attr.state_focused), shape(surface2, 14, 2, focusStroke))
+                            addState(intArrayOf(android.R.attr.state_pressed), shape(surface2, 14, 2, muted))
+                            addState(intArrayOf(), shape(if (primary) surface2 else surface, 14))
+                        }
+                        setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()), intArrayOf(fg, fg)))
+                        setOnClickListener { onClick() }
+                    }
+                    row.addView(btn, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8); rightMargin = dp(8) })
+                }
+                addBtn("验证解锁", true) { finishWith(save = true) }
+                addBtn("清空", false) { edit?.setText("") }
+                addBtn("取消", false) { finishWith(save = false) }
+                root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
+            } else {
+                val deck = RuntimeTvMathKeyboard.buildDeck(
+                    context = activity,
+                    edit = input,
+                    dark = dark,
+                    confirmLabel = "确定",
+                    onConfirm = { finishWith(save = true) },
+                    onCancel = { finishWith(save = false) },
+                    onSystemKeyboard = { showKeyboard(retryDelayed = false) }
+                )
+                root.addView(deck.toolbar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                root.addView(deck.body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+                initialMathFocus = deck.firstKeyView()
             }
-            addBtn(if (passwordMode) "验证解锁" else "确定", true) { finishWith(save = true) }
-            addBtn("清空", false) { edit?.setText("") }
-            addBtn("取消", false) { finishWith(save = false) }
-            root.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
 
             scroll.addView(root, LinearLayout.LayoutParams(-1, -2))
             activity.setContentView(scroll)
-            input.requestFocus()
-            pendingAutoKeyboard = true
-            if (activity.hasWindowFocus()) {
+            if (preferMathPad && initialMathFocus != null) {
                 pendingAutoKeyboard = false
-                showKeyboard(retryDelayed = true)
+                initialMathFocus.requestFocus()
             } else {
-                input.postDelayed({
-                    if (pendingAutoKeyboard && !activity.isFinishing && !activity.isDestroyed) {
-                        pendingAutoKeyboard = false
-                        showKeyboard(retryDelayed = true)
-                    }
-                }, WINDOW_FOCUS_FALLBACK_MS)
+                input.requestFocus()
+                pendingAutoKeyboard = true
+                if (activity.hasWindowFocus()) {
+                    pendingAutoKeyboard = false
+                    showKeyboard(retryDelayed = true)
+                } else {
+                    input.postDelayed({
+                        if (pendingAutoKeyboard && !activity.isFinishing && !activity.isDestroyed) {
+                            pendingAutoKeyboard = false
+                            showKeyboard(retryDelayed = true)
+                        }
+                    }, WINDOW_FOCUS_FALLBACK_MS)
+                }
             }
         }
 

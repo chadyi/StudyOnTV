@@ -17,7 +17,9 @@ internal class RuntimeGatePolicy(
     private val stickyWhitelistPausedProvider: () -> Boolean = { false },
     private val staleWhitelistVerifier: (String, Boolean, Set<String>) -> RuntimeWhitelistVerifier.StaleReason = { _, _, _ ->
         RuntimeWhitelistVerifier.StaleReason.NONE
-    }
+    },
+    private val standbyVerifier: (String?, Boolean) -> Boolean = { _, _ -> false },
+    private val onStandbyChanged: (Boolean) -> Unit = { }
 ) : GatePolicy {
 
     companion object {
@@ -35,7 +37,9 @@ internal class RuntimeGatePolicy(
     @Volatile private var lastTickIsTv: Boolean? = null
     @Volatile private var lastTickHasGate: Boolean = false
     @Volatile private var lastTickStaleWhitelist: Boolean = false
+    @Volatile private var lastTickStandbyForeground: Boolean = false
     @Volatile private var lastLoggedStaleKey: String = ""
+    @Volatile private var lastLoggedStandbyKey: String = ""
     @Volatile private var lastRemoteStateSig: String = ""
     @Volatile private var unconfirmedFullscreenStreak: Int = 0
     @Volatile private var lastIssuedLaunchAt: Long = -1L
@@ -73,7 +77,9 @@ internal class RuntimeGatePolicy(
         lastTickIsTv = null
         lastTickHasGate = false
         lastTickStaleWhitelist = false
+        lastTickStandbyForeground = false
         lastLoggedStaleKey = ""
+        lastLoggedStandbyKey = ""
         lastRemoteStateSig = ""
         unconfirmedFullscreenStreak = 0
         lastIssuedLaunchAt = -1L
@@ -247,10 +253,26 @@ internal class RuntimeGatePolicy(
             )
         }
         val bridge = bridgeProvider()
-        RuntimeRecentApps.onTick(bridge, input)
-        RuntimeAppDailyLimits.onTick(bridge, input)
         val pkg = input.pkg
-        val staleWhitelistReason = resolveStaleWhitelistReason(bridge, input)
+        val standbyForeground = input.awake && !input.ownForeground && !pkg.isNullOrEmpty() && standbyVerifier(pkg, input.isTv)
+        if (standbyForeground != lastTickStandbyForeground) {
+            lastTickStandbyForeground = standbyForeground
+            onStandbyChanged(standbyForeground)
+        }
+        if (standbyForeground) {
+            val key = pkg.orEmpty()
+            if (key != lastLoggedStandbyKey) {
+                lastLoggedStandbyKey = key
+                bridge?.log("info", "Gate", "识别到黑屏待机前台 pkg=$key，暂停时长扣减与锁屏")
+            }
+        } else if (lastLoggedStandbyKey.isNotEmpty()) {
+            lastLoggedStandbyKey = ""
+        }
+        val effectiveAwake = input.awake && !standbyForeground
+        val effectiveInput = if (effectiveAwake == input.awake) input else input.copy(awake = false)
+        RuntimeRecentApps.onTick(bridge, effectiveInput)
+        RuntimeAppDailyLimits.onTick(bridge, effectiveInput)
+        val staleWhitelistReason = resolveStaleWhitelistReason(bridge, effectiveInput)
         val staleWhitelistOverride = staleWhitelistReason != RuntimeWhitelistVerifier.StaleReason.NONE
         lastTickStaleWhitelist = staleWhitelistOverride
         if (staleWhitelistOverride) {
@@ -265,8 +287,8 @@ internal class RuntimeGatePolicy(
         val effectiveWhitelisted = input.whitelistedNow && !staleWhitelistOverride
         val effectiveExempt = input.isExempt && !staleWhitelistOverride
         val effectiveExemptNonSettings = input.isExemptNonSettings && !staleWhitelistOverride
-        val dictationGate = RuntimeDictation.needsGateOverlay() && !input.ownForeground && input.awake && input.monitoring
-        val active = input.awake && input.monitoring && !input.ownForeground && !effectiveWhitelisted && when {
+        val dictationGate = RuntimeDictation.needsGateOverlay() && !input.ownForeground && effectiveAwake && input.monitoring
+        val active = effectiveAwake && input.monitoring && !input.ownForeground && !effectiveWhitelisted && when {
             pkg == null -> true
             !effectiveExempt -> true
             else -> input.launcherPlaying ||
@@ -275,7 +297,7 @@ internal class RuntimeGatePolicy(
         val effectiveFree = input.free && !input.settingsBlocked && !input.appRestricted && !dictationGate
         val mobileHome = !input.settingsBlocked && !dictationGate && !staleWhitelistOverride && pkg != null && !input.isTv && input.isLauncher && !input.launcherPlaying
         val exemptNonSettings = !input.settingsBlocked && !dictationGate && pkg != null && effectiveExemptNonSettings
-        val protecting = input.awake && input.monitoring && !input.ownForeground &&
+        val protecting = effectiveAwake && input.monitoring && !input.ownForeground &&
             (dictationGate || input.appRestricted || (!effectiveWhitelisted && !mobileHome && !exemptNonSettings))
         val gateReason = when {
             input.settingsBlocked -> "settings"
@@ -283,20 +305,24 @@ internal class RuntimeGatePolicy(
             dictationGate -> "dictation"
             else -> input.reason
         }
-        val gateExpectedNow = input.settingsBlocked || input.appRestricted || dictationGate ||
-            (!input.free && !effectiveWhitelisted && !mobileHome && !exemptNonSettings &&
-                (gateReason.isNotEmpty() || input.pendingFeedback || input.practiceMode))
-        val feedbackVisible = !input.free && input.hasGate && input.pendingFeedback
-        val wasUsing = active && !input.free && !input.appRestricted && !dictationGate && input.reason.isEmpty() && !feedbackVisible
-        val shouldHideGate = if (overlayAdminActive && input.hasGate && input.awake && !input.free) {
+        val gateExpectedNow = if (standbyForeground) {
             false
         } else {
-            !input.awake || !input.monitoring || mobileHome ||
+            input.settingsBlocked || input.appRestricted || dictationGate ||
+                (!input.free && !effectiveWhitelisted && !mobileHome && !exemptNonSettings &&
+                    (gateReason.isNotEmpty() || input.pendingFeedback || input.practiceMode))
+        }
+        val feedbackVisible = !input.free && input.hasGate && input.pendingFeedback
+        val wasUsing = active && !input.free && !input.appRestricted && !dictationGate && input.reason.isEmpty() && !feedbackVisible
+        val shouldHideGate = if (overlayAdminActive && input.hasGate && effectiveAwake && !input.free) {
+            false
+        } else {
+            !effectiveAwake || !input.monitoring || mobileHome ||
                 (!input.settingsBlocked && !input.appRestricted && !dictationGate &&
                     (input.ownForeground || effectiveWhitelisted || (input.reason.isEmpty() && !feedbackVisible) || exemptNonSettings))
         }
         if (RuntimeRemoteRelay.hasActiveParents()) {
-            val sig = "${input.awake}:$effectiveFree:${input.hasGate}:$gateReason:${pkg.orEmpty()}"
+            val sig = "$effectiveAwake:$effectiveFree:${input.hasGate}:$gateReason:${pkg.orEmpty()}"
             if (sig != lastRemoteStateSig) {
                 lastRemoteStateSig = sig
                 RuntimeRemoteRelay.notifyStateChanged("gate")
@@ -335,7 +361,7 @@ internal class RuntimeGatePolicy(
 
     override fun shouldShowCountdown(input: CountdownInput): Boolean {
         val effectivePkgExempt = input.pkgExempt && !lastTickStaleWhitelist
-        return input.showCountdown && input.canOverlay && input.awake && input.monitoring &&
+        return input.showCountdown && input.canOverlay && input.awake && !lastTickStandbyForeground && input.monitoring &&
             !input.ownForeground && !input.settingsBlocked && !effectivePkgExempt &&
             (input.active || input.recentlyActive) && !input.free && !input.dailyGoalDone &&
             input.reasonEmpty && !input.hasOverride && input.secondsLeft > 0L && !input.hasGate

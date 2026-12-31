@@ -293,7 +293,8 @@ internal object ParentRemoteConsoleDialog {
             allowFileAccess = false
             allowContentAccess = true
             useWideViewPort = true
-            loadWithOverviewMode = true
+            // 禁止 Android WebView 在局部元素超宽时自动拉宽布局视口，避免抽屉/弹窗向右下方溢出
+            loadWithOverviewMode = false
             setSupportZoom(false)
             builtInZoomControls = false
             displayZoomControls = false

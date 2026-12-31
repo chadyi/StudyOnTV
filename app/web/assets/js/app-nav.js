@@ -139,7 +139,8 @@
     if (action === 'type-answer' && !state.busy) {
       var textDraft = state.draft ? state.draft.text : '';
       var textPrompt = state.round && state.round.question ? state.round.question.q : '';
-      openRuntimeTextInput({ draft: textDraft, prompt: textPrompt }, function () { app.nativeCall('answerText', [textDraft, textPrompt]); });
+      var textSubject = state.round && state.round.question ? (state.round.question.subject || '') : '';
+      openRuntimeTextInput({ draft: textDraft, prompt: textPrompt, subject: textSubject }, function () { app.nativeCall('answerText', [textDraft, textPrompt]); });
     }
     if (action === 'update-go') { var u = window.currentUpdate; if (u) app.nativeCall('installUpdate', [u.url, u.latest, u.notes || '']); }
     if (action === 'update-close') { $('updateTip').className = 'update-tip'; try { if (window.currentUpdate) window.localStorage.setItem('sotv_update_dismissed', window.currentUpdate.latest); } catch (e) {} if (el.classList.contains('focused')) focusDefault(); }

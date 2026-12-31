@@ -72,8 +72,71 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         return sb.toString()
     }
 
+    companion object {
+        private val SUPERSCRIPT_MAP = mapOf(
+            '⁰' to '0', '¹' to '1', '²' to '2', '³' to '3', '⁴' to '4',
+            '⁵' to '5', '⁶' to '6', '⁷' to '7', '⁸' to '8', '⁹' to '9',
+            'ⁿ' to 'n', '⁺' to '+', '⁻' to '-'
+        )
+        private val VULGAR_FRACTION_MAP = mapOf(
+            '½' to "1/2", '⅓' to "1/3", '⅔' to "2/3", '¼' to "1/4", '¾' to "3/4",
+            '⅕' to "1/5", '⅖' to "2/5", '⅗' to "3/5", '⅘' to "4/5",
+            '⅙' to "1/6", '⅚' to "5/6", '⅛' to "1/8", '⅜' to "3/8", '⅝' to "5/8", '⅞' to "7/8"
+        )
+        private val PRESERVED_MATH_SYMBOLS = setOf(
+            '+', '-', '*', '/', '%', '‰', '=', '<', '>', '^',
+            '′', '″', '°', '∠', '√', '∛', '∜', 'π', '±', '∞',
+            '≤', '≥', '≠', '≈', '≡', '×', '÷', '△', '⊥', '∥',
+            '≌', '∽', '⊙', '⌒', '∵', '∴', 'Δ'
+        )
+        private val MATH_SPACE_GLUE_CHARS = setOf(
+            '=', '+', '-', '*', '/', '^', '(', ')', '[', ']', '|', '<', '>', '!',
+            '√', '∛', '∜', '°', '∠', '±', '≈', '≡', '△', '⊥', '∥', '≌', '∽',
+            '⊙', '⌒', '∵', '∴', 'π', '′', '″', '%', '‰', ',', ';'
+        )
+        private val RADICAL_SINGLE_ATOM_RE = Regex("([√∛∜])\\(([0-9]+(?:\\.[0-9]+)?|[a-z])\\)")
+        private val DEGREE_MINUTE_RE = Regex("°\\s*(\\d+)\\s*'")
+        private val MINUTE_SECOND_RE = Regex("′\\s*(\\d+)\\s*\"")
+        private val TRAILING_SENTENCE_PUNCT_RE = Regex("[。！!？?，,；;：:.]+$")
+        private val LEADING_SENTENCE_PUNCT_RE = Regex("^[。！!？?，,；;：:]+")
+    }
+
+    /** 在 NFKC 归一化之前保留上标幂次（如 x²→x^2）与分数语义（如 ½→1/2），防止 NFKC 把 x² 压扁成 x2。 */
+    private fun preNormalizeMathGlyphs(value: String): String {
+        val sb = StringBuilder(value.length + 8)
+        var i = 0
+        while (i < value.length) {
+            val c = value[i]
+            val sup = SUPERSCRIPT_MAP[c]
+            if (sup != null) {
+                sb.append('^').append(sup)
+                i++
+                while (i < value.length) {
+                    val nextSup = SUPERSCRIPT_MAP[value[i]] ?: break
+                    sb.append(nextSup)
+                    i++
+                }
+                continue
+            }
+            val frac = VULGAR_FRACTION_MAP[c]
+            if (frac != null) {
+                if (sb.isNotEmpty() && sb[sb.length - 1].isDigit()) sb.append(' ')
+                sb.append(frac)
+                i++
+                continue
+            }
+            when (c) {
+                '\u2044' -> sb.append('/')
+                '\u2212' -> sb.append('-')
+                else -> sb.append(c)
+            }
+            i++
+        }
+        return sb.toString()
+    }
+
     override fun normalizeTextExact(value: String): String =
-        Normalizer.normalize(value.trim(), Normalizer.Form.NFKC)
+        Normalizer.normalize(preNormalizeMathGlyphs(value.trim()), Normalizer.Form.NFKC)
             .lowercase(Locale.ROOT)
             .replace(Regex("\\s+"), " ")
 
@@ -83,8 +146,7 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         val sb = StringBuilder(base.length)
         for (i in base.indices) {
             val c = base[i]
-            val keepMath = c == '+' || c == '-' || c == '*' || c == '/' ||
-                c == '%' || c == '=' || c == '<' || c == '>' || c == '^'
+            val keepMath = c in PRESERVED_MATH_SYMBOLS
             val keepDecimal = c == '.' && i > 0 && i + 1 < base.length && base[i - 1].isDigit() && base[i + 1].isDigit()
             if (keepMath || keepDecimal) {
                 sb.append(c)
@@ -103,6 +165,42 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         return collapseCjkSpaces(sb.toString().trim().replace(Regex("\\s+"), " "))
     }
 
+    private fun normalizeMathExpression(value: String): String {
+        var s = normalizeTextExact(value)
+        if (s.isEmpty()) return ""
+        s = LEADING_SENTENCE_PUNCT_RE.replace(s, "")
+        s = TRAILING_SENTENCE_PUNCT_RE.replace(s, "").trim()
+        if (s.isEmpty()) return ""
+        s = s.replace("×", "*")
+            .replace("÷", "/")
+            .replace("≤", "<=")
+            .replace("≥", ">=")
+            .replace("≠", "!=")
+            .replace("–", "-")
+        s = DEGREE_MINUTE_RE.replace(s, "°$1′")
+        s = MINUTE_SECOND_RE.replace(s, "′$1″")
+        val sb = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c.isWhitespace()) {
+                var j = i + 1
+                while (j < s.length && s[j].isWhitespace()) j++
+                val prev = if (sb.isNotEmpty()) sb[sb.length - 1] else '\u0000'
+                val next = if (j < s.length) s[j] else '\u0000'
+                if (prev !in MATH_SPACE_GLUE_CHARS && next !in MATH_SPACE_GLUE_CHARS) {
+                    sb.append(' ')
+                }
+                i = j
+            } else {
+                sb.append(c)
+                i++
+            }
+        }
+        val glued = collapseCjkSpaces(sb.toString().trim())
+        return RADICAL_SINGLE_ATOM_RE.replace(glued, "$1$2")
+    }
+
     override fun matchesTextAnswer(actual: String, expected: String): Boolean {
         val exactActual = normalizeTextExact(actual)
         val exactExpected = normalizeTextExact(expected)
@@ -110,7 +208,10 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         if (exactActual == exactExpected) return true
         val strippedActual = normalizeTextIgnoringPunctuation(actual)
         val strippedExpected = normalizeTextIgnoringPunctuation(expected)
-        return strippedActual.isNotEmpty() && strippedActual == strippedExpected
+        if (strippedActual.isNotEmpty() && strippedActual == strippedExpected) return true
+        val mathActual = normalizeMathExpression(actual)
+        val mathExpected = normalizeMathExpression(expected)
+        return mathActual.isNotEmpty() && mathActual == mathExpected
     }
 
     override fun permuteOptions(questionJson: String, order: List<Int>): String {

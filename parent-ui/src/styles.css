@@ -11,7 +11,8 @@
   }
 
   html {
-    @apply overflow-x-hidden;
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   html:has([data-question-filter-sheet]) {
@@ -20,6 +21,7 @@
 
   body {
     @apply min-h-svh w-full bg-background text-foreground;
+    overflow-x: clip;
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
@@ -30,7 +32,8 @@
   }
 
   body[data-scroll-locked] {
-    overflow: unset !important;
+    overflow-y: unset !important;
+    overflow-x: clip !important;
   }
 
   button:not(:disabled),
@@ -104,9 +107,26 @@
 }
 
 .katex-display {
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 10px 0;
+}
+
+.sotv-rich {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* API Key 等非登录密钥用文本输入框配视觉遮罩，避免浏览器密码管理器把登录密码自动填入并触发自动保存覆写原密钥 */
+.secret-input {
+  -webkit-text-security: disc;
+}
+
+.secret-input::placeholder {
+  -webkit-text-security: none;
 }
 
 [data-slot="sidebar-inner"] {

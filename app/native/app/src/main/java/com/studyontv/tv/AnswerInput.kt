@@ -61,6 +61,11 @@ object AnswerInput {
         JSONObject(DeviceRuntime.store.get("active_round", "{}")).optJSONObject("question")?.optString("language", "") ?: ""
     } catch (_: Exception) { "" }
 
+    /** 当前题目的学科标签，用于决定是否默认展开 TV 数学符号键盘（#256）。 */
+    fun subject(): String = try {
+        JSONObject(DeviceRuntime.store.get("active_round", "{}")).optJSONObject("question")?.optString("subject", "") ?: ""
+    } catch (_: Exception) { "" }
+
     private fun clearSettling() {
         settlingFallback?.let { mainHandler.removeCallbacks(it) }
         settlingFallback = null

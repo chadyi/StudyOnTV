@@ -187,8 +187,15 @@ export default function DeviceDailyReportSection({ sessionId, localOnly }: { ses
           <div className="flex w-full items-center gap-2 sm:w-80">
             <Input
               aria-label={t('device.t056')}
-              type="password"
+              type="text"
               autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              data-1p-ignore=""
+              data-lpignore="true"
+              data-bwignore="true"
+              className="secret-input"
               value={secret}
               onChange={e => change(() => { setSecret(e.target.value); if (e.target.value) setClearSecret(false); }, false)}
               onBlur={() => saveOnBlur(!!secret.trim())}

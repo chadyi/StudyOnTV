@@ -50,6 +50,16 @@ class RuntimeEntryImpl : RuntimeModule {
         staleWhitelistVerifier = { pkg, isTv, whitelist ->
             if (kernelAttached) RuntimeOsController.verifyWhitelistedForeground(pkg, isTv, whitelist, accessControlPolicy)
             else RuntimeWhitelistVerifier.StaleReason.NONE
+        },
+        standbyVerifier = { pkg, isTv ->
+            val cls = accessibilityPolicy.observedClassFor(pkg)
+            if (kernelAttached) RuntimeOsController.isStandbyForeground(pkg, isTv, cls)
+            else RuntimeStandbyGuard.isStandbyForeground(pkg, cls, isTv, audioActive = false)
+        },
+        onStandbyChanged = { enteringStandby ->
+            if (enteringStandby) sleepEpoch.incrementAndGet()
+            RuntimeAppDailyLimits.onScreenChanged(!enteringStandby)
+            RuntimeRemoteRelay.notifyStateChanged("screen")
         }
     )
     override val accessControl: AccessControlPolicy = accessControlPolicy

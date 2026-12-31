@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.studyontv.runtime.RuntimeTvMathKeyboard
 import org.json.JSONObject
 
 /**
@@ -38,8 +39,17 @@ internal class GateOverlayInput(private val context: Context) {
         dismiss(targetWeb, notifyCancel = false)
         val dp = context.resources.displayMetrics.density
         val language = voiceLanguage?.takeUnless { passwordMode }
+        val tvMathPad = !passwordMode && DeviceBridge.isTv(context)
+        val preferMathPad = tvMathPad && language == null && RuntimeTvMathKeyboard.looksLikeMathPrompt(prompt, AnswerInput.subject())
         val scroll = object : ScrollView(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                    val cur = editor
+                    if (cur != null) {
+                        commit(cur, targetWeb, accepted = false)
+                        return true
+                    }
+                }
                 if (language != null && (event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST)) {
                     if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) toggleVoice(language)
                     return true
@@ -55,38 +65,47 @@ internal class GateOverlayInput(private val context: Context) {
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding((64 * dp).toInt(), (24 * dp).toInt(), (64 * dp).toInt(), (24 * dp).toInt())
+            val hPad = ((if (tvMathPad) 36 else 64) * dp).toInt()
+            val vPad = ((if (tvMathPad) 18 else 24) * dp).toInt()
+            setPadding(hPad, vPad, hPad, (16 * dp).toInt())
         }
         content.addView(TextView(context).apply {
             text = if (passwordMode) "家长验证" else "填写答案"
-            textSize = 26f
+            textSize = if (tvMathPad) 22f else 26f
             setTextColor(TvUi.foreground(context))
         })
         if (prompt.isNotBlank()) {
             content.addView(TextView(context).apply {
                 text = prompt.take(200)
-                textSize = 16f
+                textSize = if (tvMathPad) 15f else 16f
                 setTextColor(TvUi.muted(context))
-                maxLines = 3
-                setPadding(0, (8 * dp).toInt(), 0, (12 * dp).toInt())
+                maxLines = if (tvMathPad) 2 else 3
+                setPadding(0, (4 * dp).toInt(), 0, (6 * dp).toInt())
             }, LinearLayout.LayoutParams(-1, -2))
         }
 
         // 不用函数内 lateinit var + 局部函数：避免 Kotlin 2.0 生成 Ref$ObjectRef 与
         // throwUninitializedPropertyAccessException + aconst_null 在部分 Android 10 ART 上触发 VerifyError。
-        val edit = EditText(context)
+        val edit: EditText = if (tvMathPad) RuntimeTvMathKeyboard.CaretEditText(context, TvUi.foreground(context)) else EditText(context)
         edit.hint = if (passwordMode) "输入家长管理密码" else "用遥控器或输入法填写答案，完成后选“确定”"
         edit.inputType = if (passwordMode) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         edit.imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-        edit.minLines = if (passwordMode) 1 else 2
-        edit.maxLines = if (passwordMode) 1 else 5
-        edit.gravity = Gravity.TOP or Gravity.START
-        if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
+        edit.minLines = if (passwordMode || tvMathPad) 1 else 2
+        edit.maxLines = if (passwordMode) 1 else if (tvMathPad) 2 else 5
+        edit.gravity = if (tvMathPad) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.TOP or Gravity.START
+        if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = !preferMathPad
         TvUi.field(edit)
+        if (tvMathPad) {
+            edit.textSize = 19f
+            edit.setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
+        }
         edit.setText(draft)
         edit.setSelection(edit.text.length)
-        edit.setOnClickListener { showKeyboard(edit) }
+        edit.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
+            showKeyboard(edit)
+        }
         edit.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_DONE) {
                 commit(edit, targetWeb, accepted = true)
@@ -102,47 +121,84 @@ internal class GateOverlayInput(private val context: Context) {
                     true
                 }
                 shouldSummonKeyboardOnKey(keyCode, event.action, isSoftKeyboardActive(context, edit)) -> {
+                    if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
                     showKeyboard(edit)
                     true
                 }
                 else -> false
             }
         }
-        content.addView(edit, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * dp).toInt() })
+        content.addView(edit, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * dp).toInt() })
 
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        addActionButton(row, edit, targetWeb, dp, if (passwordMode) "验证解锁" else "确定", primary = true) {
-            commit(edit, targetWeb, accepted = true)
-        }
-        if (language != null) {
-            val button = addActionButton(row, edit, targetWeb, dp, "语音输入 / 重录", primary = false) {
-                toggleVoice(language)
+        var initialMathFocus: View? = null
+        if (tvMathPad) {
+            val notice = if (language != null) {
+                TvUi.text(context, "", 15f, TvUi.muted(context)).apply { visibility = View.GONE }
+            } else null
+            val deck = RuntimeTvMathKeyboard.buildDeck(
+                context = context,
+                edit = edit,
+                dark = TvUi.dark(context),
+                confirmLabel = "确定",
+                onConfirm = { commit(edit, targetWeb, accepted = true) },
+                onCancel = { commit(edit, targetWeb, accepted = false) },
+                onSystemKeyboard = { showKeyboard(edit) },
+                onVoice = if (language != null) { { toggleVoice(language) } } else null,
+                onClear = {
+                    voice?.cancel()
+                    edit.setText("")
+                    edit.invalidate()
+                }
+            )
+            val vBtn = deck.voiceButton
+            if (language != null && vBtn != null && notice != null) {
+                content.addView(notice)
+                voice = InlineVoiceSession { state, text ->
+                    if (editor === edit) updateVoice(vBtn, edit, notice, state, text)
+                }
             }
-            val notice = TvUi.text(context, "", 16f, TvUi.muted(context)).apply { visibility = View.GONE }
-            content.addView(notice)
-            voice = InlineVoiceSession { state, text ->
-                if (editor === edit) updateVoice(button, edit, notice, state, text)
+            content.addView(deck.toolbar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * dp).toInt() })
+            content.addView(deck.body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).toInt() })
+            initialMathFocus = deck.firstKeyView()
+        } else {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
             }
+            addActionButton(row, edit, targetWeb, dp, if (passwordMode) "验证解锁" else "确定", primary = true) {
+                commit(edit, targetWeb, accepted = true)
+            }
+            if (language != null) {
+                val button = addActionButton(row, edit, targetWeb, dp, "语音输入 / 重录", primary = false) {
+                    toggleVoice(language)
+                }
+                val notice = TvUi.text(context, "", 16f, TvUi.muted(context)).apply { visibility = View.GONE }
+                content.addView(notice)
+                voice = InlineVoiceSession { state, text ->
+                    if (editor === edit) updateVoice(button, edit, notice, state, text)
+                }
+            }
+            addActionButton(row, edit, targetWeb, dp, "清空", primary = false) {
+                voice?.cancel()
+                edit.setText("")
+            }
+            addActionButton(row, edit, targetWeb, dp, "取消", primary = false) {
+                commit(edit, targetWeb, accepted = false)
+            }
+            content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (20 * dp).toInt() })
         }
-        addActionButton(row, edit, targetWeb, dp, "清空", primary = false) {
-            voice?.cancel()
-            edit.setText("")
-        }
-        addActionButton(row, edit, targetWeb, dp, "取消", primary = false) {
-            commit(edit, targetWeb, accepted = false)
-        }
-        content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (20 * dp).toInt() })
         scroll.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         host.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panel = scroll
         editor = edit
-        edit.requestFocus()
-        edit.post {
-            if (editor !== edit) return@post
-            if (language != null) toggleVoice(language) else showKeyboard(edit, retryDelayed = true, logDiag = true)
+        if (preferMathPad && initialMathFocus != null) {
+            initialMathFocus.requestFocus()
+        } else {
+            edit.requestFocus()
+            edit.post {
+                if (editor !== edit) return@post
+                if (language != null) toggleVoice(language) else showKeyboard(edit, retryDelayed = true, logDiag = true)
+            }
         }
     }
 

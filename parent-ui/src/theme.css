@@ -52,6 +52,35 @@
   --study-white: #FFFFFF;
   --study-black: #000000;
 
+  /* 运动奖牌风学习徽章金属色阶与战绩海报画布色 */
+  --medal-emerald-hi: #A7F3D0;
+  --medal-emerald: #10B981;
+  --medal-emerald-lo: #059669;
+  --medal-bronze-hi: #FDBA74;
+  --medal-bronze: #D97706;
+  --medal-bronze-lo: #92400E;
+  --medal-amber-hi: #FDE68A;
+  --medal-amber: #F59E0B;
+  --medal-amber-lo: #B45309;
+  --medal-blue-hi: #93C5FD;
+  --medal-blue: #2563EB;
+  --medal-blue-lo: #1D4ED8;
+  --medal-gold-hi: #FEF08A;
+  --medal-gold: #EAB308;
+  --medal-gold-lo: #A16207;
+  --medal-violet-hi: #C4B5FD;
+  --medal-violet: #7C3AED;
+  --medal-violet-lo: #5B21B6;
+  --medal-well: #161922;
+  --medal-locked-hi: #E2E8F0;
+  --medal-locked: #CBD5E1;
+  --medal-locked-lo: #94A3B8;
+  --poster-bg: #111622;
+  --poster-card: #1A2133;
+  --poster-ink: #F8FAFC;
+  --poster-muted: #94A3B8;
+  --poster-border: rgba(255, 255, 255, 0.12);
+
   --sidebar: #EBF0F9;
   --sidebar-foreground: #161922;
   --sidebar-primary: #2563EB;
@@ -110,6 +139,34 @@
   --study-honey: #EAB358;
   --study-white: #FFFFFF;
   --study-black: #000000;
+
+  --medal-emerald-hi: #A7F3D0;
+  --medal-emerald: #34D399;
+  --medal-emerald-lo: #059669;
+  --medal-bronze-hi: #FED7AA;
+  --medal-bronze: #F59E0B;
+  --medal-bronze-lo: #B45309;
+  --medal-amber-hi: #FEF08A;
+  --medal-amber: #FBBF24;
+  --medal-amber-lo: #D97706;
+  --medal-blue-hi: #BFDBFE;
+  --medal-blue: #60A5FA;
+  --medal-blue-lo: #2563EB;
+  --medal-gold-hi: #FEF9C3;
+  --medal-gold: #FACC15;
+  --medal-gold-lo: #CA8A04;
+  --medal-violet-hi: #DDD6FE;
+  --medal-violet: #A78BFA;
+  --medal-violet-lo: #6D28D9;
+  --medal-well: #0F1218;
+  --medal-locked-hi: #334155;
+  --medal-locked: #273043;
+  --medal-locked-lo: #1E2534;
+  --poster-bg: #0D111A;
+  --poster-card: #171E2E;
+  --poster-ink: #F8FAFC;
+  --poster-muted: #94A3B8;
+  --poster-border: rgba(255, 255, 255, 0.14);
 
   --sidebar: #0F1218;
   --sidebar-foreground: #F1F5F9;
@@ -177,6 +234,17 @@
   --color-study-honey: var(--study-honey);
   --color-study-white: var(--study-white);
   --color-study-black: var(--study-black);
+  --color-medal-emerald: var(--medal-emerald);
+  --color-medal-bronze: var(--medal-bronze);
+  --color-medal-amber: var(--medal-amber);
+  --color-medal-blue: var(--medal-blue);
+  --color-medal-gold: var(--medal-gold);
+  --color-medal-violet: var(--medal-violet);
+  --color-medal-locked: var(--medal-locked);
+  --color-poster-bg: var(--poster-bg);
+  --color-poster-card: var(--poster-card);
+  --color-poster-ink: var(--poster-ink);
+  --color-poster-muted: var(--poster-muted);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

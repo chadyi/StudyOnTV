@@ -24,6 +24,47 @@ const KNOWN_APP_NAMES: Record<string, string> = {
   'com.netflix.mediaclient': 'Netflix',
 };
 
+const STANDBY_PACKAGES = new Set([
+  'com.miui.aod',
+  'com.huawei.aod',
+  'com.hihonor.aod',
+  'com.samsung.android.app.aodservice',
+  'com.oplus.aod',
+  'com.vivo.aod',
+  'com.tcl.shutdowndialog',
+]);
+
+const STANDBY_SIMPLE_CLASSES = new Set([
+  'wakelockactivity',
+  'truestandbylockactivity',
+  'strlockactivity',
+  'poweroffactivity',
+  'shutdownactivity',
+  'shutdowndialog',
+  'standbyactivity',
+  'fakestandbyactivity',
+  'standbylockactivity',
+  'standbyscreenactivity',
+  'screenoffactivity',
+  'screenofflockactivity',
+  'blackscreenactivity',
+  'aodactivity',
+]);
+
+function isStandbyForeground(pkgRaw: unknown, clsRaw: unknown): boolean {
+  const pkg = String(pkgRaw || '').trim();
+  if (!pkg) return false;
+  if (STANDBY_PACKAGES.has(pkg)) return true;
+  const cls = String(clsRaw || '').trim();
+  const simple = cls.split('.').pop()?.split('$')[0]?.trim().toLowerCase() || '';
+  if (simple && STANDBY_SIMPLE_CLASSES.has(simple)) return true;
+  if (pkg === 'com.tianci.system') return true;
+  if (pkg === 'com.tianci.ad') {
+    return !simple || simple === 'bootviewactivity' || simple === 'screensaveractivity' || cls.startsWith('android.widget.');
+  }
+  return false;
+}
+
 function resolveForegroundAppName(
   pkgRaw: unknown,
   apps: Array<{ package?: string; name?: string }> | undefined,
@@ -68,6 +109,10 @@ export default function DeviceStatusRow({
   });
 
   const deviceServiceOff = monitor?.service === false;
+  const standbyScreenOff =
+    monitor?.screenOn === false ||
+    (!monitor?.ownActivityForeground &&
+      isStandbyForeground(monitor?.foregroundPackage, monitor?.foregroundClass));
   const fgAppName = resolveForegroundAppName(
     monitor?.foregroundPackage,
     appsQuery.data?.items,
@@ -76,7 +121,7 @@ export default function DeviceStatusRow({
   );
   const statusText = deviceServiceOff
     ? t('v4.todayDeviceStatusServiceOff')
-    : monitor?.screenOn === false
+    : standbyScreenOff
       ? t('v4.todayDeviceStatusScreenOff')
       : monitor?.gateVisible || monitor?.gate || monitor?.ownActivityForeground
         ? t('v4.todayDeviceStatusStudying')
@@ -89,7 +134,7 @@ export default function DeviceStatusRow({
             : t('v4.todayDeviceStatusOnline');
   const statusDot = deviceServiceOff
     ? 'bg-status-warning'
-    : monitor?.screenOn === false
+    : standbyScreenOff
       ? 'bg-muted-foreground/50'
       : monitor?.gateVisible || monitor?.gate || monitor?.ownActivityForeground
         ? 'bg-primary'

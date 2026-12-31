@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.14",
-  "runtimeCode": 15,
+  "runtimeVersion": "1.0.15",
+  "runtimeCode": 16,
   "minHostApi": 1,
   "maxHostApi": 2,
-  "notes": "优化远程管理首次打开时的本地界面同步，减少中继流量占用并支持服务端精准识别版本",
-  "publishedAt": "2026-12-27T03:13:43.868Z",
+  "notes": "修复部分题目详情在手机端显示不全或横向溢出的问题，收紧控制台视口防撑宽。",
+  "publishedAt": "2026-12-30T13:23:57.169Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.14.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/0d8315cdaaf8e2d23b66a21e26f7e16e299d6d54/StudyOnTV-ParentRuntime-v1.0.14.apk",
-    "sha256": "8a78a9f1373a6344335c15623117920e40a13cddcb99c21a9d72b5d99af21d74",
-    "size": 187444,
+    "name": "StudyOnTV-ParentRuntime-v1.0.15.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/a48d52e30dd3164f0bdf3c064c9c655ffcb3ee3d/StudyOnTV-ParentRuntime-v1.0.15.apk",
+    "sha256": "b9a4aa645ddc08d6b873f178b922ccba80cb278c635d3c0a4d58e8cadba4b3f1",
+    "size": 187505,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }

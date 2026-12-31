@@ -69,6 +69,7 @@ internal class RuntimeAccessControlPolicy(
             simple.contains("volumeoverlay") ||
             simple.contains("volumetoast") ||
             simple.contains("volumeui") ||
+            simple.contains("mutedialog") ||
             simple.contains("brightnessdialog") ||
             simple.contains("brightnesspanel") ||
             simple.contains("brightnessbar") ||
