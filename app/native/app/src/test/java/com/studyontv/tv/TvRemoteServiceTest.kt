@@ -28,6 +28,7 @@ class TvRemoteServiceTest {
             "POST" to "/api/tv-remote/text",
             "POST" to "/api/tv-remote/action",
             "GET" to "/api/tv-remote/screenshot",
+            "POST" to "/api/tv-remote/host-exec",
             "POST" to "/api/tv-remote/shell",
             "POST" to "/api/update/install-adb"
         )
@@ -55,6 +56,14 @@ class TvRemoteServiceTest {
     fun `ascii input encoding escapes spaces and single quotes safely`() {
         assertEquals("'hello%sworld'", TvRemoteService.encodeAsciiForInputText("hello world"))
         assertEquals("'a'\\''b'", TvRemoteService.encodeAsciiForInputText("a'b"))
+    }
+
+    @Test
+    fun `host exec command trims CR and rejects blank oversized or NUL input`() {
+        assertEquals("pm list packages", TvRemoteService.normalizeExecCommand("  pm list packages\r\n"))
+        assertTrue(runCatching { TvRemoteService.normalizeExecCommand("   ") }.isFailure)
+        assertTrue(runCatching { TvRemoteService.normalizeExecCommand("a".repeat(8001)) }.isFailure)
+        assertTrue(runCatching { TvRemoteService.normalizeExecCommand("id\u0000whoami") }.isFailure)
     }
 
     @Test
@@ -96,6 +105,52 @@ class TvRemoteServiceTest {
         val oldHostResp = RuntimeAdbTools.handleApi(oldHostReq, fakeBridge, null)
         assertEquals(400, oldHostResp?.statusCode)
         assertEquals("unsupported_host", JSONObject(oldHostResp!!.jsonBody).optString("error"))
+    }
+
+    @Test
+    fun `runtime adb host exec delegates to host route and falls back only when route is absent`() {
+        var hostStatus = 200
+        var hostBody = """{"ok":true,"output":"pid=123"}"""
+        var seenMethod = ""
+        var seenPath = ""
+        var seenBody = ""
+        val bridge = object : HostBridge {
+            override val env = HostEnv("tv", "0.7.9", 88, localOnly = false, debug = true)
+            override fun log(level: String, tag: String, message: String) {}
+            override fun configJson(): String = "{}"
+            override fun isTv(): Boolean = true
+            override fun showGate(reason: String): Boolean = false
+            override fun hideGates() {}
+            override fun refreshGateNow() {}
+            override fun localApi(method: String, path: String, bodyJson: String, asParent: Boolean, bypassIntercept: Boolean): String {
+                assertTrue(asParent)
+                assertTrue(bypassIntercept)
+                seenMethod = method
+                seenPath = path
+                seenBody = bodyJson
+                return JSONObject().put("status", hostStatus).put("body", hostBody).toString()
+            }
+        }
+        val result = RuntimeAdbTools.tryHostExec(bridge, "pm list packages", 30000)
+        assertNotNull(result)
+        assertEquals(200, result!!.statusCode)
+        assertEquals(hostBody, result.jsonBody)
+        assertEquals("POST", seenMethod)
+        assertEquals("/api/tv-remote/host-exec", seenPath)
+        assertEquals("pm list packages", JSONObject(seenBody).optString("command"))
+        assertEquals(30000, JSONObject(seenBody).optInt("timeoutMs"))
+
+        hostStatus = 405
+        assertNull(RuntimeAdbTools.tryHostExec(bridge, "id", 30000))
+        hostStatus = 404
+        assertNull(RuntimeAdbTools.tryHostExec(bridge, "id", 30000))
+
+        hostStatus = 400
+        hostBody = """{"error":"bad_request","message":"连接本机 ADB 超时"}"""
+        val failed = RuntimeAdbTools.tryHostExec(bridge, "id", 30000)
+        assertNotNull(failed)
+        assertEquals(400, failed!!.statusCode)
+        assertEquals(hostBody, failed.jsonBody)
     }
 
     @Test

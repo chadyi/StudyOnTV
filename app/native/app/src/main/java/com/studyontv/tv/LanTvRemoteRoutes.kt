@@ -59,4 +59,18 @@ internal fun LanServer.registerTvRemoteRoutes() {
     router.get("/api/tv-remote/screenshot") { ctx ->
         json(ctx, 200, TvRemoteService.captureScreenshot(context, store))
     }
+
+    // 仅供电视端 runtime 在回环内调用，复用遥控器持有的唯一 ADB 连接。
+    router.post("/api/tv-remote/host-exec") { ctx ->
+        try {
+            val input = if (ctx.body.isBlank()) JSONObject() else JSONObject(ctx.body)
+            val command = input.optString("command", "")
+            val timeoutMs = input.optInt("timeoutMs", 30_000).coerceIn(1_000, 180_000)
+            val out = TvRemoteService.execShell(context, store, command, timeoutMs)
+            json(ctx, 200, JSONObject().put("ok", true).put("output", out))
+        } catch (e: Exception) {
+            json(ctx, 400, JSONObject().put("error", "bad_request")
+                .put("message", e.message?.take(240)?.ifBlank { null } ?: "本机 ADB 执行失败"))
+        }
+    }
 }

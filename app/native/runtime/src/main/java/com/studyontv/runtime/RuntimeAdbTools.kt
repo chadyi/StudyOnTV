@@ -47,6 +47,7 @@ object RuntimeAdbTools {
     private const val INSTALL_TIMEOUT_MS = 180_000
     private const val INSTALL_MAX_BYTES = 4 * 1024 * 1024
     private const val MIME_APK = "application/vnd.android.package-archive"
+    internal const val HOST_EXEC_PATH = "/api/tv-remote/host-exec"
 
     private const val A_CNXN = 0x4e584e43
     private const val A_OPEN = 0x4e45504f
@@ -96,6 +97,7 @@ object RuntimeAdbTools {
             if (isShell) {
                 val input = if (request.body.isBlank()) JSONObject() else JSONObject(request.body)
                 val cmd = validateShellCommand(input.optString("command", ""))
+                tryHostExec(bridge, cmd, SHELL_TIMEOUT_MS)?.let { return it }
                 val out = runLoopbackShell(ctx, port, cmd, SHELL_TIMEOUT_MS, SHELL_MAX_BYTES)
                 RuntimeApiResponse(200, JSONObject().put("ok", true).put("output", out).toString())
             } else {
@@ -148,17 +150,53 @@ object RuntimeAdbTools {
         }
     }
 
+    /**
+     * 优先让宿主复用遥控器现有的唯一 ADB 连接；旧主包没有该内部接口时返回 null，回退到本模块直连。
+     */
+    fun tryHostExec(bridge: HostBridge?, command: String, timeoutMs: Int): RuntimeApiResponse? {
+        if (bridge == null) return null
+        val payload = JSONObject().put("command", command).put("timeoutMs", timeoutMs).toString()
+        val raw = try {
+            bridge.localApi(
+                method = "POST",
+                path = HOST_EXEC_PATH,
+                bodyJson = payload,
+                asParent = true,
+                bypassIntercept = true
+            )
+        } catch (_: Exception) {
+            return null
+        }
+        val resp = try { JSONObject(raw) } catch (_: Exception) { return null }
+        val status = resp.optInt("status", 0)
+        if (status == 404 || status == 405) return null
+        val bodyText = resp.optString("body", "")
+        if (status in 200..299) return RuntimeApiResponse(200, bodyText)
+        val message = try {
+            JSONObject(bodyText).optString("message", "")
+        } catch (_: Exception) { "" }
+        val errorBody = if (bodyText.isNotBlank()) bodyText.take(2048)
+        else errorResponse(400, "bad_request", message.ifBlank { "本机 ADB 执行失败" }).jsonBody
+        return RuntimeApiResponse(if (status in 400..499) status else 400, errorBody)
+    }
+
     private fun installDownloadedApk(context: Context, port: Int, bridge: HostBridge?): JSONObject {
         val file = File(File(context.cacheDir, "updates"), "update.apk")
         require(file.isFile && file.length() > 0L) { "安装包尚未下载完成，请先下载后再试" }
         val target = shellReadableApk(context, file, archiveVersionName(context, file, bridge))
-        val out = runLoopbackShell(
-            context,
-            port,
-            buildAdbInstallCommand(target.absolutePath),
-            INSTALL_TIMEOUT_MS,
-            INSTALL_MAX_BYTES
-        )
+        val command = buildAdbInstallCommand(target.absolutePath)
+        val hostResult = tryHostExec(bridge, command, INSTALL_TIMEOUT_MS)
+        val out = if (hostResult != null) {
+            if (hostResult.statusCode !in 200..299) {
+                val msg = try {
+                    JSONObject(hostResult.jsonBody).optString("message", "")
+                } catch (_: Exception) { "" }
+                throw IOException(msg.ifBlank { "本机 ADB 执行失败" })
+            }
+            try { JSONObject(hostResult.jsonBody).optString("output", "") } catch (_: Exception) { "" }
+        } else {
+            runLoopbackShell(context, port, command, INSTALL_TIMEOUT_MS, INSTALL_MAX_BYTES)
+        }
         val ok = out.contains("Success", ignoreCase = true)
         bridge?.log("info", "Install", "adb fallback install ok=$ok file=${target.name}")
         return JSONObject()

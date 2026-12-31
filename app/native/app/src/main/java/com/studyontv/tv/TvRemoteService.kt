@@ -354,6 +354,29 @@ internal object TvRemoteService {
         maxBytes: Int = LocalAdbClient.DEFAULT_MAX_BYTES
     ): String = execWithPort(context, savedPort(store), cmd, timeoutMs, maxBytes)
 
+    /**
+     * 复用遥控器已建立的同一条回环 ADB 连接执行命令。
+     * Android 5.x 的 adbd 对同一 serial 只注册一个 TCP transport，另开连接会静默超时。
+     */
+    fun execShell(
+        context: Context,
+        store: LocalStore,
+        command: String,
+        timeoutMs: Int = 30_000,
+        maxBytes: Int = 4 * 1024 * 1024
+    ): String {
+        val cmd = normalizeExecCommand(command)
+        return execWithPort(context, savedPort(store), cmd, timeoutMs.coerceIn(1_000, 180_000), maxBytes)
+    }
+
+    internal fun normalizeExecCommand(command: String): String {
+        val cmd = command.trim().replace("\r", "")
+        require(cmd.isNotEmpty()) { "请输入要执行的命令" }
+        require(cmd.length <= 8_000) { "命令内容过长" }
+        require(!cmd.contains('\u0000')) { "命令包含非法字符" }
+        return cmd
+    }
+
     private fun execWithPort(
         context: Context,
         port: Int,
@@ -404,7 +427,8 @@ internal object TvRemoteService {
                 throw e
             } catch (e: Exception) {
                 lastState = "disconnected"
-                lastMessage = "未检测到本机无线 ADB（端口 $port），请先开启网络调试"
+                lastMessage = e.message?.takeIf { it.isNotBlank() }
+                    ?: "未检测到本机无线 ADB（端口 $port），请先开启网络调试"
                 throw e
             }
         }
