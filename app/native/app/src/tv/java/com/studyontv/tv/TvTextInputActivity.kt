@@ -30,6 +30,7 @@ import org.json.JSONObject
 class TvTextInputActivity : Activity() {
     private lateinit var edit: EditText
     private lateinit var voiceButton: Button
+    private var mathDeck: RuntimeTvMathKeyboard.Deck? = null
     /** DeepSeek 录音识别（家长面板填了 Key 才有）；为空时走系统进程内识别器，绝不跳外部应用 */
     private var capture: VoiceCapture.Session? = null
     private var recognizer: SpeechRecognizer? = null
@@ -46,10 +47,10 @@ class TvTextInputActivity : Activity() {
         val prompt = intent.getStringExtra("prompt").orEmpty()
         val subject = intent.getStringExtra("subject").orEmpty().ifBlank { AnswerInput.subject() }
         val voiceStart = !passwordMode && intent.getBooleanExtra("voice", false) && savedInstanceState == null
-        val preferMathPad = !passwordMode && !voiceStart && RuntimeTvMathKeyboard.looksLikeMathPrompt(prompt, subject)
+        val highlightMathToggle = !passwordMode && RuntimeTvMathKeyboard.looksLikeMathPrompt(prompt, subject)
+        // 默认始终保留系统输入法，数学符号键盘按需展开，避免 TCL 等电视丢失英文与拼音输入。
         window.setSoftInputMode(
-            (if (preferMathPad) WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
-            else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE) or
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         )
         val dp = resources.displayMetrics.density
@@ -60,35 +61,35 @@ class TvTextInputActivity : Activity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            val hPad = ((if (passwordMode) 64 else 36) * dp).toInt()
-            val vPad = ((if (passwordMode) 36 else 18) * dp).toInt()
+            val hPad = ((if (passwordMode) 64 else 48) * dp).toInt()
+            val vPad = ((if (passwordMode) 36 else 22) * dp).toInt()
             setPadding(hPad, vPad, hPad, (16 * dp).toInt())
         }
         root.addView(TextView(this).apply {
             text = if (passwordMode) "家长验证" else "填写答案"
-            textSize = if (passwordMode) 26f else 22f; setTextColor(TvUi.foreground(this@TvTextInputActivity))
+            textSize = if (passwordMode) 26f else 24f; setTextColor(TvUi.foreground(this@TvTextInputActivity))
         })
         if (prompt.isNotBlank()) root.addView(TextView(this).apply {
-            text = prompt.take(200); textSize = 15f; setTextColor(TvUi.muted(this@TvTextInputActivity))
-            maxLines = if (passwordMode) 3 else 2
-            setPadding(0, (4 * dp).toInt(), 0, (6 * dp).toInt())
+            text = prompt.take(200); textSize = 16f; setTextColor(TvUi.muted(this@TvTextInputActivity))
+            maxLines = 3
+            setPadding(0, (6 * dp).toInt(), 0, (10 * dp).toInt())
         }, LinearLayout.LayoutParams(-1, -2))
         edit = (if (passwordMode) EditText(this) else RuntimeTvMathKeyboard.CaretEditText(this, TvUi.foreground(this))).apply {
             hint = if (passwordMode) "输入家长管理密码" else "用遥控器或语音输入，完成后选择“确定”"
             inputType = if (passwordMode) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-            minLines = 1; maxLines = if (passwordMode) 1 else 2
-            gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            if (Build.VERSION.SDK_INT >= 21) showSoftInputOnFocus = !preferMathPad
+            minLines = if (passwordMode) 1 else 2; maxLines = if (passwordMode) 1 else 3
+            gravity = if (passwordMode) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= 21) showSoftInputOnFocus = true
             TvUi.field(this)
             textSize = 19f
             setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
             setText(savedInstanceState?.getString("draft") ?: intent.getStringExtra("draft").orEmpty())
             setSelection(text.length)
             setOnClickListener {
-                if (Build.VERSION.SDK_INT >= 21) showSoftInputOnFocus = true
-                showKeyboard()
+                mathDeck?.collapseForSystemKeyboard()
+                showKeyboard(retryDelayed = true)
             }
             setOnKeyListener { _, keyCode, event ->
                 if (GateOverlayInput.shouldSummonKeyboardOnKey(
@@ -97,8 +98,8 @@ class TvTextInputActivity : Activity() {
                         GateOverlayInput.isSoftKeyboardActive(this@TvTextInputActivity, this)
                     )
                 ) {
-                    if (Build.VERSION.SDK_INT >= 21) showSoftInputOnFocus = true
-                    showKeyboard()
+                    mathDeck?.collapseForSystemKeyboard()
+                    showKeyboard(retryDelayed = true)
                     true
                 } else {
                     false
@@ -107,7 +108,6 @@ class TvTextInputActivity : Activity() {
             setOnEditorActionListener { _, action, _ -> if (action == EditorInfo.IME_ACTION_DONE) { finishWith(true); true } else false }
         }
         root.addView(edit, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * dp).toInt() })
-        var initialMathFocus: View? = null
         if (passwordMode) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
             fun add(label: String, primary: Boolean = false, action: () -> Unit) =
@@ -126,24 +126,21 @@ class TvTextInputActivity : Activity() {
                 confirmLabel = "确定",
                 onConfirm = { finishWith(true) },
                 onCancel = { finishWith(false) },
-                onSystemKeyboard = { showKeyboard() },
-                onVoice = { voice() }
+                onSystemKeyboard = { showKeyboard(retryDelayed = true) },
+                onVoice = { voice() },
+                highlightMathToggle = highlightMathToggle
             )
+            mathDeck = deck
             voiceButton = deck.voiceButton!!
-            root.addView(deck.toolbar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * dp).toInt() })
+            root.addView(deck.toolbar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).toInt() })
             root.addView(deck.body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).toInt() })
-            initialMathFocus = deck.firstKeyView()
         }
         scroll.addView(root, LinearLayout.LayoutParams(-1, -2))
         setContentView(scroll)
+        edit.requestFocus()
         if (voiceStart) {
-            edit.requestFocus()
             edit.post { voice() }
-        } else if (preferMathPad && initialMathFocus != null) {
-            pendingAutoKeyboard = false
-            initialMathFocus.requestFocus()
         } else {
-            edit.requestFocus()
             pendingAutoKeyboard = true
             if (hasWindowFocus()) {
                 pendingAutoKeyboard = false
@@ -169,6 +166,11 @@ class TvTextInputActivity : Activity() {
     }
 
     private fun showKeyboard(retryDelayed: Boolean = false) {
+        window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
+        if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
         val shouldLog = !keyboardDiagLogged
         if (shouldLog) keyboardDiagLogged = true
         GateOverlayInput.requestSoftKeyboard(
@@ -195,6 +197,7 @@ class TvTextInputActivity : Activity() {
     private fun voice() {
         if (passwordMode) return
         pendingAutoKeyboard = false
+        mathDeck?.collapseForSystemKeyboard()
         capture?.let { session ->
             if (session.active) { session.stop(); voiceButton.text = "正在识别…"; return }
         }

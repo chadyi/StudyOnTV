@@ -26,6 +26,7 @@ import org.json.JSONObject
 internal class GateOverlayInput(private val context: Context) {
     private var panel: View? = null
     private var editor: EditText? = null
+    private var mathDeck: RuntimeTvMathKeyboard.Deck? = null
     private var voice: InlineVoiceSession? = null
 
     fun show(
@@ -40,7 +41,7 @@ internal class GateOverlayInput(private val context: Context) {
         val dp = context.resources.displayMetrics.density
         val language = voiceLanguage?.takeUnless { passwordMode }
         val tvMathPad = !passwordMode && DeviceBridge.isTv(context)
-        val preferMathPad = tvMathPad && language == null && RuntimeTvMathKeyboard.looksLikeMathPrompt(prompt, AnswerInput.subject())
+        val highlightMathToggle = tvMathPad && RuntimeTvMathKeyboard.looksLikeMathPrompt(prompt, AnswerInput.subject())
         val scroll = object : ScrollView(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
@@ -65,22 +66,22 @@ internal class GateOverlayInput(private val context: Context) {
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            val hPad = ((if (tvMathPad) 36 else 64) * dp).toInt()
-            val vPad = ((if (tvMathPad) 18 else 24) * dp).toInt()
+            val hPad = ((if (tvMathPad) 48 else 64) * dp).toInt()
+            val vPad = ((if (tvMathPad) 22 else 24) * dp).toInt()
             setPadding(hPad, vPad, hPad, (16 * dp).toInt())
         }
         content.addView(TextView(context).apply {
             text = if (passwordMode) "家长验证" else "填写答案"
-            textSize = if (tvMathPad) 22f else 26f
+            textSize = if (tvMathPad) 24f else 26f
             setTextColor(TvUi.foreground(context))
         })
         if (prompt.isNotBlank()) {
             content.addView(TextView(context).apply {
                 text = prompt.take(200)
-                textSize = if (tvMathPad) 15f else 16f
+                textSize = 16f
                 setTextColor(TvUi.muted(context))
-                maxLines = if (tvMathPad) 2 else 3
-                setPadding(0, (4 * dp).toInt(), 0, (6 * dp).toInt())
+                maxLines = 3
+                setPadding(0, (6 * dp).toInt(), 0, (10 * dp).toInt())
             }, LinearLayout.LayoutParams(-1, -2))
         }
 
@@ -91,10 +92,10 @@ internal class GateOverlayInput(private val context: Context) {
         edit.inputType = if (passwordMode) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         edit.imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-        edit.minLines = if (passwordMode || tvMathPad) 1 else 2
-        edit.maxLines = if (passwordMode) 1 else if (tvMathPad) 2 else 5
-        edit.gravity = if (tvMathPad) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.TOP or Gravity.START
-        if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = !preferMathPad
+        edit.minLines = if (passwordMode) 1 else 2
+        edit.maxLines = if (passwordMode) 1 else if (tvMathPad) 3 else 5
+        edit.gravity = if (passwordMode) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.TOP or Gravity.START
+        if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
         TvUi.field(edit)
         if (tvMathPad) {
             edit.textSize = 19f
@@ -103,8 +104,8 @@ internal class GateOverlayInput(private val context: Context) {
         edit.setText(draft)
         edit.setSelection(edit.text.length)
         edit.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
-            showKeyboard(edit)
+            mathDeck?.collapseForSystemKeyboard()
+            showKeyboard(edit, retryDelayed = true)
         }
         edit.setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_DONE) {
@@ -121,8 +122,8 @@ internal class GateOverlayInput(private val context: Context) {
                     true
                 }
                 shouldSummonKeyboardOnKey(keyCode, event.action, isSoftKeyboardActive(context, edit)) -> {
-                    if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
-                    showKeyboard(edit)
+                    mathDeck?.collapseForSystemKeyboard()
+                    showKeyboard(edit, retryDelayed = true)
                     true
                 }
                 else -> false
@@ -130,7 +131,6 @@ internal class GateOverlayInput(private val context: Context) {
         }
         content.addView(edit, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (6 * dp).toInt() })
 
-        var initialMathFocus: View? = null
         if (tvMathPad) {
             val notice = if (language != null) {
                 TvUi.text(context, "", 15f, TvUi.muted(context)).apply { visibility = View.GONE }
@@ -142,14 +142,16 @@ internal class GateOverlayInput(private val context: Context) {
                 confirmLabel = "确定",
                 onConfirm = { commit(edit, targetWeb, accepted = true) },
                 onCancel = { commit(edit, targetWeb, accepted = false) },
-                onSystemKeyboard = { showKeyboard(edit) },
+                onSystemKeyboard = { showKeyboard(edit, retryDelayed = true) },
                 onVoice = if (language != null) { { toggleVoice(language) } } else null,
+                highlightMathToggle = highlightMathToggle,
                 onClear = {
                     voice?.cancel()
                     edit.setText("")
                     edit.invalidate()
                 }
             )
+            mathDeck = deck
             val vBtn = deck.voiceButton
             if (language != null && vBtn != null && notice != null) {
                 content.addView(notice)
@@ -157,9 +159,8 @@ internal class GateOverlayInput(private val context: Context) {
                     if (editor === edit) updateVoice(vBtn, edit, notice, state, text)
                 }
             }
-            content.addView(deck.toolbar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (8 * dp).toInt() })
+            content.addView(deck.toolbar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (14 * dp).toInt() })
             content.addView(deck.body, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * dp).toInt() })
-            initialMathFocus = deck.firstKeyView()
         } else {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -191,19 +192,16 @@ internal class GateOverlayInput(private val context: Context) {
         host.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panel = scroll
         editor = edit
-        if (preferMathPad && initialMathFocus != null) {
-            initialMathFocus.requestFocus()
-        } else {
-            edit.requestFocus()
-            edit.post {
-                if (editor !== edit) return@post
-                if (language != null) toggleVoice(language) else showKeyboard(edit, retryDelayed = true, logDiag = true)
-            }
+        edit.requestFocus()
+        edit.post {
+            if (editor !== edit) return@post
+            if (language != null) toggleVoice(language) else showKeyboard(edit, retryDelayed = true, logDiag = true)
         }
     }
 
     private fun toggleVoice(language: String) {
         val session = voice ?: return
+        mathDeck?.collapseForSystemKeyboard()
         if (!session.stopIfActive()) session.start(context, SpeechReader.recognitionLanguage(language))
     }
 
@@ -286,6 +284,7 @@ internal class GateOverlayInput(private val context: Context) {
         val current = panel ?: return
         panel = null
         editor = null
+        mathDeck = null
         voice?.cancel()
         voice = null
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -371,6 +370,7 @@ internal class GateOverlayInput(private val context: Context) {
             source: String = "input"
         ) {
             if (!isStillActive()) return
+            if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
             edit.requestFocus()
             edit.post {
                 if (!isStillActive()) return@post

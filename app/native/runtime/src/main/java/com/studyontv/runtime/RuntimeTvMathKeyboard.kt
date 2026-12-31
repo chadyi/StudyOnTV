@@ -58,10 +58,17 @@ object RuntimeTvMathKeyboard {
         val body: LinearLayout,
         val confirmButton: Button,
         val cancelButton: Button,
+        val toggleButton: Button,
         val voiceButton: Button?,
+        private val expandedGetter: () -> Boolean,
+        private val expandedSetter: (Boolean, Boolean) -> Unit,
         private val firstKeyProvider: () -> View?
     ) {
+        val isExpanded: Boolean get() = expandedGetter()
         fun firstKeyView(): View? = firstKeyProvider()
+        fun setExpanded(expanded: Boolean, summonSystemKeyboard: Boolean = true) =
+            expandedSetter(expanded, summonSystemKeyboard)
+        fun collapseForSystemKeyboard() = expandedSetter(false, false)
     }
 
     val TABS: List<CategoryTab> = listOf(
@@ -374,64 +381,106 @@ object RuntimeTvMathKeyboard {
         onCancel: () -> Unit,
         onSystemKeyboard: () -> Unit,
         onVoice: (() -> Unit)? = null,
-        onClear: () -> Unit = {
-            hideSoftInput(edit)
-            writeState(edit, EditState("", 0, 0))
-        }
+        highlightMathToggle: Boolean = false,
+        onClear: (() -> Unit)? = null
     ): Deck {
         val p = palette(dark)
+        val expandedRef = booleanArrayOf(false)
+        val firstKeyHolder = arrayOfNulls<View>(1)
+
         val toolbar = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER
         }
 
-        val toolH = dp(context, 38)
+        val toolH = dp(context, 44)
         val toolGap = dp(context, 6)
-        fun makeToolButton(label: String, weight: Float = 0f, action: () -> Unit): Button {
+        fun makeToolButton(label: String, primary: Boolean = false, action: () -> Unit): Button {
             val btn = Button(context).apply {
                 text = label
-                textSize = 15f
+                textSize = 16f
                 isSingleLine = true
                 ellipsize = TextUtils.TruncateAt.END
                 minWidth = 0; minimumWidth = 0
                 minHeight = toolH; minimumHeight = toolH
-                setPadding(dp(context, 14), 0, dp(context, 14), 0)
+                setPadding(dp(context, 18), 0, dp(context, 18), 0)
                 setOnClickListener { action() }
             }
-            styleButton(btn, p, p.surface, 10)
-            val lp = if (weight > 0f) LinearLayout.LayoutParams(0, toolH, weight) else LinearLayout.LayoutParams(-2, toolH)
-            lp.rightMargin = toolGap
-            toolbar.addView(btn, lp)
+            styleButton(
+                btn,
+                p,
+                normalBg = if (primary) p.activeTabBg else p.surface,
+                radiusDp = 12,
+                normalStrokeDp = if (primary) 1 else 0,
+                normalStrokeColor = if (primary) p.activeTabStroke else 0
+            )
+            toolbar.addView(
+                btn,
+                LinearLayout.LayoutParams(-2, toolH).apply {
+                    leftMargin = toolGap
+                    rightMargin = toolGap
+                }
+            )
             return btn
         }
 
-        makeToolButton("系统键盘") {
-            if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
-            onSystemKeyboard()
-        }
-        val voiceBtn = if (onVoice != null) {
-            makeToolButton("语音输入") { onVoice() }
-        } else null
-        makeToolButton("←") {
-            hideSoftInput(edit)
-            writeState(edit, applyMoveCursor(readState(edit), -1))
-        }
-        makeToolButton("→") {
-            hideSoftInput(edit)
-            writeState(edit, applyMoveCursor(readState(edit), 1))
-        }
-        makeToolButton("删除") {
-            hideSoftInput(edit)
-            writeState(edit, applyBackspace(readState(edit)))
-        }
-        makeToolButton("清空") {
-            onClear()
-        }
+        val confirmBtn = makeToolButton(confirmLabel, primary = true) { onConfirm() }
 
+        // 不用函数内 lateinit var：避免 Kotlin 2.0 生成 Ref$ObjectRef 在部分 Android 10 ART 上触发 VerifyError。
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.TOP
+            visibility = View.GONE
         }
+        val toggleBtnHolder = arrayOfNulls<Button>(1)
+
+        fun applyToggleStyle(btn: Button, expanded: Boolean) {
+            val emphasized = expanded || highlightMathToggle
+            btn.text = if (expanded) "系统键盘" else "数学符号"
+            styleButton(
+                btn,
+                p,
+                normalBg = if (expanded) p.activeTabBg else p.surface,
+                radiusDp = 12,
+                normalStrokeDp = if (emphasized) 1 else 0,
+                normalStrokeColor = if (emphasized) p.activeTabStroke else 0
+            )
+        }
+
+        fun setExpandedInternal(expanded: Boolean, summonSystemKeyboard: Boolean) {
+            expandedRef[0] = expanded
+            body.visibility = if (expanded) View.VISIBLE else View.GONE
+            toggleBtnHolder[0]?.let { applyToggleStyle(it, expanded) }
+            if (expanded) {
+                hideSoftInput(edit)
+                firstKeyHolder[0]?.requestFocus()
+            } else {
+                if (Build.VERSION.SDK_INT >= 21) edit.showSoftInputOnFocus = true
+                if (summonSystemKeyboard) {
+                    onSystemKeyboard()
+                }
+            }
+        }
+
+        val toggleBtn = makeToolButton("数学符号") {
+            setExpandedInternal(!expandedRef[0], summonSystemKeyboard = true)
+        }
+        toggleBtnHolder[0] = toggleBtn
+        applyToggleStyle(toggleBtn, false)
+
+        val voiceBtn = if (onVoice != null) {
+            makeToolButton("语音输入") {
+                if (expandedRef[0]) setExpandedInternal(false, summonSystemKeyboard = false)
+                onVoice()
+            }
+        } else null
+
+        makeToolButton("清空") {
+            if (expandedRef[0]) hideSoftInput(edit)
+            if (onClear != null) onClear() else writeState(edit, EditState("", 0, 0))
+        }
+
+        val cancelBtn = makeToolButton("取消") { onCancel() }
 
         val leftCard = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -449,7 +498,6 @@ object RuntimeTvMathKeyboard {
         leftCard.addView(gridBox, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(context, 8) })
 
         val tabButtons = ArrayList<Button>(TABS.size)
-        val firstKeyHolder = arrayOfNulls<View>(1)
 
         fun renderTab(selectedIndex: Int) {
             for (i in tabButtons.indices) {
@@ -530,39 +578,47 @@ object RuntimeTvMathKeyboard {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
         }
-        val confirmBtn = Button(context).apply {
-            text = confirmLabel
-            textSize = 18f
+        val cursorRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        fun makeEditKey(label: String, action: () -> Unit): Button = Button(context).apply {
+            text = label
+            textSize = 16f
             isSingleLine = true
             minWidth = 0; minimumWidth = 0
-            minHeight = dp(context, 60); minimumHeight = dp(context, 60)
-            setPadding(dp(context, 12), 0, dp(context, 12), 0)
-            setOnClickListener { onConfirm() }
+            minHeight = dp(context, 44); minimumHeight = dp(context, 44)
+            setPadding(dp(context, 6), 0, dp(context, 6), 0)
+            setOnClickListener {
+                hideSoftInput(edit)
+                action()
+            }
+            styleButton(this, p, p.surface, 12)
         }
-        styleButton(confirmBtn, p, p.activeTabBg, 14, normalStrokeDp = 1, normalStrokeColor = p.activeTabStroke)
-        val cancelBtn = Button(context).apply {
-            text = "取消"
-            textSize = 17f
-            isSingleLine = true
-            minWidth = 0; minimumWidth = 0
-            minHeight = dp(context, 48); minimumHeight = dp(context, 48)
-            setPadding(dp(context, 12), 0, dp(context, 12), 0)
-            setOnClickListener { onCancel() }
-        }
-        styleButton(cancelBtn, p, p.surface, 14)
-
-        rightCol.addView(confirmBtn, LinearLayout.LayoutParams(-1, dp(context, 68)))
-        rightCol.addView(cancelBtn, LinearLayout.LayoutParams(-1, dp(context, 50)).apply { topMargin = dp(context, 10) })
+        cursorRow.addView(
+            makeEditKey("←") { writeState(edit, applyMoveCursor(readState(edit), -1)) },
+            LinearLayout.LayoutParams(0, dp(context, 44), 1f).apply { rightMargin = dp(context, 4) }
+        )
+        cursorRow.addView(
+            makeEditKey("→") { writeState(edit, applyMoveCursor(readState(edit), 1)) },
+            LinearLayout.LayoutParams(0, dp(context, 44), 1f).apply { leftMargin = dp(context, 4) }
+        )
+        val backspaceBtn = makeEditKey("删除") { writeState(edit, applyBackspace(readState(edit))) }
+        rightCol.addView(cursorRow, LinearLayout.LayoutParams(-1, -2))
+        rightCol.addView(backspaceBtn, LinearLayout.LayoutParams(-1, dp(context, 46)).apply { topMargin = dp(context, 8) })
 
         body.addView(leftCard, LinearLayout.LayoutParams(0, -2, 1f))
-        body.addView(rightCol, LinearLayout.LayoutParams(dp(context, 118), -2).apply { leftMargin = dp(context, 12) })
+        body.addView(rightCol, LinearLayout.LayoutParams(dp(context, 114), -2).apply { leftMargin = dp(context, 10) })
 
         return Deck(
             toolbar = toolbar,
             body = body,
             confirmButton = confirmBtn,
             cancelButton = cancelBtn,
+            toggleButton = toggleBtn,
             voiceButton = voiceBtn,
+            expandedGetter = { expandedRef[0] },
+            expandedSetter = { exp, summon -> setExpandedInternal(exp, summon) },
             firstKeyProvider = { firstKeyHolder[0] }
         )
     }
