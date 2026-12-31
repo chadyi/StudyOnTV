@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.37",
-  "runtimeCode": 45,
+  "runtimeVersion": "1.4.38",
+  "runtimeCode": 46,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 新增年度学习总结与离线报告长图，支持按实际使用月数自适应展示相伴足迹或月度曲线\n- 孩子答题页右上角新增已获学习徽章展示，点亮新徽章即时呈现",
-  "publishedAt": "2026-12-31T16:19:47.686Z",
+  "notes": "- 年度学习总结长图重绘为极简暖纸档案风格，排版更清爽耐看，按实际使用月数自动切换相伴足迹或月度脉搏",
+  "publishedAt": "2026-12-31T16:49:55.278Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.37.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/03a01dd3f1369f47864245c63962b0ca437a8855/StudyOnTV-Runtime-v1.4.37.apk",
-    "sha256": "e60315b6d6c9dfcc778ad49b12dea8fd6533ab3c5e6bd0d7cb38d201dccac0f5",
-    "size": 2500208,
+    "name": "StudyOnTV-Runtime-v1.4.38.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/9d55f931c3e5f76588d0aa35e1fec539b5755f2f/StudyOnTV-Runtime-v1.4.38.apk",
+    "sha256": "2a4e3456036612693e1756c28b480b376f0d77ec0170fe0314fcb159365acf3d",
+    "size": 2496863,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
