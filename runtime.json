@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.38",
-  "runtimeCode": 46,
+  "runtimeVersion": "1.4.39",
+  "runtimeCode": 47,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 年度学习总结长图重绘为极简暖纸档案风格，排版更清爽耐看，按实际使用月数自动切换相伴足迹或月度脉搏",
-  "publishedAt": "2026-12-31T16:49:55.278Z",
+  "notes": "- 修复家长端退出重新进入或切换设备后，交流群引导弹窗重复出现的问题",
+  "publishedAt": "2026-12-31T23:50:21.297Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.38.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/9d55f931c3e5f76588d0aa35e1fec539b5755f2f/StudyOnTV-Runtime-v1.4.38.apk",
-    "sha256": "2a4e3456036612693e1756c28b480b376f0d77ec0170fe0314fcb159365acf3d",
-    "size": 2496863,
+    "name": "StudyOnTV-Runtime-v1.4.39.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/36f648b8e96ed7ab97c96d319a8ee501c4736f8f/StudyOnTV-Runtime-v1.4.39.apk",
+    "sha256": "991f416c6e1c630c92da4bc9c6e2097162ecf6ca99188438a950895f03ba6e14",
+    "size": 2498435,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
