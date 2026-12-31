@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.35",
-  "runtimeCode": 43,
+  "runtimeVersion": "1.4.36",
+  "runtimeCode": 44,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "修复电视黑屏假待机期间仍扣减可使用时长的问题；新增电视端初中数学专用符号键盘，支持根号、幂次、分数、几何符号输入与判分。",
-  "publishedAt": "2026-12-30T11:47:06.248Z",
+  "notes": "修复电视端答题输入时默认隐藏系统输入法、导致无法输入英文字母与拼音的问题；改为默认弹出系统键盘，数学符号键盘支持点击「数学符号」按需展开与切回系统键盘。",
+  "publishedAt": "2026-12-31T10:17:45.860Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.35.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/fa8ea858c0d65cdb1fbc6422d7c8c0a45275eabb/StudyOnTV-Runtime-v1.4.35.apk",
-    "sha256": "6a780f686967493fbc3d31d12b466c84d51811a1ae11d09a2a59f19e831a23b7",
-    "size": 2449927,
+    "name": "StudyOnTV-Runtime-v1.4.36.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/72beaf596f71ae20bcb8bd9406a65a6fdbc91b84/StudyOnTV-Runtime-v1.4.36.apk",
+    "sha256": "06e1f238954343ec1d3d5eec491b1fd5005e11c9c2f69af9e3843a310ae3ce37",
+    "size": 2460241,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
