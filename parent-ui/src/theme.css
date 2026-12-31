@@ -80,31 +80,20 @@
   --poster-ink: #F8FAFC;
   --poster-muted: #94A3B8;
   --poster-border: rgba(255, 255, 255, 0.12);
-  /* 年度纪念长图：暖象牙纸面 + 六种称号色板；只定义在 :root，深浅主题导出同一张图 */
-  --yp-paper: #FBF6EC;
-  --yp-paper-deep: #F2E8D6;
-  --yp-ink: #2B2219;
-  --yp-muted: #8C7D6A;
-  --yp-line: rgba(84, 60, 32, 0.16);
-  --yp-seal: #C0392B;
-  --yp-streak-deep: #A8540F;
-  --yp-streak-accent: #E8A23A;
-  --yp-streak-wash: #F6E2BF;
-  --yp-precision-deep: #1E4F8F;
-  --yp-precision-accent: #5E93D8;
-  --yp-precision-wash: #DCE7F5;
-  --yp-wrong-deep: #66399A;
-  --yp-wrong-accent: #A57FD9;
-  --yp-wrong-wash: #EADFF5;
-  --yp-marathon-deep: #A33427;
-  --yp-marathon-accent: #E2765C;
-  --yp-marathon-wash: #F6DCD2;
-  --yp-rising-deep: #1C6B58;
-  --yp-rising-accent: #4DAE8C;
-  --yp-rising-wash: #D5ECE1;
-  --yp-fresh-deep: #AE3F66;
-  --yp-fresh-accent: #EB8DA9;
-  --yp-fresh-wash: #F8DDE5;
+  /* 年度长图：灰米纸面 + 柔白档案页 + 四色温润强调线；只定义在 :root，深浅主题导出同一张图 */
+  --yp-bg: #ECE8E0;
+  --yp-sheet: #FAF8F3;
+  --yp-wash: #F5F0E4;
+  --yp-ink: #22201C;
+  --yp-muted: #8A8478;
+  --yp-line: rgba(60, 50, 30, 0.12);
+  --yp-track: #EEEAE1;
+  --yp-highlight: rgba(245, 200, 70, 0.42);
+  --yp-amber: #E8B33C;
+  --yp-amber-ink: #966814;
+  --yp-moss: #8FAF97;
+  --yp-terra: #D9785A;
+  --yp-slate: #7D8A9C;
 
   --sidebar: #EBF0F9;
   --sidebar-foreground: #161922;

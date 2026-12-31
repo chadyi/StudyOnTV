@@ -1,50 +1,37 @@
 import { readCssToken } from './study-poster';
-import type { YearSummaryTitleId } from './year-summary';
 
 export interface YearPosterPalette {
-  deep: string;
-  accent: string;
+  bg: string;
+  sheet: string;
   wash: string;
-  paper: string;
-  paperDeep: string;
   ink: string;
   muted: string;
   line: string;
-  seal: string;
+  track: string;
+  highlight: string;
+  amber: string;
+  amberInk: string;
+  moss: string;
+  terra: string;
+  slate: string;
 }
 
-const TITLE_TOKEN: Record<YearSummaryTitleId, string> = {
-  streak_master: 'streak',
-  precision_star: 'precision',
-  wrong_conqueror: 'wrong',
-  quiz_marathon: 'marathon',
-  rising_scholar: 'rising',
-  fresh_start: 'fresh',
-};
-
 // 兜底值只在 theme.css 未加载（如单测环境）时生效，保持与 Token 同色
-const FALLBACK: Record<string, [string, string, string]> = {
-  streak: ['rgb(168,84,15)', 'rgb(232,162,58)', 'rgb(246,226,191)'],
-  precision: ['rgb(30,79,143)', 'rgb(94,147,216)', 'rgb(220,231,245)'],
-  wrong: ['rgb(102,57,154)', 'rgb(165,127,217)', 'rgb(234,223,245)'],
-  marathon: ['rgb(163,52,39)', 'rgb(226,118,92)', 'rgb(246,220,210)'],
-  rising: ['rgb(28,107,88)', 'rgb(77,174,140)', 'rgb(213,236,225)'],
-  fresh: ['rgb(174,63,102)', 'rgb(235,141,169)', 'rgb(248,221,229)'],
-};
-
-export function yearPosterPalette(titleId: YearSummaryTitleId): YearPosterPalette {
-  const key = TITLE_TOKEN[titleId] || 'fresh';
-  const [deep, accent, wash] = FALLBACK[key];
+export function yearPosterPalette(): YearPosterPalette {
   return {
-    deep: readCssToken(`--yp-${key}-deep`, deep),
-    accent: readCssToken(`--yp-${key}-accent`, accent),
-    wash: readCssToken(`--yp-${key}-wash`, wash),
-    paper: readCssToken('--yp-paper', 'rgb(251,246,236)'),
-    paperDeep: readCssToken('--yp-paper-deep', 'rgb(242,232,214)'),
-    ink: readCssToken('--yp-ink', 'rgb(43,34,25)'),
-    muted: readCssToken('--yp-muted', 'rgb(140,125,106)'),
-    line: readCssToken('--yp-line', 'rgba(84,60,32,0.16)'),
-    seal: readCssToken('--yp-seal', 'rgb(192,57,43)'),
+    bg: readCssToken('--yp-bg', 'rgb(236,232,224)'),
+    sheet: readCssToken('--yp-sheet', 'rgb(250,248,243)'),
+    wash: readCssToken('--yp-wash', 'rgb(245,240,228)'),
+    ink: readCssToken('--yp-ink', 'rgb(34,32,28)'),
+    muted: readCssToken('--yp-muted', 'rgb(138,132,120)'),
+    line: readCssToken('--yp-line', 'rgba(60,50,30,0.12)'),
+    track: readCssToken('--yp-track', 'rgb(238,234,225)'),
+    highlight: readCssToken('--yp-highlight', 'rgba(245,200,70,0.42)'),
+    amber: readCssToken('--yp-amber', 'rgb(232,179,60)'),
+    amberInk: readCssToken('--yp-amber-ink', 'rgb(150,104,20)'),
+    moss: readCssToken('--yp-moss', 'rgb(143,175,151)'),
+    terra: readCssToken('--yp-terra', 'rgb(217,120,90)'),
+    slate: readCssToken('--yp-slate', 'rgb(125,138,156)'),
   };
 }
 

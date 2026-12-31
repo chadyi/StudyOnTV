@@ -1,6 +1,8 @@
 export const SANS = 'system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
-// 大数字用几何感更强的西文字体，没有时回落到系统无衬线
-export const DISPLAY = '"Helvetica Neue", "Segoe UI", Roboto, Arial, ' + SANS;
+// 部分系统装的 Helvetica Neue 只有细体，Segoe UI 排在前面保证数字够粗
+export const DISPLAY = '"Segoe UI", "SF Pro Display", "Helvetica Neue", Roboto, Arial, ' + SANS;
+// 档案编号用等宽字，模仿打字机标签的克制感
+export const MONO = '"SF Mono", Consolas, "Roboto Mono", Menlo, monospace';
 
 type TrackingCtx = CanvasRenderingContext2D & { letterSpacing?: string };
 
@@ -21,35 +23,10 @@ export function clipLine(ctx: CanvasRenderingContext2D, text: string, maxW: numb
   return `${chars.join('')}…`;
 }
 
-/** 按字符折行（中英混排都适用），超出行数时末行省略号截断，返回实际行数。 */
-export function drawWrapped(
-  ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lineH: number, maxLines: number,
-): number {
-  const lines: string[] = [];
-  let cur = '';
-  let rest = '';
-  const chars = Array.from(text);
-  for (let i = 0; i < chars.length; i++) {
-    if (cur && ctx.measureText(cur + chars[i]).width > maxW) {
-      lines.push(cur);
-      cur = '';
-      if (lines.length >= maxLines) {
-        rest = chars.slice(i).join('');
-        break;
-      }
-    }
-    cur += chars[i];
-  }
-  if (cur && lines.length < maxLines) lines.push(cur);
-  lines.forEach((line, idx) => {
-    const last = idx === lines.length - 1 && rest;
-    ctx.fillText(last ? clipLine(ctx, line + rest, maxW) : line, x, y + idx * lineH);
-  });
-  return lines.length;
-}
-
-/** 字号自动收缩到给定宽度内，长数字与小语种文案不溢出。 */
-export function fitSize(ctx: CanvasRenderingContext2D, text: string, weight: number, size: number, maxW: number, family = SANS, min = 18) {
+/** 字号自动收缩到给定宽度内，长名字与小语种文案不溢出。 */
+export function fitSize(
+  ctx: CanvasRenderingContext2D, text: string, weight: number, size: number, maxW: number, family = SANS, min = 18,
+) {
   let s = size;
   font(ctx, weight, s, family);
   while (s > min && ctx.measureText(text).width > maxW) {
@@ -59,38 +36,33 @@ export function fitSize(ctx: CanvasRenderingContext2D, text: string, weight: num
   return s;
 }
 
-/** 「1712题」「89%」拆成数字与单位，单位用小字号排在数字基线上。 */
+/** 「648题」「89%」拆成数字与单位，单位用小字号排在数字基线上。 */
 export function splitValue(value: string): [string, string] {
   const m = value.match(/^([0-9][0-9.,]*)\s*(.*)$/);
   return m ? [m[1], m[2]] : [value, ''];
 }
 
-/** 数字 + 单位同基线绘制，返回总宽度。align 支持 left/right/center。 */
+/** 数字 + 单位同基线绘制，超宽时数字等比缩小，返回总宽度。 */
 export function drawNumberUnit(
-  ctx: CanvasRenderingContext2D, value: string, x: number, baseline: number,
-  numSize: number, unitSize: number, numColor: string, unitColor: string, align: CanvasTextAlign = 'left',
+  ctx: CanvasRenderingContext2D, value: string, x: number, baseline: number, numSize: number, unitSize: number,
+  numColor: string, unitColor: string, maxW = Infinity, align: 'left' | 'right' | 'center' = 'left',
 ): number {
   const [num, unit] = splitValue(value);
-  ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left';
-  font(ctx, 800, numSize, DISPLAY);
-  setTracking(ctx, -numSize * 0.02);
+  font(ctx, 600, unitSize);
+  const uw = unit ? ctx.measureText(unit).width + unitSize * 0.25 : 0;
+  const ns = fitSize(ctx, num, 700, numSize, Math.max(40, maxW - uw), DISPLAY, numSize * 0.5);
   const nw = ctx.measureText(num).width;
-  setTracking(ctx, 0);
-  font(ctx, 700, unitSize);
-  const gap = unit ? unitSize * 0.2 : 0;
-  const uw = unit ? ctx.measureText(unit).width : 0;
-  const total = nw + gap + uw;
+  const total = nw + uw;
   const sx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
-  font(ctx, 800, numSize, DISPLAY);
-  setTracking(ctx, -numSize * 0.02);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  font(ctx, 700, ns, DISPLAY);
   ctx.fillStyle = numColor;
   ctx.fillText(num, sx, baseline);
-  setTracking(ctx, 0);
   if (unit) {
-    font(ctx, 700, unitSize);
+    font(ctx, 600, unitSize);
     ctx.fillStyle = unitColor;
-    ctx.fillText(unit, sx + nw + gap, baseline);
+    ctx.fillText(unit, sx + nw + unitSize * 0.25, baseline);
   }
   return total;
 }

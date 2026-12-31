@@ -1,176 +1,196 @@
 import { exportFile } from './file-export';
-import { roundedRect } from './study-poster';
-import { activeMonthSpan, yearSummaryMedal, type YearSummaryData } from './year-summary';
-import { drawAwardMedal, drawSeal, drawSunburst, paintPaper } from './year-summary-poster-art';
-import type { HighlightIcon } from './year-summary-poster-emblem';
-import { drawHeading, drawHighlights, drawMetrics, drawSubjects } from './year-summary-poster-sections';
+import { activeMonthSpan, type YearSummaryData } from './year-summary';
 import { withAlpha, yearPosterPalette, type YearPosterPalette } from './year-summary-poster-palette';
-import { drawJourney, drawMonthlyCurve } from './year-summary-poster-rhythm';
-import { DISPLAY, clipLine, drawWrapped, fitSize, font, setTracking } from './year-summary-poster-text';
+import { drawMonthBars, drawMonthPulse, drawSubjectBars, drawTriptych, rrect } from './year-summary-poster-rhythm';
+import { DISPLAY, MONO, clipLine, drawNumberUnit, fitSize, font, setTracking } from './year-summary-poster-text';
+
+export interface PosterCell { label: string; value: string; note: string }
 
 export interface YearSummaryPosterOptions {
   data: YearSummaryData;
-  brandName: string;
   reportTag: string;
   childName: string;
-  subtitleLine: string;
+  sinceLine: string;
   titleEyebrow: string;
   titleName: string;
   titleDesc: string;
-  activeDaysBadge: string;
-  metrics: [
-    { label: string; value: string },
-    { label: string; value: string },
-    { label: string; value: string },
-    { label: string; value: string },
-  ];
+  /** 学习档案四格：累计答题、正确率、最长连胜、攻克错题 */
+  cells: PosterCell[];
   monthlyHeading: string;
-  monthlyPeakNote: string;
+  journeyHeading: string;
   /** 12 项，按月份下标取用 */
   monthLabels: string[];
-  journeyHeading: string;
-  /** 12 项「打卡 x 天 · 正确率 y%」，按月份下标取用 */
-  monthRowNotes: string[];
+  countSuffix: string;
   subjectsHeading: string;
-  subjectsEmpty: string;
-  subjectCountSuffix: string;
-  highlights: { label: string; value: string; note: string; icon: HighlightIcon }[];
-  footerSite: string;
+  highlights: PosterCell[];
+  footerLine: string;
 }
 
 const W = 1080;
 const H = 1920;
-const L = 80;
-const R = W - 80;
+const SX = 44;
+const SW = W - SX * 2;
+const L = SX + 56;
+const R = W - SX - 56;
+const CW = R - L;
 
-function drawMasthead(ctx: CanvasRenderingContext2D, pal: YearPosterPalette, opts: YearSummaryPosterOptions) {
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  font(ctx, 700, 30);
-  ctx.fillStyle = pal.ink;
-  ctx.fillText(clipLine(ctx, opts.brandName, 440), L, 82);
-
-  font(ctx, 700, 23);
-  setTracking(ctx, 2);
-  const tag = clipLine(ctx, opts.reportTag, 380);
-  const tw = ctx.measureText(tag).width;
-  roundedRect(ctx, R - tw - 40, 60, tw + 40, 44, 22);
-  ctx.strokeStyle = withAlpha(pal.deep, 0.55);
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.fillStyle = pal.deep;
-  ctx.textAlign = 'center';
-  ctx.fillText(tag, R - (tw + 40) / 2 + 1, 83);
-  setTracking(ctx, 0);
-
-  // 年份大字做一道错位描边，模仿套色印刷的纪念画报感
-  const year = String(opts.data.year);
-  ctx.textAlign = 'left';
+function drawHeader(ctx: CanvasRenderingContext2D, pal: YearPosterPalette, opts: YearSummaryPosterOptions) {
   ctx.textBaseline = 'alphabetic';
-  font(ctx, 800, 200, DISPLAY);
-  setTracking(ctx, -8);
-  ctx.strokeStyle = pal.accent;
-  ctx.lineWidth = 3;
-  ctx.strokeText(year, L - 4 + 7, 318 + 7);
-  ctx.fillStyle = pal.deep;
-  ctx.fillText(year, L - 4, 318);
+  ctx.textAlign = 'right';
+  font(ctx, 600, 22, MONO);
+  setTracking(ctx, 2);
+  ctx.fillStyle = pal.muted;
+  ctx.fillText(clipLine(ctx, opts.reportTag, 420), W - SX - 4, 84);
   setTracking(ctx, 0);
-
-  ctx.textBaseline = 'top';
-  fitSize(ctx, opts.childName, 800, 72, 520, undefined, 52);
+  ctx.textAlign = 'left';
+  fitSize(ctx, opts.childName, 800, 76, SW - 40, undefined, 48);
   ctx.fillStyle = pal.ink;
-  ctx.fillText(clipLine(ctx, opts.childName, 520), L, 350);
+  ctx.fillText(clipLine(ctx, opts.childName, SW - 40), SX + 4, 164);
   font(ctx, 500, 28);
   ctx.fillStyle = pal.muted;
-  drawWrapped(ctx, opts.subtitleLine, L, 446, 520, 40, 2);
+  ctx.fillText(clipLine(ctx, opts.sinceLine, SW - 40), SX + 6, 216);
 }
 
-function drawTitleBand(ctx: CanvasRenderingContext2D, pal: YearPosterPalette, opts: YearSummaryPosterOptions, mark: string) {
-  ctx.fillStyle = pal.deep;
-  ctx.fillRect(L, 546, R - L, 3);
+/** 主纸页：外层灰米纸面上一张柔白档案页，只靠明度差与一层极淡投影分出层次。 */
+function drawSheet(ctx: CanvasRenderingContext2D, pal: YearPosterPalette, opts: YearSummaryPosterOptions, top: number, bottom: number) {
+  ctx.save();
+  ctx.shadowColor = withAlpha(pal.ink, 0.08);
+  ctx.shadowBlur = 36;
+  ctx.shadowOffsetY = 8;
+  rrect(ctx, SX, top, SW, bottom - top, 18, pal.sheet);
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(SX, top, SW, 80);
+  ctx.clip();
+  rrect(ctx, SX, top, SW, 120, 18, pal.wash);
+  ctx.restore();
   ctx.fillStyle = pal.line;
-  ctx.fillRect(L, 555, R - L, 1.5);
+  ctx.fillRect(SX, top + 80, SW, 1.5);
+  ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  font(ctx, 700, 24);
+  font(ctx, 700, 30, MONO);
   setTracking(ctx, 6);
-  ctx.fillStyle = pal.deep;
-  ctx.fillText(clipLine(ctx, opts.titleEyebrow, 600), L, 590);
+  ctx.fillStyle = pal.amberInk;
+  ctx.fillText(String(opts.data.year), L, top + 42);
+  ctx.textAlign = 'right';
+  font(ctx, 700, 26);
+  setTracking(ctx, 4);
+  ctx.fillText(clipLine(ctx, opts.titleEyebrow, 420), R, top + 42);
   setTracking(ctx, 0);
-  fitSize(ctx, opts.titleName, 800, 84, 660, undefined, 48);
+}
+
+function drawTitle(ctx: CanvasRenderingContext2D, pal: YearPosterPalette, opts: YearSummaryPosterOptions, y: number): number {
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  fitSize(ctx, opts.titleName, 800, 62, CW - 80, undefined, 36);
+  const tw = Math.min(CW - 40, ctx.measureText(opts.titleName).width);
+  // 荧光笔只托住称号下半截，像随手划过的一道重点
+  const hx = W / 2 - tw / 2 - 24;
+  const hl = ctx.createLinearGradient(hx, 0, hx + tw + 48, 0);
+  hl.addColorStop(0, withAlpha(pal.highlight, 0));
+  hl.addColorStop(0.08, pal.highlight);
+  hl.addColorStop(0.9, pal.highlight);
+  hl.addColorStop(1, withAlpha(pal.highlight, 0));
+  ctx.fillStyle = hl;
+  ctx.fillRect(hx, y - 22, tw + 48, 28);
   ctx.fillStyle = pal.ink;
-  ctx.fillText(clipLine(ctx, opts.titleName, 660), L - 2, 628);
+  ctx.fillText(clipLine(ctx, opts.titleName, CW - 40), W / 2, y);
+  ctx.fillStyle = pal.line;
+  ctx.fillRect(W / 2 - 36, y + 38, 72, 2);
   font(ctx, 400, 28);
   ctx.fillStyle = pal.muted;
-  drawWrapped(ctx, opts.titleDesc, L, 734, 660, 40, 2);
-  drawSeal(ctx, pal, 902, 676, 132, String(opts.data.year), mark, opts.data.year);
+  ctx.fillText(clipLine(ctx, opts.titleDesc, CW - 40), W / 2, y + 90);
+  return y + 90;
 }
 
-function drawFooter(ctx: CanvasRenderingContext2D, pal: YearPosterPalette, opts: YearSummaryPosterOptions) {
-  const top = 1840;
-  ctx.beginPath();
-  ctx.moveTo(0, top);
-  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, top + Math.sin((x / W) * Math.PI * 3) * 7);
-  ctx.lineTo(W, H);
-  ctx.lineTo(0, H);
-  ctx.closePath();
-  ctx.fillStyle = pal.deep;
-  ctx.fill();
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'right';
-  font(ctx, 700, 22);
-  ctx.fillStyle = withAlpha(pal.paper, 0.9);
-  const tag = clipLine(ctx, opts.reportTag, 300);
-  ctx.fillText(tag, R, 1884);
+function drawCells(ctx: CanvasRenderingContext2D, pal: YearPosterPalette, cells: PosterCell[], y: number): number {
+  const gap = 24;
+  const cw = (CW - gap) / 2;
+  const ch = 184;
+  const colors = [pal.amber, pal.moss, pal.terra, pal.slate];
+  cells.slice(0, 4).forEach((cell, i) => {
+    const x = L + (i % 2) * (cw + gap);
+    const top = y + Math.floor(i / 2) * (ch + gap);
+    rrect(ctx, x, top, cw, ch, 12, withAlpha(colors[i], 0.08));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, top, cw, 4);
+    ctx.clip();
+    rrect(ctx, x, top, cw, 24, 12, colors[i]);
+    ctx.restore();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    font(ctx, 600, 19, MONO);
+    setTracking(ctx, 1);
+    ctx.fillStyle = pal.muted;
+    ctx.fillText(`NO.0${i + 1}`, x + 26, top + 48);
+    const nw = ctx.measureText(`NO.0${i + 1}`).width;
+    setTracking(ctx, 0);
+    font(ctx, 600, 24);
+    ctx.fillStyle = pal.ink;
+    ctx.fillText(clipLine(ctx, cell.label, cw - nw - 66), x + 40 + nw, top + 48);
+    drawNumberUnit(ctx, cell.value, x + 24, top + 122, 68, 28, pal.ink, withAlpha(pal.ink, 0.62), cw - 48);
+    ctx.fillStyle = pal.line;
+    ctx.fillRect(x + 26, top + 140, cw - 52, 1.5);
+    font(ctx, 500, 22, DISPLAY);
+    ctx.fillStyle = pal.muted;
+    ctx.fillText(clipLine(ctx, cell.note, cw - 52), x + 26, top + 170);
+  });
+  return y + ch * 2 + gap;
+}
+
+function drawHeading(ctx: CanvasRenderingContext2D, pal: YearPosterPalette, text: string, y: number) {
+  ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
-  font(ctx, 500, 22);
-  ctx.fillStyle = withAlpha(pal.paper, 0.85);
-  ctx.fillText(opts.footerSite, L, 1884);
+  font(ctx, 700, 30);
+  ctx.fillStyle = pal.ink;
+  ctx.fillText(clipLine(ctx, text, CW), L, y);
 }
 
-/** 在 Canvas 上绘制 1080×1920 年度学习纪念长图（纯离线，零外部图片与字体依赖）。 */
+/** 在 Canvas 上绘制 1080×1920 年度学习档案长图（纯离线，零外部图片与字体依赖）。 */
 export function drawYearSummaryPoster(canvas: HTMLCanvasElement, opts: YearSummaryPosterOptions): void {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const pal = yearPosterPalette(opts.data.titleId);
-  const medal = yearSummaryMedal(opts.data);
-  paintPaper(ctx, pal, W, H, opts.data.year * 31 + opts.data.totalAnswered);
-  drawSunburst(ctx, pal, 826, 266, 330);
-  drawMasthead(ctx, pal, opts);
-  drawAwardMedal(ctx, opts.data.titleId, pal, 826, 266, 112, opts.activeDaysBadge);
-  // 启程称号的勋章数字就是年份尾数，印章里已有年份，换成星标避免重复
-  drawTitleBand(ctx, pal, opts, opts.data.titleId === 'fresh_start' ? '★' : medal.mark);
-  drawMetrics(ctx, pal, opts);
-
+  const pal = yearPosterPalette();
   const span = activeMonthSpan(opts.data);
-  const box = { x: L, y: 1232, w: R - L, h: 252 };
-  if (span.active.length === 0) {
-    // 全年零答题时不留大片空白，用虚线框收住版面并复述开启信息
-    drawHeading(ctx, pal, opts.journeyHeading, '', 1200);
-    ctx.save();
-    ctx.setLineDash([6, 8]);
-    ctx.strokeStyle = pal.line;
-    ctx.lineWidth = 2;
-    roundedRect(ctx, L, box.y + 40, R - L, box.h - 80, 24);
-    ctx.stroke();
-    ctx.restore();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    font(ctx, 600, 26);
-    ctx.fillStyle = pal.muted;
-    ctx.fillText(clipLine(ctx, opts.subtitleLine, R - L - 80), W / 2, box.y + box.h / 2);
-  } else if (span.journey) {
-    drawHeading(ctx, pal, opts.journeyHeading, span.active.length > 1 ? opts.monthlyPeakNote : '', 1200);
-    drawJourney(ctx, pal, span.active, opts.monthLabels, opts.monthRowNotes, opts.subjectCountSuffix, opts.data.firstActiveDay, box);
-  } else {
-    drawHeading(ctx, pal, opts.monthlyHeading, opts.monthlyPeakNote, 1200);
-    drawMonthlyCurve(ctx, pal, span.range, opts.monthLabels, box);
+  const sheetTop = 262;
+  const sheetBottom = 1792;
+  ctx.fillStyle = pal.bg;
+  ctx.fillRect(0, 0, W, H);
+  drawHeader(ctx, pal, opts);
+  drawSheet(ctx, pal, opts, sheetTop, sheetBottom);
+
+  let y = drawTitle(ctx, pal, opts, sheetTop + 170) + 48;
+  y = drawCells(ctx, pal, opts.cells, y);
+  // 活跃月少时版面更空，节与节之间多留一些呼吸
+  const gap = span.journey ? 90 : 62;
+
+  if (span.active.length > 0) {
+    y += gap;
+    drawHeading(ctx, pal, span.journey ? opts.journeyHeading : opts.monthlyHeading, y);
+    if (span.journey) y = drawMonthBars(ctx, pal, span.active, opts.monthLabels, opts.countSuffix, L, y + 28, CW);
+    else {
+      drawMonthPulse(ctx, pal, span.range, opts.countSuffix, L, y + 10, CW, 240);
+      y += 250;
+    }
   }
-  drawSubjects(ctx, pal, opts, 1534);
-  drawHighlights(ctx, pal, opts, 1708);
-  drawFooter(ctx, pal, opts);
+  y = drawTriptych(ctx, pal, opts.highlights, L, y + gap - 22, CW);
+
+  const subjects = opts.data.subjects.slice(0, 3);
+  if (subjects.length > 0) {
+    y += gap;
+    drawHeading(ctx, pal, opts.subjectsHeading, y);
+    drawSubjectBars(ctx, pal, subjects, opts.countSuffix, L, y + 26, CW);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  font(ctx, 500, 22, DISPLAY);
+  ctx.fillStyle = pal.muted;
+  ctx.fillText(clipLine(ctx, opts.footerLine, SW), W / 2, 1862);
 }
 
 export async function exportYearSummaryPosterPng(canvas: HTMLCanvasElement, childName: string, year: number) {

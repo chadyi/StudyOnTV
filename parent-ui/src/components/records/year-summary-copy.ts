@@ -1,6 +1,5 @@
 import { t } from '@/i18n';
 import { formatHourWindow, type YearSummaryData, type YearSummaryTimeSlot, type YearSummaryTitleId } from '@/lib/year-summary';
-import type { HighlightIcon } from '@/lib/year-summary-poster-emblem';
 import type { YearSummaryPosterOptions } from '@/lib/year-summary-poster';
 
 export function titleCopy(id: YearSummaryTitleId): { name: string; desc: string } {
@@ -45,13 +44,12 @@ function formatDuration(minutes: number): string {
 }
 
 export function buildHighlights(summary: YearSummaryData) {
-  const list: { label: string; value: string; note: string; icon: HighlightIcon }[] = [];
+  const list: { label: string; value: string; note: string }[] = [];
   if (summary.peakDay) {
     list.push({
       label: t('yearSummary.peakDayLabel'),
       value: `${summary.peakDay.answered}${t('common.t009')}`,
       note: summary.peakDay.date,
-      icon: 'day',
     });
   }
   if (summary.timeSlot) {
@@ -59,7 +57,6 @@ export function buildHighlights(summary: YearSummaryData) {
       label: t('yearSummary.timeSlotLabel'),
       value: slotLabel(summary.timeSlot),
       note: formatHourWindow(summary.peakHour) || t('yearSummary.activeDaysShort', { p1: summary.activeDays }),
-      icon: 'clock',
     });
   }
   if (summary.earnedMinutes > 0 || summary.watchMinutes > 0) {
@@ -71,7 +68,6 @@ export function buildHighlights(summary: YearSummaryData) {
         useEarned && summary.watchMinutes > 0
           ? t('yearSummary.watchedSub', { p1: formatDuration(summary.watchMinutes) })
           : t('yearSummary.roundsSub', { p1: summary.roundsCompleted }),
-      icon: 'time',
     });
   }
   if (list.length === 0) {
@@ -79,7 +75,6 @@ export function buildHighlights(summary: YearSummaryData) {
       label: t('yearSummary.activeDaysLabel'),
       value: `${summary.activeDays}${t('records.t071')}`,
       note: summary.firstActiveDay || String(summary.year),
-      icon: 'calendar',
     });
   }
   return list;
@@ -92,7 +87,7 @@ export function peakMonthOf(summary: YearSummaryData) {
   );
 }
 
-export function metricItems(summary: YearSummaryData): YearSummaryPosterOptions['metrics'] {
+export function metricItems(summary: YearSummaryData): { label: string; value: string }[] {
   return [
     { label: t('yearSummary.metricAnswered'), value: `${summary.totalAnswered}${t('common.t009')}` },
     { label: t('yearSummary.metricAccuracy'), value: summary.totalAnswered > 0 ? `${summary.accuracy}%` : '—' },
@@ -108,30 +103,31 @@ export function monthRowNote(m: YearSummaryData['monthly'][number]) {
 
 export function buildYearPosterOptions(summary: YearSummaryData, displayName: string, memoryMode: boolean): YearSummaryPosterOptions {
   const info = titleCopy(summary.titleId);
-  const peak = peakMonthOf(summary);
+  const [answered, accuracy, streak, conquered] = metricItems(summary);
+  // 只用了一两个月的家庭不宜称「年度报告」，改用「学习纪念」
+  const reportTag = memoryMode ? t('yearSummary.memoryTag', { p1: summary.year }) : t('yearSummary.reportTag', { p1: summary.year });
   return {
     data: summary,
-    brandName: t('brand.name'),
-    // 只用了一两个月的家庭不宜称「年度报告」，改用「学习纪念」
-    reportTag: memoryMode ? t('yearSummary.memoryTag', { p1: summary.year }) : t('yearSummary.reportTag', { p1: summary.year }),
+    reportTag,
     childName: displayName,
-    subtitleLine: summary.firstActiveDay
+    sinceLine: summary.firstActiveDay
       ? t('yearSummary.sinceDate', { p1: summary.firstActiveDay, p2: summary.activeDays })
       : t('yearSummary.activeDaysDesc', { p1: summary.activeDays }),
     titleEyebrow: t('yearSummary.titleEyebrow'),
     titleName: info.name,
     titleDesc: info.desc,
-    activeDaysBadge: t('yearSummary.activeRoundsBadge', { p1: summary.activeDays, p2: summary.roundsCompleted }),
-    metrics: metricItems(summary),
+    cells: [
+      { ...answered, note: t('yearSummary.roundsSub', { p1: summary.roundsCompleted }) },
+      { ...accuracy, note: t('yearSummary.correctNote', { p1: summary.totalCorrect }) },
+      { ...streak, note: t('yearSummary.activeDaysShort', { p1: summary.activeDays }) },
+      { ...conquered, note: t('yearSummary.masteredNote', { p1: summary.masteredCount }) },
+    ],
     monthlyHeading: t('yearSummary.monthlyTitle'),
-    monthlyPeakNote: peak.answered > 0 ? t('yearSummary.peakMonthNote', { p1: peak.month, p2: peak.answered }) : '',
-    monthLabels: summary.monthly.map(m => t('yearSummary.monthShort', { p1: m.month })),
     journeyHeading: t('yearSummary.journeyTitle'),
-    monthRowNotes: summary.monthly.map(monthRowNote),
+    monthLabels: summary.monthly.map(m => t('yearSummary.monthShort', { p1: m.month })),
+    countSuffix: t('common.t009'),
     subjectsHeading: t('yearSummary.subjectsTitle'),
-    subjectsEmpty: t('yearSummary.subjectsEmpty'),
-    subjectCountSuffix: t('common.t009'),
     highlights: buildHighlights(summary),
-    footerSite: 'chadyi.github.io/StudyOnTV',
+    footerLine: `${t('brand.name')} · chadyi.github.io/StudyOnTV`,
   };
 }
