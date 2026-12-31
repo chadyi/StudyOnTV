@@ -131,6 +131,7 @@ class RuntimeEntryImpl : RuntimeModule {
 
     override fun handleApi(request: RuntimeApiRequest): RuntimeApiResponse? {
         RuntimeAdbTools.handleApi(request, bridge, if (kernelAttached) RuntimeOsController.currentKernel() else null)?.let { return it }
+        RuntimeDeviceBadges.handleCommunityBadgeApi(request, bridge)?.let { return it }
         if (kernelAttached) {
             RuntimeDeviceBadges.handleApi(request, RuntimeOsController.currentKernel())?.let { return it }
             RuntimeYearSummary.handleApi(request, RuntimeOsController.currentKernel())?.let { return it }

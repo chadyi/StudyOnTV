@@ -34,8 +34,19 @@ export interface StudyBadgeInput {
 }
 
 export const COMMUNITY_BADGE_STORAGE_KEY = 'sotv-community-badge-v1';
+export const COMMUNITY_DISMISSED_STORAGE_KEY = 'sotv-community-prompt-dismissed-v1';
 export const COMMUNITY_PROMPT_SESSION_KEY = 'sotv-community-prompt-snoozed';
+export const COMMUNITY_COOKIE_NAME = 'sotv_community_state';
+export const COMMUNITY_BADGE_API = '/api/runtime-ext/community-badge';
 export const BADGES_CHANGED_EVENT = 'sotv-badges-changed';
+
+export interface DeviceCommunityState {
+  supported: boolean;
+  joined: boolean;
+  dismissed: boolean;
+  /** 网络超时或 5xx 等临时错误时为 true，避免误触发自动弹窗骚扰 */
+  transientError?: boolean;
+}
 
 /** 微信交流群二维码多源回退（与仓库 docs/wechat-group-3.png 同步；EU 仅本地版禁用）。 */
 export const COMMUNITY_QR_URLS = [
@@ -49,70 +60,114 @@ export const PROJECT_ISSUES_URL = 'https://github.com/chadyi/StudyOnTV/issues';
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-function safeLocalStorage(storage?: StorageLike | null): StorageLike | null {
-  if (storage !== undefined) return storage;
+function safeStorage(kind: 'local' | 'session', override?: StorageLike | null): StorageLike | null {
+  if (override !== undefined) return override;
   try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
+    return kind === 'local'
+      ? typeof localStorage !== 'undefined' ? localStorage : null
+      : typeof sessionStorage !== 'undefined' ? sessionStorage : null;
   } catch {
     return null;
   }
 }
 
-function safeSessionStorage(storage?: StorageLike | null): StorageLike | null {
-  if (storage !== undefined) return storage;
-  try {
-    return typeof sessionStorage !== 'undefined' ? sessionStorage : null;
-  } catch {
-    return null;
-  }
+function tryGetItem(s: StorageLike | null, key: string): string | null {
+  if (!s) return null;
+  try { return s.getItem(key); } catch { return null; }
 }
 
-export function hasCommunityBadge(storage?: StorageLike | null): boolean {
-  const s = safeLocalStorage(storage);
-  if (!s) return false;
+function trySetItem(s: StorageLike | null, key: string, val: string): void {
+  if (!s) return;
+  try { s.setItem(key, val); } catch { /* 隐私模式写存储失败时保持内存态不崩溃 */ }
+}
+
+function readCommunityCookie(cookieStr?: string): 'joined' | 'dismissed' | '' {
+  const raw = cookieStr ?? (typeof document !== 'undefined' && typeof document.cookie === 'string' ? document.cookie : '');
+  if (!raw) return '';
+  for (const part of raw.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq <= 0 || part.slice(0, eq).trim() !== COMMUNITY_COOKIE_NAME) continue;
+    const val = part.slice(eq + 1).trim();
+    if (val === 'joined' || val === 'dismissed') return val;
+  }
+  return '';
+}
+
+function writeCommunityCookie(value: 'joined' | 'dismissed'): void {
+  if (typeof document === 'undefined') return;
   try {
-    const raw = s.getItem(COMMUNITY_BADGE_STORAGE_KEY);
-    if (!raw) return false;
+    if (value === 'dismissed' && readCommunityCookie() === 'joined') return;
+    // Cookie 按主机隔离而不按端口隔离，可跨家长端远程代理每次随机分配的 127.0.0.1:<port> 持久化
+    document.cookie = `${COMMUNITY_COOKIE_NAME}=${value}; Path=/; Max-Age=31536000; SameSite=Lax`;
+  } catch { /* ignore */ }
+}
+
+export function hasCommunityBadge(storage?: StorageLike | null, cookieStr?: string): boolean {
+  const raw = tryGetItem(safeStorage('local', storage), COMMUNITY_BADGE_STORAGE_KEY);
+  if (raw) {
     if (raw === '1' || raw === 'true') return true;
-    const parsed = JSON.parse(raw);
-    return Boolean(parsed && (parsed.joined === true || Number(parsed.joinedAt) > 0));
-  } catch {
-    return false;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && (parsed.joined === true || Number(parsed.joinedAt) > 0)) return true;
+    } catch { /* ignore corrupted localStorage */ }
   }
+  return (storage === undefined || cookieStr !== undefined) && readCommunityCookie(cookieStr) === 'joined';
 }
 
 export function grantCommunityBadge(storage?: StorageLike | null, nowMs = Date.now()): void {
-  const s = safeLocalStorage(storage);
-  if (s) {
-    try {
-      s.setItem(COMMUNITY_BADGE_STORAGE_KEY, JSON.stringify({ joined: true, joinedAt: nowMs }));
-    } catch {
-      /* 隐私模式写存储失败时保持内存态不崩溃 */
-    }
-  }
+  const s = safeStorage('local', storage);
+  trySetItem(s, COMMUNITY_BADGE_STORAGE_KEY, JSON.stringify({ joined: true, joinedAt: nowMs }));
+  trySetItem(s, COMMUNITY_DISMISSED_STORAGE_KEY, '1');
+  if (storage === undefined) writeCommunityCookie('joined');
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new Event(BADGES_CHANGED_EVENT));
   }
 }
 
-export function isCommunityPromptSnoozed(storage?: StorageLike | null): boolean {
-  const s = safeSessionStorage(storage);
-  if (!s) return false;
+export function isCommunityPromptSnoozed(
+  storage?: StorageLike | null,
+  localOverride?: StorageLike | null,
+  cookieStr?: string,
+): boolean {
+  if (tryGetItem(safeStorage('session', storage), COMMUNITY_PROMPT_SESSION_KEY) === '1') return true;
+  const ls = localOverride !== undefined ? localOverride : storage === undefined ? safeStorage('local') : null;
+  if (tryGetItem(ls, COMMUNITY_DISMISSED_STORAGE_KEY) === '1') return true;
+  if (storage === undefined || cookieStr !== undefined) {
+    const c = readCommunityCookie(cookieStr);
+    if (c === 'dismissed' || c === 'joined') return true;
+  }
+  return false;
+}
+
+export function snoozeCommunityPrompt(storage?: StorageLike | null, localOverride?: StorageLike | null): void {
+  trySetItem(safeStorage('session', storage), COMMUNITY_PROMPT_SESSION_KEY, '1');
+  const ls = localOverride !== undefined ? localOverride : storage === undefined ? safeStorage('local') : null;
+  trySetItem(ls, COMMUNITY_DISMISSED_STORAGE_KEY, '1');
+  if (storage === undefined && localOverride === undefined) writeCommunityCookie('dismissed');
+}
+
+export async function fetchDeviceCommunityState(
+  apiFn: (path: string, method?: string, body?: unknown) => Promise<any>,
+): Promise<DeviceCommunityState> {
   try {
-    return s.getItem(COMMUNITY_PROMPT_SESSION_KEY) === '1';
-  } catch {
-    return false;
+    const res = await apiFn(COMMUNITY_BADGE_API, 'GET');
+    if (res && typeof res === 'object') {
+      const joined = Boolean(res.joined);
+      return { supported: true, joined, dismissed: Boolean(res.dismissed) || joined };
+    }
+    return { supported: false, joined: false, dismissed: false };
+  } catch (err: any) {
+    const status = Number(err?.status) || 0;
+    const transientError = status !== 404 && status !== 405;
+    return { supported: false, joined: false, dismissed: false, ...(transientError ? { transientError: true } : {}) };
   }
 }
 
-export function snoozeCommunityPrompt(storage?: StorageLike | null): void {
-  const s = safeSessionStorage(storage);
-  if (!s) return;
-  try {
-    s.setItem(COMMUNITY_PROMPT_SESSION_KEY, '1');
-  } catch {
-    /* ignore */
-  }
+export async function saveDeviceCommunityState(
+  apiFn: (path: string, method?: string, body?: unknown) => Promise<any>,
+  patch: { joined?: boolean; dismissed?: boolean },
+): Promise<void> {
+  try { await apiFn(COMMUNITY_BADGE_API, 'PUT', patch); } catch { /* 旧版电视内核无此接口时降级到本地持久化 */ }
 }
 
 /**

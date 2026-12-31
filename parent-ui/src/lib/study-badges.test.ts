@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import {
   COMMUNITY_BADGE_STORAGE_KEY,
+  COMMUNITY_COOKIE_NAME,
   evaluateStudyBadges,
+  fetchDeviceCommunityState,
   grantCommunityBadge,
   hasCommunityBadge,
   isCommunityPromptSnoozed,
   pickHeroBadge,
+  saveDeviceCommunityState,
   shouldAutoPromptCommunityJoin,
   snoozeCommunityPrompt,
 } from './study-badges.ts';
@@ -41,6 +44,36 @@ assert.equal(shouldAutoPromptCommunityJoin({ hasBadge: hasCommunityBadge(local),
 // 异常/损坏数据不会误判为已拥有或抛错
 local.setItem(COMMUNITY_BADGE_STORAGE_KEY, '{broken');
 assert.equal(hasCommunityBadge(local), false);
+
+// 2b. 稍后再说持久写入 localStorage，且跨随机远程端口通过 host Cookie 兜底恢复
+const local2 = memoryStorage();
+const sess2 = memoryStorage();
+snoozeCommunityPrompt(sess2, local2);
+const freshSession = memoryStorage();
+assert.equal(isCommunityPromptSnoozed(freshSession, local2), true);
+assert.equal(hasCommunityBadge(memoryStorage(), `${COMMUNITY_COOKIE_NAME}=joined`), true);
+assert.equal(isCommunityPromptSnoozed(memoryStorage(), memoryStorage(), `${COMMUNITY_COOKIE_NAME}=dismissed`), true);
+assert.equal(isCommunityPromptSnoozed(memoryStorage(), memoryStorage(), `${COMMUNITY_COOKIE_NAME}=joined`), true);
+
+// 2c. 设备端 KV 接口正常同步、404 降级兼容旧内核、临时网络错误标记防误弹
+const okState = await fetchDeviceCommunityState(async () => ({ ok: true, joined: true, dismissed: true }));
+assert.deepEqual(okState, { supported: true, joined: true, dismissed: true });
+
+const legacyState = await fetchDeviceCommunityState(async () => {
+  const err: any = new Error('not found');
+  err.status = 404;
+  throw err;
+});
+assert.deepEqual(legacyState, { supported: false, joined: false, dismissed: false });
+
+const netErrState = await fetchDeviceCommunityState(async () => {
+  throw new Error('timeout');
+});
+assert.equal(netErrState.transientError, true);
+
+let putBody: unknown = null;
+await saveDeviceCommunityState(async (_p, _m, body) => { putBody = body; return { ok: true }; }, { joined: true });
+assert.deepEqual(putBody, { joined: true });
 
 // 3. 学习里程碑边界评定
 const fresh = evaluateStudyBadges({ hasCommunityBadge: false, totalAnswered: 0, streakDays: 0, wrongCount: 0, accuracyPercent: 100 });

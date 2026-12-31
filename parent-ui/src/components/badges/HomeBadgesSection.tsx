@@ -1,10 +1,15 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { api } from '@/api';
 import {
   BADGES_CHANGED_EVENT,
   evaluateStudyBadges,
+  fetchDeviceCommunityState,
+  grantCommunityBadge,
   hasCommunityBadge,
   isCommunityPromptSnoozed,
+  saveDeviceCommunityState,
   shouldAutoPromptCommunityJoin,
+  snoozeCommunityPrompt,
   type BadgeId,
 } from '@/lib/study-badges';
 import StudyBadgesCard from './StudyBadgesCard';
@@ -42,6 +47,10 @@ export default function HomeBadgesSection({
     mode: 'wall',
   });
   const [communityClaimed, setCommunityClaimed] = useState(() => hasCommunityBadge());
+  const [deviceCommunitySync, setDeviceCommunitySync] = useState<{ ready: boolean; suppressed: boolean }>({
+    ready: false,
+    suppressed: true,
+  });
 
   useEffect(() => {
     const sync = () => setCommunityClaimed(hasCommunityBadge());
@@ -54,8 +63,45 @@ export default function HomeBadgesSection({
   }, []);
 
   useEffect(() => {
-    // 必须等 /api/device 明确返回后再判断是否弹出，避免 EU 仅本地隐私版在慢网竞态下误触发外联二维码
-    if (!deviceReady) return;
+    if (!deviceReady || localOnly) {
+      setDeviceCommunitySync({ ready: false, suppressed: true });
+      return;
+    }
+    let cancelled = false;
+    setDeviceCommunitySync({ ready: false, suppressed: true });
+    fetchDeviceCommunityState(api).then(remote => {
+      if (cancelled) return;
+      if (remote.joined) {
+        grantCommunityBadge();
+        setCommunityClaimed(true);
+        setDeviceCommunitySync({ ready: true, suppressed: true });
+        return;
+      }
+      if (remote.dismissed) {
+        snoozeCommunityPrompt();
+        setDeviceCommunitySync({ ready: true, suppressed: true });
+        return;
+      }
+      if (remote.transientError) {
+        setDeviceCommunitySync({ ready: true, suppressed: true });
+        return;
+      }
+      const localJoined = hasCommunityBadge();
+      const localSnoozed = isCommunityPromptSnoozed();
+      if (remote.supported) {
+        if (localJoined) void saveDeviceCommunityState(api, { joined: true });
+        else if (localSnoozed) void saveDeviceCommunityState(api, { dismissed: true });
+      }
+      setDeviceCommunitySync({ ready: true, suppressed: localJoined || localSnoozed });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [deviceReady, localOnly, sessionId]);
+
+  useEffect(() => {
+    // 必须等 /api/device 与设备端交流群状态都就绪后再判断是否弹出，避免远程随机端口或慢网竞态下重复弹窗
+    if (!deviceReady || !deviceCommunitySync.ready || deviceCommunitySync.suppressed) return;
     const shouldPop = shouldAutoPromptCommunityJoin({
       hasBadge: communityClaimed,
       localOnly: !!localOnly,
@@ -68,7 +114,7 @@ export default function HomeBadgesSection({
       setJoinBadgeOpen(true);
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [deviceReady, communityClaimed, localOnly]);
+  }, [deviceReady, deviceCommunitySync, communityClaimed, localOnly]);
 
   const weekAnswered = historyDays.reduce((sum, day) => sum + Math.max(0, Number(day?.answered) || 0), 0);
   const weekAccuracy =

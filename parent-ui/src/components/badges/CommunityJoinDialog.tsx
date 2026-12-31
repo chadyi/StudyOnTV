@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, ExternalLink, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { api } from '@/api';
 import { t } from '@/i18n';
 import { copyText } from '@/lib/clipboard';
 import {
@@ -8,6 +9,7 @@ import {
   PROJECT_HOME_URL,
   PROJECT_ISSUES_URL,
   grantCommunityBadge,
+  saveDeviceCommunityState,
   snoozeCommunityPrompt,
 } from '@/lib/study-badges';
 import { Button } from '@/components/ui/button';
@@ -55,11 +57,13 @@ export default function CommunityJoinDialog({
 
   const dismiss = () => {
     snoozeCommunityPrompt();
+    void saveDeviceCommunityState(api, { dismissed: true });
     onOpenChange(false);
   };
 
   const confirmJoin = () => {
     grantCommunityBadge();
+    void saveDeviceCommunityState(api, { joined: true });
     toast.success(t('badges.joinGrantedToast'));
     onOpenChange(false);
     onClaimed?.();
