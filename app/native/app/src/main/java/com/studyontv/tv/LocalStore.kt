@@ -137,18 +137,48 @@ class LocalStore(
         return if (child == DEFAULT_CHILD) key else "child:$child:$key"
     }
 
-    internal fun rawGet(key: String, default: String = ""): String =
-        readableDatabase.rawQuery("SELECT v FROM kv WHERE k=?", arrayOf(key)).use {
-            if (it.moveToFirst()) it.getString(0) ?: default else default
+    internal fun rawGet(key: String, default: String = ""): String {
+        val stored = readableDatabase.rawQuery("SELECT v FROM kv WHERE k=?", arrayOf(key)).use {
+            if (it.moveToFirst()) it.getString(0) ?: "" else ""
         }
+        if (!isSecretKvKey(key) || stored.isEmpty()) return stored.ifEmpty { default }
+        if (CredentialCipher.isEncrypted(stored)) {
+            return CredentialCipher.decrypt(appContext, stored).ifEmpty { default }
+        }
+        // 老版本留下的明文在首次读取时就地改为密文；迁移失败也只在本次内存使用，不回写明文。
+        try {
+            writeKv(key, CredentialCipher.encrypt(appContext, stored))
+        } catch (_: Exception) {
+        }
+        return stored
+    }
 
     internal fun rawSet(key: String, value: String) {
-        writableDatabase.insertWithOnConflict("kv", null, ContentValues().apply {
-            put("k", key); put("v", value)
-        }, SQLiteDatabase.CONFLICT_REPLACE)
+        val stored = if (isSecretKvKey(key) && value.isNotEmpty()) {
+            // 加密失败时宁可不保存，也绝不让凭据以明文落盘。
+            try {
+                CredentialCipher.encrypt(appContext, value)
+            } catch (_: Exception) {
+                return
+            }
+        } else {
+            value
+        }
+        writeKv(key, stored)
         if (key == "config" || key.endsWith(":config") || key == "speech_settings") {
             configCache.clear()
         }
+    }
+
+    private fun writeKv(key: String, value: String) {
+        writableDatabase.insertWithOnConflict("kv", null, ContentValues().apply {
+            put("k", key); put("v", value)
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    private fun isSecretKvKey(key: String): Boolean {
+        val leaf = key.substringAfterLast(':')
+        return leaf in SECRET_KV_KEYS || leaf.startsWith("rt_secret_")
     }
 
     fun get(key: String, default: String = ""): String = rawGet(scoped(key), default)

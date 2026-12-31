@@ -334,6 +334,16 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
             )
             return """{"ok":true}"""
         }
+        if (action == "getRemoteParentIdentity") {
+            val identity = ParentDeviceCredential.ensure(b)
+                ?: return """{"ok":false,"error":"identity_unavailable"}"""
+            return JSONObject()
+                .put("ok", true)
+                .put("deviceId", identity.deviceId)
+                .put("name", identity.name)
+                .put("publicKey", identity.publicKey)
+                .toString()
+        }
         if (action == "removeRemotePair") {
             val payload = try { JSONObject(payloadJson.ifBlank { "{}" }) } catch (_: Exception) { JSONObject() }
             val devObj = try { JSONObject(deviceJson.ifBlank { "{}" }) } catch (_: Exception) { JSONObject() }

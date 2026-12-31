@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { api, getHost } from '@/api';
 import { Switch } from '@/components/ui/switch';
 import { ListGroup, ListRow } from '@/components/ui/list';
+import { Button } from '@/components/ui/button';
+import { DeviceRemoteRelayAudit, remoteRelayAuditKey } from './DeviceRemoteRelayAudit';
 
 export type RelayState = {
   localOnly?: boolean;
@@ -20,9 +22,65 @@ type ParentBridge = {
   runtimeCall?: (action: string, payloadJson: string) => string;
 };
 
+type PairedParent = {
+  deviceId: string;
+  name?: string;
+  createdAt?: number;
+  lastSeenAt?: number;
+};
+
+type PairedParentsState = {
+  locked?: boolean;
+  devices?: PairedParent[];
+};
+
+type ParentIdentity = {
+  ok?: boolean;
+  deviceId?: string;
+  name?: string;
+  publicKey?: string;
+};
+
 const PARENT_APP_ZH_URL = 'https://www.pgyer.com/tilegetijiazhangduan';
 const PARENT_APP_GLOBAL_URL = 'https://github.com/chadyi/StudyOnTV/releases';
 const PROMPT_DISMISS_PREFIX = 'sotv_remote_prompt_dismissed_';
+const identityRegistrationByHost = new Map<string, Promise<void>>();
+
+async function registerParentIdentityWithDevice(): Promise<void> {
+  const b = parentBridge();
+  if (!b?.runtimeCall) return;
+  let raw: string | undefined;
+  try {
+    raw = b.runtimeCall('getRemoteParentIdentity', '{}');
+  } catch {
+    return;
+  }
+  if (!raw) return;
+  let identity: ParentIdentity;
+  try {
+    identity = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!identity?.ok || !identity.deviceId || !identity.publicKey) return;
+  await api('/api/remote-relay/parents', 'POST', {
+    deviceId: identity.deviceId,
+    name: identity.name || '',
+    publicKey: identity.publicKey,
+  });
+}
+
+/** 家长端首次访问远程页面时登记自己的长期公钥，供电视端单独撤销。 */
+function ensureParentIdentityRegistered(): void {
+  const b = parentBridge();
+  if (!b?.runtimeCall) return;
+  const key = getHost() || 'default';
+  if (identityRegistrationByHost.has(key)) return;
+  const pending = registerParentIdentityWithDevice().catch(() => {
+    if (identityRegistrationByHost.get(key) === pending) identityRegistrationByHost.delete(key);
+  });
+  identityRegistrationByHost.set(key, pending);
+}
 
 export function parentBridge(): ParentBridge | null {
   if (typeof window === 'undefined') return null;
@@ -80,6 +138,7 @@ export function syncRemoteRelayToParentApp(relay: RelayState | undefined, device
         const parsed = JSON.parse(raw);
         if (parsed && parsed.ok === false) return false;
       }
+      ensureParentIdentityRegistered();
       return true;
     } else if (relay.enabled === false) {
       b.runtimeCall('removeRemotePair', '{}');
@@ -106,7 +165,6 @@ export default function DeviceRemoteRelaySection({
   const downloadUrl = locale.startsWith('zh') ? PARENT_APP_ZH_URL : PARENT_APP_GLOBAL_URL;
   const reqSeqRef = useRef(0);
   const inFlightRef = useRef(0);
-
   const query = useQuery<RelayState>({
     queryKey: ['remote-relay', sessionId],
     queryFn: async () => {
@@ -127,6 +185,26 @@ export default function DeviceRemoteRelaySection({
   });
 
   const data = query.data;
+  const enabled = !!data?.enabled;
+  const parentsQuery = useQuery<PairedParentsState>({
+    queryKey: ['remote-relay-parents', sessionId],
+    queryFn: () => api('/api/remote-relay/parents'),
+    enabled: !localOnly && !data?.localOnly && enabled,
+    refetchInterval: 10000,
+    retry: false,
+  });
+  const revokeParent = useMutation({
+    mutationFn: (deviceId: string) =>
+      api('/api/remote-relay/parents/revoke', 'POST', { deviceId }),
+    onSuccess: (next: PairedParentsState) => {
+      queryClient.setQueryData(['remote-relay-parents', sessionId], next);
+      queryClient.invalidateQueries({ queryKey: remoteRelayAuditKey(sessionId) });
+      toast.success(t('device.t229'));
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || t('device.t223'));
+    },
+  });
 
   const update = useMutation({
     mutationFn: async ({ enabled }: { enabled: boolean; seq: number }) =>
@@ -149,6 +227,7 @@ export default function DeviceRemoteRelaySection({
       if (vars.seq !== reqSeqRef.current) return;
       queryClient.setQueryData(['remote-relay', sessionId], next);
       syncRemoteRelayToParentApp(next, device);
+      queryClient.invalidateQueries({ queryKey: remoteRelayAuditKey(sessionId) });
     },
     onError: (err: any, vars, ctx) => {
       if (vars.seq !== reqSeqRef.current) return;
@@ -171,7 +250,6 @@ export default function DeviceRemoteRelaySection({
     return null;
   }
 
-  const enabled = !!data?.enabled;
   const status = data?.status || (enabled ? 'connecting' : 'disabled');
   const statusDotClass =
     status === 'connected'
@@ -192,7 +270,9 @@ export default function DeviceRemoteRelaySection({
             ? t('device.t220')
             : t('device.t218');
 
+  const pairedParents = enabled ? parentsQuery.data?.devices || [] : [];
   return (
+    <>
     <ListGroup id="setting-remote-relay">
       <ListRow
         title={
@@ -239,5 +319,38 @@ export default function DeviceRemoteRelaySection({
         />
       </ListRow>
     </ListGroup>
+    {enabled && parentsQuery.data && (
+      <ListGroup title={t('device.t226')}>
+        {pairedParents.length === 0 ? (
+          <ListRow title={t('device.t230')} />
+        ) : (
+          pairedParents.map(parent => (
+            <ListRow
+              key={parent.deviceId}
+              title={parent.name || 'StudyOnTV'}
+              hint={
+                parent.lastSeenAt
+                  ? t('device.t232', { p1: new Date(parent.lastSeenAt).toLocaleString() })
+                  : t('device.t231')
+              }
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={revokeParent.isPending}
+                onClick={() => {
+                  if (!window.confirm(t('device.t228'))) return;
+                  revokeParent.mutate(parent.deviceId);
+                }}
+              >
+                {t('device.t227')}
+              </Button>
+            </ListRow>
+          ))
+        )}
+      </ListGroup>
+    )}
+    {data && !data.localOnly && !localOnly && <DeviceRemoteRelayAudit sessionId={sessionId} />}
+    </>
   );
 }
