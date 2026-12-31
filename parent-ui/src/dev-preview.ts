@@ -1,6 +1,7 @@
 import {defaults} from './schema';
 import {builtinProviders} from './ai-providers';
 import {handlePreviewDictation} from './lib/dictation';
+import {handlePreviewYearSummary} from './lib/year-summary';
 import math from '../../data/banks/math-100.json';
 
 let configsByChild:Record<string,any>={'':{...defaults,autoRead:true,readScope:'questionOptions',quizBanks:['二年级数学','语文古诗'],version:1},c2:{...defaults,autoRead:false,readScope:'question',quizBanks:['英语词汇'],version:1}};
@@ -75,13 +76,12 @@ export async function previewApi(path:string,method:string,body:any){
  }
  if(route==='/api/children/switch'){children=children.map(c=>({...c,active:c.id===body.id}));return structuredClone({ok:true,items:children,active:body.id});}
  if(route==='/api/children/delete'){children=children.filter(c=>c.id!==body.id);return structuredClone({ok:true,items:children,active:children.find(c=>c.active)?.id||''});}
- if(route==='/api/system-settings')return{ok:true};
  if(route==='/api/reminder'&&method==='POST'){
   const message=String(body?.message||'').trim().slice(0,80);
   if(!message)throw new Error('请输入提醒内容');
   return{ok:true,shownVia:'overlay',message,durationSeconds:Math.min(120,Math.max(5,Number(body?.durationSeconds)||15)),speak:!!body?.speak};
  }
- const dictRes=handlePreviewDictation(route,method,body);if(dictRes)return dictRes;
+ const dictRes=handlePreviewDictation(route,method,body)||handlePreviewYearSummary(route,path,activeChild,(children.find(c=>c.id===activeChild)||children[0])?.name||'孩子1',study.masteredCount);if(dictRes)return dictRes;
  if(route==='/api/remote'){
   if(body.action==='credit'){learning.remainingSeconds=Math.max(0,learning.remainingSeconds+body.minutes*60);learning.todayLimitMinutes=(learning.todayLimitMinutes??config.dailyMinutes)+body.minutes;return structuredClone({learning});}
   learning.override=body.action==='cancel'?null:{mode:body.action,untilShutdown:body.untilShutdown===true,remainingSeconds:body.untilShutdown?-1:(body.minutes||30)*60,at:Date.now()};
@@ -220,7 +220,6 @@ export async function previewApi(path:string,method:string,body:any){
  if(route==='/api/banks/fetch')return{ok:true,data:structuredClone(previewFetchedBank)};
  if(route==='/api/speech/probe')return{ok:true,engine:'com.google.android.tts',language:'zh-CN',langStatus:0,hint:'本地语音可用（com.google.android.tts）'};
  if(route==='/api/speech/engines')return{defaultEngine:'com.google.android.tts',engines:[{name:'com.google.android.tts',label:'Google 文字转语音',default:true},{name:'com.example.voice',label:'讯飞语音',default:false}]};
- if(route==='/api/speech/install-voice')return{ok:true};
  if(route==='/api/speech/test')return{ok:true,mode:'system',reason:'ok',language:'zh-CN'};
  if(route==='/api/speech'){if(method==='PUT'){const {autoRead,readScope,...shared}=body||{};if('autoRead' in (body||{}))configsByChild[activeChild].autoRead=!!autoRead;if(readScope)configsByChild[activeChild].readScope=readScope;speech={...speech,...shared,azureKeySet:body.clearKeys?false:!!body.azureKey||speech.azureKeySet,aliyunSecretSet:body.clearKeys?false:!!body.aliyunSecret||speech.aliyunSecretSet};delete speech.azureKey;delete speech.aliyunSecret;}return structuredClone({...speech,autoRead:!!configsByChild[activeChild].autoRead,readScope:configsByChild[activeChild].readScope||'question'});}
  if(route==='/api/bank-automation'){if(method==='PUT')automation={...automation,...body};return structuredClone(automation);}
@@ -302,6 +301,6 @@ export async function previewApi(path:string,method:string,body:any){
   };
  }
  if(route==='/api/holidays')return{year:new Date().getFullYear(),count:0};
- if(route==='/api/logout')return{ok:true};
+ if(route==='/api/logout'||route==='/api/system-settings'||route==='/api/speech/install-voice')return{ok:true};
  throw new Error('开发预览暂不支持此操作');
 }

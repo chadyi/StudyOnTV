@@ -67,6 +67,7 @@
       state.chosen = true;
       state.choosingChild = false;
       app.pill();
+      if (app.syncQuizBadges) app.syncQuizBadges(true);
       if (afterMode === 'hub') {
         app.loadState(function () { renderHub(); });
       } else if (afterMode === 'start') {

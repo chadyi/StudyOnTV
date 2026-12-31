@@ -46,6 +46,7 @@
       state.learning = result.status || state.learning;
       if (result.study) state.study = result.study;
       app.pill();
+      if (app.syncQuizBadges) app.syncQuizBadges(false);
       if (result.wrongEmpty) {
         app.toast(T('quiz.wrongEmptyToast'));
         app.loadState(function () {

@@ -1,17 +1,18 @@
-import { ChevronRight, Share2 } from 'lucide-react';
+import { CalendarRange, ChevronRight, Share2 } from 'lucide-react';
 import { t } from '@/i18n';
 import type { BadgeId, BadgeProgress } from '@/lib/study-badges';
 import { Button } from '@/components/ui/button';
 import MedalSvg from './MedalSvg';
 import { badgeTitle } from './badge-copy';
 
-/** 首页运动奖牌风学习徽章展示卡：一眼看清已点亮奖牌，点击展开勋章墙或战绩海报。 */
+/** 首页运动奖牌风学习徽章展示卡：一眼看清已点亮奖牌，点击展开勋章墙、战绩海报或年度总结。 */
 export default function StudyBadgesCard({
   badges,
   hasCommunity,
   localOnly,
   onOpenWall,
   onOpenPoster,
+  onOpenYearSummary,
   onOpenJoin,
   className = '',
 }: {
@@ -20,6 +21,7 @@ export default function StudyBadgesCard({
   localOnly?: boolean;
   onOpenWall: (badgeId?: BadgeId) => void;
   onOpenPoster: () => void;
+  onOpenYearSummary?: () => void;
   onOpenJoin: () => void;
   className?: string;
 }) {
@@ -83,6 +85,12 @@ export default function StudyBadgesCard({
           <Share2 />
           {t('badges.posterAction')}
         </Button>
+        {onOpenYearSummary && (
+          <Button type="button" size="sm" variant="tonal" className="flex-1" onClick={onOpenYearSummary}>
+            <CalendarRange />
+            {t('yearSummary.entryBtn')}
+          </Button>
+        )}
       </div>
     </section>
   );

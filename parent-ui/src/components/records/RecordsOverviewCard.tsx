@@ -1,5 +1,5 @@
 import { t } from '@/i18n';
-import { RefreshCw } from 'lucide-react';
+import { CalendarRange, RefreshCw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Stat, StatGroup } from '@/components/ui/stat';
@@ -18,6 +18,7 @@ type Props = {
   onRefresh: () => void;
   onPracticeWrong: () => void;
   onOpenWrongBook: () => void;
+  onOpenYearSummary?: () => void;
 };
 
 export default function RecordsOverviewCard({
@@ -32,18 +33,31 @@ export default function RecordsOverviewCard({
   onRefresh,
   onPracticeWrong,
   onOpenWrongBook,
+  onOpenYearSummary,
 }: Props) {
   return (
     <section
       className="surface p-5 sm:p-6"
       aria-label={t('records.t069')}
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <GroupTitle>{t('records.t069')}</GroupTitle>
         <div className="flex items-center gap-1.5">
           {streakDays > 0 && (
             <Badge variant="secondary" className="gap-1 font-normal">
               {t('records.t070')} {streakDays} {t('records.t071')}</Badge>
+          )}
+          {onOpenYearSummary && (
+            <Button
+              type="button"
+              variant="tonal"
+              size="sm"
+              className="h-7 gap-1 px-2.5 text-xs"
+              onClick={onOpenYearSummary}
+            >
+              <CalendarRange className="size-3.5" />
+              {t('yearSummary.entryBtn')}
+            </Button>
           )}
           <Button
             type="button"

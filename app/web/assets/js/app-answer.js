@@ -113,6 +113,7 @@
       if (result.finished) app.clearRound();
       else if (result.next && result.next.nonce) app.saveRound(result.next);
       app.pill();
+      if (app.syncQuizBadges) app.syncQuizBadges(true);
       all('#qOptions [data-opt]').forEach(function (el) {
         var i = +el.getAttribute('data-opt');
         if (result.correctIndices.indexOf(i) >= 0) markOption(el, 'right');

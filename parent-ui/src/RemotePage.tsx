@@ -262,6 +262,8 @@ export default function RemotePage({
             />
             <HomeBadgesSection
               className="order-3"
+              sessionId={sessionId}
+              activeChild={state?.activeChild}
               study={study}
               historyDays={history.data?.items || []}
               todayAccuracy={todayAccuracy}

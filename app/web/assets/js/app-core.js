@@ -364,7 +364,7 @@
         if (result.runtimeExt && result.runtimeExt.sessionToken) state.sessionToken = String(result.runtimeExt.sessionToken);
         state.loaded = true;
         if (window.SOTV_I18N) window.SOTV_I18N.init(state.config.language);
-        pill(); applyTheme(state.config.theme); applyFont();
+        pill(); if (app.syncQuizBadges) app.syncQuizBadges(false); applyTheme(state.config.theme); applyFont();
       }
       if (callback) callback(error, result);
     });

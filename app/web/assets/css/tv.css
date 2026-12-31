@@ -32,9 +32,15 @@ button { font-family: inherit; }
 .brand { font-weight: 800; white-space: nowrap; padding: 8px 12px 8px 0; margin: -8px 0; }
 .pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .clock, .counter { font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* 答题时右上角只留第几题 */
-.counter, body.on-quiz .pill, body.on-quiz .clock, body.on-lock .pill, body.on-pair .pill, body.is-lit .clock { display: none; }
+/* 答题时右上角保留已获徽章与第几题 */
+.counter, .quiz-badges, body.on-quiz .pill, body.on-quiz .clock, body.on-lock .pill, body.on-pair .pill, body.is-lit .clock { display: none; }
 body.on-quiz .counter { display: block; font-weight: 700; }
+body.on-quiz .quiz-badges { display: flex; align-items: center; flex-shrink: 0; }
+.quiz-badges:empty { display: none; }
+.quiz-badge { display: block; flex-shrink: 0; }
+.quiz-badge.is-new { -webkit-animation: badgePop .48s ease-out; animation: badgePop .48s ease-out; }
+@-webkit-keyframes badgePop { 0% { opacity: 0; -webkit-transform: scale(.55); } 65% { opacity: 1; -webkit-transform: scale(1.14); } 100% { opacity: 1; -webkit-transform: scale(1); } }
+@keyframes badgePop { 0% { opacity: 0; transform: scale(.55); } 65% { opacity: 1; transform: scale(1.14); } 100% { opacity: 1; transform: scale(1); } }
 .counter b { font-weight: 800; }
 
 html.tv-device .topbar { height: 12rem; padding: 0 7rem; }
@@ -42,6 +48,9 @@ html.tv-device .brand { font-size: 2.4rem; }
 html.tv-device .pill, html.tv-device .clock { margin-left: 3rem; font-size: 2.2rem; }
 html.tv-device .clock { font-weight: 600; }
 .clock:empty { display: none; }
+html.tv-device .quiz-badges { margin-right: 1.6rem; }
+html.tv-device .quiz-badge { width: 4.4rem; height: 4.4rem; margin-right: 1rem; }
+html.tv-device .quiz-badge:last-child { margin-right: 0; }
 html.tv-device .counter { font-size: 2.4rem; }
 html.tv-device .counter b { margin-right: .3em; font-size: 3.4rem; }
 
@@ -50,6 +59,9 @@ html:not(.tv-device) body.on-quiz .topbar { max-width: none; }
 html:not(.tv-device) .brand { font-size: 15px; }
 html:not(.tv-device) .pill { margin-left: 14px; font-size: 13px; }
 html:not(.tv-device) .clock { display: none; }
+html:not(.tv-device) .quiz-badges { margin-right: 10px; }
+html:not(.tv-device) .quiz-badge { width: 26px; height: 26px; margin-right: 5px; }
+html:not(.tv-device) .quiz-badge:last-child { margin-right: 0; }
 html:not(.tv-device) .counter { font-size: 15px; }
 html:not(.tv-device) .counter b { margin-right: 4px; font-size: 21px; }
 

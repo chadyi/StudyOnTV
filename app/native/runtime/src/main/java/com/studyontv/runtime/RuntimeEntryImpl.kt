@@ -131,7 +131,11 @@ class RuntimeEntryImpl : RuntimeModule {
 
     override fun handleApi(request: RuntimeApiRequest): RuntimeApiResponse? {
         RuntimeAdbTools.handleApi(request, bridge, if (kernelAttached) RuntimeOsController.currentKernel() else null)?.let { return it }
-        if (kernelAttached) RuntimeOsController.handleApi(request)?.let { return it }
+        if (kernelAttached) {
+            RuntimeDeviceBadges.handleApi(request, RuntimeOsController.currentKernel())?.let { return it }
+            RuntimeYearSummary.handleApi(request, RuntimeOsController.currentKernel())?.let { return it }
+            RuntimeOsController.handleApi(request)?.let { return it }
+        }
         RuntimeRemoteRelay.handleApi(request, bridge)?.let { return it }
         RuntimeDictation.handleApi(request, bridge)?.let { return it }
         if (request.method == "GET" && (

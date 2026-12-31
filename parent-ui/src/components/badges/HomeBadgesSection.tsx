@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   BADGES_CHANGED_EVENT,
   evaluateStudyBadges,
@@ -11,8 +11,12 @@ import StudyBadgesCard from './StudyBadgesCard';
 import CommunityJoinDialog from './CommunityJoinDialog';
 import BadgeWallDialog from './BadgeWallDialog';
 
-/** 首页学习徽章区块：挂载紧凑奖牌卡、勋章墙/战绩海报，并托管首次无徽章自动弹窗逻辑。 */
+const YearSummaryDialog = lazy(() => import('@/components/records/YearSummaryDialog'));
+
+/** 首页学习徽章区块：挂载紧凑奖牌卡、勋章墙/战绩海报/年度总结，并托管首次无徽章自动弹窗逻辑。 */
 export default function HomeBadgesSection({
+  sessionId,
+  activeChild,
   study,
   historyDays,
   todayAccuracy,
@@ -21,6 +25,8 @@ export default function HomeBadgesSection({
   localOnly,
   className = '',
 }: {
+  sessionId: number;
+  activeChild?: string;
   study: any;
   historyDays: any[];
   todayAccuracy: number | null;
@@ -30,6 +36,7 @@ export default function HomeBadgesSection({
   className?: string;
 }) {
   const [joinBadgeOpen, setJoinBadgeOpen] = useState(false);
+  const [yearSummaryOpen, setYearSummaryOpen] = useState(false);
   const [badgeWall, setBadgeWall] = useState<{ open: boolean; mode: 'wall' | 'poster'; badgeId?: BadgeId }>({
     open: false,
     mode: 'wall',
@@ -97,6 +104,7 @@ export default function HomeBadgesSection({
         localOnly={localOnly}
         onOpenWall={badgeId => setBadgeWall({ open: true, mode: 'wall', badgeId })}
         onOpenPoster={() => setBadgeWall({ open: true, mode: 'poster' })}
+        onOpenYearSummary={() => setYearSummaryOpen(true)}
         onOpenJoin={() => setJoinBadgeOpen(true)}
       />
       <CommunityJoinDialog
@@ -118,6 +126,17 @@ export default function HomeBadgesSection({
         localOnly={localOnly}
         onRequestJoin={() => setJoinBadgeOpen(true)}
       />
+      {yearSummaryOpen && (
+        <Suspense fallback={null}>
+          <YearSummaryDialog
+            open={yearSummaryOpen}
+            onOpenChange={setYearSummaryOpen}
+            sessionId={sessionId}
+            activeChild={activeChild}
+            childName={activeChildName}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

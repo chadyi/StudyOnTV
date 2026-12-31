@@ -11,6 +11,7 @@ import UsageDetailsSection from './components/records/UsageDetailsSection';
 import { clampPercent, toNumber, type EventItem, type HistoryDay } from './components/records/record-metrics';
 
 const AiGenerateDialog = lazy(() => import('./components/bank/AiGenerateDialog'));
+const YearSummaryDialog = lazy(() => import('./components/records/YearSummaryDialog'));
 
 export default function RecordsPage({
   sessionId,
@@ -26,6 +27,7 @@ export default function RecordsPage({
   onOpenWrongBook: (opts?: { subject?: string; scope?: WrongScope }) => void;
 }) {
   const [aiPreset, setAiPreset] = useState<AiGeneratePreset | null>(null);
+  const [yearSummaryOpen, setYearSummaryOpen] = useState(false);
   const analytics = useQuery({
     queryKey: ['analytics', sessionId],
     queryFn: () => api('/api/analytics?days=14'),
@@ -158,6 +160,7 @@ export default function RecordsPage({
             onRefresh={refreshAll}
             onPracticeWrong={() => setAiPreset({ fromWrongBook: true })}
             onOpenWrongBook={() => onOpenWrongBook({ scope: wrongCount > 0 ? 'current' : 'ever' })}
+            onOpenYearSummary={() => setYearSummaryOpen(true)}
           />
           <LearningDiagnosisSection
             sessionId={sessionId}
@@ -183,6 +186,17 @@ export default function RecordsPage({
             }}
             sessionId={sessionId}
             initialPreset={aiPreset}
+          />
+        </Suspense>
+      )}
+      {yearSummaryOpen && (
+        <Suspense fallback={null}>
+          <YearSummaryDialog
+            open={yearSummaryOpen}
+            onOpenChange={setYearSummaryOpen}
+            sessionId={sessionId}
+            activeChild={activeChild}
+            childName={childName}
           />
         </Suspense>
       )}
