@@ -161,10 +161,16 @@ export default function AiSettings({ sessionId }: { sessionId: number }) {
         <div className="flex w-full min-w-0 items-center gap-3 sm:w-72">
           <Input
             id="ai-key"
-            type="password"
+            type="text"
             autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            data-1p-ignore=""
+            data-lpignore="true"
+            data-bwignore="true"
             aria-label="API Key"
-            className="min-w-0 flex-1"
+            className="min-w-0 flex-1 secret-input"
             value={form.apiKey}
             onChange={e => edit({ apiKey: e.target.value })}
             placeholder={form.hasKey ? t('ai.t021') : t('ai.t022')}

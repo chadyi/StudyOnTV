@@ -201,7 +201,23 @@ export default function SpeechSettings({ sessionId }: { sessionId: number }) {
     return (
       <Field key={key} data-invalid={!!error}>
         <FieldLabel htmlFor={id} className="font-normal">{label}</FieldLabel>
-        <Input id={id} aria-label={label} aria-invalid={!!error} type={password ? 'password' : 'text'} autoComplete="off" value={form[key] || ''} placeholder={password && form[key + 'Set'] ? t('speech.t061') : ''} onChange={e => change(key, e.target.value)} />
+        <Input
+          id={id}
+          aria-label={label}
+          aria-invalid={!!error}
+          type="text"
+          autoComplete="off"
+          autoCorrect={password ? 'off' : undefined}
+          autoCapitalize={password ? 'off' : undefined}
+          spellCheck={password ? false : undefined}
+          data-1p-ignore={password ? '' : undefined}
+          data-lpignore={password ? 'true' : undefined}
+          data-bwignore={password ? 'true' : undefined}
+          className={password ? 'secret-input' : undefined}
+          value={form[key] || ''}
+          placeholder={password && form[key + 'Set'] ? t('speech.t061') : ''}
+          onChange={e => change(key, e.target.value)}
+        />
         {password && form[key + 'Set'] && <FieldDescription className="text-xs">{t('speech.t062')}</FieldDescription>}
         <FieldError>{error}</FieldError>
       </Field>
