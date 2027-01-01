@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.40",
-  "runtimeCode": 48,
+  "runtimeVersion": "1.4.41",
+  "runtimeCode": 49,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 自动同步当年法定节假日，修复跨年元旦等节假日「周末与节假日上限」未自动生效的问题",
-  "publishedAt": "2027-01-01T03:18:09.985Z",
+  "notes": "- 优化数学算式、比较符号、分数与填空括号的题目朗读效果\n- 修复填空回填重读、作答后与页面暂停时语音未及时停止的问题\n- 朗读设置新增 0.7x 慢速档，本地语音检测补齐引擎版本与最近异常提示",
+  "publishedAt": "2027-01-01T04:21:01.559Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.40.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/8c4a0c92b4d22857fe4e2804d159d61badaef225/StudyOnTV-Runtime-v1.4.40.apk",
-    "sha256": "73350c438c5a0a3077718334668b78f6822a751f8a32b41e477b9e4c16e94985",
-    "size": 2501068,
+    "name": "StudyOnTV-Runtime-v1.4.41.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/20d9d6b1ce52b273acdf1c096af7a30998405aa0/StudyOnTV-Runtime-v1.4.41.apk",
+    "sha256": "ee24c80a2fd9a5866c0a6d23ee8bb2bef2a54f9dbafbc83050a76fd6a40d9c11",
+    "size": 2575997,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
