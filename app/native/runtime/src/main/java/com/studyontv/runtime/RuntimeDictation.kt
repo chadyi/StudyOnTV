@@ -48,12 +48,20 @@ object RuntimeDictation {
     private var language = "auto"
     private var waitingManual = false
     private var updatedAt = 0L
+    private var updatedAtMono = 0L
     @Volatile private var gateFallbackActive = false
+    private val monoStartNano = System.nanoTime()
+
+    private fun defaultMonotonicMs(): Long {
+        val elapsed = try { android.os.SystemClock.elapsedRealtime() } catch (_: Throwable) { 0L }
+        return if (elapsed > 0L) elapsed else ((System.nanoTime() - monoStartNano) / 1_000_000L) + 1_000L
+    }
 
     fun needsGateOverlay(): Boolean = gateFallbackActive && state != STATE_IDLE
 
-    /** 可注入时钟与调度器，供纯 JVM 单元测试验证状态机与并发不变量。 */
+    /** 可注入墙钟、单调钟与调度器，供纯 JVM 单元测试验证状态机与并发不变量。 */
     var clockMs: () -> Long = { System.currentTimeMillis() }
+    var monotonicMs: () -> Long = { defaultMonotonicMs() }
     var schedulerOverride: ((Long, Runnable) -> (() -> Unit))? = null
     private var overrideCancel: (() -> Unit)? = null
 
@@ -75,6 +83,7 @@ object RuntimeDictation {
             repeatIndex = 0
             waitingManual = false
             updatedAt = 0L
+            updatedAtMono = 0L
             bridgeToRefresh = if (hadGate) activeBridge else null
             activeBridge = null
             executor?.shutdownNow()
@@ -97,8 +106,10 @@ object RuntimeDictation {
             language = "auto"
             waitingManual = false
             updatedAt = 0L
+            updatedAtMono = 0L
             gateFallbackActive = false
             clockMs = { System.currentTimeMillis() }
+            monotonicMs = { defaultMonotonicMs() }
             schedulerOverride = null
         }
     }
@@ -231,7 +242,7 @@ object RuntimeDictation {
             intervalSeconds = interval
             language = lang
             waitingManual = false
-            updatedAt = clockMs()
+            touchUpdatedLocked()
             sid = sessionId
             tok = stepToken
         }
@@ -260,7 +271,7 @@ object RuntimeDictation {
                         cancelScheduledLocked()
                         stepToken++
                         state = STATE_PAUSED
-                        updatedAt = clockMs()
+                        touchUpdatedLocked()
                     }
                 }
                 "resume" -> {
@@ -349,7 +360,7 @@ object RuntimeDictation {
         currentIndex = targetIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
         repeatIndex = 0
         waitingManual = false
-        updatedAt = clockMs()
+        touchUpdatedLocked()
         val sid = sessionId
         val tok = stepToken
         scheduleLocked(60L) { runStep(host, sid, tok, index = currentIndex, nextRepeat = 1) }
@@ -360,7 +371,7 @@ object RuntimeDictation {
         stepToken++
         state = STATE_ANSWERS
         waitingManual = false
-        updatedAt = clockMs()
+        touchUpdatedLocked()
     }
 
     private fun closeSessionLocked(): Boolean {
@@ -370,10 +381,15 @@ object RuntimeDictation {
         currentIndex = 0
         repeatIndex = 0
         waitingManual = false
-        updatedAt = clockMs()
+        touchUpdatedLocked()
         val hadGate = gateFallbackActive
         gateFallbackActive = false
         return hadGate
+    }
+
+    private fun touchUpdatedLocked() {
+        updatedAt = clockMs()
+        updatedAtMono = monotonicMs()
     }
 
     private fun runStep(host: HostBridge, sid: Long, tok: Long, index: Int, nextRepeat: Int) {
@@ -388,7 +404,7 @@ object RuntimeDictation {
             currentIndex = index
             repeatIndex = nextRepeat
             waitingManual = false
-            updatedAt = clockMs()
+            touchUpdatedLocked()
             word = items[index]
             lang = resolveLanguage(word, language)
 
@@ -402,7 +418,7 @@ object RuntimeDictation {
                     synchronized(lock) {
                         if (sid == sessionId && tok == stepToken && state == STATE_PLAYING && currentIndex == index) {
                             waitingManual = true
-                            updatedAt = clockMs()
+                            touchUpdatedLocked()
                         }
                     }
                 }
@@ -473,10 +489,11 @@ object RuntimeDictation {
     }
 
     private fun expireIfStaleLocked() {
-        val now = clockMs()
-        if (state == STATE_PAUSED && updatedAt > 0L && now - updatedAt >= PAUSED_EXPIRE_MS) {
+        // 用单调时钟判定相对超时，防止电视冷启 1970 -> 当年 NTP 校时瞬间清掉活跃听写会话
+        val nowMono = monotonicMs()
+        if (state == STATE_PAUSED && updatedAtMono > 0L && nowMono - updatedAtMono >= PAUSED_EXPIRE_MS) {
             closeSessionLocked()
-        } else if (state == STATE_ANSWERS && updatedAt > 0L && now - updatedAt >= ANSWERS_EXPIRE_MS) {
+        } else if (state == STATE_ANSWERS && updatedAtMono > 0L && nowMono - updatedAtMono >= ANSWERS_EXPIRE_MS) {
             closeSessionLocked()
         }
     }

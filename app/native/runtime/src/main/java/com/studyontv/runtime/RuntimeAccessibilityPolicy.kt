@@ -31,7 +31,9 @@ internal class RuntimeAccessibilityPolicy(
             if (pkg.isNullOrEmpty()) return false
             if (pkg.contains("packageinstaller", ignoreCase = true)) return true
             val cls = className.orEmpty()
-            return cls.contains("uninstall", ignoreCase = true) || cls.contains("deletedialog", ignoreCase = true)
+            return cls.contains("uninstall", ignoreCase = true) ||
+                cls.contains("deletedialog", ignoreCase = true) ||
+                cls.contains("delmanager", ignoreCase = true)
         }
 
         /** 兼容旧底座未对桌面卸载弹窗（如小米 com.miui.home.launcher.uninstall.DeleteDialog）采集文本的场景。 */
@@ -119,6 +121,12 @@ internal class RuntimeAccessibilityPolicy(
         if (isPotentialUninstallWindow(pkg, event.className)) {
             val effectiveTexts = if (event.texts.isNotEmpty()) event.texts else activeWindowTextsProvider()
             if (isSelfUninstallPrompt(event.className.orEmpty(), effectiveTexts, event.selfLabels)) {
+                val cls = event.className?.trim().orEmpty()
+                if (!pkg.isNullOrEmpty() && cls.isNotEmpty()) {
+                    lastObservedPkg = pkg
+                    lastObservedClass = cls
+                    lastClassByPkg[pkg] = cls
+                }
                 return A11yAction.TRIGGER_TAMPER_BACK
             }
         }

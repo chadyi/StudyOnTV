@@ -67,6 +67,9 @@ class RuntimeEntryImpl : RuntimeModule {
         }
     )
     private val lanPolicy = RuntimeLanPolicy({ bridge }, accessControlPolicy)
+    init {
+        accessControlPolicy.observedClassProvider = { accessibilityPolicy.observedClassFor(it) }
+    }
     override val accessControl: AccessControlPolicy = accessControlPolicy
     override val accessibility: AccessibilityPolicy = accessibilityPolicy
     override val gate: GatePolicy = gatePolicy

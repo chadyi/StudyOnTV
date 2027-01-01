@@ -43,9 +43,20 @@ object RuntimeStandbyGuard {
         "screensaveractivity"
     )
 
+    private val TV_SCREENSAVER_PACKAGES = setOf(
+        "com.mitv.screensaver",
+        "com.xiaomi.mitv.hyper.screensaver",
+        "com.coocaa.screensaver"
+    )
+
     private fun simpleClassLower(className: String?): String {
         if (className.isNullOrBlank()) return ""
         return className.substringAfterLast('.').substringBefore('$').trim().lowercase(Locale.US)
+    }
+
+    private fun isTvScreensaverClass(className: String?): Boolean {
+        val simple = simpleClassLower(className)
+        return simple.contains("screensaver") && simple.endsWith("activity")
     }
 
     fun isExplicitStandbyClass(className: String?): Boolean =
@@ -54,11 +65,14 @@ object RuntimeStandbyGuard {
     fun isAlwaysStandbyPackage(pkg: String?): Boolean =
         !pkg.isNullOrBlank() && pkg in EXPLICIT_STANDBY_PACKAGES
 
-    /** 仅当当前包名需要结合音频播放状态区分假待机时才触发 AudioManager 查询，避免常规视频 tick 多余 IPC。 */
+    /** 仅当当前包名需要结合音频播放状态区分假待机或屏保时才触发 AudioManager 查询，避免常规视频 tick 多余 IPC。 */
     fun needsAudioCheck(pkg: String?, className: String?, isTv: Boolean): Boolean {
         if (!isTv || pkg.isNullOrBlank()) return false
         if (pkg in EXPLICIT_STANDBY_PACKAGES || isExplicitStandbyClass(className)) return false
-        return pkg == "com.tianci.system" || pkg == "com.tianci.ad"
+        return pkg == "com.tianci.system" ||
+            pkg == "com.tianci.ad" ||
+            pkg in TV_SCREENSAVER_PACKAGES ||
+            isTvScreensaverClass(className)
     }
 
     fun isStandbyForeground(
@@ -71,6 +85,9 @@ object RuntimeStandbyGuard {
         if (pkg in EXPLICIT_STANDBY_PACKAGES) return true
         if (isExplicitStandbyClass(className)) return true
         if (!isTv) return false
+        if (pkg in TV_SCREENSAVER_PACKAGES || isTvScreensaverClass(className)) {
+            return !audioActive
+        }
         if (pkg == "com.tianci.system") {
             return !audioActive
         }

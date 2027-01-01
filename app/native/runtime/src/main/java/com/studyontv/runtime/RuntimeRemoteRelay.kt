@@ -56,7 +56,7 @@ object RuntimeRemoteRelay {
         val contentType: String,
         val gzipped: Boolean,
         val totalChunks: Int,
-        val createdAt: Long = System.currentTimeMillis()
+        val createdAt: Long = monotonicMsProvider()
     ) {
         val chunks = arrayOfNulls<ByteArray>(totalChunks)
         var received = 0
@@ -64,6 +64,15 @@ object RuntimeRemoteRelay {
 
     private val lock = Any()
     private val internetCheckLock = Any()
+    private val monoStartNano = System.nanoTime()
+
+    private fun defaultMonotonicMs(): Long {
+        val elapsed = try { android.os.SystemClock.elapsedRealtime() } catch (_: Throwable) { 0L }
+        return if (elapsed > 0L) elapsed else ((System.nanoTime() - monoStartNano) / 1_000_000L) + 1_000L
+    }
+
+    var monotonicMsProvider: () -> Long = { defaultMonotonicMs() }
+
     @Volatile private var lastInternetCheckAt: Long = 0L
     @Volatile private var lastInternetCheckOk: Boolean = false
     @Volatile private var bridge: HostBridge? = null
@@ -74,6 +83,7 @@ object RuntimeRemoteRelay {
     @Volatile private var state: String = "disabled"
     @Volatile private var lastError: String = ""
     @Volatile private var connectedAt: Long = 0L
+    @Volatile private var connectedAtMono: Long = 0L
     @Volatile private var lastActivityAt: Long = 0L
     @Volatile private var onlineParents: Int = 0
     @Volatile private var cachedUiHash: String? = null
@@ -219,6 +229,8 @@ object RuntimeRemoteRelay {
             storeLoaded = false
             lastInternetCheckAt = 0L
             lastInternetCheckOk = false
+            lastEventPushAt.set(0L)
+            monotonicMsProvider = { defaultMonotonicMs() }
             bridge = null
             pendingUploads.clear()
             try { scheduler?.shutdownNow() } catch (_: Exception) { }
@@ -416,6 +428,8 @@ object RuntimeRemoteRelay {
         state = newState
         lastError = errorMsg
         connectedAt = 0L
+        connectedAtMono = 0L
+        lastActivityAt = 0L
         onlineParents = 0
         pendingUploads.clear()
         activeParentSids.clear()
@@ -437,6 +451,8 @@ object RuntimeRemoteRelay {
         activeWs = null
         activeLinkKey = null
         connectedAt = 0L
+        connectedAtMono = 0L
+        lastActivityAt = 0L
         onlineParents = 0
         activeParentSids.clear()
         if (target.maintenanceMessage != null || target.relayUrl.isEmpty()) {
@@ -469,7 +485,7 @@ object RuntimeRemoteRelay {
                 try {
                     try { wsReady.await(3, TimeUnit.SECONDS) } catch (_: InterruptedException) { return }
                     if (generation.get() != gen) return
-                    lastActivityAt = System.currentTimeMillis()
+                    lastActivityAt = monotonicMsProvider()
                     val reg = JSONObject()
                         .put("t", "reg")
                         .put("role", "device")
@@ -485,7 +501,7 @@ object RuntimeRemoteRelay {
             override fun onText(text: String) {
                 try {
                     if (generation.get() != gen) return
-                    lastActivityAt = System.currentTimeMillis()
+                    lastActivityAt = monotonicMsProvider()
                     handleWireText(gen, keys, ecdh, text)
                 } catch (_: Throwable) { }
             }
@@ -523,8 +539,8 @@ object RuntimeRemoteRelay {
     private fun sendHeartbeat(gen: Long) {
         if (generation.get() != gen) return
         val ws = activeWs ?: return
-        val now = System.currentTimeMillis()
-        if (connectedAt > 0L && now - connectedAt > 15_000L) {
+        val now = monotonicMsProvider()
+        if (connectedAtMono > 0L && now - connectedAtMono > 15_000L) {
             backoffSec.set(2)
         }
         if (lastActivityAt > 0L && now - lastActivityAt > STALE_MS) {
@@ -577,11 +593,11 @@ object RuntimeRemoteRelay {
 
     private fun checkGeneralInternet(hostBridge: HostBridge): Boolean {
         if (hostBridge.env.localOnly) return false
-        val now = System.currentTimeMillis()
-        if (now - lastInternetCheckAt < INTERNET_CHECK_TTL_MS) return lastInternetCheckOk
+        val now = monotonicMsProvider()
+        if (lastInternetCheckAt > 0L && now >= lastInternetCheckAt && now - lastInternetCheckAt < INTERNET_CHECK_TTL_MS) return lastInternetCheckOk
         synchronized(internetCheckLock) {
-            val freshNow = System.currentTimeMillis()
-            if (freshNow - lastInternetCheckAt < INTERNET_CHECK_TTL_MS) return lastInternetCheckOk
+            val freshNow = monotonicMsProvider()
+            if (lastInternetCheckAt > 0L && freshNow >= lastInternetCheckAt && freshNow - lastInternetCheckAt < INTERNET_CHECK_TTL_MS) return lastInternetCheckOk
             var reachable = false
             for (url in INTERNET_PROBE_URLS) {
                 val raw = try {
@@ -598,7 +614,7 @@ object RuntimeRemoteRelay {
                     break
                 }
             }
-            lastInternetCheckAt = System.currentTimeMillis()
+            lastInternetCheckAt = monotonicMsProvider()
             lastInternetCheckOk = reachable
             return reachable
         }
@@ -614,6 +630,8 @@ object RuntimeRemoteRelay {
             try { activeWs?.close(1000, "lost") } catch (_: Exception) { }
             activeWs = null
             connectedAt = 0L
+            connectedAtMono = 0L
+            lastActivityAt = 0L
             onlineParents = 0
             activeParentSids.clear()
             val hostBridge = bridge
@@ -750,6 +768,7 @@ object RuntimeRemoteRelay {
                     state = "connected"
                     lastError = ""
                     connectedAt = System.currentTimeMillis()
+                    connectedAtMono = monotonicMsProvider()
                     onlineParents = env.optInt("parents", 0).coerceAtLeast(0)
                     sessionEpoch.incrementAndGet()
                     if (!config.everConnected) {
@@ -773,7 +792,7 @@ object RuntimeRemoteRelay {
                 val sid = env.optString("sid").trim()
                 val cipher = env.optString("d")
                 if (sid.isEmpty() || cipher.isEmpty()) return
-                activeParentSids[sid] = System.currentTimeMillis()
+                activeParentSids[sid] = monotonicMsProvider()
                 val plain = RemoteRelayCrypto.decrypt(linkKey, keys.roomId, "s2c", cipher) ?: return
                 val inner = try { JSONObject(String(plain, Charsets.UTF_8)) } catch (_: Exception) { return }
                 workerPool.execute { dispatchInnerMessage(gen, keys, sid, inner) }
@@ -889,12 +908,12 @@ object RuntimeRemoteRelay {
     /** 向当前已连接的远程家长端推送轻量状态变更事件（约 80 字节，1.5s 合并限频），让前端降频轮询下仍秒级同步。 */
     fun notifyStateChanged(reason: String, excludeSid: String = "") {
         if (!hasActiveParents()) return
-        val now = System.currentTimeMillis()
+        val nowMono = monotonicMsProvider()
         // Android 5/6 (API 21-23) 禁止 java.util.function，使用 CAS 循环实现合并限频
         while (true) {
             val prev = lastEventPushAt.get()
-            if (now - prev < EVENT_COALESCE_MS) return
-            if (lastEventPushAt.compareAndSet(prev, now)) break
+            if (prev > 0L && nowMono >= prev && nowMono - prev < EVENT_COALESCE_MS) return
+            if (lastEventPushAt.compareAndSet(prev, nowMono)) break
         }
         val gen = generation.get()
         val keys = derived ?: return
@@ -902,7 +921,7 @@ object RuntimeRemoteRelay {
         val it = activeParentSids.entries.iterator()
         while (it.hasNext()) {
             val entry = it.next()
-            if (now - entry.value > PARENT_SID_TTL_MS) {
+            if (nowMono - entry.value > PARENT_SID_TTL_MS) {
                 it.remove()
             } else if (entry.key != excludeSid) {
                 targets.add(entry.key)
@@ -913,7 +932,7 @@ object RuntimeRemoteRelay {
             .put("k", "evt")
             .put("type", "state_changed")
             .put("reason", reason)
-            .put("ts", now)
+            .put("ts", System.currentTimeMillis())
             .toString()
             .toByteArray(Charsets.UTF_8)
         workerPool.execute {

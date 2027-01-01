@@ -112,10 +112,13 @@ object RuntimeYearSummary {
             }
             if (delta > 0) answeredByYear[y] = (answeredByYear[y] ?: 0) + delta
         }
-        yearsSeen.add(currentYear)
+        val validCurrentYear = currentYear in 2020..2100
+        if (validCurrentYear) yearsSeen.add(currentYear)
         val availableYears = yearsSeen.sortedDescending()
 
-        val targetYear = requestedYear ?: run {
+        val targetYear = requestedYear ?: if (!validCurrentYear && availableYears.isNotEmpty()) {
+            availableYears.first()
+        } else {
             val prevYear = currentYear - 1
             val prevAnswered = answeredByYear[prevYear] ?: 0
             val curAnswered = answeredByYear[currentYear] ?: 0

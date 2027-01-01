@@ -25,12 +25,12 @@ export function joinDeviceCommands(commands: string[]): string {
 }
 
 const DANGEROUS_ADB_PATTERNS: RegExp[] = [
-  /(^|[;&|]\s*)rm\s+-[a-z]*[rf]/i,
-  /(^|[;&|]\s*)(reboot|svc\s+power\s+reboot|shutdown)\b/i,
+  /(^|[;&|`(\s]|\/)rm\s+(?:-[a-z]*[rf]|-[a-z]+\s+-[a-z]*[rf])/i,
+  /(^|[;&|`(\s]|\/)(reboot|svc\s+power\s+reboot|shutdown)\b/i,
   /\bpm\s+(uninstall|clear|disable(?:-user)?|hide)\b/i,
   /\bdpm\s+(set-device-owner|remove-active-admin)\b/i,
   /\bam\s+force-stop\s+com\.studyontv\b/i,
-  /(^|[;&|]\s*)(dd|mkfs|format|wipe|recovery)\b/i,
+  /(^|[;&|`(\s]|\/)(dd|mkfs|format|wipe|recovery)\b/i,
 ];
 
 /** 高风险系统或破坏性命令需要行内二次确认，避免误触直接执行。 */

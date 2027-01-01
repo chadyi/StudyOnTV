@@ -88,7 +88,9 @@ object RuntimeHolidaySync {
         val cachedYear = info.optInt("year", 0)
         val count = info.optInt("count", 0)
         if (count <= 0 || cachedYear < MIN_VALID_YEAR) return true
-        if (targetYear >= MIN_VALID_YEAR && cachedYear < targetYear) return true
+        // 系统墙钟停在 1970 年时（targetYear < MIN_VALID_YEAR）不可凭旧年份缓存跳过同步，需交给宿主用网络校时 DeviceClock 判定当年
+        if (targetYear < MIN_VALID_YEAR) return true
+        if (cachedYear < targetYear) return true
         return false
     }
 

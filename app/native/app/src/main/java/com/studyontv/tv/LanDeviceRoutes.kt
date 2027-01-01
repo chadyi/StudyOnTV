@@ -125,7 +125,10 @@ internal fun LanServer.registerDeviceRoutes() {
         }
         val status = DeviceRuntime.learning.remote(action, input.optInt("minutes"),
             if (parent) "panel" else "integration", untilShutdown)
-        if (action == "cancel" || action == "lock") AdminAuth.clearVerified()
+        if (action == "cancel" || action == "lock") {
+            AdminAuth.clearVerified()
+            SystemSettingsGuard.revoke()
+        }
         UsageTelemetrySummary.record(store, "remote_$action")
         GateService.refreshNow()
         json(ctx, 200, JSONObject().put("learning", status))

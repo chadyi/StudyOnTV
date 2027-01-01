@@ -11,6 +11,7 @@ import java.util.Locale
 internal class RuntimeAccessControlPolicy(
     private val bridgeProvider: () -> HostBridge? = { null }
 ) : AccessControlPolicy {
+    @Volatile internal var observedClassProvider: (String?) -> String? = { null }
 
     companion object {
         private const val MODE_BLACKLIST = "blacklist"
@@ -24,7 +25,11 @@ internal class RuntimeAccessControlPolicy(
             "com.android.settings",
             "com.android.tv.settings",
             "com.google.android.tv.settings",
-            "com.samsung.accessibility"
+            "com.samsung.accessibility",
+            "com.xiaomi.mitv.settings",
+            "com.tcl.settings",
+            "com.coocaa.os.softsettings",
+            "com.dangbei.leard.settings"
         )
 
         private val VENDOR_SECURITY_CENTERS = setOf(
@@ -37,7 +42,13 @@ internal class RuntimeAccessControlPolicy(
             "com.iqoo.secure",
             "com.huawei.systemmanager",
             "com.hihonor.systemmanager",
-            "com.zui.safecenter"
+            "com.zui.safecenter",
+            "com.xiaomi.mitv.tvmanager",
+            "com.tcl.guard",
+            "com.changhong.cuk.CHAppManager",
+            "com.coocaa.tvmanager",
+            "com.yunpan.appmanage",
+            "com.hisense.vidaaassistant"
         )
 
         private val KNOWN_SETTINGS = CORE_SETTINGS + VENDOR_SECURITY_CENTERS
@@ -196,6 +207,8 @@ internal class RuntimeAccessControlPolicy(
         if (elapsed < TAMPER_CLEAR_GUARD_MS) return false
         if (pkg == selfPackage || isTransient) return false
         if (pkg.contains("packageinstaller", ignoreCase = true) || isSettingsPkg) return false
+        // 悬浮密码锁不改变底层 Activity 包名：桌面卸载弹窗（如 DeleteDialog / DelManagerActivity）未切回普通桌面时不得自动清锁
+        if (RuntimeAccessibilityPolicy.isPotentialUninstallWindow(pkg, observedClassProvider(pkg))) return false
         return true
     }
 

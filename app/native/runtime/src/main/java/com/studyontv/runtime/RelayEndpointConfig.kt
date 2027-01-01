@@ -32,6 +32,14 @@ object RelayEndpointConfig {
 
     private val rng = SecureRandom()
     private val fetchLock = Any()
+    private val monoStartNano = System.nanoTime()
+
+    private fun defaultMonotonicMs(): Long {
+        val elapsed = try { android.os.SystemClock.elapsedRealtime() } catch (_: Throwable) { 0L }
+        return if (elapsed > 0L) elapsed else ((System.nanoTime() - monoStartNano) / 1_000_000L) + 1_000L
+    }
+
+    var monotonicMsProvider: () -> Long = { defaultMonotonicMs() }
 
     @Volatile private var cached: ResolvedEndpoint? = null
     @Volatile private var lastFetchedAt: Long = 0L
@@ -214,13 +222,13 @@ object RelayEndpointConfig {
         if (bridge.env.localOnly) return false
         val keyBytes = decodeKey(keyRaw) ?: return false
         if (urls.isEmpty()) return false
-        val now = System.currentTimeMillis()
+        val now = monotonicMsProvider()
         val minInterval = if (force) FORCE_COOLDOWN_MS else CACHE_TTL_MS
-        if (lastFetchedAt > 0L && now - lastFetchedAt < minInterval) return false
+        if (lastFetchedAt > 0L && now >= lastFetchedAt && now - lastFetchedAt < minInterval) return false
 
         synchronized(fetchLock) {
-            val freshNow = System.currentTimeMillis()
-            if (lastFetchedAt > 0L && freshNow - lastFetchedAt < minInterval) return false
+            val freshNow = monotonicMsProvider()
+            if (lastFetchedAt > 0L && freshNow >= lastFetchedAt && freshNow - lastFetchedAt < minInterval) return false
             lastFetchedAt = freshNow
 
             val results = Collections.synchronizedList(ArrayList<Pair<ResolvedEndpoint, String>>())
@@ -288,5 +296,6 @@ object RelayEndpointConfig {
     fun resetForTest(endpoint: ResolvedEndpoint? = null) {
         cached = endpoint
         lastFetchedAt = 0L
+        monotonicMsProvider = { defaultMonotonicMs() }
     }
 }
