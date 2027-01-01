@@ -175,10 +175,11 @@ object RuntimeAppDailyLimits {
 
     /** 由 `RuntimeGatePolicy.evaluateTick` 每秒调用，仅在受限应用真实活跃且未被门卫/豁免覆盖时累计时长。 */
     @Synchronized
-    fun onTick(bridge: HostBridge?, input: GateTickInput) {
+    fun onTick(bridge: HostBridge?, input: GateTickInput, pausedByNoMedia: Boolean = false) {
         val pkg = input.pkg
         val bypassed = lastBypassed && lastBypassPkg == pkg
         val counting = bridge != null &&
+            !pausedByNoMedia &&
             !pkg.isNullOrEmpty() &&
             pkg != input.ownPackage &&
             input.awake &&

@@ -8,6 +8,7 @@ import com.studyontv.host.GateTickDecision
 import com.studyontv.host.GateTickInput
 import com.studyontv.host.HostBridge
 import com.studyontv.host.OverlayAlertKind
+import org.json.JSONObject
 
 /**
  * 锁屏展示、手势防切出冷却、重试退避与静音一致性策略，随 runtime-v* 热更生效。
@@ -19,7 +20,8 @@ internal class RuntimeGatePolicy(
         RuntimeWhitelistVerifier.StaleReason.NONE
     },
     private val standbyVerifier: (String?, Boolean) -> Boolean = { _, _ -> false },
-    private val onStandbyChanged: (Boolean) -> Unit = { }
+    private val onStandbyChanged: (Boolean) -> Unit = { },
+    private val mediaPlaybackActiveProvider: () -> Boolean = { true }
 ) : GatePolicy {
 
     companion object {
@@ -32,6 +34,7 @@ internal class RuntimeGatePolicy(
         private const val FULLSCREEN_UNCONFIRMED_FALLBACK_LIMIT = 2
         private const val FULLSCREEN_FALLBACK_HOLD_MS = 300_000L
         private const val FULLSCREEN_STALE_GAP_MS = 30_000L
+        internal const val MEDIA_PAUSE_DEBOUNCE_MS = 6_000L
     }
 
     @Volatile private var lastTickIsTv: Boolean? = null
@@ -53,10 +56,14 @@ internal class RuntimeGatePolicy(
     @Volatile private var photoCaptureAllowedPackages: Set<String> = emptySet()
     @Volatile private var photoCaptureSawExternalCamera: Boolean = false
     @Volatile private var overlayAdminActive: Boolean = false
+    @Volatile private var cachedConfigRaw: String = ""
+    @Volatile private var cachedPauseWhenNotPlaying: Boolean = false
+    @Volatile private var lastMediaPlayingAtMs: Long = -1L
+    @Volatile private var lastMediaPauseLogPkg: String = ""
     private val jvmStartNano: Long = System.nanoTime()
 
     internal fun nowElapsedMs(): Long {
-        val elapsed = try { SystemClock.elapsedRealtime() } catch (_: Throwable) { 0L }
+        val elapsed = try { RuntimeWhitelistVerifier.elapsedMsProvider() } catch (_: Throwable) { 0L }
         return if (elapsed > 0L) elapsed else ((System.nanoTime() - jvmStartNano) / 1_000_000L) + 1_000L
     }
 
@@ -130,6 +137,35 @@ internal class RuntimeGatePolicy(
         photoCaptureAllowedPackages = emptySet()
         photoCaptureSawExternalCamera = false
         overlayAdminActive = false
+        cachedConfigRaw = ""
+        cachedPauseWhenNotPlaying = false
+        lastMediaPlayingAtMs = -1L
+        lastMediaPauseLogPkg = ""
+    }
+
+    private fun isPauseWhenNotPlayingEnabled(bridge: HostBridge?): Boolean {
+        val raw = try { bridge?.configJson().orEmpty() } catch (_: Throwable) { "" }
+        if (raw == cachedConfigRaw) return cachedPauseWhenNotPlaying
+        val enabled = try {
+            if (raw.isEmpty()) false
+            else JSONObject(raw).optJSONObject("ext")?.optBoolean("pauseWhenNotPlaying", false) == true
+        } catch (_: Throwable) {
+            false
+        }
+        cachedConfigRaw = raw
+        cachedPauseWhenNotPlaying = enabled
+        return enabled
+    }
+
+    private fun isMediaRecentlyPlaying(nowMs: Long): Boolean {
+        val playingNow = try { mediaPlaybackActiveProvider() } catch (_: Throwable) { true }
+        if (playingNow) {
+            lastMediaPlayingAtMs = nowMs
+            return true
+        }
+        val last = lastMediaPlayingAtMs
+        if (last < 0L || nowMs < last) return false
+        return nowMs - last < MEDIA_PAUSE_DEBOUNCE_MS
     }
 
     private fun isTvDevice(): Boolean = bridgeProvider()?.isTv() ?: lastTickIsTv ?: true
@@ -342,7 +378,6 @@ internal class RuntimeGatePolicy(
         val effectiveAwake = input.awake && !standbyForeground
         val effectiveInput = if (effectiveAwake == input.awake) input else input.copy(awake = false)
         RuntimeRecentApps.onTick(bridge, effectiveInput)
-        RuntimeAppDailyLimits.onTick(bridge, effectiveInput)
         val staleWhitelistReason = resolveStaleWhitelistReason(bridge, effectiveInput)
         val staleWhitelistOverride = staleWhitelistReason != RuntimeWhitelistVerifier.StaleReason.NONE
         lastTickStaleWhitelist = staleWhitelistOverride
@@ -359,7 +394,7 @@ internal class RuntimeGatePolicy(
         val effectiveExempt = input.isExempt && !staleWhitelistOverride
         val effectiveExemptNonSettings = input.isExemptNonSettings && !staleWhitelistOverride
         val dictationGate = RuntimeDictation.needsGateOverlay() && !input.ownForeground && effectiveAwake && input.monitoring
-        val active = effectiveAwake && input.monitoring && !input.ownForeground && !effectiveWhitelisted && when {
+        val rawActive = effectiveAwake && input.monitoring && !input.ownForeground && !effectiveWhitelisted && when {
             pkg == null -> true
             !effectiveExempt -> true
             else -> input.launcherPlaying ||
@@ -384,6 +419,31 @@ internal class RuntimeGatePolicy(
                     (gateReason.isNotEmpty() || input.pendingFeedback || input.practiceMode))
         }
         val feedbackVisible = !input.free && input.hasGate && input.pendingFeedback
+        val canPauseOnNoMedia = isPauseWhenNotPlayingEnabled(bridge) &&
+            rawActive &&
+            !input.free &&
+            !input.appRestricted &&
+            !input.settingsBlocked &&
+            !dictationGate &&
+            !feedbackVisible &&
+            input.reason.isEmpty()
+        val pausedByNoMedia = if (canPauseOnNoMedia) {
+            !isMediaRecentlyPlaying(nowMs)
+        } else {
+            if (!effectiveAwake || input.ownForeground) lastMediaPlayingAtMs = -1L
+            false
+        }
+        if (pausedByNoMedia) {
+            val key = pkg.orEmpty().ifEmpty { "unknown" }
+            if (key != lastMediaPauseLogPkg) {
+                lastMediaPauseLogPkg = key
+                bridge?.log("info", "Gate", "未检测到影音播放 pkg=$key，暂停时长扣减")
+            }
+        } else if (lastMediaPauseLogPkg.isNotEmpty()) {
+            lastMediaPauseLogPkg = ""
+        }
+        RuntimeAppDailyLimits.onTick(bridge, effectiveInput, pausedByNoMedia = pausedByNoMedia)
+        val active = rawActive && !pausedByNoMedia
         val wasUsing = active && !input.free && !input.appRestricted && !dictationGate && input.reason.isEmpty() && !feedbackVisible
         val shouldHideGate = if (overlayAdminActive && input.hasGate && effectiveAwake && !input.free) {
             false

@@ -82,7 +82,7 @@ object RuntimeTvMathKeyboard {
                 ),
                 listOf(
                     KeySpec("x"), KeySpec("y"), KeySpec("="), KeySpec("+"), KeySpec("×"), KeySpec("÷"),
-                    KeySpec("/"), KeySpec("√()", "√()", -1), KeySpec("²"), KeySpec("³"), KeySpec("°"), KeySpec("()", "()", -1)
+                    KeySpec("/"), KeySpec("√()", "√()", -1), KeySpec("²"), KeySpec("³"), KeySpec(","), KeySpec("()", "()", -1)
                 )
             )
         ),

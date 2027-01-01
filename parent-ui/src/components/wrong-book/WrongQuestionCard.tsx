@@ -1,6 +1,7 @@
 import { t } from '@/i18n';
 import { ChevronDown } from 'lucide-react';
 import { MathText, labels } from '@/components/bank/shared';
+import { stripChoiceOptionLetters } from '@/lib/wrong-export';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -62,6 +63,8 @@ export default function WrongQuestionCard({
   onEdit,
 }: Props) {
   const bankLabel = (item.bank || '').trim() || '默认题库';
+  const lastWrongDisplay = stripChoiceOptionLetters(item.lastWrongAnswer, item.type);
+  const answerDisplay = stripChoiceOptionLetters(item.answer, item.type);
   const metaText = [
     labels[item.type] || item.type || t('bank.t311'),
     item.subject,
@@ -161,11 +164,11 @@ export default function WrongQuestionCard({
                     </div>
                   </div>
                 )}
-                {item.lastWrongAnswer && (
+                {lastWrongDisplay && (
                   <div className="space-y-1">
                     <div className="font-medium text-destructive">{t('wrong.t047')}</div>
                     <MathText
-                      text={item.lastWrongAnswer}
+                      text={lastWrongDisplay}
                       className="leading-relaxed text-foreground break-words"
                     />
                   </div>
@@ -173,7 +176,7 @@ export default function WrongQuestionCard({
                 <div className="space-y-1">
                   <div className="font-medium text-status-success">{t('common.t015')}</div>
                   <MathText
-                    text={item.answer || t('wrong.t009')}
+                    text={answerDisplay || t('wrong.t009')}
                     className="leading-relaxed text-foreground break-words"
                   />
                 </div>

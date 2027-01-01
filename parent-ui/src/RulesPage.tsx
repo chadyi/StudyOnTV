@@ -211,6 +211,7 @@ export default function RulesPage({
               id="setting-adv-guard"
               form={form}
               c={c}
+              change={change}
               deviceData={deviceData}
               appUsageToday={state?.appUsageToday}
               indefiniteOverride={state?.learning?.override?.mode === 'indefinite'}

@@ -60,6 +60,10 @@ class RuntimeEntryImpl : RuntimeModule {
             if (enteringStandby) sleepEpoch.incrementAndGet()
             RuntimeAppDailyLimits.onScreenChanged(!enteringStandby)
             RuntimeRemoteRelay.notifyStateChanged("screen")
+        },
+        mediaPlaybackActiveProvider = {
+            RuntimeOsController.mediaPlaybackProbeForTest?.invoke()
+                ?: if (kernelAttached) RuntimeOsController.isMediaPlaybackActive() else true
         }
     )
     override val accessControl: AccessControlPolicy = accessControlPolicy

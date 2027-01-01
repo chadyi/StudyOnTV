@@ -2,6 +2,7 @@ package com.studyontv.runtime
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Typeface
@@ -76,6 +77,9 @@ object RuntimeTvTextInput {
             else -> false
         }
     }
+
+    fun shouldHandOffToGateActivity(fromOverlay: Boolean, passwordMode: Boolean): Boolean =
+        fromOverlay && !passwordMode
 
     internal fun resetInMemoryState() {
         results.clear()
@@ -423,7 +427,35 @@ object RuntimeTvTextInput {
         private fun onReturningToCaller() {
             if (fromOverlay) {
                 gatePolicy.beginTextInputGrace(gatePolicy.nowElapsedMs(), 0L)
-                try { kernel.bridge.refreshGateNow() } catch (_: Throwable) { }
+                // v0.7.8/v0.7.9 从悬浮层切出到代理页后若直接 finish()，任务栈归零会掉回底层电视应用并触发强杀/重弹循环；
+                // 答题模式先原地接力到全屏 GateActivity，由 localStorage 无缝恢复原题与待提交答案。
+                val handedOff = if (shouldHandOffToGateActivity(fromOverlay = true, passwordMode = passwordMode)) {
+                    val targetCls = kernel.componentClass("gate") ?: kernel.componentClass("main")
+                    if (targetCls != null) {
+                        try {
+                            activity.startActivity(
+                                Intent(activity, targetCls)
+                                    .addFlags(
+                                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                    )
+                                    .putExtra("reason", "timeup")
+                            )
+                            true
+                        } catch (e: Throwable) {
+                            kernel.log("warn", "Input", "gate handoff failed: ${e.javaClass.simpleName}")
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if (!handedOff) {
+                    try { kernel.bridge.refreshGateNow() } catch (_: Throwable) { }
+                }
             } else {
                 gatePolicy.beginTextInputGrace(gatePolicy.nowElapsedMs(), 800L)
             }

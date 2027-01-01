@@ -76,10 +76,11 @@ export default function RemotePage({
   const study = state?.study || {};
   const supervisionEnabled = state?.config?.supervisionEnabled !== false;
   const override = learning?.override;
-  const limit =
+  const rawLimit =
     learning?.todayLimitMinutes === null
       ? null
       : Number(learning?.todayLimitMinutes ?? state?.config?.dailyMinutes ?? 40);
+  const limit = rawLimit !== null && Number.isFinite(rawLimit) ? Math.round(rawLimit) : null;
   const canAddCap =
     limit !== null &&
     Array.isArray(liveDevice?.remoteActions) &&

@@ -1613,6 +1613,7 @@
   "rules.t045": "Activar máximo de rondas diarias",
   "rules.t046": "Descanso obligatorio por uso continuo",
   "rules.t047": "Usar tráfico de red para detectar reproducción de video",
+  "rules.pauseWhenNotPlaying": "Pausar temporizador si no se reproduce video",
   "rules.t048": "Mantener activo en segundo plano",
   "rules.t049": "Bloquear Ajustes del sistema para evitar cambios o desinstalación",
   "rules.t050": "Control las 24 horas",

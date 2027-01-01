@@ -543,5 +543,96 @@ class GatePresentationTest {
         assertFalse(GatePresentation.isFullscreenRestrictedGate(isGateActivity = true, isMultiWindow = true, launchReason = "app_restricted"))
         assertFalse(GatePresentation.isFullscreenRestrictedGate(isGateActivity = true, isMultiWindow = false, launchReason = "timeup"))
         assertFalse(GatePresentation.isFullscreenRestrictedGate(isGateActivity = false, isMultiWindow = false, launchReason = "app_restricted"))
+
+        // 6. 旧底座（v0.7.8/v0.7.9）悬浮层填空代理页返回时，非密码答题必须接力 GateActivity 防掉回电视死循环
+        assertTrue(com.studyontv.runtime.RuntimeTvTextInput.shouldHandOffToGateActivity(fromOverlay = true, passwordMode = false))
+        assertFalse(com.studyontv.runtime.RuntimeTvTextInput.shouldHandOffToGateActivity(fromOverlay = true, passwordMode = true))
+        assertFalse(com.studyontv.runtime.RuntimeTvTextInput.shouldHandOffToGateActivity(fromOverlay = false, passwordMode = false))
+    }
+
+    @Test
+    fun pauseWhenNotPlayingPausesCountdownAfterDebounceWithoutBypassingLocks() {
+        var nowMs = 10_000L
+        var mediaPlaying = false
+        var configJson = """{"ext":{"pauseWhenNotPlaying":false}}"""
+        val prevClock = com.studyontv.runtime.RuntimeWhitelistVerifier.elapsedMsProvider
+        com.studyontv.runtime.RuntimeWhitelistVerifier.elapsedMsProvider = { nowMs }
+        com.studyontv.runtime.RuntimeOsController.mediaPlaybackProbeForTest = { mediaPlaying }
+        val bridge = object : HostBridge {
+            override val env = HostEnv("tv", "0.7.10", 89, localOnly = false, debug = true)
+            override fun log(level: String, tag: String, message: String) {}
+            override fun configJson(): String = configJson
+            override fun isTv(): Boolean = true
+            override fun showGate(reason: String): Boolean = false
+            override fun hideGates() {}
+            override fun refreshGateNow() {}
+        }
+        val entry = RuntimeEntryImpl()
+        try {
+            entry.onStart(bridge)
+            fun makeInput(reason: String = "", appRestricted: Boolean = false) = GateTickInput(
+                awake = true, monitoring = true, ownForeground = false, isTv = true,
+                pkg = "com.ktcp.video", ownPackage = "com.studyontv.tv",
+                whitelistedNow = false, isExempt = false, isExemptNonSettings = false,
+                isLauncher = false, launcherPlaying = false, isTransient = false,
+                trafficAssistPlaying = false, free = false, settingsBlocked = false,
+                appRestricted = appRestricted, reason = reason,
+                pendingFeedback = false, practiceMode = false, hasGate = false
+            )
+
+            // 开关关闭（默认）：即便没有视频在播也照常计时
+            val offTick = entry.gate.evaluateTick(makeInput())
+            assertTrue(offTick.active)
+            assertTrue(offTick.wasUsing)
+
+            // 开启开关且尚未开始播放：直接暂停计时
+            configJson = """{"ext":{"pauseWhenNotPlaying":true}}"""
+            val coldIdle = entry.gate.evaluateTick(makeInput())
+            assertFalse(coldIdle.active)
+            assertFalse(coldIdle.wasUsing)
+            assertTrue(coldIdle.protecting)
+
+            // 开始播放视频：立即恢复计时
+            mediaPlaying = true
+            val playing = entry.gate.evaluateTick(makeInput())
+            assertTrue(playing.active)
+            assertTrue(playing.wasUsing)
+
+            // 暂停视频 3 秒内（缓冲防抖期）：继续计时防抖动
+            mediaPlaying = false
+            nowMs += 3_000L
+            val buffering = entry.gate.evaluateTick(makeInput())
+            assertTrue(buffering.active)
+            assertTrue(buffering.wasUsing)
+
+            // 暂停满 6 秒后：停止扣时
+            nowMs += 4_000L
+            val paused = entry.gate.evaluateTick(makeInput())
+            assertFalse(paused.active)
+            assertFalse(paused.wasUsing)
+            assertTrue(paused.protecting)
+
+            // 已到时锁屏（timeup）或单应用限时锁定：暂停视频绝不得放行锁屏
+            val lockedTimeup = entry.gate.evaluateTick(makeInput(reason = "timeup"))
+            assertTrue(lockedTimeup.protecting)
+            assertTrue(lockedTimeup.gateExpectedNow)
+            assertFalse(lockedTimeup.shouldHideGate)
+
+            val lockedApp = entry.gate.evaluateTick(makeInput(appRestricted = true))
+            assertTrue(lockedApp.protecting)
+            assertTrue(lockedApp.gateExpectedNow)
+            assertFalse(lockedApp.shouldHideGate)
+
+            // 恢复播放：立刻继续计时
+            mediaPlaying = true
+            nowMs += 1_000L
+            val resumed = entry.gate.evaluateTick(makeInput())
+            assertTrue(resumed.active)
+            assertTrue(resumed.wasUsing)
+        } finally {
+            entry.onStop()
+            com.studyontv.runtime.RuntimeOsController.mediaPlaybackProbeForTest = null
+            com.studyontv.runtime.RuntimeWhitelistVerifier.elapsedMsProvider = prevClock
+        }
     }
 }

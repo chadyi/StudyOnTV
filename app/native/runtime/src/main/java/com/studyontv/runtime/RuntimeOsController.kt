@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.graphics.Color
 import android.graphics.Rect
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -42,6 +43,7 @@ import org.json.JSONObject
  */
 object RuntimeOsController {
     @Volatile private var kernelRef: OsKernel? = null
+    @Volatile var mediaPlaybackProbeForTest: (() -> Boolean)? = null
     @Volatile private var lastPendingInstallSessionId: Int = -1
     @Volatile private var lastFallbackInstallSessionId: Int = -1
     @Volatile private var lastUsageQueriedWallMs: Long = 0L
@@ -252,6 +254,38 @@ object RuntimeOsController {
         music || players
     } catch (_: Throwable) {
         false
+    }
+
+    /**
+     * 判断当前是否有真实影音媒体在播放（供「未播放视频时暂停计时」使用）：
+     * API 26+ 仅认 MEDIA / GAME / UNKNOWN 音频用途，避免遥控器按键提示音误重置暂停状态；
+     * 无法访问系统服务时保守返回 true，不误停正常计时。
+     */
+    fun isMediaPlaybackActive(): Boolean {
+        mediaPlaybackProbeForTest?.let { return it() }
+        val ctx = kernelRef?.appContext ?: return true
+        return try {
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return true
+            @Suppress("DEPRECATION")
+            val music = try { am.isMusicActive } catch (_: Throwable) { false }
+            val mediaPlayer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try {
+                    am.activePlaybackConfigurations.any { cfg ->
+                        val usage = cfg.audioAttributes?.usage ?: AudioAttributes.USAGE_MEDIA
+                        usage == AudioAttributes.USAGE_MEDIA ||
+                            usage == AudioAttributes.USAGE_GAME ||
+                            usage == AudioAttributes.USAGE_UNKNOWN
+                    }
+                } catch (_: Throwable) {
+                    false
+                }
+            } else {
+                false
+            }
+            music || mediaPlayer
+        } catch (_: Throwable) {
+            true
+        }
     }
 
     private fun resolveLauncherPackage(ctx: Context): String? {

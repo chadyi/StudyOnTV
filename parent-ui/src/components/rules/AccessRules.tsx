@@ -9,6 +9,7 @@ import WatchWhitelistField from '@/WatchWhitelistField';
 import WeekSchedule from '@/WeekSchedule';
 import { Choice } from './RulePrimitives';
 import { ListGroup, ListRow } from '@/components/ui/list';
+import { Switch } from '@/components/ui/switch';
 
 type ScheduleProps = {
   status?: ReactNode;
@@ -81,13 +82,14 @@ export function AppGuardRules({
   id,
   form,
   c,
+  change,
   deviceData,
   appUsageToday,
   indefiniteOverride = false,
   supportsLockScreenAudio = false,
   toggle,
   status,
-}: Omit<ScheduleProps, 'change'> & {
+}: ScheduleProps & {
   deviceData: any;
   appUsageToday?: Record<string, number>;
   indefiniteOverride?: boolean;
@@ -215,6 +217,14 @@ export function AppGuardRules({
 
       <ListRow title={t('rules.t047')}>
         {toggle('trafficAssistEnabled')}
+      </ListRow>
+
+      <ListRow id="setting-pause-when-not-playing" title={t('rules.pauseWhenNotPlaying')}>
+        <Switch
+          aria-label={t('rules.pauseWhenNotPlaying')}
+          checked={c.ext?.pauseWhenNotPlaying === true}
+          onCheckedChange={v => change('ext', { ...(c.ext || {}), pauseWhenNotPlaying: v })}
+        />
       </ListRow>
 
       <ListRow title={t('rules.t048')}>

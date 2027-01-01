@@ -1613,6 +1613,7 @@
   "rules.t045": "Tägliches Rundenlimit aktivieren",
   "rules.t046": "Zwangspause bei langer Nutzung",
   "rules.t047": "Netzwerkgeschwindigkeit zur Videoerkennung nutzen",
+  "rules.pauseWhenNotPlaying": "Timer pausieren, wenn kein Video läuft",
   "rules.t048": "Hintergrund-Wachhalteschutz",
   "rules.t049": "Zugriff auf Systemeinstellungen blockieren",
   "rules.t050": "Ganztägige Steuerung",

@@ -1613,6 +1613,7 @@
   "rules.t045": "Enable daily round limit",
   "rules.t046": "Force break after continuous use",
   "rules.t047": "Use network traffic to detect video playback",
+  "rules.pauseWhenNotPlaying": "Pause timer when no video is playing",
   "rules.t048": "Keep alive in background",
   "rules.t049": "Block System Settings (prevent uninstall / clock change)",
   "rules.t050": "Supervise all day",

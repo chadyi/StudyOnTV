@@ -38,7 +38,7 @@ function SummaryLine({ label, value, total }: { label: string; value: number; to
   return (
     <div className="flex min-w-0 flex-col-reverse items-center justify-end gap-1 text-center sm:flex-row sm:justify-between sm:gap-3 sm:py-3 sm:text-start">
       <dt className="max-w-full hyphens-auto break-words text-xs leading-tight text-muted-foreground sm:text-[15px]">{label}</dt>
-      <dd className="shrink-0 text-lg font-semibold leading-6 tabular-nums">
+      <dd className="max-w-full shrink-0 truncate text-lg font-semibold leading-6 tabular-nums">
         {value}
         <span className="text-[13px] font-normal text-muted-foreground">{total}</span>
       </dd>
@@ -122,7 +122,7 @@ export default function RemoteSummaryCard({
               )}
             </TimeDial>
             <dl className="grid w-full min-w-0 grid-cols-3 gap-3 sm:flex-1 sm:grid-cols-1 sm:gap-0 sm:divide-y sm:divide-border/60">
-              <SummaryLine label={t('remote.t030')} value={Math.round(used)} total={limit !== null ? t('remote.t031', { p1: limit }) : t('grading.t002')} />
+              <SummaryLine label={t('remote.t030')} value={Math.round(used)} total={limit !== null && Number.isFinite(limit) ? t('remote.t031', { p1: Math.round(limit) }) : t('grading.t002')} />
               <SummaryLine label={t('remote.t032')} value={learning.roundsDoneToday || 0} total={config?.roundsLimitEnabled === false ? t('records.t094') : `/${config?.roundsPerDay || 0}${t('records.t094')}`} />
               <SummaryLine label={t('remote.t033')} value={learning.extraPool || 0} total={t('common.t009')} />
             </dl>

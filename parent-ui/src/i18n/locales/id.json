@@ -1613,6 +1613,7 @@
   "rules.t045": "Aktifkan batas ronde lulus harian",
   "rules.t046": "Istirahat wajib jika dipakai lama",
   "rules.t047": "Gunakan kecepatan jaringan untuk mendeteksi pemutaran video",
+  "rules.pauseWhenNotPlaying": "Jeda timer saat video tidak diputar",
   "rules.t048": "Cegah tidur latar belakang (Keep-Alive)",
   "rules.t049": "Cegah anak membuka Pengaturan Sistem untuk menghapus aplikasi atau mengubah jam",
   "rules.t050": "Pengawasan sepanjang hari",

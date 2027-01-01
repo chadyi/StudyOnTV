@@ -1613,6 +1613,7 @@
   "rules.t045": "Bật giới hạn số lượt đạt mỗi ngày",
   "rules.t046": "Nghỉ bắt buộc khi dùng lâu",
   "rules.t047": "Dựa vào tốc độ mạng để nhận biết đang xem video",
+  "rules.pauseWhenNotPlaying": "Tạm dừng đếm giờ khi không phát video",
   "rules.t048": "Chống ngủ đông để giữ chạy nền",
   "rules.t049": "Ngăn trẻ vào Cài đặt hệ thống gỡ ứng dụng hoặc đổi giờ",
   "rules.t050": "Giám sát cả ngày",

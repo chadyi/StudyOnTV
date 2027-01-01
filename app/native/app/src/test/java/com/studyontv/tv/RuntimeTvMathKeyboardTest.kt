@@ -62,6 +62,8 @@ class RuntimeTvMathKeyboardTest {
     @Test
     fun coversAllJuniorHighMathTabsAndCoreSymbols() {
         assertEquals(listOf("常用", "根式", "分数", "幂次", "几何", "更多"), RuntimeTvMathKeyboard.TABS.map { it.title })
+        val commonInserts = RuntimeTvMathKeyboard.TABS.first().rows.flatten().map { it.insert }.toSet()
+        assertTrue("common tab must include comma for multi-root answers", "," in commonInserts)
         val allInserts = RuntimeTvMathKeyboard.TABS.flatMap { tab ->
             assertEquals(2, tab.rows.size)
             tab.rows.flatten().map { it.insert }

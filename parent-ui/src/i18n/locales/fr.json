@@ -1613,6 +1613,7 @@
   "rules.t045": "Activer la limite de séries par jour",
   "rules.t046": "Pause obligatoire après usage prolongé",
   "rules.t047": "Détecter la lecture vidéo via le débit réseau",
+  "rules.pauseWhenNotPlaying": "Mettre le minuteur en pause hors lecture vidéo",
   "rules.t048": "Maintien en arrière-plan anti-mise en veille",
   "rules.t049": "Empêcher l'accès aux Paramètres système",
   "rules.t050": "Contrôle toute la journée",

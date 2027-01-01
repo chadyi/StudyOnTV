@@ -29,6 +29,17 @@ const TYPE_NAMES: Record<string, string> = {
   subjective: '主观题',
 };
 
+/** 答题时选项会随机打乱，错题展示与导出时去掉选择题答案前无意义的选项字母（如 A. 4/3 → 4/3）。 */
+export function stripChoiceOptionLetters(raw?: string | null, type?: string): string {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  if (type && type !== 'single' && type !== 'multiple') return text;
+  return text
+    .split(/\s+\/\s+/)
+    .map((part) => part.replace(/^[A-Z]\.\s+(?=\S)/, ''))
+    .join(' / ');
+}
+
 /** 把题干/选项/解析里的富文本标签转成干净纯文本，保留 $...$ 数学公式并标注配图。 */
 export function cleanWrongText(raw?: string | null): string {
   if (!raw) return '';
@@ -90,10 +101,10 @@ function formatQuestionBlock(item: WrongQuestionItem, index: number): string {
     lines.push(...cleanedOpts);
   }
 
-  const wrongAns = cleanWrongText(item.lastWrongAnswer);
+  const wrongAns = stripChoiceOptionLetters(cleanWrongText(item.lastWrongAnswer), item.type);
   if (wrongAns) lines.push(`**孩子最近错答**：${wrongAns}`);
 
-  const ans = cleanWrongText(item.answer);
+  const ans = stripChoiceOptionLetters(cleanWrongText(item.answer), item.type);
   if (ans) lines.push(`**正确答案**：${ans}`);
 
   const exp = cleanWrongText(item.explain);

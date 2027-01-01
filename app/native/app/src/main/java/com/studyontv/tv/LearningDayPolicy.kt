@@ -243,7 +243,7 @@ internal fun LearningEngine.statusImpl(): JSONObject {
         .put("extraPool", number("extra_pool")).put("wrongProgress", number("wrong_progress"))
         .put("nextAvailableAt", nextAt).put("nextAtText", if (nextAt > 0) DeviceClock.format(nextAt, store) else "").put("free", free)
         .put("restSeconds", (rest + 999) / 1000).put("feedbackSeconds", (hold + 999) / 1000)
-        .put("todayLimitMinutes", if (supervision && c.optBoolean("dailyLimitEnabled", true)) time.dailyLimit(limit) / 60000.0 else JSONObject.NULL)
+        .put("todayLimitMinutes", if (supervision && c.optBoolean("dailyLimitEnabled", true)) kotlin.math.round(time.dailyLimit(limit) / 60000.0).toLong() else JSONObject.NULL)
         .put("bootFreeSeconds", min(number("boot_quota_ms"), freeQuota) / 1000)
         .put("freeQuotaSeconds", freeQuota / 1000)
         .put("todayCorrect", todayCorrect)
