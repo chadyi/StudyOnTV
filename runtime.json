@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.43",
-  "runtimeCode": 51,
+  "runtimeVersion": "1.4.44",
+  "runtimeCode": 52,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 修复手机与平板在锁屏悬浮答题页点击「拍照作答」无反应的问题，支持直接调起系统相机拍照并回传预览，兼容无相机时的相册回退\n- 补齐拍照 URI 读写授权与 EXIF 方向校正，拍照期间临时收起锁屏且不扣时长，若切往其他应用立即恢复锁屏",
-  "publishedAt": "2027-01-01T06:18:51.759Z",
+  "notes": "- 新增「未播放视频时暂停计时」开关，可在「规则 → 应用与防绕过」按需开启，视频暂停或未开播时暂停倒计时与扣时，继续播放后立即恢复\n- 错题本与 AI 导出隐藏选择题答案前因随机打乱而错位的 A/B/C/D 选项字母，直接展示选项内容\n- 修复首页「今日已用」上限出现多位小数并撑宽重叠到「今日任务」的问题\n- 电视数学符号键盘「常用」页新增逗号键，多解方程无需切换标签即可直接输入\n- 修复旧版电视从悬浮锁屏进入填空输入页点「确定」后掉回电视界面反复跳转的问题",
+  "publishedAt": "2027-01-01T06:37:27.231Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.43.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/30f3029170b24cff9afad683e50ba13e39f4fce6/StudyOnTV-Runtime-v1.4.43.apk",
-    "sha256": "e8f9373b6fafc237104852f6ae3425409168aaad251867e1c6c2c18880cad336",
-    "size": 2602530,
+    "name": "StudyOnTV-Runtime-v1.4.44.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/118e6db70da8a1b72f463aa3757d29d9357ddf24/StudyOnTV-Runtime-v1.4.44.apk",
+    "sha256": "6c1f5202350eeda91b1a8bdace698319688de17bc4963daf5408357663c0b681",
+    "size": 2604787,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
