@@ -204,12 +204,15 @@ html:not(.tv-device) body.on-study .ask, html:not(.tv-device) body.on-study .opt
 .lock-wrap > * { flex-shrink: 0; max-width: 100%; }
 .lock-title { margin: 0; font-weight: 700; line-height: 1.24; letter-spacing: -.01em; }
 .lock-desc { margin: 0; line-height: 1.6; white-space: pre-line; overflow-wrap: break-word; }
-.lock-note { margin: 0; order: 3; }
+.lock-note { margin: 0; order: 4; }
 /* 结束页的成绩放在按钮上方；其他锁定页的说明仍在按钮下方 */
 .lock-note.is-result { order: 1; font-weight: 600; }
 .lock-note.is-result > span + span { margin-left: 1.6em; }
 .lock-note b { margin: 0 .2em; font-size: 1.36em; font-weight: 700; font-variant-numeric: tabular-nums; }
 .lock-actions { order: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; }
+.lock-exempt { order: 3; width: 100%; display: flex; flex-direction: column; align-items: center; }
+.lock-exempt-title { opacity: .68; font-weight: 500; }
+.lock-exempt-list { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; max-width: 100%; }
 .result-figure:empty { display: none; }
 
 /* 强制休息页护眼远眺画面（#252）：全屏远景留白，底部克制半透明面板承载剩余休息时间 */
@@ -240,12 +243,18 @@ html.tv-device .lock-title { font-size: 5.2rem; }
 html.tv-device .lock-desc { margin-top: 1.4rem; font-size: 2.6rem; }
 html.tv-device .lock-actions { margin-top: 4rem; }
 html.tv-device .lock-actions .btn { min-width: 26rem; margin: 0 1.2rem 1.8rem; }
+html.tv-device .lock-exempt { margin-top: 2.4rem; }
+html.tv-device .lock-exempt-title { margin-bottom: 1.4rem; font-size: 2rem; }
+html.tv-device .lock-exempt-btn { min-width: 0; min-height: 5.8rem; margin: 0 .8rem 1.4rem; padding: 0 2.6rem; font-size: 2.1rem; border-radius: 999px; }
 html.tv-device .lock-note { margin-top: 2rem; font-size: 2.2rem; }
 html:not(.tv-device) .lock-wrap { min-height: 76vh; min-height: calc(100vh - 110px); padding: 16px 0; }
 html:not(.tv-device) .lock-title { font-size: 30px; }
 html:not(.tv-device) .lock-desc { margin-top: 10px; font-size: 17px; }
 html:not(.tv-device) .lock-actions { width: 100%; max-width: 420px; margin-top: 32px; }
 html:not(.tv-device) .lock-actions .btn { width: 100%; min-height: 58px; margin: 0 0 10px; font-size: 18px; }
+html:not(.tv-device) .lock-exempt { max-width: 420px; margin-top: 18px; }
+html:not(.tv-device) .lock-exempt-title { margin-bottom: 10px; font-size: 13px; }
+html:not(.tv-device) .lock-exempt-btn { min-height: 42px; margin: 0 6px 8px; padding: 0 16px; font-size: 14px; border-radius: 999px; }
 html:not(.tv-device) .lock-note { margin-top: 14px; font-size: 14px; }
 html:not(.tv-device) .lock-note.is-result { margin-top: 10px; font-size: 16px; }
 /* 成绩居中，按钮落在底部 */

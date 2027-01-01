@@ -279,5 +279,7 @@
   "dictation.closeAnswers": "Terminar y cerrar",
   "lock.appLimitTitle": "Límite diario de la aplicación alcanzado",
   "lock.appLimitDesc": "Esta aplicación alcanzó su límite diario. Inténtalo de nuevo mañana.",
-  "lock.appLimitDescNamed": "«{app}» alcanzó su límite diario de {minutes} minutos. Inténtalo mañana."
+  "lock.appLimitDescNamed": "«{app}» alcanzó su límite diario de {minutes} minutos. Inténtalo mañana.",
+  "lock.exemptAppsTitle": "Apps sin límite",
+  "lock.exemptAppFailed": "No se pudo abrir la aplicación"
 }

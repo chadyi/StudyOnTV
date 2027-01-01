@@ -176,7 +176,53 @@
       $('lockActions').innerHTML = reason === 'timeup' ? '<button class="btn btn-primary focusable" data-action="start-quiz">' + T('lock.startQuiz') + '</button>' : '';
     }
     appendUnlockButton();
+    renderExemptApps();
     app.focusDefault();
+  }
+
+  function clearExemptApps() {
+    var box = $('lockExempt');
+    if (box) { box.innerHTML = ''; box.style.display = 'none'; }
+  }
+
+  function renderExemptApps() {
+    var box = $('lockExempt');
+    if (!box) return;
+    var allowReason = state.lockReason === 'timeup' || state.lockReason === 'quota' || state.lockReason === 'rounds' || state.lockReason === 'schedule';
+    var list = state.exemptApps || [];
+    if (state.screen !== 'lock' || !allowReason || !list.length) {
+      clearExemptApps();
+      return;
+    }
+    box.innerHTML = '';
+    var title = document.createElement('div');
+    title.className = 'lock-exempt-title';
+    title.textContent = T('lock.exemptAppsTitle');
+    box.appendChild(title);
+    var row = document.createElement('div');
+    row.className = 'lock-exempt-list';
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (!item || !item.packageName) continue;
+      var btn = document.createElement('button');
+      btn.className = 'btn btn-ghost focusable lock-exempt-btn';
+      btn.setAttribute('data-action', 'launch-exempt-app');
+      btn.setAttribute('data-pkg', String(item.packageName));
+      btn.textContent = item.label || item.packageName;
+      row.appendChild(btn);
+    }
+    if (!row.childNodes.length) { clearExemptApps(); return; }
+    box.appendChild(row);
+    box.style.display = '';
+  }
+
+  function launchExemptApp(pkg) {
+    if (!pkg) return;
+    var reply = null;
+    try {
+      reply = JSON.parse(app.nativeCall('runtimeCall', ['launchExemptApp', JSON.stringify({ packageName: pkg })]) || 'null');
+    } catch (e) {}
+    if (!reply || !reply.ok) app.toast(T('lock.exemptAppFailed'));
   }
 
   /**
@@ -238,7 +284,7 @@
       if (state.unlockPendingAt === pendingAt) { state.unlockPending = false; state.unlockPendingAt = 0; }
     }, 180000);
     if (app.openRuntimeTextInput) {
-      app.openRuntimeTextInput({ draft: '', prompt: '', passwordMode: true }, function () { app.nativeCall('askParentPassword'); });
+      app.openRuntimeTextInput({ draft: '', prompt: '', passwordMode: true, unlockMode: 'parent-unlock' }, function () { app.nativeCall('askParentPassword'); });
     } else {
       app.nativeCall('askParentPassword');
     }
@@ -253,7 +299,7 @@
       if (state.settingsUnlockPendingAt === settingsPendingAt) { state.settingsUnlockPending = false; state.settingsUnlockPendingAt = 0; }
     }, 180000);
     if (app.openRuntimeTextInput) {
-      app.openRuntimeTextInput({ draft: '', prompt: '', passwordMode: true }, function () { app.nativeCall('askSettingsPassword'); });
+      app.openRuntimeTextInput({ draft: '', prompt: '', passwordMode: true, unlockMode: 'settings-unlock' }, function () { app.nativeCall('askSettingsPassword'); });
     } else {
       app.nativeCall('askSettingsPassword');
     }
@@ -286,12 +332,19 @@
       var reply = null;
       try { reply = JSON.parse(app.nativeCall('quizUnlock', [pass]) || 'null'); } catch (e) {}
       if (reply && reply.ok) {
+        var wasRestricted = !!(state.restrictedGate || state.restrictedApp || state.lockReason === 'app_restricted');
         if (reply.status) state.learning = reply.status;
         state.lockReason = '';
         state.choosingChild = false;
+        state.restrictedApp = null;
+        state.restrictedGate = false;
+        app.nativeCall('runtimeCall', ['notifyParentUnlock', '']);
+        if (wasRestricted && window.history && typeof window.history.replaceState === 'function') {
+          try { window.history.replaceState(null, '', '#/quiz'); } catch (e) {}
+        }
         app.toast(T('lock.unlocked30m'));
         app.nativeCall('resumePrevious');
-        app.route();
+        if (!wasRestricted) app.route();
         return true;
       }
       app.toast(reply && reply.error === 'wrong' ? T('lock.wrongPwd') : T('lock.unlockFailed'));
@@ -304,6 +357,8 @@
   app.lock = lock;
   app.clearRestVisual = clearRestVisual;
   app.appendUnlockButton = appendUnlockButton;
+  app.renderExemptApps = renderExemptApps;
+  app.launchExemptApp = launchExemptApp;
   app.pair = pair;
   app.openLocalAdmin = openLocalAdmin;
   app.copyPairUrl = copyPairUrl;

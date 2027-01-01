@@ -279,5 +279,7 @@
   "dictation.closeAnswers": "Fertig & schließen",
   "lock.appLimitTitle": "Tageslimit für diese App erreicht",
   "lock.appLimitDesc": "Das Tageslimit dieser App ist aufgebraucht. Versuche es morgen wieder.",
-  "lock.appLimitDescNamed": "„{app}“ hat das Tageslimit von {minutes} Minuten erreicht. Versuche es morgen wieder."
+  "lock.appLimitDescNamed": "„{app}“ hat das Tageslimit von {minutes} Minuten erreicht. Versuche es morgen wieder.",
+  "lock.exemptAppsTitle": "Ausgenommene Apps",
+  "lock.exemptAppFailed": "App konnte nicht geöffnet werden"
 }

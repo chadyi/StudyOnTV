@@ -1,5 +1,6 @@
 package com.studyontv.runtime
 
+import com.studyontv.host.AccessControlPolicy
 import com.studyontv.host.HostBridge
 import com.studyontv.host.RuntimeApiRequest
 import com.studyontv.host.RuntimeApiResponse
@@ -23,7 +24,11 @@ internal object RuntimeConfigCompat {
     private const val KV_REST_IMAGE_MODE = "rt_cfg_rest_image_mode"
     private const val KV_REST_IMAGE = "rt_cfg_rest_image"
 
-    fun intercept(request: RuntimeApiRequest, bridge: HostBridge?): RuntimeApiResponse? {
+    fun intercept(
+        request: RuntimeApiRequest,
+        bridge: HostBridge?,
+        accessControl: AccessControlPolicy? = null
+    ): RuntimeApiResponse? {
         if (bridge == null) return null
         if (request.method == "PUT" && request.path == "/api/config") {
             if (!request.isParent) return null
@@ -31,7 +36,7 @@ internal object RuntimeConfigCompat {
         }
         if (request.method == "GET" && (request.path == "/api/state" || request.path == "/api/learning/state")) {
             if (request.path == "/api/learning/state" && !request.isDevice) return null
-            return handleGetState(request, bridge)
+            return handleGetState(request, bridge, accessControl)
         }
         return null
     }
@@ -151,16 +156,21 @@ internal object RuntimeConfigCompat {
         return RuntimeApiResponse(status, resp.toString())
     }
 
-    private fun handleGetState(request: RuntimeApiRequest, bridge: HostBridge): RuntimeApiResponse? {
+    private fun handleGetState(
+        request: RuntimeApiRequest,
+        bridge: HostBridge,
+        accessControl: AccessControlPolicy?
+    ): RuntimeApiResponse? {
         val savedColor = bridge.kvGet(KV_COLOR, childScoped = true)
         val savedStyle = bridge.kvGet(KV_STYLE, childScoped = true)
         val savedLimits = bridge.kvGet(RuntimeAppDailyLimits.KV_LIMITS_COMPAT, childScoped = true)
         val savedRestMode = bridge.kvGet(KV_REST_IMAGE_MODE, childScoped = true)
         val savedRestImage = bridge.kvGet(KV_REST_IMAGE, childScoped = true)
         val hasLimits = savedLimits.isNotEmpty() || RuntimeAppDailyLimits.limitsOf(bridge).isNotEmpty()
+        val hasWhitelist = RuntimeExemptApps.hasWhitelist(try { JSONObject(bridge.configJson()) } catch (_: Exception) { null })
         val wantRestricted = request.query["restricted"] == "1"
         if (savedColor.isEmpty() && savedStyle.isEmpty() && savedRestMode.isEmpty() &&
-            savedRestImage.isEmpty() && !hasLimits && !wantRestricted
+            savedRestImage.isEmpty() && !hasLimits && !hasWhitelist && !wantRestricted
         ) return null
 
         val fullPath = buildPathWithQuery(request.path, request.query)
@@ -188,15 +198,34 @@ internal object RuntimeConfigCompat {
         if (savedLimits.isNotEmpty() && (cfgLimits == null || cfgLimits.length() == 0)) {
             cfg.put("appDailyLimits", parseSavedLimits(savedLimits))
         }
-        if (wantRestricted && resp.optJSONObject("restrictedApp") == null) {
-            RuntimeAppDailyLimits.activeBlockedInfoForGate(bridge, cfg, resp.optJSONObject("learning"))
+        val learningObj = resp.optJSONObject("learning")
+        val ovMode = learningObj?.optJSONObject("override")?.optString("mode")
+        val bypassRestricted = !cfg.optBoolean("supervisionEnabled", true) ||
+            ovMode == "unlock" || ovMode == "indefinite" ||
+            learningObj?.optJSONObject("activePoint")?.optString("mode") == "exempt"
+        if (bypassRestricted) {
+            resp.remove("restrictedApp")
+            RuntimeAppDailyLimits.clearLastBlocked()
+        } else if (wantRestricted && resp.optJSONObject("restrictedApp") == null) {
+            RuntimeAppDailyLimits.activeBlockedInfoForGate(bridge, cfg, learningObj)
                 ?.let { resp.put("restrictedApp", it) }
         }
         if (hasLimits) {
-            RuntimeAppDailyLimits.enrichRestrictedApp(bridge, resp.optJSONObject("restrictedApp"), cfg)
+            if (!bypassRestricted) {
+                RuntimeAppDailyLimits.enrichRestrictedApp(bridge, resp.optJSONObject("restrictedApp"), cfg)
+            }
             if (request.path == "/api/state") {
                 resp.put("appUsageToday", RuntimeAppDailyLimits.usageSecondsSnapshot(bridge))
             }
+        }
+        if (hasWhitelist || RuntimeExemptApps.hasWhitelist(cfg)) {
+            val exemptApps = RuntimeExemptApps.resolveLaunchable(
+                bridge = bridge,
+                kernel = RuntimeOsController.currentKernel(),
+                config = cfg,
+                accessControl = accessControl
+            )
+            if (exemptApps.length() > 0) resp.put("exemptApps", exemptApps)
         }
         return RuntimeApiResponse(status, resp.toString())
     }

@@ -26,14 +26,29 @@ class RuntimeAppDailyLimitsTest {
         val kv = mutableMapOf<String, String>()
         var hostConfig = JSONObject().put("timezone", "Asia/Shanghai").put("version", 1)
         var restrictedApp: JSONObject? = null
+        var learningState: JSONObject = JSONObject().put("reason", "")
+        var installedApps: JSONArray = JSONArray()
+        val launchedApps = mutableListOf<String>()
+        var hideGatesCount = 0
         var refreshCount = 0
 
         override fun log(level: String, tag: String, message: String) {}
         override fun configJson(): String = hostConfig.toString()
         override fun isTv(): Boolean = false
         override fun showGate(reason: String): Boolean = false
-        override fun hideGates() {}
+        override fun hideGates() { hideGatesCount++ }
         override fun refreshGateNow() { refreshCount++ }
+        override fun installedAppsJson(): String = installedApps.toString()
+        override fun performControlAction(action: String, payloadJson: String): String {
+            if (action == "launch_app") {
+                val pkg = JSONObject(payloadJson).optString("packageName")
+                if (pkg.isNotEmpty()) {
+                    launchedApps.add(pkg)
+                    return JSONObject().put("ok", true).toString()
+                }
+            }
+            return JSONObject().put("ok", false).toString()
+        }
 
         override fun kvGet(key: String, childScoped: Boolean): String {
             if (!isValidRuntimeKvKey(key)) return ""
@@ -72,7 +87,9 @@ class RuntimeAppDailyLimitsTest {
                     .toString()
             }
             if (method == "GET" && (path.startsWith("/api/state") || path.startsWith("/api/learning/state"))) {
-                val resp = JSONObject().put("config", JSONObject(hostConfig.toString()))
+                val resp = JSONObject()
+                    .put("config", JSONObject(hostConfig.toString()))
+                    .put("learning", JSONObject(learningState.toString()))
                 restrictedApp?.let { resp.put("restrictedApp", JSONObject(it.toString())) }
                 return JSONObject().put("status", 200).put("body", resp.toString()).toString()
             }
@@ -329,5 +346,97 @@ class RuntimeAppDailyLimitsTest {
             AppAccessPolicy.normalizeDailyLimits(JSONObject().put("com.netease.party", 481), strict = true)
             fail("Expected out-of-range minutes to throw")
         } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun parentTemporaryUnlockBypassesAllowlistBlacklistDailyLimitAndClearsRestrictedState() {
+        val bridge = FakeBridge(hostSupportsLimits = true)
+        bridge.hostConfig
+            .put("appAccessMode", "allowlist")
+            .put("restrictedApps", JSONArray().put("com.allowed.video"))
+            .put("appDailyLimits", JSONObject().put("com.netease.party", 1))
+        val entry = RuntimeEntryImpl()
+        entry.onStart(bridge)
+
+        // 1. 白名单模式下未授权应用直接拦截；家长验证解锁（override.mode = unlock）后须全程放行，不受 2 分钟验密宽限结束影响
+        assertTrue(checkBlocked(entry, "com.vendor.appmanager", mode = "allowlist", restrictedApps = setOf("com.allowed.video")))
+        bridge.learningState = JSONObject()
+            .put("reason", "")
+            .put("free", true)
+            .put("override", JSONObject().put("mode", "unlock").put("remainingSeconds", 1800))
+        entry.handleBridge("notifyParentUnlock", "")
+        assertFalse(checkBlocked(entry, "com.vendor.appmanager", mode = "allowlist", restrictedApps = setOf("com.allowed.video")))
+        assertFalse(checkBlocked(entry, "com.netease.party", mode = "blacklist", restrictedApps = setOf("com.netease.party")))
+
+        // 2. 临时解锁期间即使宿主刚来不及刷新 restrictedApp，/api/state?restricted=1 也不得再回传受限弹窗状态
+        bridge.restrictedApp = JSONObject().put("package", "com.vendor.appmanager").put("name", "应用管家")
+        val unlockedState = entry.lan.interceptApi(
+            RuntimeApiRequest("GET", "/api/state", mapOf("restricted" to "1"), "", isParent = false, isDevice = true, isLocal = true)
+        )!!
+        assertFalse(JSONObject(unlockedState.jsonBody).has("restrictedApp"))
+
+        // 3. 临时解锁期间不扣单应用每日限时额度；取消解锁（POST /api/remote）后立即恢复拦截
+        entry.gate.evaluateTick(tickInput("com.netease.party"))
+        fakeElapsed += 10_000L
+        assertFalse(checkBlocked(entry, "com.netease.party"))
+        entry.gate.evaluateTick(tickInput("com.netease.party"))
+        assertEquals(0L, RuntimeAppDailyLimits.usageSecondsSnapshot(bridge).getLong("com.netease.party"))
+
+        bridge.learningState = JSONObject().put("reason", "").put("free", false)
+        entry.lan.interceptApi(
+            RuntimeApiRequest("POST", "/api/remote", emptyMap(), """{"action":"cancel"}""", isParent = true, isDevice = false, isLocal = true)
+        )
+        assertTrue(checkBlocked(entry, "com.vendor.appmanager", mode = "allowlist", restrictedApps = setOf("com.allowed.video")))
+    }
+
+    @Test
+    fun lockScreenExemptAppsExposeOnlyLaunchableWhitelistedAppsAndEnforceSecurityBoundaries() {
+        val bridge = FakeBridge(hostSupportsLimits = true)
+        bridge.hostConfig.put(
+            "watchWhitelist",
+            JSONArray().put("com.study.class").put("com.android.settings").put("com.missing.app")
+        )
+        bridge.installedApps = JSONArray()
+            .put(JSONObject().put("packageName", "com.study.class").put("label", "网课课堂"))
+            .put(JSONObject().put("packageName", "com.android.settings").put("label", "系统设置"))
+            .put(JSONObject().put("packageName", "com.game.blocked").put("label", "游戏"))
+        bridge.learningState = JSONObject().put("reason", "timeup").put("free", false)
+        val entry = RuntimeEntryImpl()
+        entry.onStart(bridge)
+
+        // 1. 状态接口只暴露白名单中已安装、可启动且非系统设置的应用
+        val st = entry.lan.interceptApi(
+            RuntimeApiRequest("GET", "/api/learning/state", emptyMap(), "", isParent = false, isDevice = true, isLocal = true)
+        )!!
+        val exemptApps = JSONObject(st.jsonBody).getJSONArray("exemptApps")
+        assertEquals(1, exemptApps.length())
+        assertEquals("com.study.class", exemptApps.getJSONObject(0).getString("packageName"))
+        assertEquals("网课课堂", exemptApps.getJSONObject(0).getString("label"))
+
+        // 2. 禁止启动非白名单应用与系统设置
+        assertFalse(JSONObject(entry.handleBridge("launchExemptApp", """{"packageName":"com.game.blocked"}""")!!).getBoolean("ok"))
+        assertFalse(JSONObject(entry.handleBridge("launchExemptApp", """{"packageName":"com.android.settings"}""")!!).getBoolean("ok"))
+
+        // 3. 强制护眼休息（rest）与家长手动暂停（locked）期间禁止借锁屏页启动任何外部应用
+        bridge.learningState = JSONObject().put("reason", "rest").put("free", false)
+        assertFalse(JSONObject(entry.handleBridge("launchExemptApp", """{"packageName":"com.study.class"}""")!!).getBoolean("ok"))
+        bridge.learningState = JSONObject().put("reason", "locked").put("free", false)
+        assertFalse(JSONObject(entry.handleBridge("launchExemptApp", """{"packageName":"com.study.class"}""")!!).getBoolean("ok"))
+        assertTrue(bridge.launchedApps.isEmpty())
+
+        // 4. 普通到时/限额锁屏下允许拉起白名单应用，并给予短过渡期；过渡期内切去非白名单应用立刻收回放行
+        bridge.learningState = JSONObject().put("reason", "timeup").put("free", false)
+        val launchRes = JSONObject(entry.handleBridge("launchExemptApp", """{"packageName":"com.study.class"}""")!!)
+        assertTrue(launchRes.getBoolean("ok"))
+        assertEquals(listOf("com.study.class"), bridge.launchedApps)
+        assertTrue(bridge.hideGatesCount >= 1)
+
+        val transitioning = entry.gate.evaluateTick(tickInput("com.android.launcher", reason = "timeup").copy(isLauncher = true))
+        assertTrue(transitioning.shouldHideGate)
+        assertFalse(transitioning.gateExpectedNow)
+
+        val hijacked = entry.gate.evaluateTick(tickInput("com.game.blocked", reason = "timeup"))
+        assertTrue(hijacked.gateExpectedNow)
+        assertFalse(hijacked.shouldHideGate)
     }
 }

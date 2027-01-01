@@ -98,6 +98,7 @@ class RuntimeEntryImpl : RuntimeModule {
         if (kernelAttached) RuntimeOsController.resetWhitelistProbe()
         RuntimeRecentApps.resetInMemoryState()
         RuntimeAppDailyLimits.resetInMemoryState()
+        RuntimeExemptApps.resetInMemoryState()
         RuntimeTvTextInput.resetInMemoryState()
         RuntimePhotoInput.resetInMemoryState()
         RuntimeRemoteRelay.start(bridge)
@@ -113,6 +114,7 @@ class RuntimeEntryImpl : RuntimeModule {
         if (kernelAttached) RuntimeOsController.resetWhitelistProbe()
         RuntimeRecentApps.resetInMemoryState()
         RuntimeAppDailyLimits.resetInMemoryState()
+        RuntimeExemptApps.resetInMemoryState()
         RuntimeTvTextInput.resetInMemoryState()
         RuntimePhotoInput.resetInMemoryState()
         RuntimeHolidaySync.stop()
@@ -233,6 +235,16 @@ class RuntimeEntryImpl : RuntimeModule {
         }
         if (action == "takePhotoInputResult") {
             return RuntimePhotoInput.takeResult(payloadJson)
+        }
+        if (action == "notifyParentUnlock") {
+            accessControlPolicy.invalidateOverrideCache(2_500L)
+            RuntimeAppDailyLimits.clearLastBlocked()
+            bridge?.refreshGateNow()
+            return JSONObject().put("ok", true).toString()
+        }
+        if (action == "launchExemptApp") {
+            val kernel = if (kernelAttached) RuntimeOsController.currentKernel() else null
+            return RuntimeExemptApps.launch(bridge, kernel, gatePolicy, accessControlPolicy, payloadJson)
         }
         RuntimeMediaPause.handleBridge(action, payloadJson)?.let { return it }
         RuntimeSpeechEngine.handleBridge(action, payloadJson)?.let { return it }

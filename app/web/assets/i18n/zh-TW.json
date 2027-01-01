@@ -279,5 +279,7 @@
   "dictation.closeAnswers": "完成並關閉",
   "lock.appLimitTitle": "該應用今日時長已用完",
   "lock.appLimitDesc": "此應用今天的使用時間已達上限，明天再使用吧",
-  "lock.appLimitDescNamed": "「{app}」今天已用滿 {minutes} 分鐘，明天再使用吧"
+  "lock.appLimitDescNamed": "「{app}」今天已用滿 {minutes} 分鐘，明天再使用吧",
+  "lock.exemptAppsTitle": "不計時應用",
+  "lock.exemptAppFailed": "無法開啟此應用"
 }

@@ -146,6 +146,7 @@
     if (action === 'update-close') { $('updateTip').className = 'update-tip'; try { if (window.currentUpdate) window.localStorage.setItem('sotv_update_dismissed', window.currentUpdate.latest); } catch (e) {} if (el.classList.contains('focused')) focusDefault(); }
     if (action === 'parent-unlock') app.requestParentUnlock();
     if (action === 'settings-unlock') app.requestSettingsUnlock();
+    if (action === 'launch-exempt-app') { if (app.launchExemptApp) app.launchExemptApp(el.getAttribute('data-pkg') || ''); return; }
     if (action === 'open-local-admin') { app.openLocalAdmin(); return; }
     if (action === 'copy-pair-url') { app.copyPairUrl(); return; }
     if (action === 'permissions' || action === 'password') app.nativeCall(action === 'permissions' ? 'openPermissions' : 'changePassword');
@@ -208,6 +209,7 @@
   var RT_INPUT_KEY = 'sotv_rt_input_req';
   function clearRuntimeInputState() {
     rt.runtimeInputReqId = '';
+    rt.runtimeInputMode = '';
     window.clearInterval(rt.runtimeInputTimer);
     rt.runtimeInputTimer = null;
     try { window.localStorage.removeItem(RT_INPUT_KEY); } catch (e) {}
@@ -215,12 +217,15 @@
 
   function pollRuntimeTextInput() {
     var reqId = rt.runtimeInputReqId;
+    var reqMode = rt.runtimeInputMode || '';
     if (!reqId) {
       try {
         var saved = JSON.parse(window.localStorage.getItem(RT_INPUT_KEY) || 'null');
         if (saved && saved.id && Date.now() - (saved.at || 0) < 180000) {
           reqId = String(saved.id);
+          reqMode = saved.mode ? String(saved.mode) : '';
           rt.runtimeInputReqId = reqId;
+          rt.runtimeInputMode = reqMode;
           rt.runtimeInputAt = saved.at || Date.now();
         } else if (saved) {
           window.localStorage.removeItem(RT_INPUT_KEY);
@@ -236,6 +241,14 @@
     if (!res) return;
     if (res.ready) {
       clearRuntimeInputState();
+      // 悬浮层在输入代理页返回时可能重建 WebView，回填前按持久化标记恢复待验证状态，防止密码丢失
+      if (reqMode === 'parent-unlock') {
+        state.unlockPending = true;
+        state.unlockPendingAt = Date.now();
+      } else if (reqMode === 'settings-unlock') {
+        state.settingsUnlockPending = true;
+        state.settingsUnlockPendingAt = Date.now();
+      }
       if (res.accepted) window.SOTV_INPUT({ text: res.text || '' });
       else window.SOTV_INPUT_CANCEL();
     } else if (!res.pending && Date.now() - (rt.runtimeInputAt || 0) > 15000) {
@@ -252,8 +265,9 @@
       } catch (e) {}
       if (res && res.handled && res.requestId) {
         rt.runtimeInputReqId = String(res.requestId);
+        rt.runtimeInputMode = opts && opts.unlockMode ? String(opts.unlockMode) : '';
         rt.runtimeInputAt = Date.now();
-        try { window.localStorage.setItem(RT_INPUT_KEY, JSON.stringify({ id: rt.runtimeInputReqId, at: rt.runtimeInputAt })); } catch (e) {}
+        try { window.localStorage.setItem(RT_INPUT_KEY, JSON.stringify({ id: rt.runtimeInputReqId, mode: rt.runtimeInputMode, at: rt.runtimeInputAt })); } catch (e) {}
         window.clearInterval(rt.runtimeInputTimer);
         rt.runtimeInputTimer = window.setInterval(pollRuntimeTextInput, 250);
         return true;

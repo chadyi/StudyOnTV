@@ -278,6 +278,7 @@
       if ($('lockDesc')) { $('lockDesc').style.display = ''; $('lockDesc').className = 'lock-desc'; }
       if ($('lockNote')) { $('lockNote').style.display = ''; $('lockNote').className = 'lock-note'; }
       if ($('lockActions')) $('lockActions').className = 'lock-actions';
+      if ($('lockExempt')) { $('lockExempt').innerHTML = ''; $('lockExempt').style.display = 'none'; }
     }
     all('.screen').forEach(function (el) { el.className = 'screen'; });
     var target = $('screen-' + screen);
@@ -357,6 +358,7 @@
         state.children = result.children || [];
         state.activeChild = result.activeChild || '';
         state.restrictedApp = result.restrictedApp || null;
+        state.exemptApps = result.exemptApps || [];
         if (result.runtimeExt && result.runtimeExt.sessionToken) state.sessionToken = String(result.runtimeExt.sessionToken);
         state.loaded = true;
         if (window.SOTV_I18N) window.SOTV_I18N.init(state.config.language);

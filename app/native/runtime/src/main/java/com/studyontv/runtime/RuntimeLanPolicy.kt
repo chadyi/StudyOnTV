@@ -19,13 +19,17 @@ internal class RuntimeLanPolicy(
     private val bridgeProvider: () -> HostBridge? = { null },
     private val accessControl: com.studyontv.host.AccessControlPolicy? = null
 ) : LanServerPolicy {
-    override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? =
-        RuntimeSpeechEngine.interceptApi(request, bridgeProvider())
+    override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? {
+        if (request.method == "POST" && (request.path == "/api/remote" || request.path == "/api/children/switch")) {
+            (accessControl as? RuntimeAccessControlPolicy)?.invalidateOverrideCache(2_500L)
+        }
+        return RuntimeSpeechEngine.interceptApi(request, bridgeProvider())
             ?: RuntimeRecentApps.interceptApps(request, bridgeProvider(), accessControl)
             ?: RuntimeAnalytics.intercept(request, bridgeProvider())
             ?: RuntimeQuestionFilter.intercept(request, bridgeProvider())
             ?: RuntimeWrongBook.intercept(request, bridgeProvider())
-            ?: RuntimeConfigCompat.intercept(request, bridgeProvider())
+            ?: RuntimeConfigCompat.intercept(request, bridgeProvider(), accessControl)
+    }
     override fun lockoutDurationMs(cumulativeFailures: Int): Long = when {
         cumulativeFailures < 5 || cumulativeFailures % 5 != 0 -> 0L
         cumulativeFailures == 5 -> 60_000L

@@ -342,7 +342,12 @@ class DeviceBridge(private val activity: Activity, private val connectionAllowed
         }
         /** 把记下的受控应用拉回前台；失败只记日志，不影响管控 */
         fun launchPackage(context: android.content.Context, pkg: String): Boolean = try {
-            val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            val pm = context.packageManager
+            val intent = if (isTv(context)) {
+                pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+            } else {
+                pm.getLaunchIntentForPackage(pkg) ?: pm.getLeanbackLaunchIntentForPackage(pkg)
+            }
             if (intent == null) false else {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                 context.startActivity(intent)

@@ -104,6 +104,10 @@ object RuntimeAppDailyLimits {
         }
     }
 
+    fun clearLastBlocked() {
+        lastBlockedPkg = null
+    }
+
     /**
      * 全屏 GateActivity 弹出后 `ownForeground=true` 会清空宿主 `appRestrictedNow`，
      * 当学习页明确带着 `reason=app_restricted` 查询状态时，若最近拦截的应用当前仍处于受限状态，补回受限信息。
@@ -111,9 +115,10 @@ object RuntimeAppDailyLimits {
     fun activeBlockedInfoForGate(bridge: HostBridge?, config: JSONObject?, learning: JSONObject? = null): JSONObject? {
         if (bridge == null || config == null) return null
         val pkg = lastBlockedPkg?.takeIf { it.isNotEmpty() } ?: return null
-        val unlimited = learning?.optJSONObject("override")?.optString("mode") == "indefinite"
+        val ovMode = learning?.optJSONObject("override")?.optString("mode")
+        val parentUnlocked = ovMode == "indefinite" || ovMode == "unlock"
         val inExempt = learning?.optJSONObject("activePoint")?.optString("mode") == "exempt"
-        if (!config.optBoolean("supervisionEnabled", true) || unlimited || inExempt || isWhitelisted(config, pkg)) {
+        if (!config.optBoolean("supervisionEnabled", true) || parentUnlocked || inExempt || isWhitelisted(config, pkg)) {
             lastBlockedPkg = null
             return null
         }

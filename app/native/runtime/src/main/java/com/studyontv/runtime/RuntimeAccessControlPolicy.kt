@@ -2,6 +2,7 @@ package com.studyontv.runtime
 
 import com.studyontv.host.AccessControlPolicy
 import com.studyontv.host.HostBridge
+import org.json.JSONObject
 import java.util.Locale
 
 /**
@@ -17,6 +18,7 @@ internal class RuntimeAccessControlPolicy(
         private const val TAMPER_CLEAR_GUARD_MS = 1_500L
         private const val TAMPER_MAX_DURATION_MS = 60_000L
         private const val STICKY_PAUSED_FRESH_WINDOW_MS = 3_500L
+        private const val OVERRIDE_CACHE_TTL_MS = 1_500L
 
         private val CORE_SETTINGS = setOf(
             "com.android.settings",
@@ -78,10 +80,50 @@ internal class RuntimeAccessControlPolicy(
 
     @Volatile private var pausedStickyWhitelistSinceMs: Long = 0L
     @Volatile private var pausedStickyWhitelistLastSeenMs: Long = 0L
+    @Volatile private var cachedTempUnlocked: Boolean = false
+    @Volatile private var cachedTempUnlockAtMs: Long = -1L
+    @Volatile private var forceRefreshOverrideUntilMs: Long = 0L
 
     internal fun resetStickyState() {
         pausedStickyWhitelistSinceMs = 0L
         pausedStickyWhitelistLastSeenMs = 0L
+        cachedTempUnlocked = false
+        cachedTempUnlockAtMs = -1L
+        forceRefreshOverrideUntilMs = 0L
+    }
+
+    /** 家长触发临时解锁、恢复管控或切孩子时立即失效缓存，避免受限应用放行或回锁出现延迟。 */
+    internal fun invalidateOverrideCache(forceRefreshWindowMs: Long = 2_500L) {
+        val now = RuntimeAppDailyLimits.elapsedMsProvider()
+        cachedTempUnlocked = false
+        cachedTempUnlockAtMs = -1L
+        forceRefreshOverrideUntilMs = if (forceRefreshWindowMs > 0L) now + forceRefreshWindowMs else 0L
+    }
+
+    internal fun isParentTempUnlocked(bridge: HostBridge?): Boolean {
+        if (bridge == null) return false
+        val now = RuntimeAppDailyLimits.elapsedMsProvider()
+        val bypassCache = forceRefreshOverrideUntilMs > 0L && now < forceRefreshOverrideUntilMs
+        val lastAt = cachedTempUnlockAtMs
+        if (!bypassCache && lastAt >= 0L && now >= lastAt && now - lastAt < OVERRIDE_CACHE_TTL_MS) {
+            return cachedTempUnlocked
+        }
+        val unlocked = try {
+            val raw = bridge.localApi("GET", "/api/learning/state", "", asParent = false, bypassIntercept = true)
+            val env = JSONObject(raw)
+            if (env.optInt("status", 0) !in 200..299) {
+                false
+            } else {
+                val body = JSONObject(env.optString("body"))
+                val mode = body.optJSONObject("learning")?.optJSONObject("override")?.optString("mode").orEmpty()
+                mode == "unlock" || mode == "indefinite"
+            }
+        } catch (_: Throwable) {
+            false
+        }
+        cachedTempUnlocked = unlocked
+        cachedTempUnlockAtMs = if (bypassCache) -1L else now
+        return unlocked
     }
 
     /**
@@ -160,24 +202,31 @@ internal class RuntimeAccessControlPolicy(
     ): Boolean {
         val baseBypassed = !supervisionEnabled || unlimited || inExemptWindow ||
             pkg.isNullOrEmpty() || pkg == ownPackage || isSystemExempt || pkg in watchWhitelist
-        // 家长刚在本机验证完密码设置 1 分钟测试限时时，应用每日限时必须立刻开始计时和生效，不受 2 分钟验密宽限跳过
-        RuntimeAppDailyLimits.noteAccessDecision(pkg, baseBypassed)
         if (baseBypassed) {
+            RuntimeAppDailyLimits.noteAccessDecision(pkg, true)
             RuntimeAppDailyLimits.noteBlockedResult(pkg, blocked = false, byDailyLimit = false)
             return false
         }
-        if (!recentlyVerified) {
-            val blockedByList = when (mode.trim()) {
-                MODE_BLACKLIST -> pkg in restrictedApps
-                MODE_ALLOWLIST -> restrictedApps.isNotEmpty() && hasLauncherActivity && pkg !in restrictedApps
-                else -> false
-            }
-            if (blockedByList) {
-                RuntimeAppDailyLimits.noteBlockedResult(pkg, blocked = true, byDailyLimit = false)
-                return true
-            }
+        val bridge = bridgeProvider()
+        val blockedByList = !recentlyVerified && when (mode.trim()) {
+            MODE_BLACKLIST -> pkg in restrictedApps
+            MODE_ALLOWLIST -> restrictedApps.isNotEmpty() && hasLauncherActivity && pkg !in restrictedApps
+            else -> false
         }
-        val blockedByLimit = RuntimeAppDailyLimits.isLimitReached(bridgeProvider(), pkg)
+        val hasDailyLimit = RuntimeAppDailyLimits.limitsOf(bridge).containsKey(pkg)
+        // 家长通过电视「家长验证解锁」或手机端「临时解锁」放行期间，应同时放行黑白名单与单应用每日限时且不扣孩子单应用额度；
+        // 仅在本机刚验密进设置的 2 分钟宽限（recentlyVerified）内，仍按原约定对单应用每日限时照常计时生效。
+        if ((blockedByList || hasDailyLimit) && isParentTempUnlocked(bridge)) {
+            RuntimeAppDailyLimits.noteAccessDecision(pkg, true)
+            RuntimeAppDailyLimits.noteBlockedResult(pkg, blocked = false, byDailyLimit = false)
+            return false
+        }
+        RuntimeAppDailyLimits.noteAccessDecision(pkg, false)
+        if (blockedByList) {
+            RuntimeAppDailyLimits.noteBlockedResult(pkg, blocked = true, byDailyLimit = false)
+            return true
+        }
+        val blockedByLimit = hasDailyLimit && RuntimeAppDailyLimits.isLimitReached(bridge, pkg)
         RuntimeAppDailyLimits.noteBlockedResult(pkg, blocked = blockedByLimit, byDailyLimit = blockedByLimit)
         return blockedByLimit
     }

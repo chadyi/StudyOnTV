@@ -279,5 +279,7 @@
   "dictation.closeAnswers": "Готово и закрыть",
   "lock.appLimitTitle": "Дневной лимит приложения исчерпан",
   "lock.appLimitDesc": "Время использования этого приложения на сегодня закончилось. Попробуйте завтра.",
-  "lock.appLimitDescNamed": "Дневной лимит «{app}» ({minutes} мин) исчерпан. Попробуйте завтра."
+  "lock.appLimitDescNamed": "Дневной лимит «{app}» ({minutes} мин) исчерпан. Попробуйте завтра.",
+  "lock.exemptAppsTitle": "Приложения без лимита",
+  "lock.exemptAppFailed": "Не удалось открыть приложение"
 }

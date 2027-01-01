@@ -50,6 +50,8 @@ internal class RuntimeGatePolicy(
     @Volatile private var fallbackUntilElapsed: Long = 0L
     @Volatile private var parentLaunchGraceUntil: Long = 0L
     @Volatile private var textInputGraceUntil: Long = 0L
+    @Volatile private var exemptLaunchPkg: String = ""
+    @Volatile private var exemptLaunchUntil: Long = 0L
     @Volatile private var photoCaptureToken: String = ""
     @Volatile private var photoCaptureUntil: Long = 0L
     @Volatile private var photoCaptureLaunchUntil: Long = 0L
@@ -73,6 +75,16 @@ internal class RuntimeGatePolicy(
 
     internal fun beginTextInputGrace(nowMs: Long = nowElapsedMs(), graceMs: Long = 2_000L) {
         textInputGraceUntil = nowMs + graceMs.coerceAtLeast(0L)
+    }
+
+    internal fun beginExemptAppLaunchGrace(pkg: String, nowMs: Long = nowElapsedMs(), graceMs: Long = 4_000L) {
+        exemptLaunchPkg = pkg.trim()
+        exemptLaunchUntil = if (exemptLaunchPkg.isNotEmpty() && graceMs > 0L) nowMs + graceMs else 0L
+    }
+
+    internal fun clearExemptAppLaunchGrace() {
+        exemptLaunchPkg = ""
+        exemptLaunchUntil = 0L
     }
 
     internal fun beginPhotoCapture(
@@ -131,6 +143,8 @@ internal class RuntimeGatePolicy(
         fallbackUntilElapsed = 0L
         parentLaunchGraceUntil = 0L
         textInputGraceUntil = 0L
+        exemptLaunchPkg = ""
+        exemptLaunchUntil = 0L
         photoCaptureToken = ""
         photoCaptureUntil = 0L
         photoCaptureLaunchUntil = 0L
@@ -345,6 +359,33 @@ internal class RuntimeGatePolicy(
                 }
                 // 切去非相机/相册应用（如抖音、游戏）或离开相机回桌面，立刻收回拍照放行并按正常管控处理
                 endPhotoCapture(token = null, nowMs = nowMs, returnGraceMs = 0L)
+            }
+        }
+        if (exemptLaunchUntil > 0L) {
+            val pkgNow = input.pkg
+            if (nowMs >= exemptLaunchUntil || (!pkgNow.isNullOrEmpty() && pkgNow == exemptLaunchPkg && input.whitelistedNow)) {
+                clearExemptAppLaunchGrace()
+            } else {
+                val transitioning = pkgNow.isNullOrEmpty() ||
+                    pkgNow == input.ownPackage ||
+                    pkgNow == exemptLaunchPkg ||
+                    input.isTransient ||
+                    input.isLauncher ||
+                    input.whitelistedNow
+                if (transitioning) {
+                    return GateTickDecision(
+                        active = false,
+                        effectiveFree = false,
+                        mobileHome = false,
+                        protecting = false,
+                        gateReason = "",
+                        gateExpectedNow = false,
+                        wasUsing = false,
+                        shouldHideGate = true
+                    )
+                }
+                // 过渡期内切去非白名单应用，立刻收回启动放行并按正常管控拦截
+                clearExemptAppLaunchGrace()
             }
         }
         if (!input.ownForeground && (isParentLaunchGraceActive(nowMs) || isTextInputGraceActive(nowMs))) {
