@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.44",
-  "runtimeCode": 52,
+  "runtimeVersion": "1.4.45",
+  "runtimeCode": 53,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 新增「未播放视频时暂停计时」开关，可在「规则 → 应用与防绕过」按需开启，视频暂停或未开播时暂停倒计时与扣时，继续播放后立即恢复\n- 错题本与 AI 导出隐藏选择题答案前因随机打乱而错位的 A/B/C/D 选项字母，直接展示选项内容\n- 修复首页「今日已用」上限出现多位小数并撑宽重叠到「今日任务」的问题\n- 电视数学符号键盘「常用」页新增逗号键，多解方程无需切换标签即可直接输入\n- 修复旧版电视从悬浮锁屏进入填空输入页点「确定」后掉回电视界面反复跳转的问题",
-  "publishedAt": "2027-01-01T06:37:27.231Z",
+  "notes": "- 修复限制应用拦截页输入家长验证密码解锁及手机端临时解锁后仍无法使用该应用的问题\n- 锁屏页新增「不计时应用」快捷入口，支持直接打开家长配置的免计时学习应用\n- 修复部分旧版 Android 手机家长管理页面样式丢失、按钮显示异常的问题",
+  "publishedAt": "2027-01-01T13:06:55.127Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.44.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/118e6db70da8a1b72f463aa3757d29d9357ddf24/StudyOnTV-Runtime-v1.4.44.apk",
-    "sha256": "6c1f5202350eeda91b1a8bdace698319688de17bc4963daf5408357663c0b681",
-    "size": 2604787,
+    "name": "StudyOnTV-Runtime-v1.4.45.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/2a000db8fff602f2ee05257cd93c9fed2ba83c01/StudyOnTV-Runtime-v1.4.45.apk",
+    "sha256": "04bbf6469dd80fd5ed739f07d4dc868de37bb416361bf8c8a338b280fa8c82ba",
+    "size": 2610168,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
