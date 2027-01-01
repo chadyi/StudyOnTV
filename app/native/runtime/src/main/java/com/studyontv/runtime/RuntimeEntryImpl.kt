@@ -97,6 +97,7 @@ class RuntimeEntryImpl : RuntimeModule {
         RuntimeTvTextInput.resetInMemoryState()
         RuntimeRemoteRelay.start(bridge)
         RuntimeDictation.startRuntime(bridge)
+        RuntimeHolidaySync.start(bridge)
         bridge.log("info", "Runtime", "runtime policy started: ${describe(bridge.env)}")
     }
 
@@ -108,6 +109,7 @@ class RuntimeEntryImpl : RuntimeModule {
         RuntimeRecentApps.resetInMemoryState()
         RuntimeAppDailyLimits.resetInMemoryState()
         RuntimeTvTextInput.resetInMemoryState()
+        RuntimeHolidaySync.stop()
         RuntimeDictation.stopRuntime()
         RuntimeRemoteRelay.stop()
         bridge = null
@@ -124,7 +126,11 @@ class RuntimeEntryImpl : RuntimeModule {
             "day_changed" -> {
                 val dayStart = try { JSONObject(payloadJson).optLong("dayStart", 0L) } catch (_: Exception) { 0L }
                 RuntimeAppDailyLimits.onDayChanged(bridge, dayStart)
+                RuntimeHolidaySync.onDayChanged(bridge, dayStart)
                 RuntimeRemoteRelay.notifyStateChanged("day")
+            }
+            "config_saved" -> {
+                RuntimeHolidaySync.onConfigSaved(bridge, payloadJson)
             }
         }
     }
