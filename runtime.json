@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.42",
-  "runtimeCode": 50,
+  "runtimeVersion": "1.4.43",
+  "runtimeCode": 51,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 学情页「掌握进度」「分科目掌握度」与科目详情改为按当前孩子的出题范围独立统计\n- 修复多孩家庭新增题库时可能把该孩子原有题库开关意外关闭的问题\n- 错题本支持原位直接编辑修改题目与标准答案，并始终明确显示所属题库名称\n- 题库页将「全部题目」置顶，方便一键跨所有题库搜索题目",
-  "publishedAt": "2027-01-01T05:58:22.288Z",
+  "notes": "- 修复手机与平板在锁屏悬浮答题页点击「拍照作答」无反应的问题，支持直接调起系统相机拍照并回传预览，兼容无相机时的相册回退\n- 补齐拍照 URI 读写授权与 EXIF 方向校正，拍照期间临时收起锁屏且不扣时长，若切往其他应用立即恢复锁屏",
+  "publishedAt": "2027-01-01T06:18:51.759Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.42.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/12cfd520796aafa98d844ca85a77cb1120723fbc/StudyOnTV-Runtime-v1.4.42.apk",
-    "sha256": "9c275547c408fe48eb5fdbd9b99026c5acf8e04763bd66cdcf7b5eea79535d46",
-    "size": 2593000,
+    "name": "StudyOnTV-Runtime-v1.4.43.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/30f3029170b24cff9afad683e50ba13e39f4fce6/StudyOnTV-Runtime-v1.4.43.apk",
+    "sha256": "e8f9373b6fafc237104852f6ae3425409168aaad251867e1c6c2c18880cad336",
+    "size": 2602530,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
