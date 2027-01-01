@@ -15,7 +15,7 @@ class TtsProbeTest {
     @Test
     fun synchronousOnInitDuringConstructorStillEvaluatesAndShutsDownOnce() {
         val fake = FakeEngine(TextToSpeech.LANG_COUNTRY_AVAILABLE)
-        val coordinator = TtsProbe.ProbeCoordinator<FakeEngine>(
+        val coordinator = com.studyontv.runtime.RuntimeTtsProbe.ProbeCoordinator<FakeEngine>(
             engineName = "com.example.tts",
             languageTag = "zh-CN",
             checkLanguage = { it.langResult },
@@ -43,7 +43,7 @@ class TtsProbeTest {
     @Test
     fun asyncOnInitCompletesAndShutsDownOnce() {
         val fake = FakeEngine(TextToSpeech.LANG_MISSING_DATA)
-        val coordinator = TtsProbe.ProbeCoordinator<FakeEngine>(
+        val coordinator = com.studyontv.runtime.RuntimeTtsProbe.ProbeCoordinator<FakeEngine>(
             engineName = "com.example.tts",
             languageTag = "zh-CN",
             checkLanguage = { it.langResult },
@@ -65,7 +65,7 @@ class TtsProbeTest {
     @Test
     fun timeoutCleansUpAttachedEngineAndLateOnInitDoesNotMutateResultOrDoubleShutdown() {
         val fake = FakeEngine(TextToSpeech.LANG_AVAILABLE)
-        val coordinator = TtsProbe.ProbeCoordinator<FakeEngine>(
+        val coordinator = com.studyontv.runtime.RuntimeTtsProbe.ProbeCoordinator<FakeEngine>(
             engineName = "com.example.tts",
             languageTag = "zh-CN",
             checkLanguage = { it.langResult },
@@ -96,7 +96,7 @@ class TtsProbeTest {
     @Test
     fun attachEngineAfterTimeoutImmediatelyShutsDown() {
         val fake = FakeEngine(TextToSpeech.LANG_AVAILABLE)
-        val coordinator = TtsProbe.ProbeCoordinator<FakeEngine>(
+        val coordinator = com.studyontv.runtime.RuntimeTtsProbe.ProbeCoordinator<FakeEngine>(
             engineName = "com.example.tts",
             languageTag = "zh-CN",
             checkLanguage = { it.langResult },

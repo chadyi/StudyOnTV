@@ -101,7 +101,9 @@ internal class OsKernelImpl(ctx: Context) : OsKernel {
             "process_restart",
             "gate_tick_observe",
             "open_upper_host_api",
-            "export_provider_v2"
+            "export_provider_v2",
+            "speech_media_delegate",
+            "remote_key_delegate"
         )
     }
 }

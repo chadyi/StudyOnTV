@@ -41,7 +41,7 @@
     app.renderMedia(card);
     if (!state.cardRevealed) {
       if (card.listen && state.speech && state.speech.autoRead) app.playListen(card);
-      else if (state.speech && state.speech.autoRead) app.nativeCall('readInLanguage', [app.speakable(card.q), card.language || '']);
+      else if (state.speech && state.speech.autoRead) app.nativeCall('readInLanguage', [app.speakable(card.q, card), card.language || '']);
       else app.nativeCall('stopReading');
     }
 
@@ -210,12 +210,13 @@
       if (curCard) {
         var cardParts = [];
         if (app.readScope() === 'questionOptionsAnswer') {
-          var spAns = app.speakable(formatCardAnswerFallback(curCard));
+          var spAns = app.speakable(formatCardAnswerFallback(curCard), curCard);
           if (spAns) cardParts.push('正确答案：' + spAns);
         }
-        var spTip = curCard.tip ? app.speakable(curCard.tip) : '';
+        var spTip = curCard.tip ? app.speakable(curCard.tip, curCard) : '';
         if (spTip) cardParts.push('解析：' + spTip);
         if (cardParts.length) app.nativeCall('readInLanguage', [cardParts.join('。'), curCard.language || '']);
+        else app.nativeCall('stopReading');
       }
     }
   }
@@ -284,17 +285,21 @@
 
   function readCardAloud() {
     if (!state.round || state.round.studyPhase !== 'memorize' || !state.round.studyCards) return false;
+    if (app.isNativeSpeaking && app.isNativeSpeaking()) {
+      app.nativeCall('stopReading');
+      return true;
+    }
     var mCard = state.round.studyCards[state.cardIndex || 0];
     if (mCard) {
       if (mCard.listen && !state.cardRevealed) {
         if (!app.playListen(mCard)) app.toast(T('quiz.listenExhausted', { cap: app.listenCap(mCard) }));
         return true;
       }
-      var cardSpoken = mCard.listen ? '' : app.speakable(mCard.q);
+      var cardSpoken = mCard.listen ? '' : app.speakable(mCard.q, mCard);
       if (state.cardRevealed) {
-        var cardAns = app.speakable(formatCardAnswerFallback(mCard));
+        var cardAns = app.speakable(formatCardAnswerFallback(mCard), mCard);
         if (cardAns) cardSpoken += (cardSpoken ? '。' : '') + '正确答案：' + cardAns;
-        if (mCard.tip) cardSpoken += (cardSpoken ? '。' : '') + '解析：' + app.speakable(mCard.tip);
+        if (mCard.tip) cardSpoken += (cardSpoken ? '。' : '') + '解析：' + app.speakable(mCard.tip, mCard);
       }
       if (cardSpoken) {
         rt.lastListenAttempt = null;

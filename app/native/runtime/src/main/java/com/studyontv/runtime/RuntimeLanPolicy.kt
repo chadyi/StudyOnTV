@@ -20,7 +20,8 @@ internal class RuntimeLanPolicy(
     private val accessControl: com.studyontv.host.AccessControlPolicy? = null
 ) : LanServerPolicy {
     override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? =
-        RuntimeRecentApps.interceptApps(request, bridgeProvider(), accessControl)
+        RuntimeSpeechEngine.interceptApi(request, bridgeProvider())
+            ?: RuntimeRecentApps.interceptApps(request, bridgeProvider(), accessControl)
             ?: RuntimeQuestionFilter.intercept(request, bridgeProvider())
             ?: RuntimeWrongBook.intercept(request, bridgeProvider())
             ?: RuntimeConfigCompat.intercept(request, bridgeProvider())

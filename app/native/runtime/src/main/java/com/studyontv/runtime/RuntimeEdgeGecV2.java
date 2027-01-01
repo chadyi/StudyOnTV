@@ -24,13 +24,13 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-package com.studyontv.tv;
+package com.studyontv.runtime;
 
 import java.util.Arrays;
 
-final class EdgeGecV2 {
+public final class RuntimeEdgeGecV2 {
 
-    private EdgeGecV2() {}
+    private RuntimeEdgeGecV2() {}
 
     private static final int[] INITIAL = {
             0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A, 0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19
@@ -110,7 +110,7 @@ final class EdgeGecV2 {
         }
     }
 
-    static String encode(byte[] bytes) {
+    public static String encode(byte[] bytes) {
         int len = bytes.length;
 
         int[] w = new int[64];

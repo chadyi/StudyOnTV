@@ -156,18 +156,23 @@
     }
     if (window.SOTV_RICH && result.tip) window.SOTV_RICH($('fbTip'), result.tip);
     else $('fbTip').textContent = result.tip || '';
-    // 作答后自动朗读：按朗读范围读正确答案，并且只要有解析就统一朗读解析
+    // 作答后自动朗读：按朗读范围读正确答案，并且只要有解析就统一朗读解析；无须播报反馈时立即停掉未读完的题干
+    var spokenFeedback = false;
     if (state.speech && state.speech.autoRead) {
       var fbParts = [];
       if (app.readScope() === 'questionOptionsAnswer') {
-        var spokenAnswer = written ? app.speakable(result.answerText || '')
+        var spokenAnswer = written ? app.speakable(result.answerText || '', item)
           : (result.correctIndices || []).map(function (i) { return app.formatSpokenOption(item, i); }).join('，');
         if (spokenAnswer) fbParts.push('正确答案：' + spokenAnswer);
       }
-      var spokenTip = result.tip ? app.speakable(result.tip) : '';
+      var spokenTip = result.tip ? app.speakable(result.tip, item) : '';
       if (spokenTip) fbParts.push('解析：' + spokenTip);
-      if (fbParts.length) app.nativeCall('readInLanguage', [fbParts.join('。'), item.language || '']);
+      if (fbParts.length) {
+        spokenFeedback = true;
+        app.nativeCall('readInLanguage', [fbParts.join('。'), item.language || '']);
+      }
     }
+    if (!spokenFeedback) app.nativeCall('stopReading');
     var fbRead = $('fbReadAloud');
     if (fbRead) fbRead.style.display = app.canRead() ? '' : 'none';
     var go = $('fbNext');
@@ -318,6 +323,10 @@
   }
 
   function readQuizAloud() {
+    if (app.isNativeSpeaking && app.isNativeSpeaking()) {
+      app.nativeCall('stopReading');
+      return;
+    }
     // 听力题点击「朗读」时只走听力播放（受 listenTimes / listenRate 约束，不剧透题干与选项）
     var readItem = state.round ? state.round.question : null;
     var feedback = state.feedback;
@@ -330,11 +339,11 @@
       if (app.readScope() === 'questionOptionsAnswer') {
         var listenCorrect = (feedback.correctIndices || []).map(function (i) {
           return app.formatSpokenOption(readItem, i);
-        }).join('，') || app.speakable(feedback.answerText || '');
+        }).join('，') || app.speakable(feedback.answerText || '', readItem);
         if (listenCorrect) listenParts.push('正确答案：' + listenCorrect);
       }
       if (feedback.tip) {
-        var listenTip = app.speakable(feedback.tip);
+        var listenTip = app.speakable(feedback.tip, readItem);
         if (listenTip) listenParts.push('解析：' + listenTip);
       }
       if (listenParts.length) {
@@ -351,11 +360,11 @@
       if (app.readScope() === 'questionOptionsAnswer') {
         var correct = (feedback.correctIndices || []).map(function (i) {
           return app.formatSpokenOption(readItem, i);
-        }).join('，') || app.speakable(feedback.answerText || '');
+        }).join('，') || app.speakable(feedback.answerText || '', readItem);
         if (correct) spoken = app.joinSpokenParts([spoken, '正确答案：' + correct], readItem);
       }
       if (feedback.tip) {
-        var fbManualTip = app.speakable(feedback.tip);
+        var fbManualTip = app.speakable(feedback.tip, readItem);
         if (fbManualTip) spoken = app.joinSpokenParts([spoken, '解析：' + fbManualTip], readItem);
       }
     }

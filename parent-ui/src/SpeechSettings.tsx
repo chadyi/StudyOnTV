@@ -31,7 +31,7 @@ const modeHints: Record<string, string> = {
   get azure() { return t('speech.t010'); },
   get aliyun() { return t('speech.t011'); },
 };
-const getSpeechRates = (): [string, string][] => [['0.8', t('speech.t012')], ['1', t('speech.t013')], ['1.2', t('speech.t014')], ['1.4', t('speech.t015')]];
+const getSpeechRates = (): [string, string][] => [['0.7', t('speech.rateSlowest')], ['0.8', t('speech.t012')], ['1', t('speech.t013')], ['1.2', t('speech.t014')], ['1.4', t('speech.t015')]];
 const getEdgeVoices = (): [string, string][] => [['auto', t('speech.t016')], ['zh-CN-XiaoxiaoNeural', t('speech.t017')], ['zh-CN-YunxiNeural', t('speech.t018')], ['zh-CN-YunjianNeural', t('speech.t019')], ['zh-CN-XiaoyiNeural', t('speech.t020')], ['zh-HK-HiuGaaiNeural', t('speech.t021')], ['zh-TW-HsiaoChenNeural', t('speech.t022')], ['en-US-JennyNeural', t('speech.t023')], ['en-GB-SoniaNeural', t('speech.t024')]];
 const getDeepseekVoices = (): [string, string][] => [['stella', t('speech.t025')], ['tide', t('speech.t026')]];
 const getRecognizeModes = (): [string, string][] => [['system', t('speech.t027')], ['auto', t('speech.t028')], ['deepseek', t('speech.t029')]];
@@ -295,9 +295,12 @@ export default function SpeechSettings({ sessionId }: { sessionId: number }) {
         </div>
         {probe?.hint && <p className={`text-xs leading-5 ${probe.ok ? 'text-status-success' : 'text-status-warning'}`}>{probe.hint}</p>}
         {probe?.testHint && <p className={`text-xs leading-5 ${probe.testOk ? 'text-status-success' : 'text-status-warning'}`}>{probe.testHint}</p>}
+        {probe?.lastStatus?.ok === false && probe?.lastStatus?.message && (
+          <p className="text-xs leading-5 text-status-warning">{t('speech.lastErrorPrefix')}{probe.lastStatus.message}</p>
+        )}
         {probe?.engines?.length > 0 && (
           <p className="text-xs leading-5 text-muted-foreground">
-            {t('speech.t074')}{probe.engines.length} {t('speech.t075')}：{probe.engines.map((engine: any) => `${engine.label}${engine.default ? t('speech.t076') : ''}`).join('、')}
+            {t('speech.t074')}{probe.engines.length} {t('speech.t075')}：{probe.engines.map((engine: any) => `${engine.label}${engine.version ? ` ${engine.version}` : ''}${engine.default ? t('speech.t076') : ''}`).join('、')}
           </p>
         )}
       </div>

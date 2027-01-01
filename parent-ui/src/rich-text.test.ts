@@ -72,6 +72,16 @@ assert.equal(multEl.innerHTML, '计算 3 * 4 * 5 = 60');
 assert.ok(!multEl.innerHTML.includes('<em>'), 'plain multiplication must not become italic');
 assert.equal(mockWindow.SOTV_PLAIN('计算 3 * 4 * 5 = 60'), '计算 3 * 4 * 5 = 60');
 
+// 6b. SOTV_SPEECH normalizes arithmetic, blanks, comparisons, fractions while preserving hyphens and dates
+assert.equal(mockWindow.SOTV_SPEECH('3 + 5 = ?', 'zh-CN'), '3加5等于几');
+assert.equal(mockWindow.SOTV_SPEECH('9 - 4 = （ ）', 'zh-CN'), '9减4等于几');
+assert.equal(mockWindow.SOTV_SPEECH('(___) + 3 = 8', 'zh-CN'), '括号加3等于8');
+assert.equal(mockWindow.SOTV_SPEECH('2 × 3 = ___', 'zh-CN'), '2乘3等于几');
+assert.equal(mockWindow.SOTV_SPEECH('12 ÷ 4 = 3，5 > 3，2 <= 5', 'zh-CN'), '12除以4等于3，5大于3，2小于等于5');
+assert.equal(mockWindow.SOTV_SPEECH('计算 1/2 + 1/4 = ?，日期 2026/01/01', 'zh-CN'), '计算 2分之1加4分之1等于几，日期 2026/01/01');
+assert.equal(mockWindow.SOTV_SPEECH('温度是 -5 度', 'zh-CN'), '温度是 负5 度');
+assert.equal(mockWindow.SOTV_SPEECH('I like ice-cream. 3 + 2 = 5', 'en-US'), 'I like ice-cream. 3 plus 2 equals 5');
+
 // 7. KaTeX renderMathInElement exception resilience (must not throw)
 const throwingWindow: any = {
   renderMathInElement: () => {

@@ -82,6 +82,7 @@ val syncRuntimeAssets by tasks.registering(Sync::class) {
     inputs.property("minHostApiVersion", minHostApiVersion)
     inputs.property("hostApiVersion", hostApiVersion)
     from(File(repoRoot, "app/web")) { into("web") }
+    from(File(repoRoot, "shared/math.js")) { into("web/assets/js") }
     from(File(repoRoot, "admin")) { into("admin") }
     from(File(repoRoot, "data/seed.json")) { rename { "questions.json" } }
     into(generatedAssetsDir)

@@ -263,6 +263,7 @@ open class MainActivity : Activity() {
         if (osShell.isActive) { osShell.onPause(); super.onPause(); return }
         super.onPause()
         InlineVoiceInput.cancel()
+        SpeechReader.stop()
         Updater.removeApkReadyListener(onApkReady)
         // 切进本机家长面板等非输入页时先释放静音，避免 GateService 抢在 onStop 前触发 mute-without-gate 告警
         if (!InputSupport.active && !AnswerInput.active && !cameraChooserActive) MediaPause.release(this)

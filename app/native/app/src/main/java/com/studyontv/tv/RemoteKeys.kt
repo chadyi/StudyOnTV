@@ -5,31 +5,37 @@ import android.view.KeyEvent
 import android.webkit.WebView
 
 /**
- * 把遥控器方向键 / OK / 返回转发给学习页里的 window.TV。
- *
- * 隐藏的家长入口：焦点已在最上方（↑ 无法再移动）时连续短按 ↑ 5 次。
- * 以前只要连按 5 次 ↑ 就会触发，孩子在选项之间上移时很容易误开家长入口。
- * 页面没加载出来（JS 返回 null）时也计数，保证始终能进入家长入口。
+ * 把遥控器方向键 / OK / 返回以及热更内核扩展快捷键转发给学习页里的 `window.TV`。
+ * 电源键、音量键与系统 Home 键绝不截获；扩展按键映射交由 `:runtime` 决定，支持免重装热更。
  */
 class RemoteKeys(private val openParent: () -> Unit) {
     private var upCount = 0
     private var lastUp = 0L
 
+    private fun isReservedSystemKey(code: Int): Boolean =
+        MainActivity.isPowerKey(code) ||
+            code == KeyEvent.KEYCODE_VOLUME_UP ||
+            code == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            code == KeyEvent.KEYCODE_VOLUME_MUTE ||
+            code == KeyEvent.KEYCODE_HOME
+
     /** @return true 表示已处理该按键 */
     fun handle(web: WebView?, event: KeyEvent): Boolean {
         val code = event.keyCode
-        val js = when (code) {
+        if (isReservedSystemKey(code)) return false
+        val coreJs = when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> "move('left')"
             KeyEvent.KEYCODE_DPAD_RIGHT -> "move('right')"
             KeyEvent.KEYCODE_DPAD_UP -> "move('up')"
             KeyEvent.KEYCODE_DPAD_DOWN -> "move('down')"
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "select()"
             KeyEvent.KEYCODE_BACK -> "back()"
-            else -> return false
+            else -> null
         }
+        val js = coreJs ?: resolveRuntimeKeyJs(code).takeIf { it.isNotEmpty() } ?: return false
         if (event.action != KeyEvent.ACTION_DOWN) return true
-        // 长按 OK / 返回不重复触发（多选题长按会来回勾选、提交按钮会重复提交）
-        if (event.repeatCount > 0 && (js == "select()" || js == "back()")) return true
+        // 长按 OK / 返回 / 快捷键不重复触发
+        if (event.repeatCount > 0 && (coreJs == null || js == "select()" || js == "back()")) return true
         if (code != KeyEvent.KEYCODE_DPAD_UP && event.repeatCount == 0) upCount = 0
         if (web == null) {
             if (code == KeyEvent.KEYCODE_DPAD_UP) countUp(event)
@@ -41,6 +47,12 @@ class RemoteKeys(private val openParent: () -> Unit) {
             web.evaluateJavascript("window.TV&&TV.$js", null)
         }
         return true
+    }
+
+    private fun resolveRuntimeKeyJs(keyCode: Int): String = try {
+        RuntimeManager.withFallback { it.handleBridge("remote_key_js", keyCode.toString()) }.orEmpty().trim()
+    } catch (_: Throwable) {
+        ""
     }
 
     private fun countUp(event: KeyEvent) {

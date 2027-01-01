@@ -161,10 +161,11 @@
     app.focusDefault();
   }
 
-  function renderQuestion() {
+  function renderQuestion(opts) {
     var round = state.round;
     if (round && round.studyPhase === 'memorize') { app.renderStudyCard(); return; }
     var item = round.question;
+    var readKey = round.nonce || (round.id + ':' + (round.answered || 0) + ':' + (item.id || ''));
     app.saveRound(); // 记住当前这组题，App 被系统清掉后还能接着答
     if (window._pendingInput) { state.draft = { nonce: round.nonce, text: window._pendingInput.text || '', drawing: window._pendingInput.drawing || '' }; window._pendingInput = null; }
     else if (!state.draft || state.draft.nonce !== round.nonce) state.draft = { nonce: round.nonce, text: '', drawing: '' };
@@ -177,12 +178,20 @@
     app.showRoundProgress(round);
     $('qPool').textContent = round.extraPool > 0 ? T('quiz.extraPoolLeft', { count: round.extraPool }) : '';
     $('qText').className = app.questionClass(item.q);
-    if (item.listen) {
-      // 听力题只播听力文本：题干和选项一律不进 TTS，否则选项被念出来等于给答案
-      if (state.speech && state.speech.autoRead) app.playListen(item);
-      else app.nativeCall('stopReading');
-    } else if (state.speech && state.speech.autoRead) app.nativeCall('readInLanguage', [app.readText(item), item.language || '']);
-    else app.nativeCall('stopReading');
+    var skipRead = !!(opts && opts.skipAutoRead) || (readKey && app.rt.lastAutoReadKey === readKey);
+    if (!skipRead) {
+      if (item.listen) {
+        // 听力题只播听力文本：题干和选项一律不进 TTS，否则选项被念出来等于给答案
+        if (state.speech && state.speech.autoRead) { app.rt.lastAutoReadKey = readKey; app.playListen(item); }
+        else { app.rt.lastAutoReadKey = ''; app.nativeCall('stopReading'); }
+      } else if (state.speech && state.speech.autoRead) {
+        app.rt.lastAutoReadKey = readKey;
+        app.nativeCall('readInLanguage', [app.readText(item), item.language || '']);
+      } else {
+        app.rt.lastAutoReadKey = '';
+        app.nativeCall('stopReading');
+      }
+    }
     renderMedia(item);
     var options = $('qOptions'); options.innerHTML = '';
     var longest = 0, optionCount = (item.a || []).length;

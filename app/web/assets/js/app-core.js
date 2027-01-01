@@ -23,7 +23,7 @@
     toastTimer: null, nextTimer: null, resumeTimer: null,
     taps: 0, lastTap: 0, upTaps: 0, lastUpTap: 0,
     renderedQuestionNonce: null, questionInputAllowedAt: 0,
-    listenUsed: {}, lastListenAttempt: null
+    listenUsed: {}, lastListenAttempt: null, lastAutoReadKey: ''
   };
 
   function clearResumeTimer() { window.clearTimeout(rt.resumeTimer); rt.resumeTimer = null; }
@@ -62,8 +62,7 @@
     } catch (e) {}
   }
   function clearRound() {
-    rt.listenUsed = {};
-    rt.lastListenAttempt = null;
+    rt.listenUsed = {}; rt.lastListenAttempt = null; rt.lastAutoReadKey = '';
     try { window.localStorage.removeItem(ROUND_KEY); } catch (e) {}
   }
   function savedRound() {
@@ -93,10 +92,13 @@
   function scheduleText() { return (state.learning && state.learning.scheduleText) || ''; }
   // 朗读内容由家长在「设置 → 朗读」里定：只读题干、题干加选项、再加答案（答案在作答后才读）
   function readScope() { return (state.speech && state.speech.readScope) || 'question'; }
-  // 公式里的 $ 符号和富文本标记 TTS 会念出来，朗读前去掉
-  function speakable(text) {
-    if (window.SOTV_PLAIN) return window.SOTV_PLAIN(text);
-    return String(text == null ? '' : text).replace(/\$\$?/g, '').trim();
+  function isNativeSpeaking() {
+    try { var raw = nativeCall('speechStatus'); return !!(raw && JSON.parse(raw).speaking === true); } catch (e) { return false; }
+  }
+  // 公式、算式符号与空白括号转为自然口语，避免 TTS 漏读减号或连读下划线
+  function speakable(text, item) {
+    var lang = item && item.language ? item.language : '';
+    return window.SOTV_SPEECH ? window.SOTV_SPEECH(text, lang) : window.SOTV_PLAIN ? window.SOTV_PLAIN(text) : String(text == null ? '' : text).replace(/\$\$?/g, '').trim();
   }
 
   // 听力题：listen 只交给朗读，屏幕上不显示；listenTimes 限制本组最多播几次（默认 5 次）
@@ -189,15 +191,15 @@
   }
   function formatSpokenOption(item, i) {
     var raw = (item && item.a ? item.a : [])[i];
-    var text = speakable(raw);
+    var text = speakable(raw, item);
     var letter = String.fromCharCode(65 + i);
     if (isEnglishQuestion(item)) return text ? letter + ', ' + text : 'Option ' + letter;
     return text ? letter + '、' + text : '选项 ' + letter;
   }
   function readText(item) {
     if (!item) return '';
-    if (item.listen) return speakable(item.listen);
-    var parts = [speakable(item.q)];
+    if (item.listen) return speakable(item.listen, item);
+    var parts = [speakable(item.q, item)];
     if (readScope() !== 'question' && item.a && item.a.length) {
       (item.a || []).forEach(function (_, index) { parts.push(formatSpokenOption(item, index)); });
     }
@@ -250,15 +252,8 @@
   function setTopNav(label, action) {
     var btn = $('topNavBtn');
     if (!btn) return;
-    if (label && action) {
-      btn.textContent = label;
-      btn.setAttribute('data-action', action);
-      btn.style.display = '';
-    } else {
-      btn.textContent = '';
-      btn.removeAttribute('data-action');
-      btn.style.display = 'none';
-    }
+    if (label && action) { btn.textContent = label; btn.setAttribute('data-action', action); btn.style.display = ''; }
+    else { btn.textContent = ''; btn.removeAttribute('data-action'); btn.style.display = 'none'; }
   }
   function hasMultipleChildren() { return (state.children || []).length > 1; }
   // 自由/纯学习回学习中心；多孩锁屏答题给「切换孩子」回选人页，避免误进哥哥姐姐账号卡死
@@ -273,6 +268,7 @@
     if (screen === 'quiz') syncQuizExit();
     else if (screen === 'lock' && hasMultipleChildren()) setTopNav(T('child.switchBtn'), 'choose-child');
     if (screen !== 'quiz') {
+      rt.lastAutoReadKey = '';
       clearNextTimer(); nativeCall('stopInlineVoice');
       if (screen !== 'dictation') nativeCall('stopReading');
     }
@@ -411,7 +407,7 @@
   app.saveRound = saveRound; app.clearRound = clearRound; app.savedRound = savedRound;
   app.canVoice = canVoice; app.canRead = canRead; app.canReadRate = canReadRate;
   app.isPureStudyMode = isPureStudyMode; app.isHubAvailable = isHubAvailable; app.overrideKey = overrideKey;
-  app.scheduleText = scheduleText; app.readScope = readScope; app.speakable = speakable;
+  app.scheduleText = scheduleText; app.readScope = readScope; app.isNativeSpeaking = isNativeSpeaking; app.speakable = speakable;
   app.listenKey = listenKey; app.listenCap = listenCap; app.listenLeft = listenLeft; app.refundListen = refundListen;
   app.webSpeak = webSpeak; app.playListen = playListen; app.refreshListenBtn = refreshListenBtn;
   app.formatOptionAnswer = formatOptionAnswer; app.isEnglishQuestion = isEnglishQuestion;

@@ -134,17 +134,17 @@ class WavAudioTest {
         assertNull(WavAudio.parse("<html>not wav</html>".toByteArray()))
     }
 
-    private fun pcmFromSamples(samples: ShortArray): WavAudio.Pcm {
+    private fun pcmFromSamples(samples: ShortArray): com.studyontv.runtime.RuntimeAudioCodec.Pcm {
         val bytes = ByteArray(samples.size * 2)
         for (i in samples.indices) {
             val s = samples[i].toInt()
             bytes[i * 2] = (s and 0xFF).toByte()
             bytes[i * 2 + 1] = ((s shr 8) and 0xFF).toByte()
         }
-        return WavAudio.Pcm(24000, 1, 16, bytes)
+        return com.studyontv.runtime.RuntimeAudioCodec.Pcm(24000, 1, 16, bytes)
     }
 
-    private fun readPeakAndRms(pcm: WavAudio.Pcm): Pair<Int, Double> {
+    private fun readPeakAndRms(pcm: com.studyontv.runtime.RuntimeAudioCodec.Pcm): Pair<Int, Double> {
         var peak = 0
         var sumSq = 0.0
         var count = 0

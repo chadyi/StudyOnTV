@@ -112,6 +112,8 @@ class RuntimeEntryImpl : RuntimeModule {
         RuntimeHolidaySync.stop()
         RuntimeDictation.stopRuntime()
         RuntimeRemoteRelay.stop()
+        RuntimeSpeechEngine.stopRuntime()
+        RuntimeMediaPause.stopRuntime()
         bridge = null
     }
 
@@ -164,7 +166,8 @@ class RuntimeEntryImpl : RuntimeModule {
                             "storage", "net", "websocket", "localApi", "control",
                             "bridge", "events", "typeMix", "weekendQuota",
                             "lanAuth", "lanRouteIntercept", "remoteRelay", "dictation", "appDailyLimits",
-                            "adbTools", "osKernel", "componentDelegates", "proxyActivity", "bootloaderControl"
+                            "adbTools", "osKernel", "componentDelegates", "proxyActivity", "bootloaderControl",
+                            "speechEngine", "mediaPause", "remoteKeyMap"
                         )
                     )
                 )
@@ -217,6 +220,8 @@ class RuntimeEntryImpl : RuntimeModule {
         if (action == "takeTextInputResult") {
             return RuntimeTvTextInput.takeResult(payloadJson)
         }
+        RuntimeMediaPause.handleBridge(action, payloadJson)?.let { return it }
+        RuntimeSpeechEngine.handleBridge(action, payloadJson)?.let { return it }
         return null
     }
 

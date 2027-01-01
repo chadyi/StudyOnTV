@@ -274,7 +274,7 @@
     if (!state.round || !state.round.question) { window._pendingInput = result; return; }
     state.draft = { nonce: state.round.nonce, text: result.text || '', drawing: result.drawing || '' };
     window._pendingInput = null;
-    app.renderQuestion();
+    app.renderQuestion({ skipAutoRead: true });
     // 遥控器输入完成后直接把焦点放到“提交答案”
     if (app.isTv() && state.draft.text) {
       var list = app.focusables();
@@ -325,11 +325,18 @@
       if (app.isPureStudyMode() || state.learning.canExit === true) app.nativeCall('exitToLauncher');
       else if (app.nativeCall('navigationBlocked') !== true) window.SOTV_NAVIGATION_BLOCKED();
     },
+    replay: function () {
+      if (state.screen !== 'quiz') return;
+      if (app.readCardAloud && app.readCardAloud()) return;
+      if (app.readQuizAloud) app.readQuizAloud();
+    },
+    stopSpeech: function () { app.nativeCall('stopReading'); },
     state: state
   };
   window.SOTV_PAUSE = function () {
     rt.pagePaused = true;
     rt.pollGeneration++;
+    app.nativeCall('stopReading');
     if (rt.parentFallbackTimer) { window.clearTimeout(rt.parentFallbackTimer); rt.parentFallbackTimer = null; }
   };
   window.SOTV_RESUME = function () {

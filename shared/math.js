@@ -147,6 +147,54 @@
       .replace(/\\\[|\\\]|\\\(|\\\)/g, '')
       .trim();
   }
+  function repeatReplace(str, re, repl) {
+    var cur = str;
+    for (var i = 0; i < 6; i++) {
+      var next = cur.replace(re, repl);
+      if (next === cur) break;
+      cur = next;
+    }
+    return cur;
+  }
+  function toSpeech(raw, lang) {
+    var s = toPlain(raw);
+    if (!s) return '';
+    var en = /^en(?:-|$)/i.test(String(lang || ''));
+    var blankWord = en ? ' blank ' : '括号';
+    // 1. 常见填空占位：连续下划线、空括号、方框
+    s = s.replace(/[（(]\s*_{2,}\s*[）)]/g, blankWord);
+    s = s.replace(/_{2,}/g, blankWord);
+    s = s.replace(/[（(]\s*[）)]/g, blankWord);
+    s = s.replace(/[【\[]\s*[】\]]/g, blankWord);
+    s = s.replace(/[□▭]/g, blankWord);
+    // 2. 复合比较符号
+    s = s.replace(/([0-9A-Za-z\u4e00-\u9fff)）括号])\s*(?:>=|≥|≧)\s*([0-9A-Za-z\u4e00-\u9fff(（括号?？])/g, '$1' + (en ? ' greater than or equal to ' : '大于等于') + '$2');
+    s = s.replace(/([0-9A-Za-z\u4e00-\u9fff)）括号])\s*(?:<=|≤|≦)\s*([0-9A-Za-z\u4e00-\u9fff(（括号?？])/g, '$1' + (en ? ' less than or equal to ' : '小于等于') + '$2');
+    s = s.replace(/([0-9A-Za-z\u4e00-\u9fff)）括号])\s*(?:!=|≠)\s*([0-9A-Za-z\u4e00-\u9fff(（括号?？])/g, '$1' + (en ? ' does not equal ' : '不等于') + '$2');
+    s = s.replace(/\s*≈\s*/g, en ? ' is approximately ' : '约等于');
+    // 3. 显式乘除号与简单分数（避开 2026/01/01 日期与 km/h 单位）
+    s = s.replace(/\s*×\s*/g, en ? ' times ' : '乘');
+    s = s.replace(/\s*÷\s*/g, en ? ' divided by ' : '除以');
+    s = repeatReplace(s, /([0-9)）括号])\s*\*\s*([0-9(（括号?？])/g, '$1' + (en ? ' times ' : '乘') + '$2');
+    s = repeatReplace(s, /([0-9)）括号])\s+\/\s+([0-9(（括号?？])/g, '$1' + (en ? ' divided by ' : '除以') + '$2');
+    s = s.replace(/(^|[^0-9A-Za-z\/])(\d{1,2})\/(\d{1,2})(?![0-9A-Za-z\/])/g, function (m, pre, a, b) {
+      var na = parseInt(a, 10), nb = parseInt(b, 10);
+      if (nb <= 1 || na <= 0 || na >= nb) return m;
+      return pre + (en ? (a + ' over ' + b) : (b + '分之' + a));
+    });
+    // 4. 加号、二元减号与负数（不误伤英文连字符单词如 ice-cream）
+    s = repeatReplace(s, /([0-9)）A-Za-z\u4e00-\u9fff])\s*[+＋]\s*([0-9(（A-Za-z\u4e00-\u9fff?？])/g, '$1' + (en ? ' plus ' : '加') + '$2');
+    s = repeatReplace(s, /([0-9)）括号])\s*[-−－]\s*([0-9(（括号?？])/g, '$1' + (en ? ' minus ' : '减') + '$2');
+    s = s.replace(/(^|[=＝(（,，:：加减乘以于\s])[-−－]\s*(\d+(?:\.\d+)?)/g, '$1' + (en ? 'negative ' : '负') + '$2');
+    // 5. 等号与大小于号；中文算式尾部的 "= ?" / "= ( )" 读成 "等于几" 更自然
+    if (!en) {
+      s = s.replace(/\s*[=＝]\s*(?:括号|[?？])(?=\s|$|[，。,.!！])/g, '等于几');
+    }
+    s = repeatReplace(s, /([0-9)）A-Za-z\u4e00-\u9fff])\s*[=＝]\s*([0-9(（A-Za-z\u4e00-\u9fff?？])/g, '$1' + (en ? ' equals ' : '等于') + '$2');
+    s = repeatReplace(s, /([0-9)）A-Za-z\u4e00-\u9fff])\s*[>＞]\s*([0-9(（A-Za-z\u4e00-\u9fff?？])/g, '$1' + (en ? ' is greater than ' : '大于') + '$2');
+    s = repeatReplace(s, /([0-9)）A-Za-z\u4e00-\u9fff])\s*[<＜]\s*([0-9(（A-Za-z\u4e00-\u9fff?？])/g, '$1' + (en ? ' is less than ' : '小于') + '$2');
+    return s.replace(/[ \t]{2,}/g, ' ').trim();
+  }
   window.SOTV_MATH = function (element) {
     if (!element) return;
     if (typeof window.renderMathInElement === 'function') { render(element, false); return; }
@@ -177,4 +225,5 @@
     window.SOTV_MATH(element);
   };
   window.SOTV_PLAIN = toPlain;
+  window.SOTV_SPEECH = toSpeech;
 })();

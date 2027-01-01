@@ -276,18 +276,72 @@ class SpeechReaderTest {
     }
 
     @Test
-    fun computeFallbackGainMatchesPreMuteMusicRatioAndClampsBounds() {
+    fun computeFallbackGainUsesPerceptualCurveAndAudibleFloor() {
         // 正常走媒体流不额外衰减
         assertEquals(1f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_MEDIA, 0.3f, 1f), 0.001f)
-        // 切到满音量闹钟流时按原媒体流比例衰减，避免换题突然变响
-        assertEquals(0.33f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.33f, 1f), 0.001f)
+        // #247：电视客厅常见音量（如 33%）按平方根感知曲线衰减，既不震耳又清晰可闻
+        assertEquals(kotlin.math.sqrt(0.33).toFloat(), SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.33f, 1f), 0.002f)
         // 备用流本身比原媒体流更轻时封顶 1.0，不放大失真
         assertEquals(1f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.8f, 0.4f), 0.001f)
-        // 极低比例保底 0.08，避免静音不可闻
-        assertEquals(0.08f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.02f, 1f), 0.001f)
+        // 低档位客厅音量（如 15/100）保底 0.45，避免被压成听不见
+        assertEquals(0.45f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.15f, 1f), 0.001f)
+        assertEquals(0.45f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.02f, 1f), 0.001f)
         // 缺少有效读数时回退 1.0
         assertEquals(1f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, null, 1f), 0.001f)
         assertEquals(1f, SpeechAudioPlayer.computeFallbackGain(AudioAttributes.USAGE_ALARM, 0.5f, 0f), 0.001f)
+    }
+
+    @Test
+    fun runtimeAudioTrackReuseInitTimeoutMp3GuardrailsAndRemoteKeyInvariants() {
+        // #247：同规格 AudioTrack 复用，采样率/声道/路由变化或未初始化时必须重建
+        val s1 = com.studyontv.runtime.RuntimeSpeechAudioPlayer.TrackSpec(24000, android.media.AudioFormat.CHANNEL_OUT_MONO, AudioAttributes.USAGE_MEDIA)
+        val s2 = com.studyontv.runtime.RuntimeSpeechAudioPlayer.TrackSpec(16000, android.media.AudioFormat.CHANNEL_OUT_MONO, AudioAttributes.USAGE_MEDIA)
+        val s3 = com.studyontv.runtime.RuntimeSpeechAudioPlayer.TrackSpec(24000, android.media.AudioFormat.CHANNEL_OUT_MONO, AudioAttributes.USAGE_ALARM)
+        assertTrue(com.studyontv.runtime.RuntimeSpeechAudioPlayer.canReuseTrack(s1, s1, initialized = true))
+        assertFalse(com.studyontv.runtime.RuntimeSpeechAudioPlayer.canReuseTrack(s1, s1, initialized = false))
+        assertFalse(com.studyontv.runtime.RuntimeSpeechAudioPlayer.canReuseTrack(s1, s2, initialized = true))
+        assertFalse(com.studyontv.runtime.RuntimeSpeechAudioPlayer.canReuseTrack(s1, s3, initialized = true))
+        assertFalse(com.studyontv.runtime.RuntimeSpeechAudioPlayer.canReuseTrack(null, s1, initialized = true))
+
+        // #258：MP3 解码 PCM 输出校验（合法帧对齐放行，异常采样率/非对齐/超上限拦截）
+        assertTrue(com.studyontv.runtime.RuntimeAudioCodec.isValidDecodedPcm(24000, 1, 4800))
+        assertTrue(com.studyontv.runtime.RuntimeAudioCodec.isValidDecodedPcm(16000, 2, 6400))
+        assertFalse(com.studyontv.runtime.RuntimeAudioCodec.isValidDecodedPcm(0, 1, 4800))
+        assertFalse(com.studyontv.runtime.RuntimeAudioCodec.isValidDecodedPcm(24000, 3, 4800))
+        assertFalse(com.studyontv.runtime.RuntimeAudioCodec.isValidDecodedPcm(24000, 1, 4801))
+        assertFalse(com.studyontv.runtime.RuntimeAudioCodec.isValidDecodedPcm(24000, 1, com.studyontv.runtime.RuntimeAudioCodec.MAX_DECODED_PCM_BYTES + 2))
+
+        // 讯飞 3.0 等冷启 onInit 超时看门狗：首次重建，二次报失败，已就绪或旧代际忽略
+        assertEquals(
+            com.studyontv.runtime.RuntimeSpeechEngine.StartTimeoutAction.REBUILD,
+            com.studyontv.runtime.RuntimeSpeechEngine.evaluateInitTimeout(requestGen = 3, currentGen = 3, ready = false, alreadyRetried = false)
+        )
+        assertEquals(
+            com.studyontv.runtime.RuntimeSpeechEngine.StartTimeoutAction.FAIL,
+            com.studyontv.runtime.RuntimeSpeechEngine.evaluateInitTimeout(requestGen = 3, currentGen = 3, ready = false, alreadyRetried = true)
+        )
+        assertEquals(
+            com.studyontv.runtime.RuntimeSpeechEngine.StartTimeoutAction.IGNORE,
+            com.studyontv.runtime.RuntimeSpeechEngine.evaluateInitTimeout(requestGen = 3, currentGen = 3, ready = true, alreadyRetried = false)
+        )
+        assertEquals(
+            com.studyontv.runtime.RuntimeSpeechEngine.StartTimeoutAction.IGNORE,
+            com.studyontv.runtime.RuntimeSpeechEngine.evaluateInitTimeout(requestGen = 2, currentGen = 3, ready = false, alreadyRetried = false)
+        )
+
+        // Edge TLS 重置与超时应视为可重试瞬时网络错误
+        assertTrue(com.studyontv.runtime.RuntimeEdgeTts.isTransientNetworkError(javax.net.ssl.SSLException("Connection reset by peer")))
+        assertTrue(com.studyontv.runtime.RuntimeEdgeTts.isTransientNetworkError(java.net.SocketTimeoutException("Read timed out")))
+        assertFalse(com.studyontv.runtime.RuntimeEdgeTts.isTransientNetworkError(IllegalArgumentException("bad")))
+
+        // EU 仅本地音频 URL 守卫与遥控器重播键映射
+        assertTrue(com.studyontv.runtime.RuntimeSpeechEngine.isLocalAudioUrl("http://192.168.1.10:8099/api/media/a.mp3"))
+        assertTrue(com.studyontv.runtime.RuntimeSpeechEngine.isLocalAudioUrl("http://127.0.0.1:8099/api/media/a.mp3"))
+        assertFalse(com.studyontv.runtime.RuntimeSpeechEngine.isLocalAudioUrl("https://cdn.example.com/a.mp3"))
+        assertEquals("replay()", com.studyontv.runtime.RuntimeSpeechEngine.mapRemoteKeyJs(android.view.KeyEvent.KEYCODE_MENU))
+        assertEquals("replay()", com.studyontv.runtime.RuntimeSpeechEngine.mapRemoteKeyJs(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+        assertEquals("stopSpeech()", com.studyontv.runtime.RuntimeSpeechEngine.mapRemoteKeyJs(android.view.KeyEvent.KEYCODE_MEDIA_STOP))
+        assertEquals("", com.studyontv.runtime.RuntimeSpeechEngine.mapRemoteKeyJs(android.view.KeyEvent.KEYCODE_POWER))
     }
 
     @Test
@@ -330,11 +384,11 @@ class SpeechReaderTest {
         // 引擎本身已在播报（部分电视 TTS 不回调 onStart 但 isSpeaking=true）时绝不误杀重建或清零 speaking
         assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = false, engineSpeaking = true))
         assertEquals(
-            SpeechReader.StartTimeoutAction.IGNORE,
+            com.studyontv.runtime.RuntimeSpeechEngine.StartTimeoutAction.IGNORE,
             SpeechReader.evaluateStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = false, engineSpeaking = true)
         )
         assertEquals(
-            SpeechReader.StartTimeoutAction.IGNORE,
+            com.studyontv.runtime.RuntimeSpeechEngine.StartTimeoutAction.IGNORE,
             SpeechReader.evaluateStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = true, engineSpeaking = true)
         )
         // 已开始播放（收到 onStart/onDone）后不再触发重建
@@ -342,13 +396,13 @@ class SpeechReaderTest {
         // 已经重建重试过一次且仍未在播报时进入 FAIL，不再死循环重建
         assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = true))
         assertEquals(
-            SpeechReader.StartTimeoutAction.FAIL,
+            com.studyontv.runtime.RuntimeSpeechEngine.StartTimeoutAction.FAIL,
             SpeechReader.evaluateStartTimeout(requestGen = 5, currentGen = 5, started = false, alreadyRetried = true, engineSpeaking = false)
         )
         // 过期的旧请求代际不能误重建当前朗读引擎
         assertFalse(SpeechReader.shouldRebuildOnStartTimeout(requestGen = 4, currentGen = 5, started = false, alreadyRetried = false))
         assertEquals(
-            SpeechReader.StartTimeoutAction.IGNORE,
+            com.studyontv.runtime.RuntimeSpeechEngine.StartTimeoutAction.IGNORE,
             SpeechReader.evaluateStartTimeout(requestGen = 4, currentGen = 5, started = false, alreadyRetried = true, engineSpeaking = false)
         )
     }

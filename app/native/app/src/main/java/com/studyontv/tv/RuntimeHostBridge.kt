@@ -131,10 +131,49 @@ internal class RuntimeHostBridge(private val appCtx: Context) : HostBridge {
             }
             "remote_key" -> TvRemoteService.sendKey(appCtx, DeviceRuntime.store, payload.optInt("keyCode", -1)).toString()
             "capture_screen" -> TvRemoteService.captureScreenshot(appCtx, DeviceRuntime.store).toString()
+            "speech_secrets_read" -> readSpeechSecretsJson().toString()
+            "speech_store_save" -> saveSpeechStoreFromRuntime(payload).toString()
+            "speech_emit_notice" -> {
+                SpeechReader.deliverRuntimeNotice(payloadJson)
+                JSONObject().put("ok", true).toString()
+            }
             else -> JSONObject().put("ok", false).put("error", "unsupported_action").toString()
         }
     } catch (e: Exception) {
         JSONObject().put("ok", false).put("error", (e.message ?: e.javaClass.simpleName).take(120)).toString()
+    }
+
+    private fun readSpeechSecretsJson(): JSONObject {
+        val localOnly = LocalOnlyGuard.enabled
+        val speechObj = try { JSONObject(DeviceRuntime.store.get("speech_settings", "{}")) } catch (_: Throwable) { JSONObject() }
+        val gradingObj = try { JSONObject(DeviceRuntime.store.get("grading_settings", "{}")) } catch (_: Throwable) { JSONObject() }
+        if (localOnly) {
+            speechObj.remove("azureKey"); speechObj.remove("aliyunSecret"); speechObj.remove("deepseekKey")
+            gradingObj.remove("apiKey")
+        }
+        val childCfg = try { DeviceRuntime.store.config().toString() } catch (_: Throwable) { "{}" }
+        return JSONObject()
+            .put("ok", true)
+            .put("localOnly", localOnly)
+            .put("speechRaw", speechObj.toString())
+            .put("gradingRaw", gradingObj.toString())
+            .put("childConfigRaw", childCfg)
+    }
+
+    private fun saveSpeechStoreFromRuntime(payload: JSONObject): JSONObject {
+        val speechRaw = payload.optString("speechRaw")
+        if (speechRaw.isNotEmpty()) {
+            DeviceRuntime.store.set("speech_settings", JSONObject(speechRaw).toString())
+        }
+        val childPatch = payload.optJSONObject("childPatch")
+        if (childPatch != null && childPatch.length() > 0) {
+            DeviceRuntime.store.saveConfig(childPatch)
+        }
+        val gradingRaw = payload.optString("gradingRaw")
+        if (gradingRaw.isNotEmpty()) {
+            DeviceRuntime.store.set("grading_settings", JSONObject(gradingRaw).toString())
+        }
+        return JSONObject().put("ok", true)
     }
 
     override fun speak(text: String, language: String) {

@@ -23,7 +23,7 @@
 | 创维 / 酷开 | 55S7E | 酷开 9.0 / Android 8.0 | 🧪 待验证 | 有真机兼容性验证记录，细节见 Issue | [#124](https://github.com/chadyi/StudyOnTV/issues/124) |
 | 创维 / 酷开 | A5D Pro | 酷开 / Android 13 | ⚠️ 部分可用 | 开启「强制使用全屏学习页」后，遥控器关机键失效 | [#143](https://github.com/chadyi/StudyOnTV/issues/143) |
 | 创维 / 酷开 | 7S77A20 | — | ⚠️ 部分可用 | 进程频繁被系统清理 | [#70](https://github.com/chadyi/StudyOnTV/issues/70) |
-| 创维 / 酷开 | — | — | ⚠️ 部分可用 | 悬浮窗可能被固件回收，可用全屏学习页兜底 | [#14](https://github.com/chadyi/StudyOnTV/issues/14) [#23](https://github.com/chadyi/StudyOnTV/issues/23) [#49](https://github.com/chadyi/StudyOnTV/issues/49) |
+| 创维 / 酷开 | — | — | ⚠️ 部分可用 | 悬浮窗可能被固件回收，可用全屏学习页兜底；连续朗读高频重建 `AudioTrack` 或静音切备用流增益偏低时易无声，已改为复用音频轨与感知增益曲线 | [#14](https://github.com/chadyi/StudyOnTV/issues/14) [#23](https://github.com/chadyi/StudyOnTV/issues/23) [#49](https://github.com/chadyi/StudyOnTV/issues/49) [#247](https://github.com/chadyi/StudyOnTV/issues/247) |
 | 小米 / Redmi | 85 吋 | HyperOS | ⚠️ 部分可用 | 题目排版看不全，配置界面调不出来 | [#141](https://github.com/chadyi/StudyOnTV/issues/141) |
 | 小米 / Redmi | 电视 S 75 miniLED | — | ❌ 不可用 | 无法使用，详见 Issue | [#113](https://github.com/chadyi/StudyOnTV/issues/113) |
 | 小米 / Redmi | HyperOS 3.0.106 机型 | HyperOS | ⚠️ 部分可用 | 退后台数秒被强杀；`SYSTEM_ALERT_WINDOW=allow` 可保活 | [#43](https://github.com/chadyi/StudyOnTV/issues/43) |
@@ -39,7 +39,7 @@
 | 小米 / Redmi | — | Android 14 | ✅ 已修复 | 返回桌面时因 `HOME_STATE` 权限崩溃 | [#11](https://github.com/chadyi/StudyOnTV/issues/11) |
 | 红米 | A Pro 65 | — | ⚠️ 部分可用 | 无障碍无法启动，回桌面后自动关闭 | [#120](https://github.com/chadyi/StudyOnTV/issues/120) [#127](https://github.com/chadyi/StudyOnTV/issues/127) |
 | TCL | T7L | — | ⚠️ 部分可用 | 没有声音 | [#128](https://github.com/chadyi/StudyOnTV/issues/128) |
-| TCL | mt5879_cn | — | ✅ 已修复 | 输入答案后返回为空 | [#64](https://github.com/chadyi/StudyOnTV/issues/64) |
+| TCL | `tcl_mt5879_cn` | Android 11 | ✅ 已修复 | 填空回传为空已修复；系统 `UniGstPlayer` 播放 Edge MP3 提前 EOS 已改由 `MediaCodec` 解码为 PCM 走 `AudioTrack`；若第三方应用整体无声，需执行 `setprop persist.tcl.speaker.status true` 开启内置扬声器 | [#64](https://github.com/chadyi/StudyOnTV/issues/64) [#258](https://github.com/chadyi/StudyOnTV/issues/258) |
 | OPPO | 电视（型号未注明） | — | ❌ 不可用 | 无法安装 v0.3.34 | [#146](https://github.com/chadyi/StudyOnTV/issues/146) |
 | 飞利浦 | — | — | ⚠️ 部分可用 | 重启后 App 不自启，需要手动打开 | [#100](https://github.com/chadyi/StudyOnTV/issues/100) |
 | 索尼 | 2020 / 2021 机型 | — | ⚠️ 部分可用 | 有兼容问题，细节见 Issue | [#93](https://github.com/chadyi/StudyOnTV/issues/93) |
