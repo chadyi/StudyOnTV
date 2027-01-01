@@ -30,6 +30,7 @@ object RuntimeRemoteRelay {
     private const val PARENT_SID_TTL_MS = 20L * 60L * 1000L
     private const val EVENT_COALESCE_MS = 1_500L
     private const val INTERNET_CHECK_TTL_MS = 20_000L
+    private val STORE_READY_RETRY_DELAYS_MS = longArrayOf(250L, 600L, 1_500L, 3_500L, 8_000L, 15_000L)
     private val INTERNET_PROBE_URLS = listOf(
         "https://connect.rom.miui.com/generate_204",
         "https://www.baidu.com"
@@ -91,14 +92,61 @@ object RuntimeRemoteRelay {
     }
     private var reconnectTask: ScheduledFuture<*>? = null
     private var heartbeatTask: ScheduledFuture<*>? = null
+    private var storeReadyRetryTask: ScheduledFuture<*>? = null
+    @Volatile private var storeLoaded: Boolean = false
+
+    private fun isStoreReady(hostBridge: HostBridge): Boolean {
+        if (hostBridge.kvGet(KV_KEY, childScoped = false).isNotBlank()) return true
+        return hostBridge.configJson().trim().length > 2
+    }
+
+    private fun scheduleStoreReadyRetryLocked(hostBridge: HostBridge, expectedGen: Long, attempt: Int) {
+        if (attempt >= STORE_READY_RETRY_DELAYS_MS.size) return
+        val sched = scheduler ?: return
+        if (sched.isShutdown) return
+        storeReadyRetryTask?.cancel(false)
+        storeReadyRetryTask = try {
+            sched.schedule(StoreReadyRetryTask(hostBridge, expectedGen, attempt), STORE_READY_RETRY_DELAYS_MS[attempt], TimeUnit.MILLISECONDS)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * 宿主冷启动时 `RuntimeManager.init()` 早于 `DeviceRuntime.store` 初始化，`onStart` 首次读 KV 会拿到空串；
+     * 待宿主 `store` 就绪后重读持久化配置并自动拉起中继，避免重启或升级后远程控制失联。
+     */
+    fun retryLoadIfStorePending(hostBridge: HostBridge? = bridge): Boolean {
+        synchronized(lock) {
+            val activeBridge = bridge ?: return false
+            if (hostBridge != null && activeBridge !== hostBridge) return false
+            if (activeBridge.env.localOnly || storeLoaded) return false
+            if (!isStoreReady(activeBridge)) return false
+            storeLoaded = true
+            storeReadyRetryTask?.cancel(false)
+            storeReadyRetryTask = null
+            RelayEndpointConfig.loadCached(activeBridge)
+            val loaded = loadConfig(activeBridge)
+            config = loaded
+            if (!loaded.enabled || loaded.keyBase64Url.isEmpty()) {
+                return false
+            }
+            activeBridge.log("info", "RemoteRelay", "store ready, auto-starting remote relay")
+            connectLocked(resetBackoff = true)
+            return true
+        }
+    }
 
     fun start(hostBridge: HostBridge) {
         // 提前加载断线重连与探测任务类，避免热更替换旧包后后台回调才首次加载匿名 Lambda 触发 NoClassDefFoundError
         ReconnectTask::class.java
         RefreshEndpointTask::class.java
         InternetCheckTask::class.java
+        StoreReadyRetryTask::class.java
         synchronized(lock) {
             bridge = hostBridge
+            storeReadyRetryTask?.cancel(false)
+            storeReadyRetryTask = null
             if (scheduler == null || scheduler?.isShutdown == true) {
                 scheduler = Executors.newSingleThreadScheduledExecutor { r ->
                     Thread(r, "sotv-relay-sched").apply { isDaemon = true }
@@ -109,6 +157,8 @@ object RuntimeRemoteRelay {
                     Thread(r, "sotv-relay-dispatch").apply { isDaemon = true }
                 }
             }
+            val ready = isStoreReady(hostBridge)
+            storeLoaded = ready
             RelayEndpointConfig.loadCached(hostBridge)
             config = loadConfig(hostBridge)
             if (!hostBridge.env.localOnly) {
@@ -118,7 +168,16 @@ object RuntimeRemoteRelay {
                     }
                 }
             }
-            if (hostBridge.env.localOnly || !config.enabled || config.keyBase64Url.isEmpty()) {
+            if (hostBridge.env.localOnly) {
+                disconnectLocked("disabled", "")
+                return
+            }
+            if (!ready) {
+                disconnectLocked("disabled", "")
+                scheduleStoreReadyRetryLocked(hostBridge, generation.get(), attempt = 0)
+                return
+            }
+            if (!config.enabled || config.keyBase64Url.isEmpty()) {
                 disconnectLocked("disabled", "")
                 return
             }
@@ -128,7 +187,14 @@ object RuntimeRemoteRelay {
 
     private fun onEndpointRefreshed(hostBridge: HostBridge) {
         synchronized(lock) {
-            if (bridge !== hostBridge || !config.enabled || hostBridge.env.localOnly) return
+            if (bridge !== hostBridge || hostBridge.env.localOnly) return
+            if (!storeLoaded && isStoreReady(hostBridge)) {
+                storeLoaded = true
+                storeReadyRetryTask?.cancel(false)
+                storeReadyRetryTask = null
+                config = loadConfig(hostBridge)
+            }
+            if (!config.enabled) return
             val target = RelayEndpointConfig.resolveTarget(config.relayUrl, config.customUrl)
             if (!target.usingOfficial) return
             if (target.maintenanceMessage != null) {
@@ -150,6 +216,7 @@ object RuntimeRemoteRelay {
     fun stop() {
         synchronized(lock) {
             disconnectLocked("disabled", "")
+            storeLoaded = false
             lastInternetCheckAt = 0L
             lastInternetCheckOk = false
             bridge = null
@@ -168,6 +235,7 @@ object RuntimeRemoteRelay {
         if (request.method == "GET") {
             synchronized(lock) {
                 if (bridge == null) start(hostBridge)
+                else if (!storeLoaded) retryLoadIfStorePending(hostBridge)
                 return RuntimeApiResponse(200, statusJson(hostBridge).toString())
             }
         }
@@ -180,6 +248,9 @@ object RuntimeRemoteRelay {
             }
             synchronized(lock) {
                 if (bridge == null) start(hostBridge)
+                storeLoaded = true
+                storeReadyRetryTask?.cancel(false)
+                storeReadyRetryTask = null
                 val current = loadConfig(hostBridge)
                 val nextEnabled = if (body.has("enabled")) body.optBoolean("enabled", current.enabled) else current.enabled
                 val defaultRelay = RelayEndpointConfig.currentDefaultRelayUrl().ifEmpty {
@@ -332,6 +403,8 @@ object RuntimeRemoteRelay {
     private fun disconnectLocked(newState: String, errorMsg: String) {
         generation.incrementAndGet()
         sessionEpoch.incrementAndGet()
+        storeReadyRetryTask?.cancel(false)
+        storeReadyRetryTask = null
         reconnectTask?.cancel(false)
         reconnectTask = null
         heartbeatTask?.cancel(false)
@@ -604,6 +677,23 @@ object RuntimeRemoteRelay {
                             state = "error"
                             lastError = MAINTENANCE_MESSAGE
                         }
+                    }
+                }
+            } catch (_: Throwable) { }
+        }
+    }
+
+    private class StoreReadyRetryTask(
+        private val hostBridge: HostBridge,
+        private val expectedGen: Long,
+        private val attempt: Int
+    ) : Runnable {
+        override fun run() {
+            try {
+                synchronized(lock) {
+                    if (bridge !== hostBridge || generation.get() != expectedGen || storeLoaded) return
+                    if (!retryLoadIfStorePending(hostBridge) && !storeLoaded) {
+                        scheduleStoreReadyRetryLocked(hostBridge, expectedGen, attempt + 1)
                     }
                 }
             } catch (_: Throwable) { }

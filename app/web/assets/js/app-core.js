@@ -129,7 +129,7 @@
   function playListen(item) {
     if (!item || !item.listen || listenLeft(item) <= 0) return false;
     var key = listenKey(item);
-    var lang = item.language || 'en-US';
+    var lang = item.language || (/[\u4e00-\u9fff]/.test(item.listen) ? 'zh-CN' : 'en-US');
     var rate = Number(item.listenRate);
     var usedNative = false;
     if (canReadRate() && rate >= 0.7 && rate <= 1.5) {

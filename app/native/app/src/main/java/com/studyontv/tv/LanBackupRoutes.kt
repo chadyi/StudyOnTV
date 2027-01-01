@@ -13,7 +13,13 @@ internal fun LanServer.registerBackupRoutes() {
     router.get("/api/backup") { ctx ->
         DeviceRuntime.learning.flushUsage()
         val includeQuestions = ctx.query["includeQuestions"] != "0"
-        json(ctx, 200, store.exportBackup(includeQuestions))
+        val tmp = java.io.File.createTempFile("sotv-backup-", ".json", context.cacheDir)
+        try {
+            store.exportBackupToFile(includeQuestions, tmp)
+            replyFile(ctx.out, 200, "application/json; charset=utf-8", tmp, origin = ctx.headers["origin"])
+        } finally {
+            try { tmp.delete() } catch (_: Exception) { }
+        }
     }
     router.post("/api/backup/restore") { ctx ->
         DeviceRuntime.learning.flushUsage()

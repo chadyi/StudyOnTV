@@ -53,7 +53,7 @@ Body: {"passphrase":"<管理密码>"}
 | `rubric` | 主观题评分标准 |
 | `id` | 可选；再次提交同一 ID 可修改题目 |
 
-`subject`（学科）、`level`（年级）、`bank`（题库名称）、`image`（配图链接）、`audio`（音频链接）、`language`（朗读语言）等字段见 [题库格式参考](./question-format.md)。
+`subject`（学科）、`level`（年级）、`bank`（题库名称）、`image`（配图链接）、`audio`（音频链接）、`listen`（听力原文，仅朗读不展示在屏幕，此时 `q` 只写简短指令，可配 `listenTimes` / `listenRequired` / `listenRate`）、`language`（朗读语言）等字段见 [题库格式参考](./question-format.md)。
 
 导入整批校验，任何一道题格式错误都会回滚本批，避免部分导入。可以自由编写学科、生活、安全等主题题库；奖励由家长规则设置，题库文件不能执行脚本或直接发放时长。
 

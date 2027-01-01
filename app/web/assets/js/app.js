@@ -349,6 +349,7 @@
   window.SOTV_PAUSE = function () {
     rt.pagePaused = true;
     rt.pollGeneration++;
+    rt.lastAutoReadKey = '';
     app.nativeCall('stopReading');
     if (rt.parentFallbackTimer) { window.clearTimeout(rt.parentFallbackTimer); rt.parentFallbackTimer = null; }
   };

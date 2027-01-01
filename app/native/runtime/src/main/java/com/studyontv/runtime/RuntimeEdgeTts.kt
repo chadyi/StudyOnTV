@@ -41,6 +41,7 @@ object RuntimeEdgeTts {
 
     class Frame(val fin: Boolean, val opcode: Int, val payload: ByteArray)
     class Handshake403Exception(message: String, val serverMillis: Long?) : IllegalStateException(message)
+    class HandshakeTransientHttpException(val statusCode: Int, message: String) : IllegalStateException(message)
 
     val VOICES: List<String> get() = RuntimeMessagingProtocol.edgeTtsConfig().voices
     private val cfg get() = RuntimeMessagingProtocol.edgeTtsConfig()
@@ -67,7 +68,11 @@ object RuntimeEdgeTts {
     }
 
     fun isTransientNetworkError(error: Throwable): Boolean =
-        error is SocketException || error is EOFException || error is SSLException || error is SocketTimeoutException
+        error is SocketException ||
+            error is EOFException ||
+            error is SSLException ||
+            error is SocketTimeoutException ||
+            error is HandshakeTransientHttpException
 
     fun orderAddressesIpv4First(addresses: List<InetAddress>): List<InetAddress> {
         val v4 = addresses.filterIsInstance<Inet4Address>()
@@ -128,6 +133,9 @@ object RuntimeEdgeTts {
         val code = parseHttpStatusCode(statusLine)
         if (code == 403) {
             throw Handshake403Exception("Edge 语音握手失败：$statusLine", parseHttpDate(headers["date"]))
+        }
+        if (code != null && code in listOf(429, 500, 502, 503, 504)) {
+            throw HandshakeTransientHttpException(code, "Edge 语音握手失败：$statusLine")
         }
         require(code == 101) { "Edge 语音握手失败：$statusLine" }
         val accept = headers["sec-websocket-accept"].orEmpty().trim()
@@ -229,7 +237,7 @@ object RuntimeEdgeTts {
         val chosenVoice = resolveEffectiveVoice(text, voice, language)
         val pct = (((rate.coerceIn(0.6, 1.5)) - 1.0) * 100.0).toInt()
         val rateStr = if (pct >= 0) "+${pct}%" else "${pct}%"
-        return synthesizeWithRetry(text, chosenVoice, rateStr, addressOffset = 0, allowTransientRetry = true)
+        return synthesizeWithRetry(text, chosenVoice, rateStr, addressOffset = 0, transientRetriesLeft = 2)
     }
 
     private fun synthesizeWithRetry(
@@ -237,7 +245,7 @@ object RuntimeEdgeTts {
         chosenVoice: String,
         rateStr: String,
         addressOffset: Int,
-        allowTransientRetry: Boolean
+        transientRetriesLeft: Int
     ): ByteArray {
         val usedNowMs = System.currentTimeMillis() + clockSkewMs
         return try {
@@ -254,8 +262,11 @@ object RuntimeEdgeTts {
                 throw IllegalStateException(retryErr.message ?: "Edge 语音握手被拒绝（HTTP 403）")
             }
         } catch (e: Throwable) {
-            if (!allowTransientRetry || !isTransientNetworkError(e)) throw e
-            synthesizeWithRetry(text, chosenVoice, rateStr, addressOffset = addressOffset + 1, allowTransientRetry = false)
+            if (transientRetriesLeft <= 0 || !isTransientNetworkError(e)) throw e
+            if (e is HandshakeTransientHttpException) {
+                try { Thread.sleep(if (transientRetriesLeft >= 2) 250L else 600L) } catch (_: InterruptedException) { }
+            }
+            synthesizeWithRetry(text, chosenVoice, rateStr, addressOffset = addressOffset + 1, transientRetriesLeft = transientRetriesLeft - 1)
         }
     }
 

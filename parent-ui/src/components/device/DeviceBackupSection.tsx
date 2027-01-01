@@ -24,6 +24,7 @@ import {
   LOCAL_BACKUP_CHANGED_EVENT,
   deleteLocalBackupSnapshot,
   exportLocalBackupSnapshot,
+  fetchFullBackupPaginated,
   loadLocalBackupState,
   readLocalBackupSnapshot,
   saveLocalBackupSnapshot,
@@ -70,7 +71,7 @@ export default function DeviceBackupSection({ device, questionCount }: { device?
     if (exportingBackup) return;
     setExportingBackup(true);
     try {
-      const data = await api('/api/backup?includeQuestions=1', 'GET', undefined, 60000);
+      const data = await fetchFullBackupPaginated();
       const now = new Date();
       const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
       const outcome = await download(data, `studyontv-backup-${ymd}.json`);
@@ -86,7 +87,7 @@ export default function DeviceBackupSection({ device, questionCount }: { device?
     if (savingLocal || !localState?.available) return;
     setSavingLocal(true);
     try {
-      const data = await api('/api/backup?includeQuestions=1', 'GET', undefined, 60000);
+      const data = await fetchFullBackupPaginated();
       const saved = await saveLocalBackupSnapshot({
         deviceKey: currentDeviceKey,
         deviceName: currentDeviceName,

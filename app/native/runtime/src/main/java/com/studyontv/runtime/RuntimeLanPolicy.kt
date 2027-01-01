@@ -20,13 +20,26 @@ internal class RuntimeLanPolicy(
     private val bridgeProvider: () -> HostBridge? = { null },
     private val accessControl: com.studyontv.host.AccessControlPolicy? = null
 ) : LanServerPolicy {
+    @Volatile private var suppressRecentlyVerifiedUntilMs: Long = 0L
+
+    /** 锁定页临时解锁或远程恢复管控时压制本机 2 分钟验密宽限，防止临时放开娱乐期间顺带放行系统设置与卸载。 */
+    internal fun suppressRecentlyVerifiedWindow(durationMs: Long = BASE_RECENTLY_VERIFIED_WINDOW_MS + 5_000L) {
+        val now = RuntimeAppDailyLimits.elapsedMsProvider()
+        suppressRecentlyVerifiedUntilMs = if (durationMs > 0L) now + durationMs else 0L
+    }
+
+    internal fun clearRecentlyVerifiedWindowSuppression() {
+        suppressRecentlyVerifiedUntilMs = 0L
+    }
+
     override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? {
         if (request.method == "POST" && request.path == "/api/remote") {
             val ac = accessControl as? RuntimeAccessControlPolicy
             ac?.invalidateOverrideCache(2_500L)
             val action = try { JSONObject(request.body.ifEmpty { "{}" }).optString("action") } catch (_: Throwable) { "" }
             if (action == "cancel" || action == "lock") {
-                ac?.suppressRecentlyVerified(recentlyVerifiedWindowMs() + 5_000L)
+                ac?.suppressRecentlyVerified(BASE_RECENTLY_VERIFIED_WINDOW_MS + 5_000L)
+                suppressRecentlyVerifiedWindow(BASE_RECENTLY_VERIFIED_WINDOW_MS + 5_000L)
             } else if (action == "unlock" || action == "indefinite") {
                 ac?.clearRecentlyVerifiedSuppression()
             }
@@ -34,6 +47,7 @@ internal class RuntimeLanPolicy(
             (accessControl as? RuntimeAccessControlPolicy)?.invalidateOverrideCache(2_500L)
         }
         return RuntimeSpeechEngine.interceptApi(request, bridgeProvider())
+            ?: RuntimeAiGenerate.intercept(request, bridgeProvider())
             ?: RuntimeRecentApps.interceptApps(request, bridgeProvider(), accessControl)
             ?: RuntimeAnalytics.intercept(request, bridgeProvider())
             ?: RuntimeQuestionFilter.intercept(request, bridgeProvider())
@@ -50,7 +64,11 @@ internal class RuntimeLanPolicy(
     override fun sessionTtlMs(remember: Boolean): Long =
         if (remember) 30L * 24 * 60 * 60 * 1000L else 12L * 60 * 60 * 1000L
 
-    override fun recentlyVerifiedWindowMs(): Long = 120_000L
+    override fun recentlyVerifiedWindowMs(): Long {
+        val now = RuntimeAppDailyLimits.elapsedMsProvider()
+        if (suppressRecentlyVerifiedUntilMs > 0L && now < suppressRecentlyVerifiedUntilMs) return 0L
+        return BASE_RECENTLY_VERIFIED_WINDOW_MS
+    }
 
     override fun maxRememberedSessions(): Int = 8
 
@@ -174,6 +192,7 @@ internal class RuntimeLanPolicy(
     }
 
     companion object {
+        private const val BASE_RECENTLY_VERIFIED_WINDOW_MS = 120_000L
         private const val MEDIA_PREFIX = "/api/media/"
         private const val MAX_PARENT_BODY = 24_000_000L
         private const val MAX_DEVICE_BODY = 3_000_000L

@@ -347,6 +347,52 @@ class LanServer(
         out.flush()
     }
 
+    internal fun replyFile(
+        out: OutputStream,
+        code: Int,
+        contentType: String?,
+        file: java.io.File,
+        extra: Map<String, String> = emptyMap(),
+        origin: String? = null
+    ) {
+        val length = file.length().coerceAtLeast(0L)
+        val head = StringBuilder()
+        head.append("HTTP/1.1 ").append(code).append(" ").append(reason(code)).append("\r\n")
+        if (contentType != null) head.append("Content-Type: ").append(contentType).append("\r\n")
+        head.append("Content-Length: ").append(length).append("\r\n")
+        head.append("Connection: close\r\n")
+        if (!extra.containsKey("Cache-Control")) head.append("Cache-Control: no-store\r\n")
+        val corsOrigin = allowedCorsOrigin(origin)
+        extra.forEach { (k, v) ->
+            if (k.equals("Vary", ignoreCase = true) && corsOrigin != null && corsOrigin != "*") {
+                head.append("Vary: ").append(v).append(", Origin\r\n")
+            } else {
+                head.append(k).append(": ").append(v).append("\r\n")
+            }
+        }
+        if (corsOrigin != null) {
+            head.append("Access-Control-Allow-Origin: ").append(corsOrigin).append("\r\n")
+            if (corsOrigin != "*" && extra.keys.none { it.equals("Vary", ignoreCase = true) }) {
+                head.append("Vary: Origin\r\n")
+            }
+            head.append("Access-Control-Allow-Methods: GET,POST,PUT,DELETE,OPTIONS\r\n")
+            head.append("Access-Control-Allow-Headers: Content-Type,X-Admin-Token,Authorization,X-Admin-Key,X-Device-Token\r\n")
+            head.append("Access-Control-Allow-Private-Network: true\r\n")
+        }
+        head.append("\r\n")
+        out.write(head.toString().toByteArray(Charsets.UTF_8))
+        if (length > 0L) {
+            java.io.FileInputStream(file).use { input ->
+                val buf = ByteArray(32 * 1024)
+                var read: Int
+                while (input.read(buf).also { read = it } >= 0) {
+                    if (read > 0) out.write(buf, 0, read)
+                }
+            }
+        }
+        out.flush()
+    }
+
     private fun reason(code: Int) = when (code) {
         200 -> "OK"
         204 -> "No Content"

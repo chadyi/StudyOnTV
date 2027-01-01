@@ -1,6 +1,13 @@
 import { api } from '@/api';
 import { exportFile, type ExportFileResult } from './file-export';
 import {
+  clearAutoBackupBackoff,
+  fetchFullBackupPaginated,
+  getAutoBackupBackoff,
+  recordAutoBackupFailure,
+  type BackupApiCaller,
+} from './local-backup-fetch';
+import {
   idbDeleteBackup,
   idbGetAllBackups,
   idbGetBackup,
@@ -25,6 +32,14 @@ import {
   type LocalBackupMeta,
   type LocalBackupStorageKind,
 } from './local-backup-policy';
+
+export {
+  clearAutoBackupBackoff,
+  fetchFullBackupPaginated,
+  getAutoBackupBackoff,
+  recordAutoBackupFailure,
+  type BackupApiCaller,
+};
 
 export interface LocalBackupState {
   storage: LocalBackupStorageKind;
@@ -100,6 +115,7 @@ export async function updateLocalBackupConfig(patch: {
   touchDeviceKey?: string;
   checkedAt?: number;
 }): Promise<LocalBackupConfig> {
+  if (patch.enabled === true) clearAutoBackupBackoff();
   if (useNativeStorage()) {
     const res = callNative('localBackupSetConfig', patch);
     notifyChanged();
@@ -153,6 +169,7 @@ export async function saveLocalBackupSnapshot(params: {
   const jsonText = JSON.stringify(params.data);
   if (useNativeStorage()) {
     const saved = saveNativeSnapshot(params.deviceKey, params.deviceName, jsonText, params.auto);
+    clearAutoBackupBackoff(params.deviceKey);
     notifyChanged();
     return saved;
   }
@@ -175,6 +192,7 @@ export async function saveLocalBackupSnapshot(params: {
       const updated: BrowserBackupRecord = { ...latestSame, updatedAt: now, deviceName: params.deviceName || latestSame.deviceName };
       await idbPutBackupAndPrune(updated, []);
       writeBrowserBackupConfig(cfg);
+      clearAutoBackupBackoff(params.deviceKey);
       notifyChanged();
       return { item: normalizeBackupMeta(updated)!, deduplicated: true };
     }
@@ -197,6 +215,7 @@ export async function saveLocalBackupSnapshot(params: {
   const { removeIds } = planRetentionPrune([record, ...existingMetas]);
   await idbPutBackupAndPrune(record, removeIds);
   writeBrowserBackupConfig(cfg);
+  clearAutoBackupBackoff(params.deviceKey);
   notifyChanged();
   return { item: normalizeBackupMeta(record)!, deduplicated: false };
 }
@@ -246,28 +265,36 @@ export async function runAutoBackupIfDue(params: {
   device: any;
   host: string;
   questionCount: number;
+  nowMs?: number;
+  fetchApi?: BackupApiCaller;
 }): Promise<boolean> {
   if (autoBackupInFlight) return autoBackupInFlight;
   autoBackupInFlight = (async () => {
+    const nowMs = params.nowMs ?? Date.now();
+    const deviceKey = resolveDeviceBackupKey(params.device, params.host);
     try {
       const state = await loadLocalBackupState();
       if (!state.available || !state.config.enabled) return false;
-      const deviceKey = resolveDeviceBackupKey(params.device, params.host);
       const lastCheckAt = state.config.lastCheckByDevice[deviceKey] || 0;
       const latestForDevice = state.items.find(i => i.deviceKey === deviceKey);
+      const backoff = getAutoBackupBackoff(deviceKey);
       const due = shouldRunAutoBackup({
         enabled: state.config.enabled,
         intervalHours: state.config.intervalHours,
-        nowMs: Date.now(),
+        nowMs,
         lastCheckAt,
         lastSnapshotAt: latestForDevice?.updatedAt || latestForDevice?.createdAt || 0,
         questionCount: params.questionCount,
+        nextRetryAt: backoff?.nextRetryAt,
       });
       if (!due) return false;
 
-      const data = await api('/api/backup?includeQuestions=1', 'GET', undefined, 60000);
+      const data = await fetchFullBackupPaginated(params.fetchApi ?? api);
       const { questionsCount } = extractBackupCounts(data);
-      if (questionsCount <= 0) return false;
+      if (questionsCount <= 0) {
+        recordAutoBackupFailure(deviceKey, nowMs);
+        return false;
+      }
 
       await saveLocalBackupSnapshot({
         deviceKey,
@@ -277,6 +304,8 @@ export async function runAutoBackupIfDue(params: {
       });
       return true;
     } catch {
+      // 失败必须落盘指数退避，防止设备重启或页面重连时反复拉取触发死循环
+      recordAutoBackupFailure(deviceKey, nowMs);
       return false;
     } finally {
       autoBackupInFlight = null;

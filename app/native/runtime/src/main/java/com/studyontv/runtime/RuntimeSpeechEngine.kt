@@ -281,6 +281,13 @@ object RuntimeSpeechEngine {
             (octets[0] == 169 && octets[1] == 254)
     }
 
+    fun nextFallbackMode(configuredMode: String, failedMode: String, localOnly: Boolean): String =
+        if (!localOnly && configuredMode == "auto" && failedMode in setOf("deepseek", "azure", "aliyun")) {
+            "edge"
+        } else {
+            "system"
+        }
+
     fun read(context: Context, text: String, language: String = "", rate: Double = -1.0) {
         if (text.isBlank()) return
         val app = context.applicationContext
@@ -313,7 +320,10 @@ object RuntimeSpeechEngine {
                 else -> override
             }
             if (chosen == "system") systemRead(app, clean, spoken, request, config = config)
-            else RuntimeSpeechAudioPlayer.cloudPart(app, main, cloudChunks(clean, chosen), 0, spoken, config, secrets.gradingJson, chosen, request)
+            else RuntimeSpeechAudioPlayer.cloudPart(
+                app, main, cloudChunks(clean, chosen), 0, spoken, config, secrets.gradingJson,
+                chosen, request, configuredMode = mode, localOnly = secrets.localOnly
+            )
         }
     }
 

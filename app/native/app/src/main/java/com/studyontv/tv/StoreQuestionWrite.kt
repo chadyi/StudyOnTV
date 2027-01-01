@@ -99,7 +99,7 @@ internal fun LocalStore.upsertQuestionImpl(item: JSONObject): String {
 
 /** 题干去重用的归一化：忽略空白、常见标点和大小写，避免同一道题反复导入 */
 private fun stemKey(stem: String): String =
-    stem.lowercase().replace(Regex("[\\s，。？?！!、；;：:（）()\"'“”‘’《》<>]"), "")
+    stem.lowercase().replace(Regex("[\\s,，。？?！!、；;：:（）()\"'“”‘’《》<>]"), "")
 
 /** 批量导入去重键：纯听力题结合 `listen` 文本生成复合键，防止多道「听录音作答」互相静默吞掉。 */
 internal fun questionDedupKey(rawStem: String, rawListen: String = ""): String {

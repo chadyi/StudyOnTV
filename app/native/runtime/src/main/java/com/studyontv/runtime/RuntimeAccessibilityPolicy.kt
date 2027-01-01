@@ -1,5 +1,7 @@
 package com.studyontv.runtime
 
+import android.os.Build
+import android.view.accessibility.AccessibilityNodeInfo
 import com.studyontv.host.A11yAction
 import com.studyontv.host.A11yWindowEvent
 import com.studyontv.host.AccessControlPolicy
@@ -15,7 +17,8 @@ import java.util.concurrent.ConcurrentHashMap
 internal class RuntimeAccessibilityPolicy(
     private val accessControl: AccessControlPolicy,
     private val bridgeProvider: () -> HostBridge? = { null },
-    private val overlayEventVerifier: (String, String?) -> Boolean = { _, _ -> false }
+    private val overlayEventVerifier: (String, String?) -> Boolean = { _, _ -> false },
+    private val activeWindowTextsProvider: () -> List<String> = { collectActiveWindowTextsFromKernel() }
 ) : AccessibilityPolicy {
 
     companion object {
@@ -23,6 +26,51 @@ internal class RuntimeAccessibilityPolicy(
         private const val WINDOWS_CHANGED_MIN_INTERVAL_MS = 350L
         private const val WHITELIST_CACHE_MS = 2_000L
         private val DEFAULT_SELF_LABELS = setOf("题了个题", "StudyOnTV")
+
+        internal fun isPotentialUninstallWindow(pkg: String?, className: String?): Boolean {
+            if (pkg.isNullOrEmpty()) return false
+            if (pkg.contains("packageinstaller", ignoreCase = true)) return true
+            val cls = className.orEmpty()
+            return cls.contains("uninstall", ignoreCase = true) || cls.contains("deletedialog", ignoreCase = true)
+        }
+
+        /** 兼容旧底座未对桌面卸载弹窗（如小米 com.miui.home.launcher.uninstall.DeleteDialog）采集文本的场景。 */
+        @Suppress("DEPRECATION")
+        private fun collectActiveWindowTextsFromKernel(): List<String> {
+            val root = try { RuntimeOsController.currentKernel()?.activeAccessibilityService()?.rootInActiveWindow } catch (_: Throwable) { null }
+                ?: return emptyList()
+            val out = ArrayList<String>(24)
+            val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int>>()
+            queue.addLast(root to 0)
+            var visited = 0
+            while (queue.isNotEmpty() && visited < 32) {
+                val (node, depth) = queue.removeFirst()
+                visited++
+                try {
+                    node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+                    node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+                    if (depth < 6 && visited < 32) {
+                        val count = try { node.childCount } catch (_: Exception) { 0 }
+                        for (i in 0 until count) {
+                            if (visited + queue.size >= 32) break
+                            val child = try { node.getChild(i) } catch (_: Exception) { null } ?: continue
+                            queue.addLast(child to (depth + 1))
+                        }
+                    }
+                } finally {
+                    if (Build.VERSION.SDK_INT < 34) {
+                        try { node.recycle() } catch (_: Exception) { }
+                    }
+                }
+            }
+            while (queue.isNotEmpty()) {
+                val (node, _) = queue.removeFirst()
+                if (Build.VERSION.SDK_INT < 34) {
+                    try { node.recycle() } catch (_: Exception) { }
+                }
+            }
+            return out
+        }
     }
 
     @Volatile private var lastAcceptedPkg: String? = null
@@ -68,8 +116,9 @@ internal class RuntimeAccessibilityPolicy(
         if (!event.isWindowStateChanged) return A11yAction.IGNORE
         val pkg = event.pkg
         if (pkg != null && event.isInputMethod) return A11yAction.IGNORE
-        if (pkg != null && pkg.contains("packageinstaller", ignoreCase = true)) {
-            if (isSelfUninstallPrompt(event.className.orEmpty(), event.texts, event.selfLabels)) {
+        if (isPotentialUninstallWindow(pkg, event.className)) {
+            val effectiveTexts = if (event.texts.isNotEmpty()) event.texts else activeWindowTextsProvider()
+            if (isSelfUninstallPrompt(event.className.orEmpty(), effectiveTexts, event.selfLabels)) {
                 return A11yAction.TRIGGER_TAMPER_BACK
             }
         }

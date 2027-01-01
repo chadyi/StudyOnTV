@@ -188,60 +188,17 @@ object GradingService {
             throw e
         }
         val raw = reply.optJSONArray("items") ?: throw IllegalArgumentException("模型没有返回题目列表，请重试")
-        val existing = HashSet<String>()
-        for (stem in store.allStems()) {
-            existing.add(stem.replace(Regex("\\s+"), ""))
-        }
         val skipDuplicates = input.optBoolean("skipDuplicates", true)
-        val items = JSONArray()
-        var duplicate = 0
-        for (i in 0 until raw.length()) {
-            val item = raw.optJSONObject(i) ?: continue
-            val type = item.optString("type")
-            val q = item.optString("q").trim()
-            if (type !in allowed || q.isEmpty() || q.length > 500) continue
-            val key = q.replace(Regex("\\s+"), "")
-            if (skipDuplicates && !existing.add(key)) { duplicate++; continue }
-            val next = JSONObject().put("type", type).put("q", q).put("difficulty", item.optInt("difficulty", 2).coerceIn(1, 5))
-            val tip = item.optString("tip").trim()
-            if (tip.isNotEmpty()) next.put("tip", tip.take(500))
-            if (subject.isNotEmpty()) next.put("subject", subject)
-            if (level.isNotEmpty()) next.put("level", level)
-            if (bank.isNotEmpty()) next.put("bank", bank)
-            when (type) {
-                "boolean" -> {
-                    next.put("a", JSONArray().put("正确").put("错误"))
-                    next.put("k", item.optInt("k", 0).coerceIn(0, 1))
-                }
-                "text" -> {
-                    val answers = item.optJSONArray("answers") ?: JSONArray()
-                    val list = (0 until answers.length()).map { answers.optString(it).trim() }.filter { it.isNotEmpty() }.distinct().take(8)
-                    if (list.isEmpty()) continue
-                    next.put("answers", JSONArray(list))
-                }
-                "subjective" -> {
-                    val model = item.optString("modelAnswer").trim()
-                    if (model.isEmpty()) continue
-                    next.put("modelAnswer", model.take(800))
-                    next.put("rubric", item.optString("rubric").trim().take(500))
-                }
-                else -> {
-                    val options = item.optJSONArray("a") ?: JSONArray()
-                    val list = (0 until options.length()).map { options.optString(it).trim() }.take(8)
-                    if (list.size < 2 || list.any { it.isEmpty() }) continue
-                    next.put("a", JSONArray(list))
-                    if (type == "multiple") {
-                        val indices = item.optJSONArray("correctIndices") ?: JSONArray()
-                        val correct = (0 until indices.length()).map { indices.optInt(it) }.filter { it in list.indices }.distinct().sorted()
-                        if (correct.isEmpty()) continue
-                        next.put("correctIndices", JSONArray(correct))
-                    } else {
-                        next.put("k", item.optInt("k", 0).coerceIn(0, list.size - 1))
-                    }
-                }
-            }
-            items.put(next)
-        }
+        val existing = if (skipDuplicates) store.allQuestionDedupKeys() else HashSet()
+        val (items, duplicate) = com.studyontv.runtime.RuntimeAiProtocol.normalizeGeneratedItems(
+            raw = raw,
+            existingKeys = existing,
+            skipDuplicates = skipDuplicates,
+            subject = subject,
+            level = level,
+            bank = bank,
+            allowedLanguages = SpeechReader.LANGUAGES
+        )
         if (items.length() == 0) {
             Diag.warn("AI", "questions/generate empty count=$count raw=${raw.length()} duplicate=$duplicate elapsed=${System.currentTimeMillis() - started}ms")
             throw IllegalArgumentException(if (duplicate > 0) "生成的题目都和题库里已有的重复，请换个范围或关闭跳过重复" else "模型返回的题目格式不完整，请重试")

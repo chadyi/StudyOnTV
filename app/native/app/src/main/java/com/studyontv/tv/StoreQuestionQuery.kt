@@ -55,6 +55,22 @@ internal fun LocalStore.allStemsImpl(): List<String> {
     return out
 }
 
+internal fun LocalStore.allQuestionDedupKeysImpl(): HashSet<String> {
+    val out = HashSet<String>()
+    readableDatabase.rawQuery("SELECT stem, details FROM questions", null).use { c ->
+        while (c.moveToNext()) {
+            val stem = c.getString(0) ?: ""
+            val details = c.getString(1)
+            val listen = if (details != null && details.contains("listen")) {
+                try { JSONObject(details).optString("listen") } catch (_: Exception) { "" }
+            } else ""
+            val key = questionDedupKey(stem, listen)
+            if (key.isNotEmpty()) out.add(key)
+        }
+    }
+    return out
+}
+
 internal fun LocalStore.questionExistsImpl(id: String): Boolean =
     readableDatabase.rawQuery("SELECT 1 FROM questions WHERE id=? LIMIT 1", arrayOf(id)).use {
         it.moveToFirst()

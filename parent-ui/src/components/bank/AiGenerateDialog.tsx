@@ -163,7 +163,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
 
  const base=resolveAgentBaseUrl();
  const scopeDesc=[aiForm.level.trim(),aiForm.subject.trim(),aiForm.topic.trim()].filter(Boolean).join(' · ')||t('bank.t032');
- const agentPrompt=`请给「题了个题」出 ${aiForm.count} 道题，范围：${scopeDesc}${aiForm.fromWrongBook?t('bank.t033'):''}。\n只返回 JSON：{"items":[{"type":"single","q":"题干","a":["选项A","选项B"],"k":1,"difficulty":2,"subject":"${aiForm.subject.trim()||t('bank.t002')}","level":"${aiForm.level.trim()||t('bank.t034')}","bank":"${aiForm.bank.trim()||'默认题库'}","tip":"解析"}]}\ntype 可用 single / multiple（correctIndices）/ boolean（a 固定 ["正确","错误"]，k 0 或 1）/ text（answers）/ subjective（modelAnswer、rubric）。\n难度 1-5，题干不要 HTML。完整字段和示例：https://github.com/chadyi/StudyOnTV/blob/main/docs/question-format.md`;
+ const agentPrompt=`请给「题了个题」出 ${aiForm.count} 道题，范围：${scopeDesc}${aiForm.fromWrongBook?t('bank.t033'):''}。\n只返回 JSON：{"items":[{"type":"single","q":"题干","a":["选项A","选项B"],"k":1,"difficulty":2,"subject":"${aiForm.subject.trim()||t('bank.t002')}","level":"${aiForm.level.trim()||t('bank.t034')}","bank":"${aiForm.bank.trim()||'默认题库'}","tip":"解析"}]}\ntype 可用 single / multiple（correctIndices）/ boolean（a 固定 ["正确","错误"]，k 0 或 1）/ text（answers）/ subjective（modelAnswer、rubric）。\n听力题请把只朗读不显示在屏幕的原文放进 listen 字段（可配 language 如 "en-US"、listenTimes 1-5、listenRequired、listenRate 0.7-1.5），q 只写简短指令如「听录音，选出正确答案」，严禁把听力原文写进 q。\n难度 1-5，题干不要 HTML。完整字段和示例：https://github.com/chadyi/StudyOnTV/blob/main/docs/question-format.md`;
  const jsonPrompt=agentPrompt+t('bank.t035', { p1: base });
  const aiSelected=aiItems.filter((q:any)=>q.include).length;
 

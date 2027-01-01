@@ -449,7 +449,7 @@ class GateOverlay(
             if (!allowed) return org.json.JSONObject().put("ok", false).put("error", "disabled").toString()
             if (!AdminAuth.verify(context, value)) return org.json.JSONObject().put("ok", false).put("error", "wrong").toString()
             return try {
-                AdminAuth.markVerified()
+                // 锁定页临时解锁仅放行娱乐观看时长，绝不顺带放开系统设置与防卸载校验（避免 2 分钟内被卸载）
                 val status = DeviceRuntime.learning.remote("unlock", DeviceBridge.QUIZ_UNLOCK_MINUTES, "quiz")
                 Diag.info("Auth", "家长在悬浮管控层临时解锁 ${DeviceBridge.QUIZ_UNLOCK_MINUTES} 分钟")
                 GateService.hideGates()

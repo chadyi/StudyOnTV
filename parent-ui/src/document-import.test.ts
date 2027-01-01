@@ -15,4 +15,13 @@ assert.equal(await extractDocument(utf8Json),'{"items":[{"q":"1+1","a":["1","2"]
 const binaryFile=new File([new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00,0x00,0x00,0x0d])],'photo.png',{type:'image/png'});
 await assert.rejects(()=>extractDocument(binaryFile),/暂不支持该文件格式/);
 
-console.log('PASS document parsing: single/multiple/boolean/text, explanations, binary rejection and invalid input');
+const listeningItems=parseQuestionText('1. 听录音，选出正确的问候语\n听力：Good morning, Tom!\nA. 早上好\nB. 晚上好\n答案：A\n解析：Good morning 表示早上好\n2. 听力：apple\n答案：apple');
+assert.equal(listeningItems.length,2);
+assert.equal(listeningItems[0].q,'听录音，选出正确的问候语');
+assert.equal(listeningItems[0].listen,'Good morning, Tom!');
+assert.equal(listeningItems[0].language,'en-US');
+assert.equal(listeningItems[1].q,'听录音作答');
+assert.equal(listeningItems[1].listen,'apple');
+assert.equal(listeningItems[1].type,'text');
+
+console.log('PASS document parsing: single/multiple/boolean/text, listening, explanations, binary rejection and invalid input');

@@ -65,7 +65,12 @@ class WatchAccessibilityService : AccessibilityService() {
         val pkg = if (isStateChanged) event.packageName?.toString() else null
         val rawCls = if (isStateChanged) event.className?.toString() else null
         val isIme = pkg != null && Foreground.isInputMethod(this, pkg)
-        val texts = if (isStateChanged && !isIme && pkg != null && pkg.contains("packageinstaller", ignoreCase = true)) {
+        val maybeUninstall = pkg != null && (
+            pkg.contains("packageinstaller", ignoreCase = true) ||
+                rawCls.orEmpty().contains("uninstall", ignoreCase = true) ||
+                rawCls.orEmpty().contains("deletedialog", ignoreCase = true)
+            )
+        val texts = if (isStateChanged && !isIme && maybeUninstall) {
             collectInstallerTexts(event)
         } else emptyList()
 

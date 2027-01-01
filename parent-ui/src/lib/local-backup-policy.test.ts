@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {
   canonicalBackupFingerprint,
+  computeAutoBackupRetryDelayMs,
   extractBackupCounts,
+  nextBackupBackoffAfterFailure,
   planRetentionPrune,
   resolveDeviceBackupKey,
   shouldRunAutoBackup,
@@ -96,4 +98,23 @@ assert.equal(sorted[0].id, 'b1', '当前设备备份排在最前，其他设备�
 assert.equal(resolveDeviceBackupKey({ name: '客厅电视', ip: '192.168.1.20', port: 8099 }, '127.0.0.1:43210'), '192.168.1.20:8099');
 assert.equal(resolveDeviceBackupKey({ name: '客厅电视' }, '127.0.0.1:43210'), '客厅电视');
 
-console.log('PASS local-backup-policy: schedule, zero-wipe guard, canonical dedup and per-device retention');
+// 5. 自动备份失败必须进入指数退避，冷却期内绝不重复拉取压垮电视
+assert.equal(computeAutoBackupRetryDelayMs(1), 10 * 60_000);
+assert.equal(computeAutoBackupRetryDelayMs(2), 30 * 60_000);
+assert.equal(computeAutoBackupRetryDelayMs(3), 120 * 60_000);
+assert.equal(computeAutoBackupRetryDelayMs(4), 360 * 60_000);
+assert.equal(computeAutoBackupRetryDelayMs(9), 360 * 60_000);
+const fail1 = nextBackupBackoffAfterFailure(undefined, t0);
+assert.equal(fail1.failures, 1);
+assert.equal(
+  shouldRunAutoBackup({ enabled: true, intervalHours: 24, nowMs: t0 + 5 * 60_000, lastCheckAt: 0, lastSnapshotAt: 0, questionCount: 500, nextRetryAt: fail1.nextRetryAt }),
+  false,
+  '失败冷却期内禁止再次自动触发备份',
+);
+assert.equal(
+  shouldRunAutoBackup({ enabled: true, intervalHours: 24, nowMs: fail1.nextRetryAt, lastCheckAt: 0, lastSnapshotAt: 0, questionCount: 500, nextRetryAt: fail1.nextRetryAt }),
+  true,
+  '退避窗口到期后才允许再次重试',
+);
+
+console.log('PASS local-backup-policy: schedule, backoff, zero-wipe guard, canonical dedup and per-device retention');

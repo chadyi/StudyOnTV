@@ -186,9 +186,12 @@
     var skipRead = !!(opts && opts.skipAutoRead) || (readKey && app.rt.lastAutoReadKey === readKey);
     if (!skipRead) {
       if (item.listen) {
-        // 听力题只播听力文本：题干和选项一律不进 TTS，否则选项被念出来等于给答案
-        if (state.speech && state.speech.autoRead) { app.rt.lastAutoReadKey = readKey; app.playListen(item); }
-        else { app.rt.lastAutoReadKey = ''; app.nativeCall('stopReading'); }
+        // 听力题只播听力文本且默认出题自动播一次，不要求家长先开启全局「自动朗读」开关
+        app.rt.lastAutoReadKey = readKey;
+        app.playListen(item);
+      } else if (item.audio && state.speech && state.speech.autoRead && window.SOTVNative) {
+        app.rt.lastAutoReadKey = readKey;
+        app.nativeCall('playAudio', [item.audio]);
       } else if (state.speech && state.speech.autoRead) {
         app.rt.lastAutoReadKey = readKey;
         app.nativeCall('readInLanguage', [app.readText(item), item.language || '']);

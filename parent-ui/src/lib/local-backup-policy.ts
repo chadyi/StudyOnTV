@@ -118,6 +118,30 @@ export function canonicalBackupFingerprint(backup: unknown): string {
   return `${hex1}${hex2}_${text.length}`;
 }
 
+export interface BackupFailureBackoff {
+  failures: number;
+  nextRetryAt: number;
+}
+
+const FAILURE_BACKOFF_MINUTES = [10, 30, 120, 360];
+
+export function computeAutoBackupRetryDelayMs(consecutiveFailures: number): number {
+  if (!Number.isFinite(consecutiveFailures) || consecutiveFailures <= 0) return 0;
+  const idx = Math.min(FAILURE_BACKOFF_MINUTES.length - 1, Math.floor(consecutiveFailures) - 1);
+  return FAILURE_BACKOFF_MINUTES[idx] * 60_000;
+}
+
+export function nextBackupBackoffAfterFailure(
+  current: BackupFailureBackoff | undefined,
+  nowMs: number,
+): BackupFailureBackoff {
+  const failures = Math.min(16, Math.max(0, Number(current?.failures) || 0) + 1);
+  return {
+    failures,
+    nextRetryAt: nowMs + computeAutoBackupRetryDelayMs(failures),
+  };
+}
+
 export function shouldRunAutoBackup(params: {
   enabled: boolean;
   intervalHours: LocalBackupIntervalHours;
@@ -125,10 +149,14 @@ export function shouldRunAutoBackup(params: {
   lastCheckAt: number;
   lastSnapshotAt: number;
   questionCount: number;
+  nextRetryAt?: number;
 }): boolean {
   if (!params.enabled) return false;
   // 电视被清空数据变成 0 题时不自动落盘，避免空快照覆盖或挤掉旧备份
   if (!Number.isFinite(params.questionCount) || params.questionCount <= 0) return false;
+  if (params.nextRetryAt && Number.isFinite(params.nextRetryAt) && params.nowMs < params.nextRetryAt) {
+    return false;
+  }
   const intervalMs = normalizeIntervalHours(params.intervalHours) * 3_600_000;
   const latestActivity = Math.max(params.lastCheckAt || 0, params.lastSnapshotAt || 0);
   if (latestActivity <= 0) return true;

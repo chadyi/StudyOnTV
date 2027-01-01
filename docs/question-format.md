@@ -43,7 +43,11 @@
 | `level` | 否 | 年级，如一年级、二年级……初中；留空表示不限 |
 | `bank` | 否 | 题库名称，1–64 字，默认「默认题库」 |
 | `image` | 否 | 题目配图，`https://` / `http://` 链接，或 `data:image/png;base64,...`（≤ 500 KB） |
-| `audio` | 否 | 题目音频，`https://` / `http://` 链接 |
+| `audio` | 否 | 题目音频，`https://` / `http://` 链接，与 `listen` 二选一 |
+| `listen` | 否 | 听力原文，≤ 1000 字；**只交给语音朗读、绝不显示在屏幕上**。写听力题时 `q` 仅写简短作答指令如「听录音，选出正确答案」 |
+| `listenTimes` | 否 | 听力最多播放次数，1–5，默认 5 |
+| `listenRequired` | 否 | 是否必须先播放一次才能提交，`true` / `false`，默认 `false` |
+| `listenRate` | 否 | 听力专属语速，0.7–1.5，留空跟随设备全局语速 |
 | `language` | 否 | 朗读语言：`zh-CN`、`zh-HK`、`zh-TW`、`en-US`、`en-GB`，留空跟随系统 |
 | `id` | 否 | 题目 ID；再次提交同一 ID 会覆盖原题，可用于更新题目 |
 
@@ -83,6 +87,14 @@
 
 ```json
 {"type":"text","q":"「谢谢」用英语怎么说？","answers":["thank you","thanks"],"difficulty":1,"subject":"英语","language":"en-US"}
+```
+
+### 听力题
+
+听力原文必须放进 `listen`，屏幕上只显示 `q` 与选项，出题时设备自动朗读 `listen`：
+
+```json
+{"type":"single","q":"听录音，选出正确的中文意思","listen":"Good morning! How are you today?","listenTimes":3,"listenRequired":true,"listenRate":0.9,"language":"en-US","a":["早上好！你今天怎么样？","晚安，明天见！","请问现在几点了？"],"k":0,"difficulty":1,"subject":"英语","level":"三年级","tip":"Good morning 表示早上好。"}
 ```
 
 ### 主观题

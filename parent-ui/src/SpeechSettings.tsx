@@ -135,6 +135,16 @@ export default function SpeechSettings({ sessionId }: { sessionId: number }) {
       setProbe((old: any) => ({ ...old, hint: t('speech.t058') + (e?.message || t('speech.t059')) }));
     }
   };
+  const saveAutoRead = useMutation({
+    mutationFn: (autoRead: boolean) => api('/api/config', 'PUT', { autoRead }),
+    onSuccess: (_r, autoRead) => {
+      setForm((old: any) => ({ ...old, autoRead }));
+      client.setQueryData(['speech', sessionId], (old: any) => (old ? { ...old, autoRead } : old));
+      void client.invalidateQueries({ queryKey: ['state', sessionId] });
+      toast.success(autoRead ? t('speech.autoReadImmediate') : t('speech.autoReadManual'));
+    },
+    onError: (e: any) => toast.error(e?.message || t('common.t008')),
+  });
   const save = useMutation({
     // 朗读开关与朗读内容按孩子存在「规则」，整机语音设置保存时不能带上旧值覆盖
     mutationFn: (body: any) => {
@@ -240,6 +250,12 @@ export default function SpeechSettings({ sessionId }: { sessionId: number }) {
 
   return (
     <>
+      {choice(
+        t('speech.autoReadModeLabel'),
+        form.autoRead ? 'auto' : 'manual',
+        value => saveAutoRead.mutate(value === 'auto'),
+        [['manual', t('speech.autoReadManual')], ['auto', t('speech.autoReadImmediate')]],
+      )}
       {choice(t('app.t019'), readLanguageValue(form.readLanguage), value => change('readLanguage', value === 'auto' ? '' : value), readLanguages, errors.readLanguage)}
       {choice(t('speech.t065'), form.mode, value => change('mode', value), modes.map(value => [value, modeLabels[value]] as [string, string]), errors.mode, modeHints)}
       {choice(t('speech.t068'), String(Number(form.speechRate) || 1), value => change('speechRate', Number(value)), speechRates)}

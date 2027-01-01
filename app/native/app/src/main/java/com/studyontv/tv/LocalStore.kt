@@ -161,6 +161,7 @@ class LocalStore(
     fun idsInBank(bank: String): List<String> = idsInBankImpl(bank)
     fun deleteBank(bank: String): Int = deleteQuestions(idsInBank(bank))
     fun allStems(): List<String> = allStemsImpl()
+    fun allQuestionDedupKeys(): HashSet<String> = allQuestionDedupKeysImpl()
     fun questionExists(id: String): Boolean = questionExistsImpl(id)
 
     fun progressState(id: String, child: String = activeChild()): SpacedRepetition.State = progressStateImpl(id, child)
@@ -285,6 +286,7 @@ class LocalStore(
     fun setEnabled(ids: List<String>, enabled: Boolean): Int = setEnabledImpl(ids, enabled)
 
     fun exportBackup(includeQuestions: Boolean = true): JSONObject = exportBackupImpl(includeQuestions)
+    fun exportBackupToFile(includeQuestions: Boolean = true, targetFile: File) = exportBackupToFileImpl(includeQuestions, targetFile)
     fun exportScopedSync(scopes: Set<String>): JSONObject = exportScopedSyncImpl(scopes)
     fun applyScopedSync(payload: JSONObject, scopes: Set<String>, mode: String = "merge"): JSONObject =
         applyScopedSyncImpl(payload, scopes, mode)

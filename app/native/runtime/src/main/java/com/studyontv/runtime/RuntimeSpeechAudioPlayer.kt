@@ -262,7 +262,10 @@ object RuntimeSpeechAudioPlayer {
         config: JSONObject,
         gradingJson: String,
         mode: String,
-        request: Int
+        request: Int,
+        configuredMode: String = mode,
+        localOnly: Boolean = false,
+        previousCloudError: String = ""
     ) {
         if (index >= parts.size || RuntimeSpeechEngine.currentGeneration() != request) return
         worker.execute {
@@ -306,7 +309,7 @@ object RuntimeSpeechAudioPlayer {
                             onStarted = if (index == 0) {
                                 { RuntimeSpeechEngine.notify(true, mode, "ok", language, language, false, "", request) }
                             } else null,
-                            onDone = { cloudPart(context, main, parts, index + 1, language, config, gradingJson, mode, request) },
+                            onDone = { cloudPart(context, main, parts, index + 1, language, config, gradingJson, mode, request, configuredMode, localOnly, previousCloudError) },
                             onError = {
                                 RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode)
                             }
@@ -335,7 +338,7 @@ object RuntimeSpeechAudioPlayer {
                                     RuntimeSpeechEngine.markSpeaking(false)
                                     if (player === mp) player = null
                                     if (audioFile == file) audioFile = null
-                                    cloudPart(context, main, parts, index + 1, language, config, gradingJson, mode, request)
+                                    cloudPart(context, main, parts, index + 1, language, config, gradingJson, mode, request, configuredMode, localOnly, previousCloudError)
                                 }
                             }
                             setOnErrorListener { mp, what, extra ->
@@ -365,12 +368,32 @@ object RuntimeSpeechAudioPlayer {
             } catch (e: Exception) {
                 if (RuntimeSpeechEngine.currentGeneration() != request) return@execute
                 val errMsg = (e.message ?: e.javaClass.simpleName).take(120)
-                log("warn", "cloud synth failed mode=$mode ${e.javaClass.simpleName}: $errMsg, fallback to system")
                 val cloudNotice = if (errMsg.startsWith("DeepSeek") || errMsg.startsWith("云端")) errMsg else "云端朗读失败：$errMsg"
-                RuntimeSpeechEngine.notify(false, mode, "cloud-unavailable", language, "", true, cloudNotice, request)
+                val nextMode = RuntimeSpeechEngine.nextFallbackMode(configuredMode, mode, localOnly)
+                if (nextMode == "edge") {
+                    log("warn", "cloud synth failed mode=$mode ${e.javaClass.simpleName}: $errMsg, fallback to edge")
+                    val remainingText = parts.drop(index).joinToString("")
+                    val edgeParts = RuntimeSpeechEngine.cloudChunks(remainingText, "edge")
+                    main.post {
+                        if (RuntimeSpeechEngine.currentGeneration() != request) return@post
+                        cloudPart(
+                            context, main, edgeParts, 0, language, config, gradingJson,
+                            mode = "edge", request = request, configuredMode = "edge",
+                            localOnly = localOnly, previousCloudError = cloudNotice
+                        )
+                    }
+                    return@execute
+                }
+                val finalNotice = if (previousCloudError.isNotEmpty() && previousCloudError != cloudNotice) {
+                    "$previousCloudError；备用 Edge 朗读也失败：$errMsg"
+                } else {
+                    cloudNotice
+                }
+                log("warn", "cloud synth failed mode=$mode ${e.javaClass.simpleName}: $errMsg, fallback to system")
+                RuntimeSpeechEngine.notify(false, mode, "cloud-unavailable", language, "", true, finalNotice, request)
                 main.post {
                     if (RuntimeSpeechEngine.currentGeneration() != request) return@post
-                    RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode, cloudNotice)
+                    RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode, finalNotice)
                 }
             }
         }
@@ -391,6 +414,43 @@ object RuntimeSpeechAudioPlayer {
         if (written > 0) return written
         if (!isCurrent) return 0
         throw IllegalStateException("AudioTrack.write failed (code=$written)")
+    }
+
+    /**
+     * 复用 AudioTrack 时的单调播放进度追踪器：
+     * 防止 stopNow 异步 flush 把 playbackHeadPosition 归零时发生无符号下溢，导致刚开播就被 finally 里的 pause 瞬间掐音。
+     */
+    class PcmHeadTracker(
+        initialHead: Long,
+        val totalFrames: Long,
+        sampleRate: Int,
+        val startedAtMs: Long
+    ) {
+        private val safeRate = sampleRate.coerceAtLeast(8_000).toLong()
+        private val maxPlausibleStep = safeRate * 2L
+        val durationMs: Long = (totalFrames * 1000L / safeRate).coerceAtLeast(0L)
+        private val minWallMs: Long = ((durationMs * 85L) / 100L).coerceAtMost(durationMs)
+        private val maxWallMs: Long = durationMs + 3_000L
+        private var lastHead: Long = initialHead and 0xFFFFFFFFL
+        var playedFrames: Long = 0L
+            private set
+
+        /** 返回 true 表示仍在播放应继续等待，false 表示已播完或到达超时兜底。 */
+        fun shouldContinue(rawHead: Long, nowMs: Long): Boolean {
+            val head = rawHead and 0xFFFFFFFFL
+            val delta = (head - lastHead) and 0xFFFFFFFFL
+            if (delta in 1L..maxPlausibleStep) {
+                playedFrames += delta
+            } else if (delta > maxPlausibleStep) {
+                // flush 异步把 head 归零后若已从 0 推进少量帧，只计入已推进的合理帧数，绝不计下溢巨值
+                if (head in 1L..maxPlausibleStep) playedFrames += head
+            }
+            lastHead = head
+            val elapsed = (nowMs - startedAtMs).coerceAtLeast(0L)
+            if (elapsed >= maxWallMs) return false
+            if (playedFrames >= totalFrames && elapsed >= minWallMs) return false
+            return true
+        }
     }
 
     /** 复用同规格 AudioTrack 顺序播放 16 位 PCM，减少酷开/创维等固件输出端口频繁重建（#247）。 */
@@ -417,6 +477,9 @@ object RuntimeSpeechAudioPlayer {
                     val existing = cachedTrack
                     val existingValid = existing != null && try { existing.state == AudioTrack.STATE_INITIALIZED } catch (_: Exception) { false }
                     if (canReuseTrack(cachedSpec, wantedSpec, existingValid)) {
+                        try {
+                            if (existing!!.playState != AudioTrack.PLAYSTATE_PLAYING) existing.flush()
+                        } catch (_: Exception) { }
                         existing!!
                     } else {
                         releaseTrackLocked(existing)
@@ -442,6 +505,7 @@ object RuntimeSpeechAudioPlayer {
                 activeTrack = obtained
                 try { obtained.setVolume(route.gain.coerceIn(0f, 1f)) } catch (_: Exception) { }
                 val startHead = obtained.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                val startedAt = try { SystemClock.elapsedRealtime() } catch (_: Throwable) { System.currentTimeMillis() }
                 RuntimeSpeechEngine.markSpeaking(true)
                 obtained.play()
                 if (request == RuntimeSpeechEngine.currentGeneration()) onStarted?.invoke()
@@ -459,12 +523,11 @@ object RuntimeSpeechAudioPlayer {
                     obtained.write(padBytes, 0, padBytes.size)
                 }
                 val totalFrames = pcm.frames + (padBytes.size / pcm.frameBytes.coerceAtLeast(1))
-                val durationMs = totalFrames * 1000L / pcm.sampleRate.coerceAtLeast(1)
-                val deadline = System.currentTimeMillis() + durationMs + 3000L
-                while (request == RuntimeSpeechEngine.currentGeneration() &&
-                    (((obtained.playbackHeadPosition.toLong() and 0xFFFFFFFFL) - startHead) and 0xFFFFFFFFL) < totalFrames &&
-                    System.currentTimeMillis() < deadline
-                ) {
+                val tracker = PcmHeadTracker(startHead, totalFrames, pcm.sampleRate, startedAt)
+                while (request == RuntimeSpeechEngine.currentGeneration()) {
+                    val now = try { SystemClock.elapsedRealtime() } catch (_: Throwable) { System.currentTimeMillis() }
+                    val head = obtained.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+                    if (!tracker.shouldContinue(head, now)) break
                     Thread.sleep(20)
                 }
                 if (request == RuntimeSpeechEngine.currentGeneration()) {

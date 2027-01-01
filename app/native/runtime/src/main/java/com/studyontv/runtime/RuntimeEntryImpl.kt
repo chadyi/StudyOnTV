@@ -66,12 +66,13 @@ class RuntimeEntryImpl : RuntimeModule {
                 ?: if (kernelAttached) RuntimeOsController.isMediaPlaybackActive() else true
         }
     )
+    private val lanPolicy = RuntimeLanPolicy({ bridge }, accessControlPolicy)
     override val accessControl: AccessControlPolicy = accessControlPolicy
     override val accessibility: AccessibilityPolicy = accessibilityPolicy
     override val gate: GatePolicy = gatePolicy
     override val learning: LearningPolicy = RuntimeLearningPolicy()
     override val protocols: ServiceProtocolPolicy = RuntimeServiceProtocolPolicy()
-    override val lan: LanServerPolicy = RuntimeLanPolicy({ bridge }, accessControlPolicy)
+    override val lan: LanServerPolicy = lanPolicy
 
     override fun onKernelAttach(kernel: OsKernel) {
         kernelAttached = true
@@ -94,6 +95,7 @@ class RuntimeEntryImpl : RuntimeModule {
         this.bridge = bridge
         gatePolicy.resetState()
         accessControlPolicy.resetStickyState()
+        lanPolicy.clearRecentlyVerifiedWindowSuppression()
         accessibilityPolicy.resetState()
         if (kernelAttached) RuntimeOsController.resetWhitelistProbe()
         RuntimeRecentApps.resetInMemoryState()
@@ -110,6 +112,7 @@ class RuntimeEntryImpl : RuntimeModule {
     override fun onStop() {
         gatePolicy.resetState()
         accessControlPolicy.resetStickyState()
+        lanPolicy.clearRecentlyVerifiedWindowSuppression()
         accessibilityPolicy.resetState()
         if (kernelAttached) RuntimeOsController.resetWhitelistProbe()
         RuntimeRecentApps.resetInMemoryState()
@@ -127,10 +130,14 @@ class RuntimeEntryImpl : RuntimeModule {
 
     override fun onEvent(type: String, payloadJson: String) {
         when (type) {
+            "store_ready" -> {
+                RuntimeRemoteRelay.retryLoadIfStorePending(bridge)
+            }
             "screen_changed" -> {
                 val awake = try { JSONObject(payloadJson).optBoolean("awake", true) } catch (_: Exception) { true }
                 if (!awake) sleepEpoch.incrementAndGet()
                 RuntimeAppDailyLimits.onScreenChanged(awake)
+                RuntimeRemoteRelay.retryLoadIfStorePending(bridge)
                 RuntimeRemoteRelay.notifyStateChanged("screen")
             }
             "day_changed" -> {
@@ -140,6 +147,7 @@ class RuntimeEntryImpl : RuntimeModule {
                 RuntimeRemoteRelay.notifyStateChanged("day")
             }
             "config_saved" -> {
+                RuntimeRemoteRelay.retryLoadIfStorePending(bridge)
                 RuntimeHolidaySync.onConfigSaved(bridge, payloadJson)
             }
         }
@@ -238,6 +246,7 @@ class RuntimeEntryImpl : RuntimeModule {
             return RuntimePhotoInput.takeResult(payloadJson)
         }
         if (action == "notifyParentUnlock") {
+            lanPolicy.suppressRecentlyVerifiedWindow()
             accessControlPolicy.clearRecentlyVerifiedSuppression()
             accessControlPolicy.invalidateOverrideCache(2_500L)
             RuntimeAppDailyLimits.clearLastBlocked()
