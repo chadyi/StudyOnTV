@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.41",
-  "runtimeCode": 49,
+  "runtimeVersion": "1.4.42",
+  "runtimeCode": 50,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 优化数学算式、比较符号、分数与填空括号的题目朗读效果\n- 修复填空回填重读、作答后与页面暂停时语音未及时停止的问题\n- 朗读设置新增 0.7x 慢速档，本地语音检测补齐引擎版本与最近异常提示",
-  "publishedAt": "2027-01-01T04:21:01.559Z",
+  "notes": "- 学情页「掌握进度」「分科目掌握度」与科目详情改为按当前孩子的出题范围独立统计\n- 修复多孩家庭新增题库时可能把该孩子原有题库开关意外关闭的问题\n- 错题本支持原位直接编辑修改题目与标准答案，并始终明确显示所属题库名称\n- 题库页将「全部题目」置顶，方便一键跨所有题库搜索题目",
+  "publishedAt": "2027-01-01T05:58:22.288Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.41.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/20d9d6b1ce52b273acdf1c096af7a30998405aa0/StudyOnTV-Runtime-v1.4.41.apk",
-    "sha256": "ee24c80a2fd9a5866c0a6d23ee8bb2bef2a54f9dbafbc83050a76fd6a40d9c11",
-    "size": 2575997,
+    "name": "StudyOnTV-Runtime-v1.4.42.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/12cfd520796aafa98d844ca85a77cb1120723fbc/StudyOnTV-Runtime-v1.4.42.apk",
+    "sha256": "9c275547c408fe48eb5fdbd9b99026c5acf8e04763bd66cdcf7b5eea79535d46",
+    "size": 2593000,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
