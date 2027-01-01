@@ -238,6 +238,7 @@ class GateService : Service() {
         if (GatePresentation.shouldReleaseAllMuteOnDestroy(Foreground.learningActivity() != null)) {
             MediaPause.releaseAll(this)
         } else {
+            MediaPause.release(this, LOCKED_AUDIO_MUTE_SCOPE)
             MediaPause.release(this)
         }
         instance = null
@@ -249,6 +250,8 @@ class GateService : Service() {
     }
 
     companion object {
+        /** 锁屏音频停播在 MediaPause 里的独立归属标识，避免与悬浮层收起互相释放。 */
+        internal const val LOCKED_AUDIO_MUTE_SCOPE = "locked_audio"
         /** 一个监控能力都没有时，持续这么久才提示家长（避免刚开机 / 刚装完就弹） */
         internal const val CAPABILITY_GRACE_MS = 300_000L
         /** 锁屏连点 5 下切入家长管理页的门卫宽限期与兜底等待时长 */

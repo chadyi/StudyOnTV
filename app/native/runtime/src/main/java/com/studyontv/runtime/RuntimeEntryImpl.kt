@@ -213,6 +213,7 @@ class RuntimeEntryImpl : RuntimeModule {
         }
         if (action == "enterOverlayAdmin") {
             gatePolicy.setOverlayAdminActive(true)
+            accessControlPolicy.clearRecentlyVerifiedSuppression()
             bridge?.log("warn", "Gate", "ParentActivity blocked or delayed, falling back to in-overlay /admin/ (runtime)")
             return JSONObject().put("ok", true).toString()
         }
@@ -237,6 +238,7 @@ class RuntimeEntryImpl : RuntimeModule {
             return RuntimePhotoInput.takeResult(payloadJson)
         }
         if (action == "notifyParentUnlock") {
+            accessControlPolicy.clearRecentlyVerifiedSuppression()
             accessControlPolicy.invalidateOverrideCache(2_500L)
             RuntimeAppDailyLimits.clearLastBlocked()
             bridge?.refreshGateNow()

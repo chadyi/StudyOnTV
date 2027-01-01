@@ -28,6 +28,8 @@ class GateOverlay(
     private var web: WebView? = null
     private val inlineInput = GateOverlayInput(context)
     private val parentHandoff = GateParentHandoff(context, handler)
+    // 每个悬浮层使用独立静音归属标识，避免收起悬浮层时误释放 GateService 的锁屏音频静音持有权
+    private val muteScope = "overlay:${windowTypeName(windowType)}@${System.identityHashCode(this)}"
     @Volatile private var attached = false
     private var currentReason = ""
     private var currentUrl = ""
@@ -247,7 +249,7 @@ class GateOverlay(
             handler.postDelayed(verifyVisibility, 1000)
             // 电视首次冷启 WebView 常见耗时 2.5~3.5 秒，冷启探针放宽到 4.5 秒避免打断正常首帧渲染
             handler.postDelayed(probePageTask, if (reused) 2500L else 4500L)
-            MediaPause.pause(context)
+            MediaPause.pause(context, muteScope)
             true
         } catch (e: Exception) {
             fail("window", "window=${windowTypeName()} ${e.javaClass.simpleName}: ${e.message ?: ""}")
@@ -270,7 +272,7 @@ class GateOverlay(
             try { web?.evaluateJavascript("window.SOTV_PAUSE&&SOTV_PAUSE()", null) } catch (_: RuntimeException) { }
             try { manager.removeViewImmediate(host) } catch (_: Exception) { }
         }
-        if (attached && !InputSupport.active) MediaPause.release(context)
+        if (attached && !InputSupport.active) MediaPause.release(context, muteScope)
         if (attached) SpeechReader.stop()
         attached = false
         verifiedVisible = false
@@ -306,7 +308,7 @@ class GateOverlay(
         cancelProbeTasks(); parentHandoff.reset()
         val view = web ?: return
         suspendInternal(notifyCancel = false)
-        MediaPause.release(context)
+        MediaPause.release(context, muteScope)
         (view.parent as? ViewGroup)?.removeView(view)
         container = null
         web = null

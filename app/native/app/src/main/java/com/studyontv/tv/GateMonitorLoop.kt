@@ -195,6 +195,7 @@ internal fun GateService.checkForegroundImpl() {
     val obsPauseAudio = osObserve?.optBoolean("pauseAudio", false) == true
     val obsCountActive = osObserve?.optBoolean("countActive", false) == true
     val obsForceOverlay = osObserve?.optBoolean("forceOverlay", false) == true
+    val prevLockedPausing = lockedAudioBlockedNow
     val lockedPausing = lockedAudio == LockedAudioAction.PAUSE_AUDIO || obsPauseAudio
     lockedAudioBlockedNow = lockedPausing
     val gateActivity = Foreground.resumedActivity() as? GateActivity
@@ -205,8 +206,9 @@ internal fun GateService.checkForegroundImpl() {
     val gateReason = tickDecision.gateReason
     freeNow = effectiveFree
     if (effectiveFree && MediaPause.active) MediaPause.releaseAll(this)
-    if (lockedPausing && !MediaPause.active) MediaPause.pause(this)
-    else if (!lockedPausing && !awake && !gateShownImpl() && MediaPause.active) MediaPause.releaseAll(this)
+    if (lockedPausing) MediaPause.pause(this, GateService.LOCKED_AUDIO_MUTE_SCOPE)
+    else if (prevLockedPausing) MediaPause.release(this, GateService.LOCKED_AUDIO_MUTE_SCOPE)
+    if (!lockedPausing && !awake && !gateShownImpl() && MediaPause.active) MediaPause.releaseAll(this)
     gateExpectedNow = tickDecision.gateExpectedNow || obsForceOverlay || fullscreenRestrictedGate
     AudioController.syncLearningActivity(effectiveFree, gateExpectedNow)
     wasUsing = tickDecision.wasUsing || lockedAudio == LockedAudioAction.COUNT || obsCountActive

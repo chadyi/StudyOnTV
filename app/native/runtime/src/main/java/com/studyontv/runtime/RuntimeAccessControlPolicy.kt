@@ -83,6 +83,7 @@ internal class RuntimeAccessControlPolicy(
     @Volatile private var cachedTempUnlocked: Boolean = false
     @Volatile private var cachedTempUnlockAtMs: Long = -1L
     @Volatile private var forceRefreshOverrideUntilMs: Long = 0L
+    @Volatile private var suppressRecentlyVerifiedUntilMs: Long = 0L
 
     internal fun resetStickyState() {
         pausedStickyWhitelistSinceMs = 0L
@@ -90,6 +91,17 @@ internal class RuntimeAccessControlPolicy(
         cachedTempUnlocked = false
         cachedTempUnlockAtMs = -1L
         forceRefreshOverrideUntilMs = 0L
+        suppressRecentlyVerifiedUntilMs = 0L
+    }
+
+    /** 家长在手机端恢复管控或立即锁定时抑制旧本机验密宽限，确保黑白名单无需重装主包即可立刻生效。 */
+    internal fun suppressRecentlyVerified(durationMs: Long = 125_000L) {
+        val now = RuntimeAppDailyLimits.elapsedMsProvider()
+        suppressRecentlyVerifiedUntilMs = if (durationMs > 0L) now + durationMs else 0L
+    }
+
+    internal fun clearRecentlyVerifiedSuppression() {
+        suppressRecentlyVerifiedUntilMs = 0L
     }
 
     /** 家长触发临时解锁、恢复管控或切孩子时立即失效缓存，避免受限应用放行或回锁出现延迟。 */
@@ -208,7 +220,9 @@ internal class RuntimeAccessControlPolicy(
             return false
         }
         val bridge = bridgeProvider()
-        val blockedByList = !recentlyVerified && when (mode.trim()) {
+        val now = RuntimeAppDailyLimits.elapsedMsProvider()
+        val effectiveRecentlyVerified = recentlyVerified && now >= suppressRecentlyVerifiedUntilMs
+        val blockedByList = !effectiveRecentlyVerified && when (mode.trim()) {
             MODE_BLACKLIST -> pkg in restrictedApps
             MODE_ALLOWLIST -> restrictedApps.isNotEmpty() && hasLauncherActivity && pkg !in restrictedApps
             else -> false

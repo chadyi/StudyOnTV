@@ -38,6 +38,8 @@ object RuntimeSpeechEngine {
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
     @Volatile private var generation = 0
+    @Volatile private var engineInstanceSeq = 0
+    @Volatile private var activeEngineInstanceSeq = 0
     private var system: TextToSpeech? = null
     private var ready = false
     private var pending: (() -> Unit)? = null
@@ -157,6 +159,25 @@ object RuntimeSpeechEngine {
         requestGen != currentGen || ready -> StartTimeoutAction.IGNORE
         !alreadyRetried -> StartTimeoutAction.REBUILD
         else -> StartTimeoutAction.FAIL
+    }
+
+    fun isCurrentEngineInit(callbackEngineSeq: Int, activeEngineSeq: Int, sameInstance: Boolean): Boolean =
+        callbackEngineSeq > 0 && callbackEngineSeq == activeEngineSeq && sameInstance
+
+    fun formatUtteranceId(requestGen: Int, engineSeq: Int, partIndex: Int): String =
+        "sotv-$requestGen-$engineSeq-$partIndex"
+
+    fun matchesCurrentUtterance(utteranceId: String?, currentGen: Int, activeEngineSeq: Int): Boolean {
+        if (utteranceId.isNullOrEmpty()) return false
+        val parts = utteranceId.split("-")
+        val req = parts.getOrNull(1)?.toIntOrNull() ?: return false
+        if (req != currentGen) return false
+        return if (parts.size >= 4) {
+            val eng = parts[2].toIntOrNull() ?: return false
+            eng == activeEngineSeq
+        } else {
+            true
+        }
     }
 
     fun shouldRebuildOnStartTimeout(
@@ -337,6 +358,7 @@ object RuntimeSpeechEngine {
                 stopNow(stopSystem = true)
                 try { system?.shutdown() } catch (_: Exception) { }
                 system = null
+                activeEngineInstanceSeq = 0
                 ready = false
             }
         } catch (_: Throwable) { }
@@ -386,16 +408,17 @@ object RuntimeSpeechEngine {
 
     private val progress = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) {
-            val req = utteranceId?.split("-")?.getOrNull(1)?.toIntOrNull()
-            if (req != null && req != generation) return
+            if (!matchesCurrentUtterance(utteranceId, generation, activeEngineInstanceSeq)) return
             utteranceStarted = true
             cancelStartWatchdog()
             markSpeaking(true)
         }
 
         override fun onDone(utteranceId: String?) {
-            val req = utteranceId?.split("-")?.getOrNull(1)?.toIntOrNull()
-            if (req == generation) { utteranceStarted = true; cancelStartWatchdog() }
+            if (matchesCurrentUtterance(utteranceId, generation, activeEngineInstanceSeq)) {
+                utteranceStarted = true
+                cancelStartWatchdog()
+            }
             if (utteranceId != lastUtteranceId) return
             cancelStartWatchdog()
             markSpeaking(false); currentText = ""; currentLanguage = ""; lastUtteranceId = ""
@@ -406,8 +429,8 @@ object RuntimeSpeechEngine {
 
         override fun onError(utteranceId: String?, errorCode: Int) {
             log("warn", "utterance error id=$utteranceId code=$errorCode language=${currentLanguage.ifEmpty { "-" }}")
+            if (!matchesCurrentUtterance(utteranceId, generation, activeEngineInstanceSeq)) return
             val request = utteranceId?.split("-")?.getOrNull(1)?.toIntOrNull() ?: return
-            if (request != generation) return
             cancelStartWatchdog()
             markSpeaking(false)
             val text = currentText; val context = cachedContext
@@ -448,9 +471,20 @@ object RuntimeSpeechEngine {
         pending = speak
         scheduleInitWatchdog(context, text, language, request, mode, cloudError, config)
         if (system == null) {
+            val instanceToken = ++engineInstanceSeq
+            activeEngineInstanceSeq = instanceToken
+            var createdRef: TextToSpeech? = null
             try {
                 val created = TextToSpeech(context) { status ->
                     main.post {
+                        val target = createdRef
+                        // 旧 TTS 实例迟到回调绝不得关闭新重建的实例或误杀当前看门狗
+                        if (!isCurrentEngineInit(instanceToken, activeEngineInstanceSeq, target != null && target === system)) {
+                            if (target != null && target !== system) {
+                                try { target.shutdown() } catch (_: Exception) { }
+                            }
+                            return@post
+                        }
                         cancelInitWatchdog()
                         ready = status == TextToSpeech.SUCCESS
                         val action = pending; pending = null
@@ -458,15 +492,17 @@ object RuntimeSpeechEngine {
                         else {
                             try { system?.shutdown() } catch (_: Exception) { }
                             system = null
+                            activeEngineInstanceSeq = 0
                             log("warn", "tts init failed status=$status")
                         }
                         action?.invoke()
                     }
                 }
+                createdRef = created
                 system = created
             } catch (e: Exception) {
                 cancelInitWatchdog()
-                system = null; ready = false; pending = null
+                system = null; activeEngineInstanceSeq = 0; ready = false; pending = null
                 log("warn", "tts create threw ${e.javaClass.simpleName}: ${e.message.orEmpty().take(80)}")
                 speakSystem(context, text, language, request, mode, cloudError, config)
             }
@@ -490,12 +526,12 @@ object RuntimeSpeechEngine {
                     log("warn", "tts onInit timed out after ${INIT_TIMEOUT_MS}ms, reinitializing TTS")
                     retriedInitTimeout = true
                     try { system?.shutdown() } catch (_: Exception) { }
-                    system = null; ready = false; pending = null
+                    system = null; activeEngineInstanceSeq = 0; ready = false; pending = null
                     systemRead(context, text, language, request, mode, cloudError, config)
                 }
                 StartTimeoutAction.FAIL -> {
                     try { system?.shutdown() } catch (_: Exception) { }
-                    system = null; ready = false; pending = null
+                    system = null; activeEngineInstanceSeq = 0; ready = false; pending = null
                     markSpeaking(false)
                     val msg = if (cloudError.isNotEmpty()) {
                         "$cloudError（且系统语音引擎启动超时）"
@@ -562,7 +598,8 @@ object RuntimeSpeechEngine {
         if (plan.degraded) retriedDefault = true
         val max = minOf(180, TextToSpeech.getMaxSpeechInputLength())
         val parts = packedSentences(text, max).ifEmpty { listOf(text) }
-        lastUtteranceId = "sotv-$request-${parts.size - 1}"
+        val engSeq = activeEngineInstanceSeq
+        lastUtteranceId = formatUtteranceId(request, engSeq, parts.size - 1)
         utteranceStarted = false
         cancelStartWatchdog()
         val watchdog = Runnable {
@@ -586,7 +623,7 @@ object RuntimeSpeechEngine {
         notify(true, mode, if (plan.degraded) "language-fallback" else "ok", plan.requested.ifEmpty { plan.language }, plan.language, plan.degraded, "", request)
         parts.forEachIndexed { index, part ->
             val rc = try {
-                engine.speak(part, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, speakParams, "sotv-$request-$index")
+                engine.speak(part, if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, speakParams, formatUtteranceId(request, engSeq, index))
             } catch (e: Exception) {
                 log("warn", "engine.speak threw ${e.javaClass.simpleName}: ${e.message.orEmpty().take(120)}")
                 TextToSpeech.ERROR
@@ -610,7 +647,7 @@ object RuntimeSpeechEngine {
         cancelStartWatchdog()
         markSpeaking(false)
         try { system?.shutdown() } catch (_: Exception) { }
-        system = null; ready = false; utteranceStarted = false
+        system = null; activeEngineInstanceSeq = 0; ready = false; utteranceStarted = false
         if (!retriedSpeakError) {
             retriedSpeakError = true
             systemRead(context, text, language, request, mode, cloudError)

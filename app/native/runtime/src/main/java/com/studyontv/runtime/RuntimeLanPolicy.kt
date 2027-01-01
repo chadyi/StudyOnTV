@@ -8,6 +8,7 @@ import com.studyontv.host.LanAccessDecision
 import com.studyontv.host.LanServerPolicy
 import com.studyontv.host.RuntimeApiRequest
 import com.studyontv.host.RuntimeApiResponse
+import org.json.JSONObject
 import java.net.URI
 import java.util.Locale
 
@@ -20,7 +21,16 @@ internal class RuntimeLanPolicy(
     private val accessControl: com.studyontv.host.AccessControlPolicy? = null
 ) : LanServerPolicy {
     override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? {
-        if (request.method == "POST" && (request.path == "/api/remote" || request.path == "/api/children/switch")) {
+        if (request.method == "POST" && request.path == "/api/remote") {
+            val ac = accessControl as? RuntimeAccessControlPolicy
+            ac?.invalidateOverrideCache(2_500L)
+            val action = try { JSONObject(request.body.ifEmpty { "{}" }).optString("action") } catch (_: Throwable) { "" }
+            if (action == "cancel" || action == "lock") {
+                ac?.suppressRecentlyVerified(recentlyVerifiedWindowMs() + 5_000L)
+            } else if (action == "unlock" || action == "indefinite") {
+                ac?.clearRecentlyVerifiedSuppression()
+            }
+        } else if (request.method == "POST" && request.path == "/api/children/switch") {
             (accessControl as? RuntimeAccessControlPolicy)?.invalidateOverrideCache(2_500L)
         }
         return RuntimeSpeechEngine.interceptApi(request, bridgeProvider())

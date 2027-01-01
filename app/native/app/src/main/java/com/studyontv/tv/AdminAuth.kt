@@ -145,6 +145,8 @@ object AdminAuth {
 
     /** 刚在本机设置或验证过密码（默认 2 分钟内，支持热更调整）：从权限引导页进入家长设置时不必再输一次 */
     fun markVerified() { verifiedAt = monotonicMs() }
+    /** 家长在手机端显式恢复管控或立即锁定时，立即撤销本机刚验密的 2 分钟宽限，避免受限应用延迟回锁。 */
+    fun clearVerified() { verifiedAt = 0L }
     fun recentlyVerified(): Boolean {
         val windowMs = RuntimeManager.withFallback { it.lan.recentlyVerifiedWindowMs() }.coerceAtLeast(0L)
         return verifiedAt > 0 && monotonicMs() - verifiedAt < windowMs

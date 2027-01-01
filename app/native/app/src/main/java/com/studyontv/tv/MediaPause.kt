@@ -34,8 +34,10 @@ object MediaPause {
         nowVolume: Int
     ): Int? = RuntimeMediaPause.computePostUnmuteVolume(originallyMuted, preWrote, touched, savedVolume, userVolume, nowVolume)
 
-    private fun ownerIdOf(context: Context): String =
-        "${context.javaClass.name}@${System.identityHashCode(context)}"
+    internal fun ownerIdOf(context: Context, scope: String = ""): String {
+        val base = "${context.javaClass.name}@${System.identityHashCode(context)}"
+        return if (scope.isEmpty()) base else "$base#$scope"
+    }
 
     private fun callRuntime(action: String, payload: JSONObject = JSONObject()): JSONObject? {
         val raw = try {
@@ -68,8 +70,8 @@ object MediaPause {
         return RuntimeMediaPause.targetMusicVolumeRatio(context)
     }
 
-    fun pause(context: Context) {
-        val id = ownerIdOf(context)
+    fun pause(context: Context, scope: String = "") {
+        val id = ownerIdOf(context, scope)
         if (callRuntime("media_pause_pause", JSONObject().put("ownerId", id)) == null) {
             RuntimeMediaPause.pause(context, id)
         }
@@ -93,8 +95,8 @@ object MediaPause {
         }
     }
 
-    fun release(context: Context) {
-        val id = ownerIdOf(context)
+    fun release(context: Context, scope: String = "") {
+        val id = ownerIdOf(context, scope)
         if (callRuntime("media_pause_release", JSONObject().put("ownerId", id)) == null) {
             RuntimeMediaPause.release(context, id)
         }

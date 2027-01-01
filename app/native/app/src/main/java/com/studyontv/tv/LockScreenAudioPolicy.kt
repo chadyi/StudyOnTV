@@ -32,7 +32,8 @@ internal object LockScreenAudioPolicy {
             return LockedAudioAction.NONE
         }
         if (free || whitelisted) return LockedAudioAction.NONE
-        val blocked = statusReason.isNotEmpty() || appRestricted || pendingFeedback || practiceMode
+        // 锁屏状态下不存在可见批改页，自由刷题玩法在仍有观看额度时同样允许听音频，仅在真正无额度或应用受限时停播。
+        val blocked = statusReason.isNotEmpty() || appRestricted
         return if (blocked) LockedAudioAction.PAUSE_AUDIO else LockedAudioAction.COUNT
     }
 

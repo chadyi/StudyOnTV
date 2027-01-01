@@ -78,6 +78,8 @@ object RuntimeRemoteRelay {
     @Volatile private var cachedUiHash: String? = null
 
     private val generation = AtomicLong(0L)
+    /** 会话生命周期代次：仅在停用、配置变更或握手成功时递增，单次断连重试期间保持不变，防止外网维护探测被快速重连吞掉。 */
+    private val sessionEpoch = AtomicLong(0L)
     private val lastEventPushAt = AtomicLong(0L)
     private val backoffSec = AtomicInteger(2)
     private val pendingUploads = ConcurrentHashMap<String, PendingUpload>()
@@ -148,6 +150,8 @@ object RuntimeRemoteRelay {
     fun stop() {
         synchronized(lock) {
             disconnectLocked("disabled", "")
+            lastInternetCheckAt = 0L
+            lastInternetCheckOk = false
             bridge = null
             pendingUploads.clear()
             try { scheduler?.shutdownNow() } catch (_: Exception) { }
@@ -217,7 +221,13 @@ object RuntimeRemoteRelay {
                 config = updated
                 val respBody = statusJson(hostBridge).toString()
                 if (updated.enabled && updated.keyBase64Url.isNotEmpty()) {
-                    // 先立刻置为连接中并返回 200，建连放到后台线程，避免开关点击后等待握手卡顿
+                    // 先推进代次并取消旧重连与心跳再异步建连，避免旧重连任务抢跑撞车
+                    val pendingGen = generation.incrementAndGet()
+                    sessionEpoch.incrementAndGet()
+                    reconnectTask?.cancel(false)
+                    reconnectTask = null
+                    heartbeatTask?.cancel(false)
+                    heartbeatTask = null
                     state = "connecting"
                     lastError = ""
                     val okBody = statusJson(hostBridge).toString()
@@ -225,15 +235,20 @@ object RuntimeRemoteRelay {
                     val expectedUrl = updated.relayUrl
                     workerPool.execute {
                         synchronized(lock) {
-                            if (config.enabled && config.keyBase64Url == expectedKey && config.relayUrl == expectedUrl) {
+                            if (generation.get() == pendingGen && config.enabled && config.keyBase64Url == expectedKey && config.relayUrl == expectedUrl) {
                                 connectLocked(resetBackoff = true)
                             }
                         }
                     }
                     return RuntimeApiResponse(200, okBody)
                 } else {
-                    // 若家长正经远程隧道关闭开关，留 300ms 让 200 响应先发回再断线
+                    // 若家长正经远程隧道关闭开关，留 300ms 让 200 响应先发回再断线；立即取消旧重连与心跳防窗口期误连
                     val hadWs = activeWs != null
+                    sessionEpoch.incrementAndGet()
+                    reconnectTask?.cancel(false)
+                    reconnectTask = null
+                    heartbeatTask?.cancel(false)
+                    heartbeatTask = null
                     state = "disabled"
                     lastError = ""
                     val offBody = statusJson(hostBridge).toString()
@@ -316,6 +331,7 @@ object RuntimeRemoteRelay {
 
     private fun disconnectLocked(newState: String, errorMsg: String) {
         generation.incrementAndGet()
+        sessionEpoch.incrementAndGet()
         reconnectTask?.cancel(false)
         reconnectTask = null
         heartbeatTask?.cancel(false)
@@ -517,6 +533,7 @@ object RuntimeRemoteRelay {
 
     private fun onSocketLost(gen: Long, reason: String) {
         var needInternetCheck: HostBridge? = null
+        var checkEpoch = 0L
         synchronized(lock) {
             if (generation.get() != gen) return
             heartbeatTask?.cancel(false)
@@ -544,6 +561,7 @@ object RuntimeRemoteRelay {
                         lastError = reason
                     }
                     needInternetCheck = hostBridge
+                    checkEpoch = sessionEpoch.get()
                 }
                 RelayFailureKind.OTHER -> {
                     if (state != "error" || lastError != MAINTENANCE_MESSAGE) {
@@ -562,7 +580,7 @@ object RuntimeRemoteRelay {
         }
         val checkBridge = needInternetCheck
         if (checkBridge != null && !workerPool.isShutdown) {
-            try { workerPool.execute(InternetCheckTask(checkBridge, gen)) } catch (_: Throwable) { }
+            try { workerPool.execute(InternetCheckTask(checkBridge, checkEpoch)) } catch (_: Throwable) { }
         }
     }
 
@@ -576,12 +594,13 @@ object RuntimeRemoteRelay {
         }
     }
 
-    private class InternetCheckTask(private val hostBridge: HostBridge, private val gen: Long) : Runnable {
+    private class InternetCheckTask(private val hostBridge: HostBridge, private val epoch: Long) : Runnable {
         override fun run() {
             try {
                 if (checkGeneralInternet(hostBridge)) {
                     synchronized(lock) {
-                        if (generation.get() == gen && config.enabled && config.everConnected && connectedAt == 0L) {
+                        // 用会话代次而非单次连接代次判断，防止 2 秒快速重连递增 generation 后吞掉维护探测结果
+                        if (sessionEpoch.get() == epoch && config.enabled && config.everConnected && connectedAt == 0L) {
                             state = "error"
                             lastError = MAINTENANCE_MESSAGE
                         }
@@ -635,12 +654,14 @@ object RuntimeRemoteRelay {
                     onSocketLost(gen, "密钥协商失败")
                     return
                 }
-                activeLinkKey = linkKey
-                state = "connected"
-                lastError = ""
-                connectedAt = System.currentTimeMillis()
-                onlineParents = env.optInt("parents", 0).coerceAtLeast(0)
                 synchronized(lock) {
+                    if (generation.get() != gen || !config.enabled) return
+                    activeLinkKey = linkKey
+                    state = "connected"
+                    lastError = ""
+                    connectedAt = System.currentTimeMillis()
+                    onlineParents = env.optInt("parents", 0).coerceAtLeast(0)
+                    sessionEpoch.incrementAndGet()
                     if (!config.everConnected) {
                         config = config.copy(everConnected = true)
                         bridge?.let { saveConfig(it, config) }

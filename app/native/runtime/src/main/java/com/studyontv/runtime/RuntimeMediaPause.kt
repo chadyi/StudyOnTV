@@ -21,6 +21,15 @@ object RuntimeMediaPause {
     /** 朗读结束后留足 5 秒缓冲，覆盖讯飞等本地 TTS 引擎回调 onDone 早于音频缓冲区播完的尾音。 */
     private const val SPEECH_ENFORCE_GRACE_MS = 5_000L
 
+    enum class OwnerReleaseAction { IGNORE_UNHELD, KEEP_ACTIVE, RELEASE_ALL }
+
+    /** 统一多归属静音释放判定：未持有归属忽略，仍有其他归属保持静音，最后一个归属退出时才恢复音频。 */
+    fun evaluateOwnerRelease(owners: MutableSet<String>, ownerId: String): OwnerReleaseAction {
+        val removed = if (ownerId.isNotEmpty()) owners.remove(ownerId) else false
+        if (ownerId.isNotEmpty() && !removed) return OwnerReleaseAction.IGNORE_UNHELD
+        return if (owners.isNotEmpty()) OwnerReleaseAction.KEEP_ACTIVE else OwnerReleaseAction.RELEASE_ALL
+    }
+
     fun nextHoldingAfterFocusChange(currentHolding: Boolean, focusChange: Int): Boolean = when (focusChange) {
         AudioManager.AUDIOFOCUS_GAIN -> true
         AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> false
@@ -381,10 +390,10 @@ object RuntimeMediaPause {
 
     @Synchronized
     fun release(context: Context, ownerId: String) {
-        val removed = if (ownerId.isNotEmpty()) owners.remove(ownerId) else false
-        if (active) return
+        val action = evaluateOwnerRelease(owners, ownerId)
+        if (action != OwnerReleaseAction.RELEASE_ALL) return
         lastReleaseAt = SystemClock.elapsedRealtime()
-        if (removed) log("info", "release owner, active=false muted=$muted")
+        if (ownerId.isNotEmpty()) log("info", "release owner=$ownerId, active=false muted=$muted")
         if (try { restore(context) } catch (_: Throwable) { false }) muted = false
         if (holding || focusRequest != null) audio(context)?.let(::abandonFocus)
         focusRequest = null
