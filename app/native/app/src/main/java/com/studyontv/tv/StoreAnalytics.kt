@@ -42,18 +42,20 @@ internal fun LocalStore.computeStreakDays(child: String): Int {
 internal fun LocalStore.studySummaryImpl(child: String): JSONObject {
     val nowMs = clockReading().millis
     val wrongOnly = config(child).optString("spacedScope") == "wrong_only"
+    val scopeFilter = resolveChildScope(child).toSqlFilter()
     var totalQuestions = 0
     var dueCount = 0
     var wrongCount = 0
     var masteredCount = 0
+    val args = mutableListOf(child, child).apply { addAll(scopeFilter.args) }
     readableDatabase.rawQuery(
         "SELECT COALESCE(stats.last_correct,-1),COALESCE(stats.answered,0),COALESCE(stats.correct,0)," +
             "progress.qid IS NOT NULL,COALESCE(progress.interval_days,0),COALESCE(progress.due_at,0) " +
             "FROM questions " +
             "LEFT JOIN question_stats stats ON questions.id=stats.qid AND stats.child=? " +
             "LEFT JOIN question_progress progress ON questions.id=progress.qid AND progress.child=? " +
-            "WHERE questions.enabled=1",
-        arrayOf(child, child)
+            "WHERE questions.enabled=1${scopeFilter.clause}",
+        args.toTypedArray()
     ).use { c ->
         while (c.moveToNext()) {
             totalQuestions++
@@ -131,12 +133,14 @@ internal class AnalyticsQuestionAccumulator(
         lastCorrect: Int,
         hasProgress: Boolean,
         intervalDays: Long,
-        dueAt: Long
+        dueAt: Long,
+        inScope: Boolean = true
     ) {
         val subjectKey = rawSubject.trim().ifEmpty { "未分类" }
         val bankKey = rawBank.trim().ifEmpty { "默认题库" }
         totalAnswered += answered
         totalCorrect += correct
+        if (!inScope) return
         if (enabled || answered > 0) {
             subjects.getOrPut(subjectKey) { SubjectStat(subjectKey) }.apply {
                 this.answered += answered
@@ -223,6 +227,7 @@ internal fun LocalStore.learningAnalyticsImpl(days: Int, child: String): JSONObj
         Triple(start, dayStart.timeInMillis, label)
     }
     val acc = AnalyticsQuestionAccumulator(nowMs, wrongOnly, forecastBounds)
+    val scope = resolveChildScope(child)
 
     readableDatabase.rawQuery(
         "SELECT questions.id,questions.stem,questions.subject,questions.level,questions.bank,questions.type,questions.tip," +
@@ -235,12 +240,15 @@ internal fun LocalStore.learningAnalyticsImpl(days: Int, child: String): JSONObj
         arrayOf(child, child)
     ).use { c ->
         while (c.moveToNext()) {
+            val rawSubject = c.getString(2) ?: ""
+            val level = c.getString(3) ?: ""
+            val rawBank = c.getString(4) ?: ""
             acc.add(
                 qid = c.getString(0) ?: "",
                 stem = c.getString(1) ?: "",
-                rawSubject = c.getString(2) ?: "",
-                level = c.getString(3) ?: "",
-                rawBank = c.getString(4) ?: "",
+                rawSubject = rawSubject,
+                level = level,
+                rawBank = rawBank,
                 type = c.getString(5) ?: "",
                 tip = c.getString(6) ?: "",
                 enabled = c.getInt(15) != 0,
@@ -251,7 +259,8 @@ internal fun LocalStore.learningAnalyticsImpl(days: Int, child: String): JSONObj
                 lastCorrect = c.getInt(11),
                 hasProgress = c.getInt(12) != 0,
                 intervalDays = c.getLong(13),
-                dueAt = c.getLong(14)
+                dueAt = c.getLong(14),
+                inScope = scope.matches(rawBank, rawSubject, level)
             )
         }
     }
@@ -401,4 +410,5 @@ internal fun LocalStore.learningAnalyticsImpl(days: Int, child: String): JSONObj
         .put("byBank", byBankArr)
         .put("hardQuestions", hardArr)
         .put("forecast", forecastArr)
+        .put("scopeFiltered", true)
 }

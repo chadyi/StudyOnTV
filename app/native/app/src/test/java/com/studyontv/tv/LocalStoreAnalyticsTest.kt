@@ -111,4 +111,56 @@ class LocalStoreAnalyticsTest {
         assertEquals(1, acc.subjects["数学"]?.total)
         assertEquals(75, acc.banks["口算"]?.accuracy)
     }
+
+    @Test
+    fun analyticsAccumulatorAndScopeSpecIsolateOtherChildQuestions() {
+        val bounds = Array(7) { i -> Triple(i * 86_400_000L, (i + 1) * 86_400_000L, "d$i") }
+        val scope = QuestionScopeSpec(
+            banks = listOf("一年级语文", "默认题库"),
+            gradeSubjects = mapOf("一年级" to listOf("语文"))
+        )
+        assertTrue(scope.matches("一年级语文", "语文", "一年级"))
+        assertTrue(scope.matches("", "语文", "一年级"))
+        assertFalse(scope.matches("五年级语文", "语文", "五年级"))
+        assertFalse(scope.matches("一年级语文", "数学", "一年级"))
+
+        val acc = AnalyticsQuestionAccumulator(nowMs = 1_000L, wrongOnly = false, forecastBounds = bounds)
+        // 当前孩子范围内：1 道初学 + 1 道未做过
+        acc.add(
+            qid = "c1-1", stem = "识字1", rawSubject = "语文", level = "一年级", rawBank = "一年级语文",
+            type = "single", tip = "", enabled = true, presented = 2, answered = 2, correct = 2,
+            lastAt = 800L, lastCorrect = 1, hasProgress = true, intervalDays = 1L, dueAt = 500L,
+            inScope = scope.matches("一年级语文", "语文", "一年级")
+        )
+        acc.add(
+            qid = "c1-2", stem = "识字2", rawSubject = "语文", level = "一年级", rawBank = "",
+            type = "single", tip = "", enabled = true, presented = 0, answered = 0, correct = 0,
+            lastAt = 0L, lastCorrect = -1, hasProgress = false, intervalDays = 0L, dueAt = 0L,
+            inScope = scope.matches("", "语文", "一年级")
+        )
+        // 另一个孩子题库的未做题：绝不能计入当前孩子的总题数、未做数与语文分母
+        acc.add(
+            qid = "c2-1", stem = "五年级阅读", rawSubject = "语文", level = "五年级", rawBank = "五年级语文",
+            type = "single", tip = "", enabled = true, presented = 0, answered = 0, correct = 0,
+            lastAt = 0L, lastCorrect = -1, hasProgress = false, intervalDays = 0L, dueAt = 0L,
+            inScope = scope.matches("五年级语文", "语文", "五年级")
+        )
+        // 当前孩子曾经答过但后来移出范围的旧题：保留总答题数与正确率，但不污染当前掌握进度分母
+        acc.add(
+            qid = "old-1", stem = "旧口算", rawSubject = "数学", level = "一年级", rawBank = "旧口算",
+            type = "single", tip = "", enabled = true, presented = 4, answered = 4, correct = 3,
+            lastAt = 700L, lastCorrect = 1, hasProgress = true, intervalDays = 30L, dueAt = 2_000L,
+            inScope = scope.matches("旧口算", "数学", "一年级")
+        )
+
+        assertEquals(2, acc.totalQuestions)
+        assertEquals(1, acc.unseen)
+        assertEquals(1, acc.learning)
+        assertEquals(0, acc.mature)
+        assertEquals(2, acc.subjects["语文"]?.total)
+        assertEquals(null, acc.subjects["数学"])
+        assertEquals(6, acc.totalAnswered)
+        assertEquals(5, acc.totalCorrect)
+        assertEquals(83, acc.accuracyPercent)
+    }
 }

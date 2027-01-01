@@ -1,6 +1,6 @@
 import { Segmented } from '@/components/ui/segmented';
 import { t } from '@/i18n';
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, Search, X } from 'lucide-react';
 import { LoadingState } from '@/components/ui/loading-state';
@@ -9,9 +9,11 @@ import { api } from './api';
 import { useViewPref } from './lib/view-prefs';
 import type { WrongScope } from './lib/wrong-export';
 import { ClearExtraPoolButton } from './components/ClearExtraPoolButton';
-import { FilterSelect } from './components/bank/shared';
+import { FilterSelect, questionToForm } from './components/bank/shared';
 import WrongExtractBar from './components/wrong-book/WrongExtractBar';
 import WrongQuestionCard, { type WrongQuestionItem } from './components/wrong-book/WrongQuestionCard';
+
+const QuestionFormDialog = lazy(() => import('./components/bank/QuestionFormDialog'));
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -56,6 +58,25 @@ export default function WrongBookPage({
   const setScope = (next: WrongScope) => setFilter(prev => ({ ...prev, scope: next }));
   const [debouncedKeyword, setDebouncedKeyword] = useState(() => keyword.trim());
   const [selected, setSelected] = useState<string[]>([]);
+  const [editForm, setEditForm] = useState<any>(null);
+  const [editingId, setEditingId] = useState('');
+
+  async function openEdit(item: WrongQuestionItem) {
+    if (editingId) return;
+    setEditingId(item.id);
+    try {
+      const qs = new URLSearchParams({ id: item.id });
+      if (item.bank) qs.set('bank', item.bank);
+      const res = await api(`/api/questions?${qs.toString()}`);
+      const full = Array.isArray(res?.items) ? res.items.find((q: any) => q?.id === item.id) || res.items[0] : null;
+      if (!full) return toast.error(t('common.t008'));
+      setEditForm(questionToForm(full));
+    } catch (e: any) {
+      toast.error(e?.message || t('common.t008'));
+    } finally {
+      setEditingId('');
+    }
+  }
 
   useEffect(() => {
     if (!initialPreset) return;
@@ -372,12 +393,29 @@ export default function WrongBookPage({
               checked={selected.includes(item.id)}
               inQueue={extraQueueSet.has(item.id)}
               busy={busy}
+              editing={editingId === item.id}
               onToggle={toggleOne}
               onAddExtra={id => addExtra.mutate([id])}
               onMarkMastered={id => markMastered.mutate([id])}
+              onEdit={openEdit}
             />
           ))}
         </div>
+      )}
+      {editForm && (
+        <Suspense fallback={null}>
+          <QuestionFormDialog
+            initial={editForm}
+            meta={bankMeta.data || { banks: [], subjects: [], levels: [], paused: 0, wrong: 0, total: 0 }}
+            onClose={() => setEditForm(null)}
+            onSaved={message => {
+              setEditForm(null);
+              client.invalidateQueries({ queryKey: ['wrong-questions', sessionId] });
+              client.invalidateQueries({ queryKey: ['analytics'] });
+              toast.success(message);
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

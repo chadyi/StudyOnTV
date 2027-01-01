@@ -87,18 +87,20 @@ internal fun LocalStore.recordProgressImpl(id: String, quality: Int) {
 
 internal fun LocalStore.repetitionStatsImpl(child: String): JSONObject {
     val wrongOnly = config(child).optString("spacedScope") == "wrong_only"
+    val scopeFilter = resolveChildScope(child).toSqlFilter()
     val nowStr = clockReading().millis.toString()
+    val args = mutableListOf(nowStr, child).apply { addAll(scopeFilter.args) }
     val sql = if (wrongOnly) {
         "SELECT COUNT(*),COALESCE(SUM(CASE WHEN question_progress.due_at<=? AND (stats.last_correct=0 OR COALESCE(stats.answered,0)>COALESCE(stats.correct,0)) THEN 1 ELSE 0 END),0) " +
             "FROM question_progress JOIN questions ON questions.id=question_progress.qid " +
             "LEFT JOIN question_stats stats ON stats.qid=questions.id AND stats.child=question_progress.child " +
-            "WHERE questions.enabled=1 AND question_progress.child=?"
+            "WHERE questions.enabled=1 AND question_progress.child=?${scopeFilter.clause}"
     } else {
         "SELECT COUNT(*),COALESCE(SUM(CASE WHEN due_at<=? THEN 1 ELSE 0 END),0) " +
             "FROM question_progress JOIN questions ON questions.id=question_progress.qid " +
-            "WHERE questions.enabled=1 AND question_progress.child=?"
+            "WHERE questions.enabled=1 AND question_progress.child=?${scopeFilter.clause}"
     }
-    return readableDatabase.rawQuery(sql, arrayOf(nowStr, child)).use {
+    return readableDatabase.rawQuery(sql, args.toTypedArray()).use {
         if (it.moveToFirst()) JSONObject().put("studied", it.getInt(0)).put("due", it.getInt(1))
         else JSONObject().put("studied", 0).put("due", 0)
     }

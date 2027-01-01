@@ -17,19 +17,21 @@ export default function RecordsPage({
   sessionId,
   activeChild,
   childName,
+  configVersion,
   view,
   onOpenWrongBook,
 }: {
   sessionId: number;
   activeChild?: string;
   childName?: string;
+  configVersion?: number;
   view: 'diagnosis' | 'usage';
   onOpenWrongBook: (opts?: { subject?: string; scope?: WrongScope }) => void;
 }) {
   const [aiPreset, setAiPreset] = useState<AiGeneratePreset | null>(null);
   const [yearSummaryOpen, setYearSummaryOpen] = useState(false);
   const analytics = useQuery({
-    queryKey: ['analytics', sessionId],
+    queryKey: ['analytics', sessionId, activeChild, configVersion],
     queryFn: () => api('/api/analytics?days=14'),
     refetchInterval: pollInterval(20000, 60000),
   });
@@ -166,6 +168,7 @@ export default function RecordsPage({
             sessionId={sessionId}
             activeChild={activeChild}
             childName={childName}
+            configVersion={configVersion}
             maturity={maturityStats}
             bySubject={bySubject}
             hardQuestions={hardQuestions}
@@ -173,7 +176,7 @@ export default function RecordsPage({
             onOpenWrongBook={onOpenWrongBook}
           />
           <LearningTrendsSection daily14={daily14} forecast={forecast} />
-          <CoverageCard sessionId={sessionId} />
+          <CoverageCard sessionId={sessionId} activeChild={activeChild} configVersion={configVersion} />
         </>
       )}
 

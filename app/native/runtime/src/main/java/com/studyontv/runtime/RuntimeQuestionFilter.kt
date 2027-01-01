@@ -21,9 +21,13 @@ internal object RuntimeQuestionFilter {
     fun intercept(request: RuntimeApiRequest, bridge: HostBridge?): RuntimeApiResponse? {
         if (!request.isParent || bridge == null) return null
         if (request.method == "GET" && request.path == "/api/questions") {
+            val singleId = request.query["id"]?.trim().orEmpty()
+            if (singleId.isNotEmpty()) return handleSingleById(request, singleId, bridge)
             val pausedOnly = request.query["pausedOnly"] == "1" || request.query["status"] == "paused"
-            if (!pausedOnly) return null
-            return handlePausedOnlyList(request, bridge)
+            val inScope = request.query["inScope"] == "1"
+            if (!pausedOnly && !inScope) return null
+            if (inScope && !pausedOnly) return handleInScopeList(request, bridge)
+            return handlePausedOnlyList(request, bridge, inScope)
         }
         if (request.method == "POST" && request.path == "/api/questions/pause") {
             val input = try { JSONObject(request.body.ifBlank { "{}" }) } catch (_: Exception) { return null }
@@ -33,9 +37,14 @@ internal object RuntimeQuestionFilter {
         return null
     }
 
-    internal fun buildForwardedQuery(params: Map<String, String>, limit: Int, offset: Int): String {
+    internal fun buildForwardedQuery(
+        params: Map<String, String>,
+        limit: Int,
+        offset: Int,
+        enabledOnly: Boolean = false
+    ): String {
         val parts = ArrayList<String>(FILTER_KEYS.size + 4)
-        parts.add("enabledOnly=false")
+        parts.add(if (enabledOnly) "enabledOnly=true" else "enabledOnly=false")
         parts.add("limit=$limit")
         parts.add("offset=$offset")
         val rawSort = params["sort"]?.trim().orEmpty()
@@ -51,12 +60,34 @@ internal object RuntimeQuestionFilter {
         return parts.joinToString("&")
     }
 
-    private fun scanPausedQuestions(bridge: HostBridge, filterParams: Map<String, String>): Pair<List<JSONObject>, String>? {
+    private fun resolveScopeMatcher(bridge: HostBridge): RuntimeScopeMatcher.Spec? {
+        val cfg = try { JSONObject(bridge.configJson()) } catch (_: Exception) { return null }
+        if (!RuntimeScopeMatcher.hasAnyScopeConfig(cfg)) return null
+        val metaRaw = bridge.localApi("GET", "/api/questions/meta", "", asParent = true, bypassIntercept = true)
+        val metaEnv = try { JSONObject(metaRaw) } catch (_: Exception) { return null }
+        if (metaEnv.optInt("status", 0) !in 200..299) return null
+        val metaBody = try { JSONObject(metaEnv.optString("body")) } catch (_: Exception) { return null }
+        val banksArr = metaBody.optJSONArray("banks") ?: JSONArray()
+        val existingBanks = HashSet<String>(banksArr.length())
+        for (i in 0 until banksArr.length()) {
+            val b = banksArr.optString(i).trim()
+            if (b.isNotEmpty()) existingBanks.add(b)
+        }
+        val spec = RuntimeScopeMatcher.fromConfig(cfg, existingBanks)
+        return if (spec.isUnrestricted) null else spec
+    }
+
+    private fun scanQuestions(
+        bridge: HostBridge,
+        filterParams: Map<String, String>,
+        pausedOnly: Boolean,
+        scopeSpec: RuntimeScopeMatcher.Spec?
+    ): Pair<List<JSONObject>, String>? {
         val matched = ArrayList<JSONObject>()
         var activeChild = ""
         var offset = 0
         while (offset < MAX_SCAN) {
-            val q = buildForwardedQuery(filterParams, CHUNK_SIZE, offset)
+            val q = buildForwardedQuery(filterParams, CHUNK_SIZE, offset, enabledOnly = !pausedOnly)
             val raw = bridge.localApi("GET", "/api/questions?$q", "", asParent = true, bypassIntercept = true)
             val env = try { JSONObject(raw) } catch (_: Exception) { return null }
             if (env.optInt("status", 0) !in 200..299) return null
@@ -65,7 +96,14 @@ internal object RuntimeQuestionFilter {
             val items = page.optJSONArray("items") ?: break
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
-                if (!item.optBoolean("enabled", true)) matched.add(item)
+                if (pausedOnly && item.optBoolean("enabled", true)) continue
+                if (scopeSpec != null && !scopeSpec.matches(
+                        item.optString("bank"),
+                        item.optString("subject"),
+                        item.optString("level")
+                    )
+                ) continue
+                matched.add(item)
             }
             val total = page.optInt("total", 0)
             offset += items.length()
@@ -74,22 +112,109 @@ internal object RuntimeQuestionFilter {
         return matched to activeChild
     }
 
-    private fun handlePausedOnlyList(request: RuntimeApiRequest, bridge: HostBridge): RuntimeApiResponse? {
-        val scanned = scanPausedQuestions(bridge, request.query) ?: return null
-        val (pausedItems, activeChild) = scanned
-        val limit = (request.query["limit"]?.toIntOrNull() ?: 500).coerceIn(1, MAX_SCAN)
-        val offset = (request.query["offset"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
+    private fun handleSingleById(
+        request: RuntimeApiRequest,
+        singleId: String,
+        bridge: HostBridge
+    ): RuntimeApiResponse? {
+        val probeRaw = bridge.localApi(
+            "GET",
+            "/api/questions?id=${URLEncoder.encode(singleId, "UTF-8")}",
+            "",
+            asParent = true,
+            bypassIntercept = true
+        )
+        val probeEnv = try { JSONObject(probeRaw) } catch (_: Exception) { null }
+        if (probeEnv != null && probeEnv.optInt("status", 0) in 200..299) {
+            val probeBody = probeEnv.optString("body")
+            val parsed = try { JSONObject(probeBody) } catch (_: Exception) { null }
+            if (parsed?.optBoolean("byId", false) == true) {
+                return RuntimeApiResponse(probeEnv.optInt("status", 200), probeBody)
+            }
+        }
+        val bankHint = request.query["bank"]?.trim().orEmpty().takeIf { it.isNotEmpty() && it != "默认题库" }
+        val attempts = if (bankHint != null) listOf(mapOf("bank" to bankHint), emptyMap()) else listOf(emptyMap())
+        var activeChild = ""
+        for (params in attempts) {
+            var offset = 0
+            while (offset < MAX_SCAN) {
+                val q = buildForwardedQuery(params, CHUNK_SIZE, offset, enabledOnly = false)
+                val raw = bridge.localApi("GET", "/api/questions?$q", "", asParent = true, bypassIntercept = true)
+                val env = try { JSONObject(raw) } catch (_: Exception) { return null }
+                if (env.optInt("status", 0) !in 200..299) return null
+                val page = try { JSONObject(env.optString("body")) } catch (_: Exception) { return null }
+                if (activeChild.isEmpty()) activeChild = page.optString("activeChild", "")
+                val items = page.optJSONArray("items") ?: break
+                for (i in 0 until items.length()) {
+                    val item = items.optJSONObject(i) ?: continue
+                    if (item.optString("id") == singleId) {
+                        val out = JSONObject()
+                            .put("items", JSONArray().put(item))
+                            .put("total", 1).put("offset", 0).put("limit", 1)
+                            .put("activeChild", activeChild).put("byId", true)
+                        return RuntimeApiResponse(200, out.toString())
+                    }
+                }
+                val total = page.optInt("total", 0)
+                offset += items.length()
+                if (items.length() < CHUNK_SIZE || offset >= total) break
+            }
+        }
+        val empty = JSONObject()
+            .put("items", JSONArray())
+            .put("total", 0).put("offset", 0).put("limit", 1)
+            .put("activeChild", activeChild).put("byId", true)
+        return RuntimeApiResponse(200, empty.toString())
+    }
+
+    private fun handleInScopeList(request: RuntimeApiRequest, bridge: HostBridge): RuntimeApiResponse? {
+        val scopeSpec = resolveScopeMatcher(bridge) ?: return null
+        val directQuery = request.query.entries.joinToString("&") { (k, v) ->
+            "${URLEncoder.encode(k, "UTF-8")}=${URLEncoder.encode(v, "UTF-8")}"
+        }
+        val probeRaw = bridge.localApi("GET", "/api/questions?$directQuery", "", asParent = true, bypassIntercept = true)
+        val probeEnv = try { JSONObject(probeRaw) } catch (_: Exception) { null }
+        if (probeEnv != null && probeEnv.optInt("status", 0) in 200..299) {
+            val probeBody = probeEnv.optString("body")
+            val parsed = try { JSONObject(probeBody) } catch (_: Exception) { null }
+            if (parsed?.optBoolean("scopeFiltered", false) == true) {
+                return RuntimeApiResponse(probeEnv.optInt("status", 200), probeBody)
+            }
+        }
+        val scanned = scanQuestions(bridge, request.query, pausedOnly = false, scopeSpec = scopeSpec) ?: return null
+        return buildPagedResponse(scanned.first, scanned.second, request.query, scopeFiltered = true)
+    }
+
+    private fun handlePausedOnlyList(
+        request: RuntimeApiRequest,
+        bridge: HostBridge,
+        inScope: Boolean
+    ): RuntimeApiResponse? {
+        val scopeSpec = if (inScope) resolveScopeMatcher(bridge) else null
+        val scanned = scanQuestions(bridge, request.query, pausedOnly = true, scopeSpec = scopeSpec) ?: return null
+        return buildPagedResponse(scanned.first, scanned.second, request.query, scopeFiltered = scopeSpec != null)
+    }
+
+    private fun buildPagedResponse(
+        items: List<JSONObject>,
+        activeChild: String,
+        query: Map<String, String>,
+        scopeFiltered: Boolean
+    ): RuntimeApiResponse {
+        val limit = (query["limit"]?.toIntOrNull() ?: 500).coerceIn(1, MAX_SCAN)
+        val offset = (query["offset"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
         val sliced = JSONArray()
-        val end = minOf(pausedItems.size, offset + limit)
+        val end = minOf(items.size, offset + limit)
         if (offset < end) {
-            for (i in offset until end) sliced.put(pausedItems[i])
+            for (i in offset until end) sliced.put(items[i])
         }
         val out = JSONObject()
             .put("items", sliced)
-            .put("total", pausedItems.size)
+            .put("total", items.size)
             .put("offset", offset)
             .put("limit", limit)
             .put("activeChild", activeChild)
+        if (scopeFiltered) out.put("scopeFiltered", true)
         return RuntimeApiResponse(200, out.toString())
     }
 
@@ -108,7 +233,7 @@ internal object RuntimeQuestionFilter {
             filters["wrong"] = "1"
             filters.remove("answerStatus")
         }
-        val scanned = scanPausedQuestions(bridge, filters) ?: return null
+        val scanned = scanQuestions(bridge, filters, pausedOnly = true, scopeSpec = null) ?: return null
         val ids = scanned.first.mapNotNull { it.optString("id").takeIf { id -> id.isNotEmpty() } }
         if (ids.isEmpty()) {
             return RuntimeApiResponse(200, JSONObject().put("ok", true).put("updated", 0).toString())

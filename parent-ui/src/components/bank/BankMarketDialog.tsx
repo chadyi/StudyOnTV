@@ -47,7 +47,11 @@ export default function BankMarketDialog({open,onOpenChange,sessionId,onBankAdde
    client.invalidateQueries({queryKey:['bank']});client.invalidateQueries({queryKey:['bank-meta']});
    const message=saved.skipped?t('bank.t112', { p1: saved.added, p2: saved.skipped }):t('bank.t113', { p1: saved.added });
    if(onBankAdded)onBankAdded(message,importedBanks);
-   else void handleBanksAddedWithToast(client,sessionId,message,importedBanks);
+   else{
+    const cachedMeta=client.getQueryData<any>(['bank-meta',sessionId]);
+    const prevBanks=Array.isArray(cachedMeta?.banks)?cachedMeta.banks:undefined;
+    void handleBanksAddedWithToast(client,sessionId,message,importedBanks,prevBanks);
+   }
   }catch(error:any){toast.error(error.message||t('bank.t114'));}
   finally{setAddingBank('');}
  }

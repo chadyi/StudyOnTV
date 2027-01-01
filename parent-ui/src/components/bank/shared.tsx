@@ -66,6 +66,35 @@ export const dot:{[key:string]:string}={single:'bg-teal-600 dark:bg-teal-400',mu
 /** 新增题目的空表单（编辑时用题目字段覆盖） */
 export const blank={id:'',type:'single',q:'',opts:['','','',''],optionImages:['','','',''],correct:[0],accepted:'',difficulty:2,tip:'',modelAnswer:'',rubric:'',subject:'',level:'',bank:'默认题库',image:'',images:[] as string[],audio:'',listen:'',listenTimes:'5',listenRequired:false,listenRate:'',language:'zh-CN'};
 
+/** 把后端完整题目对象转为编辑弹窗表单（题库页与错题本共用同一口径）。 */
+export function questionToForm(q:any,copy=false){
+ return {
+  id:copy?'':q.id,
+  type:q.type||'single',
+  q:q.q||'',
+  opts:q.type==='boolean'?[t('bank.t156'),t('bank.t157')]:[...(q.a||[])],
+  optionImages:q.type==='boolean'?[]:(q.a||[]).map((_:any,i:number)=>(Array.isArray(q.optionImages)?q.optionImages[i]||'':'')),
+  correct:q.type==='multiple'?[...(q.correctIndices||[])]:[q.k||0],
+  accepted:(q.answers||[]).join('\n'),
+  difficulty:q.difficulty||2,
+  tip:q.tip||'',
+  modelAnswer:q.modelAnswer||'',
+  rubric:q.rubric||'',
+  subject:q.subject||'',
+  level:q.level||'',
+  bank:q.bank||'默认题库',
+  image:q.image||'',
+  images:questionImages(q),
+  audio:q.audio||'',
+  listen:q.listen||'',
+  listenTimes:q.listenTimes!=null?String(q.listenTimes):'5',
+  listenRequired:!!q.listenRequired,
+  listenRate:q.listenRate!=null?String(q.listenRate):'',
+  language:q.language??'zh-CN',
+  enabled:copy?true:q.enabled,
+ };
+}
+
 export function Stars({n}:{n:number}){
  const level=Math.min(5,Math.max(0,Math.round(Number(n)||0)));
  return <span className="whitespace-nowrap text-xs tracking-wide" title={level+t('bank.t371')}><span className="text-amber-600 dark:text-amber-400">{'★'.repeat(level)}</span><span className="text-muted-foreground/40">{'☆'.repeat(5-level)}</span></span>;

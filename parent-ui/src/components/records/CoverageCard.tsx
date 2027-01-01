@@ -26,9 +26,17 @@ type CoverageItem = {
   answered?: number | string;
 };
 
-export default function CoverageCard({ sessionId }: { sessionId: number }) {
+export default function CoverageCard({
+  sessionId,
+  activeChild,
+  configVersion,
+}: {
+  sessionId: number;
+  activeChild?: string;
+  configVersion?: number;
+}) {
   const coverage = useQuery({
-    queryKey: ['coverage', sessionId],
+    queryKey: ['coverage', sessionId, activeChild, configVersion],
     queryFn: () => api('/api/coverage'),
     refetchInterval: 30000,
   });

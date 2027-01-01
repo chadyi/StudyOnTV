@@ -119,7 +119,7 @@ internal fun LanServer.registerDeviceRoutes() {
             GateService.refreshNow()
             return@post json(ctx, 200, JSONObject().put("learning", res.getJSONObject("learning")).put("cleared", res.getLong("cleared")))
         }
-        if (action == "credit") {
+        if (action == "credit" || action == "cap") {
             val value = input.getDouble("minutes")
             require(value.isFinite() && value == value.toInt().toDouble()) { "调整时长需要整数分钟" }
         }
@@ -194,7 +194,8 @@ internal fun LanServer.registerDeviceRoutes() {
             .put("deviceTime", DeviceClock.calendar(store, clock.millis).time.toString())
             .put("clockSource", clock.source.id)
             .put("keepalive", KeepAlive.report(context)).put("buglyConsent", !LocalOnlyGuard.enabled && Prefs.buglyConsent(context))
-            .put("crashUpload", crashUploadState(context)))
+            .put("crashUpload", crashUploadState(context))
+            .put("remoteActions", JSONArray(listOf("credit", "cap", "unlock", "lock", "indefinite", "cancel", "clear_extra"))))
     }
     router.put("/api/device/crash") { ctx ->
         val input = JSONObject(ctx.body.ifEmpty { "{}" })

@@ -100,6 +100,8 @@ export default function BankScopeList({
       );
       void client.invalidateQueries({ queryKey: ['state', sessionId] });
       void client.invalidateQueries({ queryKey: ['bank-meta'] });
+      void client.invalidateQueries({ queryKey: ['analytics'] });
+      void client.invalidateQueries({ queryKey: ['coverage'] });
     },
     onError: (e: any) => toast.error(e?.message || t('common.t008')),
   });
@@ -187,6 +189,14 @@ export default function BankScopeList({
               </div>
             ) : (
               <>
+                {meta.total > 0 && (
+                  <ListRow
+                    tone="primary"
+                    title={t('v4.studyAllQuestions')}
+                    value={t('v4.studyBankCount', { p1: meta.total })}
+                    onClick={onViewAllQuestions}
+                  />
+                )}
                 {allBanks.map(bank => {
                   const stat = meta.bankStats?.[bank];
                   return (
@@ -211,14 +221,6 @@ export default function BankScopeList({
                     </div>
                   );
                 })}
-                {meta.total > 0 && (
-                  <ListRow
-                    tone="primary"
-                    title={t('v4.studyAllQuestions')}
-                    value={t('v4.studyBankCount', { p1: meta.total })}
-                    onClick={onViewAllQuestions}
-                  />
-                )}
               </>
             )}
           </ListGroup>

@@ -314,7 +314,8 @@ internal fun LocalStore.questionPageImpl(
     limit: Int,
     offset: Int,
     inlineMedia: Boolean,
-    child: String
+    child: String,
+    inScope: Boolean = false
 ): JSONObject {
     val where = StringBuilder(
         when {
@@ -324,6 +325,11 @@ internal fun LocalStore.questionPageImpl(
         }
     )
     val args = mutableListOf<String>()
+    if (inScope) {
+        val scopeFilter = resolveChildScope(child).toSqlFilter()
+        where.append(scopeFilter.clause)
+        args.addAll(scopeFilter.args)
+    }
     if (!subject.isNullOrEmpty()) { where.append(" AND questions.subject=?"); args.add(subject) }
     if (!level.isNullOrEmpty()) { where.append(" AND questions.level=?"); args.add(level) }
     if (!bank.isNullOrEmpty()) { where.append(" AND questions.bank=?"); args.add(bank) }

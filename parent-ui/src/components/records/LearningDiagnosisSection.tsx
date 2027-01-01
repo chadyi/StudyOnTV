@@ -17,6 +17,7 @@ type Props = {
   sessionId: number;
   activeChild?: string;
   childName?: string;
+  configVersion?: number;
   maturity: { unseen: number; learning: number; young: number; mature: number; total: number };
   bySubject: any[];
   hardQuestions: any[];
@@ -38,6 +39,7 @@ export default function LearningDiagnosisSection({
   sessionId,
   activeChild,
   childName,
+  configVersion,
   maturity,
   bySubject,
   hardQuestions,
@@ -286,6 +288,7 @@ export default function LearningDiagnosisSection({
       <SubjectDetailDialog
         sessionId={sessionId}
         activeChild={activeChild}
+        configVersion={configVersion}
         detailSubject={detailSubject}
         onClose={() => setDetailSubject(null)}
         onSelectAiPreset={onSelectAiPreset}

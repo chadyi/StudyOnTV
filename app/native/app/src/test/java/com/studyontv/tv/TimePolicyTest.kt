@@ -219,4 +219,41 @@ class TimePolicyTest {
         assertEquals(15 * min, addBack.creditMs)
         assertEquals(15 * min, addBack.capAdjustMs)
     }
+
+    @Test
+    fun capAdjustmentRaisesTodayLimitWithoutGrantingFreeCreditAndResumesQuizUntilLimitsHit() {
+        val min = 60_000L
+        // 原本 40 分钟已用满，答题仅 4/6 组；仅加今日上限 30 分钟后应抬高上限至 70 分钟且不给免答题余额
+        val cap = TimePolicy.planCapAdjustment(
+            minutes = 30,
+            baseDailyMs = 40 * min,
+            usedMs = 40 * min,
+            capAdjustMs = 0L,
+            restEnabled = true,
+            restWatchMs = 40 * min,
+            restWatchedMs = 40 * min,
+            restActive = true
+        )
+        assertEquals(30 * min, cap.capAdjustMs)
+        assertTrue(cap.clearRest)
+        assertEquals(0L, cap.restWatchedMs)
+
+        // 上限抬高后，只要答题次数未到上限且余额为 0，状态应从 quota 恢复为 timeup（重新触发答题）
+        val afterCap = LearningEngine.resolveStatusReason(
+            supervision = true, locked = false, free = false, restMs = 0L, holdMs = 0L,
+            usedMs = 40 * min, dailyLimitMs = 40 * min + cap.capAdjustMs,
+            scheduleMode = "allow", inWindow = true, dailyGoalDone = false, freeQuotaMs = 0L,
+            roundsLimitEnabled = true, rounds = 4, roundsPerDay = 6, remainingMs = 0L
+        )
+        assertEquals("timeup", afterCap)
+
+        // 当后续答满 6/6 组且余额用完后，即便今日上限未耗尽也应进入 rounds 停止出题
+        val afterRoundsHit = LearningEngine.resolveStatusReason(
+            supervision = true, locked = false, free = false, restMs = 0L, holdMs = 0L,
+            usedMs = 60 * min, dailyLimitMs = 70 * min,
+            scheduleMode = "allow", inWindow = true, dailyGoalDone = false, freeQuotaMs = 0L,
+            roundsLimitEnabled = true, rounds = 6, roundsPerDay = 6, remainingMs = 0L
+        )
+        assertEquals("rounds", afterRoundsHit)
+    }
 }

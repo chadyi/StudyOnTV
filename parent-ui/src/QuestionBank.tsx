@@ -23,7 +23,7 @@ import QuestionList from './components/bank/QuestionList';
 import QuestionDetailSheet from './components/bank/QuestionDetailSheet';
 import { useBankMutations } from './components/bank/useBankMutations';
 import BankEntryDialogs from './components/study/BankEntryDialogs';
-import { answerOf, blank, MathText, questionImages } from './components/bank/shared';
+import { answerOf, blank, MathText, questionImages, questionToForm } from './components/bank/shared';
 
 // GradingPage 等页面仍在从这里取这两个工具
 export { answerOf, MathText };
@@ -174,31 +174,7 @@ export default function QuestionBank({
     setDrawer(null);
     setForm(
       q
-        ? {
-            id: copy ? '' : q.id,
-            type: q.type || 'single',
-            q: q.q,
-            opts: q.type === 'boolean' ? [t('bank.t156'), t('bank.t157')] : [...(q.a || [])],
-            optionImages: q.type === 'boolean' ? [] : (q.a || []).map((_: any, i: number) => (Array.isArray(q.optionImages) ? q.optionImages[i] || '' : '')),
-            correct: q.type === 'multiple' ? [...(q.correctIndices || [])] : [q.k || 0],
-            accepted: (q.answers || []).join('\n'),
-            difficulty: q.difficulty || 2,
-            tip: q.tip || '',
-            modelAnswer: q.modelAnswer || '',
-            rubric: q.rubric || '',
-            subject: q.subject || '',
-            level: q.level || '',
-            bank: q.bank || '默认题库',
-            image: q.image || '',
-            images: questionImages(q),
-            audio: q.audio || '',
-            listen: q.listen || '',
-            listenTimes: q.listenTimes != null ? String(q.listenTimes) : '5',
-            listenRequired: !!q.listenRequired,
-            listenRate: q.listenRate != null ? String(q.listenRate) : '',
-            language: q.language ?? 'zh-CN',
-            enabled: copy ? true : q.enabled,
-          }
+        ? questionToForm(q, copy)
         // 新建时默认落到当前选中的题库，避免把题误放到「默认题库」
         : { ...blank, bank: filter.bank === 'all' ? blank.bank : filter.bank },
     );

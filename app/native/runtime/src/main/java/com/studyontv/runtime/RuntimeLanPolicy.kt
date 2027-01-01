@@ -22,6 +22,7 @@ internal class RuntimeLanPolicy(
     override fun interceptApi(request: RuntimeApiRequest): RuntimeApiResponse? =
         RuntimeSpeechEngine.interceptApi(request, bridgeProvider())
             ?: RuntimeRecentApps.interceptApps(request, bridgeProvider(), accessControl)
+            ?: RuntimeAnalytics.intercept(request, bridgeProvider())
             ?: RuntimeQuestionFilter.intercept(request, bridgeProvider())
             ?: RuntimeWrongBook.intercept(request, bridgeProvider())
             ?: RuntimeConfigCompat.intercept(request, bridgeProvider())

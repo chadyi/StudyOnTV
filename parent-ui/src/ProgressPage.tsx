@@ -87,6 +87,7 @@ export default function ProgressPage({
             sessionId={sessionId}
             activeChild={activeChild}
             childName={childName}
+            configVersion={state?.config?.version}
             view={tab}
             onOpenWrongBook={openWrongBook}
           />

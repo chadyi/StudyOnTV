@@ -76,6 +76,14 @@ export default function RemotePage({
   const study = state?.study || {};
   const supervisionEnabled = state?.config?.supervisionEnabled !== false;
   const override = learning?.override;
+  const limit =
+    learning?.todayLimitMinutes === null
+      ? null
+      : Number(learning?.todayLimitMinutes ?? state?.config?.dailyMinutes ?? 40);
+  const canAddCap =
+    limit !== null &&
+    Array.isArray(liveDevice?.remoteActions) &&
+    liveDevice.remoteActions.includes('cap');
 
   const [now, setNow] = useState(Date.now());
   const [base, setBase] = useState({ at: Date.now(), left: 0 });
@@ -122,6 +130,8 @@ export default function RemotePage({
       client.invalidateQueries({ queryKey: ['state', sessionId] });
       if (body.action === 'credit' && (body.minutes || 0) > 0 && result?.learning?.reason === 'schedule') {
         toast.info(t('remote.creditSavedSchedule', { p1: body.minutes || 0 }));
+      } else if (body.action === 'cap' && result?.learning?.reason === 'rounds') {
+        toast.info(t('remote.capSavedRounds', { p1: body.minutes || 0 }));
       } else {
         toast.success(body.label);
       }
@@ -133,6 +143,7 @@ export default function RemotePage({
   const untilShutdown = mode === 'unlock' && override?.untilShutdown === true;
 
   const [adjustSign, setAdjustSign] = useState(1);
+  const [creditMode, setCreditMode] = useState<'credit' | 'cap'>('credit');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [dictationOpen, setDictationOpen] = useState(false);
@@ -156,6 +167,11 @@ export default function RemotePage({
     if (custom.mode === 'credit') {
       if (!Number.isInteger(minutes) || minutes < 1 || minutes > 480) {
         return toast.error(t('remote.t126'));
+      }
+      if (adjustSign > 0 && canAddCap && creditMode === 'cap') {
+        go('cap', minutes, t('remote.capAdded', { p1: minutes }));
+        setCustom(null);
+        return;
       }
       go(
         'credit',
@@ -181,10 +197,6 @@ export default function RemotePage({
 
   if (!learning) return <FieldDescription className="py-16 text-center">{t('remote.t133')}</FieldDescription>;
   const used = Number(learning.usedMinutes || 0);
-  const limit =
-    learning.todayLimitMinutes === null
-      ? null
-      : Number(learning.todayLimitMinutes ?? state.config?.dailyMinutes ?? 40);
   const blocked = supervisionEnabled && (mode === 'lock' || (!mode && !learning.free && !!learning.reason));
   const unlimited = !supervisionEnabled || mode === 'indefinite';
   const remaining = mode ? left : (learning.remainingSeconds || 0) + (learning.freeQuotaSeconds || 0);
@@ -232,6 +244,7 @@ export default function RemotePage({
               onOpenLock={() => open('lock')}
               onOpenCredit={() => {
                 setAdjustSign(1);
+                setCreditMode('credit');
                 setCustom({ mode: 'credit', minutes: '15' });
               }}
               onOpenReminder={() => setReminderOpen(true)}
@@ -314,10 +327,14 @@ export default function RemotePage({
         custom={custom}
         isTv={device?.flavor === 'tv'}
         adjustSign={adjustSign}
+        creditMode={creditMode}
+        canAddCap={canAddCap}
+        todayLimit={limit}
         balanceMinutes={Math.ceil(((learning.remainingSeconds || 0) + (learning.freeQuotaSeconds || 0)) / 60)}
         pending={run.isPending}
         onChangeCustom={setCustom}
         onChangeAdjustSign={setAdjustSign}
+        onChangeCreditMode={setCreditMode}
         onSubmit={submitCustom}
       />
       <ReminderDialog open={reminderOpen} onOpenChange={setReminderOpen} />

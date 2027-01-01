@@ -167,3 +167,48 @@ internal fun appendScopeFilters(
     where.append(filter.clause)
     args.addAll(filter.args)
 }
+
+/** 当前孩子生效的出题范围快照：与 pickDeck / coverage / questionMeta 保持同一口径。 */
+internal data class QuestionScopeSpec(
+    val subjects: List<String> = emptyList(),
+    val levels: List<String> = emptyList(),
+    val banks: List<String> = emptyList(),
+    val gradeSubjects: Map<String, List<String>> = emptyMap()
+) {
+    val isUnrestricted: Boolean
+        get() = subjects.isEmpty() && levels.isEmpty() && banks.isEmpty() && gradeSubjects.isEmpty()
+
+    fun toSqlFilter(): LocalStore.Companion.SqlFilter = LocalStore.buildScopeFilter(
+        subjects = subjects,
+        levels = levels,
+        banks = banks,
+        gradeSubjects = gradeSubjects
+    )
+
+    fun matches(rawBank: String, rawSubject: String, rawLevel: String): Boolean {
+        if (isUnrestricted) return true
+        if (gradeSubjects.isNotEmpty()) {
+            if (!LocalStore.matchesGradeSubjects(rawLevel, rawSubject, gradeSubjects, "")) return false
+        } else {
+            if (subjects.isNotEmpty() && rawSubject !in subjects) return false
+            if (levels.isNotEmpty() && rawLevel !in levels) return false
+        }
+        if (banks.isNotEmpty()) {
+            val normBank = rawBank.trim().ifEmpty { "默认题库" }
+            if (rawBank !in banks && normBank !in banks) return false
+        }
+        return true
+    }
+}
+
+internal fun LocalStore.resolveChildScope(child: String = activeChild()): QuestionScopeSpec {
+    val cfg = config(child)
+    val selectedBanks = scopeValues(cfg, "quizBanks")
+    val effectiveBanks = if (hasQuestionsInBanks(selectedBanks)) selectedBanks else emptyList()
+    return QuestionScopeSpec(
+        subjects = scopeValues(cfg, "quizSubjects"),
+        levels = scopeValues(cfg, "quizLevels"),
+        banks = effectiveBanks,
+        gradeSubjects = LocalStore.parseGradeSubjects(cfg.optJSONObject("gradeSubjects"))
+    )
+}

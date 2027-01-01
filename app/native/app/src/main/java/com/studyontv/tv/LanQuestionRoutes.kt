@@ -17,6 +17,14 @@ internal fun LanServer.registerQuestionRoutes() {
     }
     router.get("/api/questions") { ctx ->
         val q = ctx.query
+        val singleId = q["id"]?.trim().orEmpty()
+        if (singleId.isNotEmpty()) {
+            val child = store.activeChild()
+            val found = store.questionById(singleId, enabledOnly = false, child = child)
+            val items = JSONArray().apply { if (found != null) put(found) }
+            return@get json(ctx, 200, JSONObject().put("items", items).put("total", items.length())
+                .put("offset", 0).put("limit", 1).put("activeChild", child).put("byId", true))
+        }
         val pausedOnly = q["pausedOnly"] == "1" || q["status"] == "paused"
         val all = pausedOnly || q["all"] == "1" || q["enabledOnly"] == "false"
         val answerStatus = when {
@@ -25,6 +33,7 @@ internal fun LanServer.registerQuestionRoutes() {
             else -> QuestionAnswerStatus.ALL
         }
         val child = store.activeChild()
+        val inScope = q["inScope"] == "1"
         json(ctx, 200, store.questionPage(
             subject = q["subject"], level = q["level"], bank = q["bank"], search = q["search"],
             type = q["type"], difficulty = q["difficulty"]?.toIntOrNull(),
@@ -32,8 +41,8 @@ internal fun LanServer.registerQuestionRoutes() {
             sortBy = q["sort"] ?: "random",
             limit = q["limit"]?.toIntOrNull() ?: 500,
             offset = q["offset"]?.toIntOrNull() ?: 0,
-            inlineMedia = q["inlineMedia"] == "1", child = child
-        ).put("activeChild", child))
+            inlineMedia = q["inlineMedia"] == "1", child = child, inScope = inScope
+        ).put("activeChild", child).apply { if (inScope) put("scopeFiltered", true) })
     }
     router.get("/api/questions/meta") { ctx ->
         json(ctx, 200, store.questionMeta())

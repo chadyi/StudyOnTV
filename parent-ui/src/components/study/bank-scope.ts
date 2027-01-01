@@ -2,6 +2,19 @@ import type { QueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import { t } from '@/i18n';
+import {
+  effectiveSelectedBanks,
+  nextQuizBanksAfterToggle,
+  planAutoIncludeBanks,
+  toggleQuickFilterChip,
+} from './bank-scope-policy';
+
+export {
+  effectiveSelectedBanks,
+  nextQuizBanksAfterToggle,
+  planAutoIncludeBanks,
+  toggleQuickFilterChip,
+};
 
 export type BankStat = {
   total: number;
@@ -21,11 +34,6 @@ export type StudyBankMeta = {
   activeScopeCount?: number;
 };
 
-/** 从当前孩子的 quizBanks 中过滤出仍然存在于题库表的项；空数组表示全部题库生效（与后端 effectiveBanks 一致）。 */
-export function effectiveSelectedBanks(quizBanks: string[], allBanks: string[]): string[] {
-  return quizBanks.filter(bank => allBanks.includes(bank));
-}
-
 export function resolveActiveChildName(stateData: any, activeChild?: string): string {
   const children = Array.isArray(stateData?.children) ? stateData.children : [];
   const targetId = typeof activeChild === 'string' ? activeChild : stateData?.activeChild;
@@ -36,54 +44,8 @@ export function resolveActiveChildName(stateData: any, activeChild?: string): st
 }
 
 /**
- * 切换单个题库开关后的下一份 quizBanks（返回 null 表示试图关掉最后一个启用题库，应阻止）：
- * - 禁止关闭最后一个启用题库（防止空数组意外放开全部题库）；
- * - 多孩模式下始终保存显式题库列表，防止新导入题库串入其他孩子。
- */
-export function nextQuizBanksAfterToggle({
-  bank,
-  checked,
-  quizBanks,
-  allBanks,
-  multiChild,
-}: {
-  bank: string;
-  checked: boolean;
-  quizBanks: string[];
-  allBanks: string[];
-  multiChild: boolean;
-}): string[] | null {
-  const active = effectiveSelectedBanks(quizBanks, allBanks);
-  const current = active.length === 0 ? [...allBanks] : [...active];
-  const next = checked
-    ? Array.from(new Set([...current, bank]))
-    : current.filter(item => item !== bank);
-  if (next.length === 0) return null;
-  if (multiChild) return next;
-  const isAll = allBanks.length > 0 && allBanks.every(item => next.includes(item));
-  return isAll ? [] : next;
-}
-
-/** 年级 / 学科快速筛选 chip 切换逻辑：点击「全部」清空；从「全部」点某一项时单选该项。 */
-export function toggleQuickFilterChip(
-  selected: string[],
-  value: string,
-  allValues: string[],
-): string[] {
-  if (!value) return [];
-  if (selected.length === 0) return [value];
-  if (selected.includes(value)) {
-    return selected.filter(item => item !== value);
-  }
-  const next = [...selected, value];
-  const isAll = allValues.length > 0 && allValues.every(item => next.includes(item));
-  return isAll ? [] : next;
-}
-
-/**
  * 导入 / AI 出题 / 官方题库拉取完成后，自动把新题库加入当前孩子的 quizBanks：
- * - 当前孩子已有限定题库列表，且新库不在其中 -> 追加新库；
- * - 处于多孩模式且当前孩子尚未显式限定列表 -> 将已有库与新库显式写入，避免串库。
+ * - 多孩模式或已有显式配置时先同步拉取最新题库列表，防止旧题库被空列表静默关掉。
  */
 export async function autoIncludeBanksForChild(
   client: QueryClient,
@@ -104,16 +66,25 @@ export async function autoIncludeBanksForChild(
     ? stateData.config.quizBanks
     : [];
 
-  let nextBanks: string[] | null = null;
-  if (existing.length > 0) {
-    const missing = normalized.filter(bank => !existing.includes(bank));
-    if (missing.length > 0) {
-      nextBanks = Array.from(new Set([...existing, ...missing]));
-    }
-  } else if (multiChild) {
-    const base = Array.isArray(prevAllBanks) ? prevAllBanks : [];
-    nextBanks = Array.from(new Set([...base, ...normalized]));
+  if (!multiChild && existing.length === 0) {
+    return { added: false, childName };
   }
+
+  let currentAllBanks: string[] | undefined;
+  try {
+    const meta = await api('/api/questions/meta');
+    if (Array.isArray(meta?.banks)) currentAllBanks = meta.banks;
+  } catch {
+    currentAllBanks = undefined;
+  }
+
+  const nextBanks = planAutoIncludeBanks({
+    existing,
+    addedBanks: normalized,
+    prevAllBanks,
+    currentAllBanks,
+    multiChild,
+  });
 
   if (!nextBanks) return { added: false, childName };
 
@@ -123,6 +94,8 @@ export async function autoIncludeBanksForChild(
   );
   void client.invalidateQueries({ queryKey: ['state', sessionId] });
   void client.invalidateQueries({ queryKey: ['bank-meta'] });
+  void client.invalidateQueries({ queryKey: ['analytics'] });
+  void client.invalidateQueries({ queryKey: ['coverage'] });
   return { added: true, childName };
 }
 

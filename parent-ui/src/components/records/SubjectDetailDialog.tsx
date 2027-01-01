@@ -27,6 +27,7 @@ export const isUncategorizedSubject = (subject?: string) => {
 export default function SubjectDetailDialog({
   sessionId,
   activeChild,
+  configVersion,
   detailSubject,
   onClose,
   onSelectAiPreset,
@@ -34,24 +35,25 @@ export default function SubjectDetailDialog({
 }: {
   sessionId: number;
   activeChild?: string;
+  configVersion?: number;
   detailSubject: SubjectSummary | null;
   onClose: () => void;
   onSelectAiPreset: (preset: AiGeneratePreset) => void;
   onOpenWrongBook: (opts?: { subject?: string; scope?: WrongScope }) => void;
 }) {
   const subjectQuestions = useQuery({
-    queryKey: ['subject-detail-questions', sessionId, activeChild, detailSubject?.subject],
+    queryKey: ['subject-detail-questions', sessionId, activeChild, configVersion, detailSubject?.subject],
     queryFn: async () => {
       if (!detailSubject) return { items: [] };
       if (!isUncategorizedSubject(detailSubject.subject)) {
-        return api(`/api/questions?limit=30&offset=0&subject=${encodeURIComponent(detailSubject.subject)}`);
+        return api(`/api/questions?limit=30&offset=0&inScope=1&subject=${encodeURIComponent(detailSubject.subject)}`);
       }
-      // 后端 /api/questions 不支持空 subject 筛选，按页只收集空学科/未分类题，避免混入其它学科
+      // 后端 /api/questions 不支持空 subject 筛选，按页只收集当前孩子范围内的空学科/未分类题，避免混入其它学科或其它孩子的题库
       const matched: any[] = [];
       const batchSize = 200;
       let offset = 0;
       for (let page = 0; page < 25 && matched.length < 30; page++) {
-        const res = await api(`/api/questions?limit=${batchSize}&offset=${offset}`);
+        const res = await api(`/api/questions?limit=${batchSize}&offset=${offset}&inScope=1`);
         const batch: any[] = Array.isArray(res?.items) ? res.items : [];
         for (const q of batch) {
           if (isUncategorizedSubject(q?.subject)) {

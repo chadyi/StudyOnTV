@@ -29,10 +29,14 @@ type Props = {
   custom: CustomRemoteAction | null;
   isTv?: boolean;
   adjustSign: number;
+  creditMode: 'credit' | 'cap';
+  canAddCap: boolean;
+  todayLimit: number | null;
   balanceMinutes: number;
   pending: boolean;
   onChangeCustom: (next: CustomRemoteAction | null) => void;
   onChangeAdjustSign: (sign: number) => void;
+  onChangeCreditMode: (mode: 'credit' | 'cap') => void;
   onSubmit: () => void;
 };
 
@@ -40,12 +44,17 @@ export default function RemoteActionDialog({
   custom,
   isTv = true,
   adjustSign,
+  creditMode,
+  canAddCap,
+  todayLimit,
   balanceMinutes,
   pending,
   onChangeCustom,
   onChangeAdjustSign,
+  onChangeCreditMode,
   onSubmit,
 }: Props) {
+  const isCap = custom?.mode === 'credit' && adjustSign === 1 && canAddCap && creditMode === 'cap';
   return (
     <Dialog
       open={!!custom}
@@ -64,7 +73,9 @@ export default function RemoteActionDialog({
           </DialogTitle>
           <DialogDescription>
             {custom?.mode === 'credit'
-              ? t('remote.t004', { p1: balanceMinutes })
+              ? isCap && todayLimit !== null
+                ? t('remote.capDesc', { p1: Math.round(todayLimit) })
+                : t('remote.t004', { p1: balanceMinutes })
               : custom?.mode === 'lock'
                 ? t('remote.t005')
                 : custom?.untilShutdown
@@ -75,18 +86,39 @@ export default function RemoteActionDialog({
           </DialogDescription>
         </DialogHeader>
         {custom?.mode === 'credit' && (
-          <ToolbarGroup className="grid grid-cols-2" aria-label={t('remote.t009')}>
-            <Button
-              type="button"
-              variant={adjustSign === 1 ? 'selected' : 'outline'}
-              onClick={() => onChangeAdjustSign(1)}
-            >{t('remote.t010')}</Button>
-            <Button
-              type="button"
-              variant={adjustSign === -1 ? 'selected' : 'outline'}
-              onClick={() => onChangeAdjustSign(-1)}
-            >{t('remote.t011')}</Button>
-          </ToolbarGroup>
+          <div className="space-y-2">
+            <ToolbarGroup className="grid grid-cols-2" aria-label={t('remote.t009')}>
+              <Button
+                type="button"
+                variant={adjustSign === 1 ? 'selected' : 'outline'}
+                onClick={() => onChangeAdjustSign(1)}
+              >{t('remote.t010')}</Button>
+              <Button
+                type="button"
+                variant={adjustSign === -1 ? 'selected' : 'outline'}
+                onClick={() => {
+                  onChangeAdjustSign(-1);
+                  onChangeCreditMode('credit');
+                }}
+              >{t('remote.t011')}</Button>
+            </ToolbarGroup>
+            {adjustSign === 1 && canAddCap && (
+              <ToolbarGroup className="grid grid-cols-2" aria-label={t('remote.t010')}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={creditMode === 'credit' ? 'selected' : 'outline'}
+                  onClick={() => onChangeCreditMode('credit')}
+                >{t('remote.creditDirect')}</Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={creditMode === 'cap' ? 'selected' : 'outline'}
+                  onClick={() => onChangeCreditMode('cap')}
+                >{t('remote.creditCap')}</Button>
+              </ToolbarGroup>
+            )}
+          </div>
         )}
         <ToolbarGroup className="grid grid-cols-2 gap-2" aria-label={t('remote.t012')}>
           {(custom?.mode === 'credit'

@@ -217,6 +217,41 @@ class TimePolicy(
             val nextCapAdjust = (capAdjustMs - capDrop).coerceIn(-baseDailyMs, maxOf(480 * 60_000L, capAdjustMs))
             return CreditAdjustment(nextCredit, nextFree, nextBoot, nextCapAdjust, false, restWatchedMs)
         }
+        internal data class CapAdjustment(
+            val capAdjustMs: Long,
+            val clearRest: Boolean,
+            val restWatchedMs: Long
+        )
+
+        /**
+         * 仅临时调高今日时长上限，不直接发放免答题余额：
+         * 孩子继续按原规则答题换取新增时长，直至新增上限用完或达到每日答题次数上限；次日日切自动归零。
+         */
+        internal fun planCapAdjustment(
+            minutes: Int,
+            baseDailyMs: Long,
+            usedMs: Long,
+            capAdjustMs: Long,
+            restEnabled: Boolean,
+            restWatchMs: Long,
+            restWatchedMs: Long,
+            restActive: Boolean
+        ): CapAdjustment {
+            require(minutes in 1..480) { "加今日上限需要 1–480 分钟" }
+            val delta = minutes * 60_000L
+            val maxAdjust = maxOf(480 * 60_000L, (usedMs - baseDailyMs).coerceAtLeast(0L) + 480 * 60_000L)
+            val currentLimit = (baseDailyMs + capAdjustMs).coerceAtLeast(0L)
+            val targetLimit = maxOf(currentLimit, usedMs) + delta
+            val nextCapAdjust = (targetLimit - baseDailyMs).coerceIn(-baseDailyMs, maxAdjust)
+            val clearRest = restEnabled && restWatchMs > 0L && (restActive || restWatchedMs + delta > restWatchMs)
+            val nextRestWatched = when {
+                !restEnabled || restWatchMs <= 0L -> restWatchedMs
+                restActive -> 0L
+                restWatchedMs + delta > restWatchMs -> (restWatchedMs - delta).coerceAtLeast(0L)
+                else -> restWatchedMs
+            }
+            return CapAdjustment(nextCapAdjust, clearRest, nextRestWatched)
+        }
     }
 
     fun adjust(minutes: Int, config: JSONObject) {
@@ -237,6 +272,25 @@ class TimePolicy(
         put("credit_ms", plan.creditMs)
         put("free_quota_ms", plan.freeQuotaMs)
         put("boot_quota_ms", plan.bootQuotaMs)
+        put("cap_adjust_ms", plan.capAdjustMs)
+        if (plan.clearRest) {
+            store.set("rest_deadline", "")
+            put("rest_watched_ms", plan.restWatchedMs)
+        }
+    }
+
+    fun adjustCap(minutes: Int, config: JSONObject) {
+        val base = config.optLong("dailyMinutes", 40) * 60_000L
+        val plan = planCapAdjustment(
+            minutes = minutes,
+            baseDailyMs = base,
+            usedMs = n("used_ms"),
+            capAdjustMs = n("cap_adjust_ms"),
+            restEnabled = config.optBoolean("restEnabled"),
+            restWatchMs = restWatchMs(config),
+            restWatchedMs = n("rest_watched_ms"),
+            restActive = restLeft(config) > 0L
+        )
         put("cap_adjust_ms", plan.capAdjustMs)
         if (plan.clearRest) {
             store.set("rest_deadline", "")
