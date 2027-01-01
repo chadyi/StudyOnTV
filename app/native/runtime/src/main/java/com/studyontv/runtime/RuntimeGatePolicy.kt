@@ -238,7 +238,11 @@ internal class RuntimeGatePolicy(
             lastCountedFullscreenAt = -1L
             fallbackUntilElapsed = 0L
             val relaunchReady = lastFullscreenAt <= 0L || now - lastFullscreenAt >= FULLSCREEN_RELAUNCH_MIN_MS
-            return if (relaunchReady) FullscreenAction.LAUNCH_FULLSCREEN else FullscreenAction.WAIT_COOLDOWN
+            if (relaunchReady) {
+                lastIssuedLaunchAt = now
+                return FullscreenAction.LAUNCH_FULLSCREEN
+            }
+            return FullscreenAction.WAIT_COOLDOWN
         }
         if (fallbackUntilElapsed > 0L) {
             if (now < fallbackUntilElapsed || lastTickHasGate) {

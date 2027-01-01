@@ -123,7 +123,12 @@
         state.lockReason = '';
         app.show('lock'); $('lockTitle').textContent = T('quiz.unlockedTitle');
         var watchSeconds = (state.learning.remainingSeconds || 0) + (state.learning.freeQuotaSeconds || 0);
-        $('lockDesc').textContent = T('quiz.unlockedDesc', { minutes: Math.ceil(watchSeconds / 60) });
+        if (watchSeconds > 0) {
+          $('lockDesc').textContent = T('quiz.unlockedDesc', { minutes: Math.ceil(watchSeconds / 60) });
+        } else {
+          $('lockDesc').textContent = '';
+          $('lockDesc').style.display = 'none';
+        }
         $('lockNote').textContent = '';
         $('lockActions').innerHTML = '<button class="btn btn-primary focusable" data-action="home">' + T('common.backHome') + '</button>' +
           '<button class="btn btn-ghost focusable" data-action="start-study" data-focus="quiz">' + T('quiz.continuePractice') + '</button>';
