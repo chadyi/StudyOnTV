@@ -363,9 +363,24 @@ open class MainActivity : Activity() {
                 val uri = ApkProvider.cameraUriFor(this, photoFile)
                 val cam = Intent(AndroidMediaStore.ACTION_IMAGE_CAPTURE).apply {
                     putExtra(AndroidMediaStore.EXTRA_OUTPUT, uri)
+                    clipData = android.content.ClipData.newRawUri("photo", uri)
                     addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                if (cam.resolveActivity(packageManager) != null) {
+                @Suppress("DEPRECATION")
+                val resolvedCameras = packageManager.queryIntentActivities(cam, 0)
+                if (resolvedCameras.isNotEmpty() || cam.resolveActivity(packageManager) != null) {
+                    for (info in resolvedCameras) {
+                        val pkg = info.activityInfo?.packageName.orEmpty()
+                        if (pkg.isNotEmpty()) {
+                            runCatching {
+                                grantUriPermission(
+                                    pkg,
+                                    uri,
+                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
+                            }
+                        }
+                    }
                     pendingCameraUri = uri
                     cam
                 } else null

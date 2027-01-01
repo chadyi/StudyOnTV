@@ -134,6 +134,10 @@ object RuntimeOsController {
             val k = kernelRef ?: return null
             return RuntimeTvTextInput.createDelegate(activity, k, gatePolicy)
         }
+        if (slot == RuntimePhotoInput.SLOT && gatePolicy != null) {
+            val k = kernelRef ?: return null
+            return RuntimePhotoInput.createDelegate(activity, k, gatePolicy)
+        }
         return null
     }
 

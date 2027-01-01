@@ -95,6 +95,7 @@ class RuntimeEntryImpl : RuntimeModule {
         RuntimeRecentApps.resetInMemoryState()
         RuntimeAppDailyLimits.resetInMemoryState()
         RuntimeTvTextInput.resetInMemoryState()
+        RuntimePhotoInput.resetInMemoryState()
         RuntimeRemoteRelay.start(bridge)
         RuntimeDictation.startRuntime(bridge)
         RuntimeHolidaySync.start(bridge)
@@ -109,6 +110,7 @@ class RuntimeEntryImpl : RuntimeModule {
         RuntimeRecentApps.resetInMemoryState()
         RuntimeAppDailyLimits.resetInMemoryState()
         RuntimeTvTextInput.resetInMemoryState()
+        RuntimePhotoInput.resetInMemoryState()
         RuntimeHolidaySync.stop()
         RuntimeDictation.stopRuntime()
         RuntimeRemoteRelay.stop()
@@ -167,7 +169,7 @@ class RuntimeEntryImpl : RuntimeModule {
                             "bridge", "events", "typeMix", "weekendQuota",
                             "lanAuth", "lanRouteIntercept", "remoteRelay", "dictation", "appDailyLimits",
                             "adbTools", "osKernel", "componentDelegates", "proxyActivity", "bootloaderControl",
-                            "speechEngine", "mediaPause", "remoteKeyMap"
+                            "speechEngine", "mediaPause", "remoteKeyMap", "photoInput"
                         )
                     )
                 )
@@ -219,6 +221,14 @@ class RuntimeEntryImpl : RuntimeModule {
         }
         if (action == "takeTextInputResult") {
             return RuntimeTvTextInput.takeResult(payloadJson)
+        }
+        if (action == "openPhotoInput") {
+            val kernel = (if (kernelAttached) RuntimeOsController.currentKernel() else null)
+                ?: return JSONObject().put("ok", false).put("handled", false).toString()
+            return RuntimePhotoInput.open(kernel, gatePolicy, payloadJson)
+        }
+        if (action == "takePhotoInputResult") {
+            return RuntimePhotoInput.takeResult(payloadJson)
         }
         RuntimeMediaPause.handleBridge(action, payloadJson)?.let { return it }
         RuntimeSpeechEngine.handleBridge(action, payloadJson)?.let { return it }

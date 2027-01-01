@@ -3,8 +3,10 @@
   var app = window.SOTVApp;
   var $ = app.$;
   var state = app.state;
+  var rt = app.rt;
   var T = function (k, p) { return window.SOTV_T ? window.SOTV_T(k, p) : k; };
 
+  var RT_PHOTO_KEY = 'sotv_rt_photo_req';
   var strokes = [];
   var activeStroke = null;
   var voicePrefix = '';
@@ -177,37 +179,107 @@
     reader.readAsDataURL(file);
   }
 
+  function applyPhotoDataUrl(dataUrl) {
+    if (!dataUrl) {
+      app.toast(T('quiz.photoFailed'));
+      return;
+    }
+    strokes = [];
+    activeStroke = null;
+    if (state.draft) {
+      state.draft.handwriteOpen = false;
+      state.draft.drawing = dataUrl;
+    }
+    var ta = $('writtenAnswer');
+    var box = $('inlineHandwriteBox');
+    var hwBtn = $('handwriteToggleBtn');
+    if (ta) ta.style.display = '';
+    if (box) box.style.display = 'none';
+    if (hwBtn) hwBtn.textContent = T('quiz.handwriteInput');
+    syncDrawingPreview();
+  }
+
+  function clearRuntimePhotoState() {
+    rt.runtimePhotoReqId = '';
+    window.clearInterval(rt.runtimePhotoTimer);
+    rt.runtimePhotoTimer = null;
+    try { window.localStorage.removeItem(RT_PHOTO_KEY); } catch (e) {}
+  }
+
+  function isPhotoOverlayContext() {
+    try {
+      var raw = app.nativeCall('deviceInfo');
+      var info = raw ? JSON.parse(raw) : null;
+      if (info && (info.version || info.model)) return false;
+    } catch (e) {}
+    return true;
+  }
+
+  function pollRuntimePhotoInput() {
+    if (!state.draft || !$('photoAnswerInput')) return;
+    var reqId = rt.runtimePhotoReqId;
+    if (!reqId) {
+      try {
+        var saved = JSON.parse(window.localStorage.getItem(RT_PHOTO_KEY) || 'null');
+        if (saved && saved.id && Date.now() - (saved.at || 0) < 300000) {
+          reqId = String(saved.id);
+          rt.runtimePhotoReqId = reqId;
+          rt.runtimePhotoAt = saved.at || Date.now();
+        } else if (saved) {
+          window.localStorage.removeItem(RT_PHOTO_KEY);
+        }
+      } catch (e) {}
+    }
+    if (!reqId) return;
+    var res = null;
+    try {
+      var raw = app.nativeCall('runtimeCall', ['takePhotoInputResult', reqId]);
+      if (raw) res = JSON.parse(raw);
+    } catch (e) {}
+    if (!res) return;
+    if (res.ready) {
+      clearRuntimePhotoState();
+      if (res.accepted && res.dataUrl) applyPhotoDataUrl(res.dataUrl);
+      else if (res.error) app.toast(res.error);
+    } else if (!res.pending && Date.now() - (rt.runtimePhotoAt || 0) > 15000) {
+      clearRuntimePhotoState();
+    }
+  }
+
   function bindPhotoInput() {
     var input = $('photoAnswerInput');
-    if (!input || input._bound) return;
-    input._bound = true;
-    input.addEventListener('change', function () {
-      var file = input.files && input.files[0];
-      input.value = '';
-      if (!file) return;
-      compressPhotoFile(file, function (dataUrl) {
-        if (!dataUrl) {
-          app.toast(T('quiz.photoFailed'));
-          return;
-        }
-        strokes = [];
-        activeStroke = null;
-        if (state.draft) {
-          state.draft.handwriteOpen = false;
-          state.draft.drawing = dataUrl;
-        }
-        var ta = $('writtenAnswer');
-        var box = $('inlineHandwriteBox');
-        var hwBtn = $('handwriteToggleBtn');
-        if (ta) ta.style.display = '';
-        if (box) box.style.display = 'none';
-        if (hwBtn) hwBtn.textContent = T('quiz.handwriteInput');
-        syncDrawingPreview();
+    if (input && !input._bound) {
+      input._bound = true;
+      input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        input.value = '';
+        if (!file) return;
+        compressPhotoFile(file, applyPhotoDataUrl);
       });
-    });
+    }
+    pollRuntimePhotoInput();
   }
 
   function openPhotoInput() {
+    if (window.SOTVNative && typeof window.SOTVNative.runtimeCall === 'function') {
+      var res = null;
+      try {
+        var raw = app.nativeCall('runtimeCall', ['openPhotoInput', JSON.stringify({ overlay: isPhotoOverlayContext() })]);
+        if (raw) res = JSON.parse(raw);
+      } catch (e) {}
+      if (res && res.handled) {
+        if (res.ok && res.requestId) {
+          rt.runtimePhotoReqId = String(res.requestId);
+          rt.runtimePhotoAt = Date.now();
+          try { window.localStorage.setItem(RT_PHOTO_KEY, JSON.stringify({ id: rt.runtimePhotoReqId, at: rt.runtimePhotoAt })); } catch (e) {}
+          window.clearInterval(rt.runtimePhotoTimer);
+          rt.runtimePhotoTimer = window.setInterval(pollRuntimePhotoInput, 300);
+          return;
+        }
+        if (res.error) app.toast(res.error);
+        return;
+      }
+    }
     var input = $('photoAnswerInput');
     if (!input) return;
     bindPhotoInput();
@@ -323,4 +395,5 @@
   app.redrawInlineHandwrite = redrawCanvas;
   app.bindPhotoInput = bindPhotoInput;
   app.openPhotoInput = openPhotoInput;
+  app.pollRuntimePhotoInput = pollRuntimePhotoInput;
 })();

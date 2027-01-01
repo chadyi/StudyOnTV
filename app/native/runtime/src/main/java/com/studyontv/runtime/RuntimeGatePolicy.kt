@@ -47,6 +47,11 @@ internal class RuntimeGatePolicy(
     @Volatile private var fallbackUntilElapsed: Long = 0L
     @Volatile private var parentLaunchGraceUntil: Long = 0L
     @Volatile private var textInputGraceUntil: Long = 0L
+    @Volatile private var photoCaptureToken: String = ""
+    @Volatile private var photoCaptureUntil: Long = 0L
+    @Volatile private var photoCaptureLaunchUntil: Long = 0L
+    @Volatile private var photoCaptureAllowedPackages: Set<String> = emptySet()
+    @Volatile private var photoCaptureSawExternalCamera: Boolean = false
     @Volatile private var overlayAdminActive: Boolean = false
     private val jvmStartNano: Long = System.nanoTime()
 
@@ -62,6 +67,38 @@ internal class RuntimeGatePolicy(
     internal fun beginTextInputGrace(nowMs: Long = nowElapsedMs(), graceMs: Long = 2_000L) {
         textInputGraceUntil = nowMs + graceMs.coerceAtLeast(0L)
     }
+
+    internal fun beginPhotoCapture(
+        token: String,
+        allowedPackages: Set<String>,
+        nowMs: Long = nowElapsedMs(),
+        maxDurationMs: Long = 180_000L,
+        launchGraceMs: Long = 4_000L
+    ) {
+        photoCaptureToken = token
+        photoCaptureAllowedPackages = allowedPackages
+        photoCaptureUntil = nowMs + maxDurationMs.coerceAtLeast(0L)
+        photoCaptureLaunchUntil = nowMs + launchGraceMs.coerceAtLeast(0L)
+        photoCaptureSawExternalCamera = false
+    }
+
+    internal fun extendPhotoLaunchGrace(token: String, nowMs: Long = nowElapsedMs(), launchGraceMs: Long = 3_000L) {
+        if (token.isEmpty() || token != photoCaptureToken || photoCaptureUntil <= nowMs) return
+        photoCaptureLaunchUntil = maxOf(photoCaptureLaunchUntil, nowMs + launchGraceMs.coerceAtLeast(0L))
+    }
+
+    internal fun endPhotoCapture(token: String? = null, nowMs: Long = nowElapsedMs(), returnGraceMs: Long = 0L): Boolean {
+        if (token != null && token != photoCaptureToken) return false
+        photoCaptureToken = ""
+        photoCaptureUntil = 0L
+        photoCaptureLaunchUntil = 0L
+        photoCaptureAllowedPackages = emptySet()
+        photoCaptureSawExternalCamera = false
+        if (returnGraceMs > 0L) beginTextInputGrace(nowMs, returnGraceMs)
+        return true
+    }
+
+    internal fun isPhotoCaptureActive(nowMs: Long = nowElapsedMs()): Boolean = photoCaptureUntil > nowMs
 
     internal fun setOverlayAdminActive(active: Boolean) {
         overlayAdminActive = active
@@ -87,6 +124,11 @@ internal class RuntimeGatePolicy(
         fallbackUntilElapsed = 0L
         parentLaunchGraceUntil = 0L
         textInputGraceUntil = 0L
+        photoCaptureToken = ""
+        photoCaptureUntil = 0L
+        photoCaptureLaunchUntil = 0L
+        photoCaptureAllowedPackages = emptySet()
+        photoCaptureSawExternalCamera = false
         overlayAdminActive = false
     }
 
@@ -239,6 +281,35 @@ internal class RuntimeGatePolicy(
             overlayAdminActive = false
         } else if (overlayAdminActive && input.free) {
             overlayAdminActive = false
+        }
+        if (photoCaptureUntil > 0L) {
+            if (nowMs >= photoCaptureUntil) {
+                endPhotoCapture(token = null, nowMs = nowMs, returnGraceMs = 0L)
+            } else if (!input.ownForeground) {
+                val pkgNow = input.pkg
+                val allowedCameraPkg = pkgNow.isNullOrEmpty() ||
+                    pkgNow == input.ownPackage ||
+                    input.isTransient ||
+                    RuntimePhotoInput.isAllowedCameraOrPickerPackage(pkgNow, photoCaptureAllowedPackages)
+                if (allowedCameraPkg && !pkgNow.isNullOrEmpty() && pkgNow != input.ownPackage && !input.isTransient) {
+                    photoCaptureSawExternalCamera = true
+                }
+                val inLaunchGrace = nowMs < photoCaptureLaunchUntil && !photoCaptureSawExternalCamera
+                if (allowedCameraPkg || inLaunchGrace) {
+                    return GateTickDecision(
+                        active = false,
+                        effectiveFree = false,
+                        mobileHome = false,
+                        protecting = false,
+                        gateReason = "",
+                        gateExpectedNow = false,
+                        wasUsing = false,
+                        shouldHideGate = true
+                    )
+                }
+                // 切去非相机/相册应用（如抖音、游戏）或离开相机回桌面，立刻收回拍照放行并按正常管控处理
+                endPhotoCapture(token = null, nowMs = nowMs, returnGraceMs = 0L)
+            }
         }
         if (!input.ownForeground && (isParentLaunchGraceActive(nowMs) || isTextInputGraceActive(nowMs))) {
             return GateTickDecision(

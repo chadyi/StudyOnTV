@@ -342,6 +342,7 @@
   window.SOTV_RESUME = function () {
     rt.pagePaused = false;
     if (app.pollRuntimeTextInput) app.pollRuntimeTextInput();
+    if (app.pollRuntimePhotoInput) app.pollRuntimePhotoInput();
     if (document.readyState === 'complete' && !state.busy && state.screen !== 'pair') resumeSync();
   };
   document.addEventListener('visibilitychange', function () { if (document.hidden) rt.pollGeneration++; });
