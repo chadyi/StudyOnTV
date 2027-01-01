@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.39",
-  "runtimeCode": 47,
+  "runtimeVersion": "1.4.40",
+  "runtimeCode": 48,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 修复家长端退出重新进入或切换设备后，交流群引导弹窗重复出现的问题",
-  "publishedAt": "2026-12-31T23:50:21.297Z",
+  "notes": "- 自动同步当年法定节假日，修复跨年元旦等节假日「周末与节假日上限」未自动生效的问题",
+  "publishedAt": "2027-01-01T03:18:09.985Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.39.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/36f648b8e96ed7ab97c96d319a8ee501c4736f8f/StudyOnTV-Runtime-v1.4.39.apk",
-    "sha256": "991f416c6e1c630c92da4bc9c6e2097162ecf6ca99188438a950895f03ba6e14",
-    "size": 2498435,
+    "name": "StudyOnTV-Runtime-v1.4.40.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/8c4a0c92b4d22857fe4e2804d159d61badaef225/StudyOnTV-Runtime-v1.4.40.apk",
+    "sha256": "73350c438c5a0a3077718334668b78f6822a751f8a32b41e477b9e4c16e94985",
+    "size": 2501068,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
