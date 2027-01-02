@@ -1,21 +1,21 @@
 {
-  "version": "0.7.11",
-  "versionCode": 90,
+  "version": "0.7.12",
+  "versionCode": 91,
   "force": false,
-  "notes": "- 完善小米 HyperOS 手机管家防卸载保护，修复自动朗读降级、长句切分与播放末尾卡顿\n- 音频听力题默认自动播一次，修复重做听力题次数锁死与数学填空题符号判分\n- 兼容 Android 5/6 视频学习轮播与系统音量恢复，修复春节 9 天长假时段扫描与断电重启临时解锁残留\n- 加固局域网三类令牌权限隔离、仅本地隐私版网络守卫、多设备跨网段探测与删孩子数据清理",
-  "publishedAt": "2027-01-02T03:43:46.990Z",
+  "notes": "- 加固防卸载与系统设置拦截，修复锁屏恢复与权限引导过程中的绕过问题\n- 隐藏桌面图标在卸载重装后自动恢复，配对页新增一键恢复桌面图标按钮\n- 修复自动更新切换、系统时间跳变锁屏、音频朗读与听力题导入体验问题\n- 提升远程连接稳定性，修复答题页与家长面板多处交互细节",
+  "publishedAt": "2027-01-02T05:39:39.997Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.7.11.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.11/StudyOnTV-Android-TV-v0.7.11.apk",
-      "sha256": "df38125037b033ba4b2d34e99752a42e6468950dd20ccfb6ab501524c63a0f59",
-      "size": 4968942
+      "name": "StudyOnTV-Android-TV-v0.7.12.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.12/StudyOnTV-Android-TV-v0.7.12.apk",
+      "sha256": "8e6cc640640a97e72b8277b7c4fb2bd7284be8dd36f7ea6f976f5e1d917ec241",
+      "size": 4976366
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.7.11.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.11/StudyOnTV-Mobile-v0.7.11.apk",
-      "sha256": "72ab4e42a0f43efabab0be8b35827fe0952ee037faa0308ec5641ec13b078607",
-      "size": 4969177
+      "name": "StudyOnTV-Mobile-v0.7.12.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.12/StudyOnTV-Mobile-v0.7.12.apk",
+      "sha256": "f3e8363d409c0ec8d84764b117bd205dc4a544b107c9bb5d4885197e8a87042e",
+      "size": 4976268
     },
     "parent": {
       "name": "StudyOnTV-Parent-v0.7.8.apk",
