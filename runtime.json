@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.54",
-  "runtimeCode": 62,
+  "runtimeVersion": "1.4.55",
+  "runtimeCode": 63,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 在线题库新增学段与学科二级分类筛选，按学前、小学、初中升序展示，查找与添加更方便",
-  "publishedAt": "2027-01-02T11:39:38.425Z",
+  "notes": "- 修复电视观看 HDMI 或直播信号源时答完题偶发无声的问题：改用临时音频焦点并在解锁时立即释放朗读音频轨，不再中断信号源声音通路",
+  "publishedAt": "2027-01-02T12:16:03.595Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.54.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/1f6b2ed327e0d3223db7d7ea9dc7c434a466ccff/StudyOnTV-Runtime-v1.4.54.apk",
-    "sha256": "758a8325ad5e723402f1c654ec5a33b0153962283650ecf7ba3267d1f09e641e",
-    "size": 2650902,
+    "name": "StudyOnTV-Runtime-v1.4.55.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/3ecc0b45fb8f86bd3756595ef2a8d0dba251e15b/StudyOnTV-Runtime-v1.4.55.apk",
+    "sha256": "13cd7b33cee4be9b85cc69e23b00a41934c68768af36d51bd2d9e41bc808716d",
+    "size": 2651513,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
