@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.16",
-  "runtimeCode": 17,
+  "runtimeVersion": "1.0.17",
+  "runtimeCode": 18,
   "minHostApi": 1,
   "maxHostApi": 2,
-  "notes": "新增定期自动本地备份：手机家长端默认每天自动将题库、错题本与档案备份到手机本地存储，浏览器访问则存入浏览器数据库，支持按天/每3天/每周设置、手动立即备份、行内一键恢复与导出，防止电视误清理数据后丢失题库。",
-  "publishedAt": "2026-12-31T10:20:18.436Z",
+  "notes": "- 优化远程中继连接策略，去掉外部节点拉取依赖，旧版配对码自动平滑切换并保留自建中继隔离\n- 增强手机本地定期备份存储与远程隧道异常恢复稳定性",
+  "publishedAt": "2027-01-02T00:13:27.616Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.16.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/d8706570d9b8293e4fc6e914c331a2ab7be98a86/StudyOnTV-ParentRuntime-v1.0.16.apk",
-    "sha256": "e5419dcc922dce1a58f30f2a224b64a55ea9c821b8246cbc2e28ad7461cb842a",
-    "size": 197924,
+    "name": "StudyOnTV-ParentRuntime-v1.0.17.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/a7b4d4174e2586d4445ef91019923e56904add42/StudyOnTV-ParentRuntime-v1.0.17.apk",
+    "sha256": "3fd08d15948991099380b8b050eab89aebd608771e62c1b3bb7be1e9a97d7bf8",
+    "size": 198322,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
