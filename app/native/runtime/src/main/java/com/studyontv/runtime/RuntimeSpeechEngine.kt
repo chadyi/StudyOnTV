@@ -420,6 +420,29 @@ object RuntimeSpeechEngine {
         main.post { stopNow() }
     }
 
+    /** 答题解锁或退出锁屏时同步释放朗读 AudioTrack 与 TTS，避免 15 秒空闲缓存阻塞电视切换回 HDMI 信号源音频通路。 */
+    fun releaseAudioHardwareNow() {
+        bumpGeneration()
+        RuntimeSpeechAudioPlayer.stopNow(releaseTrack = true)
+        markSpeaking(false)
+        currentText = ""
+        currentLanguage = ""
+        lastUtteranceId = ""
+        retriedDefault = false
+        retriedSpeakError = false
+        retriedInitTimeout = false
+        utteranceStarted = false
+        allowEdgeFallback = false
+        activeSpeechConfig = null
+        activeGradingJson = "{}"
+        val onMain = try { Looper.myLooper() != null && Looper.myLooper() === Looper.getMainLooper() } catch (_: Throwable) { false }
+        if (onMain) {
+            try { system?.stop() } catch (_: Exception) { }
+        } else {
+            try { main.post { try { system?.stop() } catch (_: Exception) { } } } catch (_: Throwable) { }
+        }
+    }
+
     fun stopRuntime() {
         try {
             main.post {

@@ -6,6 +6,8 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
 import org.json.JSONObject
@@ -13,11 +15,14 @@ import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * 媒体暂停与可逆静音控制（迁入 `:runtime` 后支持热更新）：
- * 先请求音频焦点并发送暂停键，仅对无视暂停键的后台播放器执行可逆 `STREAM_MUSIC` 静音，
+ * 先请求临时音频焦点并发送暂停键，仅对无视暂停键的后台播放器执行可逆 `STREAM_MUSIC` 静音，
  * 完整保留 HDMI 固定音量保护（#116）、防音量面板闪烁（#162）、朗读免误静音（#168）与 Sony audio_hal 刷新（#197）。
  */
 object RuntimeMediaPause {
     private const val PAUSE_WAIT_MS = 1500L
+    private const val RESTORE_RETRY_DELAY_MS = 250L
+    /** 使用临时音频焦点，确保底层 HDMI / LiveTV 信号源留在系统焦点栈中，答完题释放后自动收到 AUDIOFOCUS_GAIN 恢复声音。 */
+    const val FOCUS_GAIN_TYPE = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
     /** 朗读结束后留足 5 秒缓冲，覆盖讯飞等本地 TTS 引擎回调 onDone 早于音频缓冲区播完的尾音。 */
     private const val SPEECH_ENFORCE_GRACE_MS = 5_000L
 
@@ -80,6 +85,7 @@ object RuntimeMediaPause {
     private var focusRequest: Any? = null
     private val owners = CopyOnWriteArraySet<String>()
     @Volatile private var holding = false
+    @Volatile private var focusRequested = false
     private var muted = false
     private var api21StreamMuted = false
     private var attempts = 0
@@ -115,19 +121,17 @@ object RuntimeMediaPause {
         null
     }
 
-    private fun sendPause(audio: AudioManager, includeStop: Boolean = false) {
+    private fun sendPause(audio: AudioManager) {
         val now = SystemClock.uptimeMillis()
+        // 仅发送可恢复的 MEDIA_PAUSE，不发破坏性的 MEDIA_STOP，避免电视 HDMI 信号源或直播应用停掉音频管线后无法自动恢复
         audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PAUSE, 0))
         audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PAUSE, 0))
-        if (includeStop) {
-            audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_STOP, 0))
-            audio.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_STOP, 0))
-        }
         lastKey = SystemClock.elapsedRealtime()
     }
 
     @Suppress("DEPRECATION")
     private fun requestFocus(audio: AudioManager): Boolean = try {
+        focusRequested = true
         if (Build.VERSION.SDK_INT >= 26) {
             val (nextReq, granted) = requestFocusSlot(
                 existing = focusRequest as? AudioFocusRequest,
@@ -136,7 +140,7 @@ object RuntimeMediaPause {
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                         .build()
-                    AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    AudioFocusRequest.Builder(FOCUS_GAIN_TYPE)
                         .setAudioAttributes(attrs)
                         .setAcceptsDelayedFocusGain(false)
                         .setOnAudioFocusChangeListener(listener)
@@ -148,7 +152,7 @@ object RuntimeMediaPause {
             focusRequest = nextReq
             granted
         } else {
-            audio.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) ==
+            audio.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, FOCUS_GAIN_TYPE) ==
                 AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         }
     } catch (_: Throwable) {
@@ -300,13 +304,13 @@ object RuntimeMediaPause {
             if (!holding) holding = requestFocus(audio)
             if (!canMute) {
                 if (attempts < 2) {
-                    sendPause(audio, includeStop = true)
+                    sendPause(audio)
                     attempts++
                 }
                 return
             }
             if (attempts < 2) {
-                sendPause(audio, includeStop = true)
+                sendPause(audio)
                 attempts++
                 return
             }
@@ -408,6 +412,11 @@ object RuntimeMediaPause {
     }
 
     @Synchronized
+    private fun retryRestoreAfterRelease(context: Context) {
+        if (!active && try { restore(context) } catch (_: Throwable) { false }) muted = false
+    }
+
+    @Synchronized
     fun releaseAll(context: Context) {
         owners.clear()
         release(context, "")
@@ -424,9 +433,22 @@ object RuntimeMediaPause {
         if (action != OwnerReleaseAction.RELEASE_ALL) return
         lastReleaseAt = SystemClock.elapsedRealtime()
         if (ownerId.isNotEmpty()) log("info", "release owner=$ownerId, active=false muted=$muted")
-        if (try { restore(context) } catch (_: Throwable) { false }) muted = false
-        if (holding || focusRequest != null) audio(context)?.let(::abandonFocus)
+        // 解锁离开答题页时先立刻释放朗读占用的 AudioTrack 与 TTS，避免电视音频 HAL 在交还焦点瞬间仍被备用流占用
+        RuntimeSpeechEngine.releaseAudioHardwareNow()
+        val restored = try { restore(context) } catch (_: Throwable) { false }
+        if (restored) {
+            muted = false
+        } else {
+            val appCtx = context.applicationContext ?: context
+            try {
+                Looper.getMainLooper()?.let { looper ->
+                    Handler(looper).postDelayed({ retryRestoreAfterRelease(appCtx) }, RESTORE_RETRY_DELAY_MS)
+                }
+            } catch (_: Throwable) { }
+        }
+        if (focusRequested || holding || focusRequest != null) audio(context)?.let(::abandonFocus)
         focusRequest = null
+        focusRequested = false
         holding = false
         attempts = 0
     }
@@ -434,10 +456,11 @@ object RuntimeMediaPause {
     @Synchronized
     fun stopRuntime() {
         val ctx = RuntimeOsController.currentKernel()?.appContext
-        if (ctx != null && (holding || focusRequest != null)) {
+        if (ctx != null && (focusRequested || holding || focusRequest != null)) {
             audio(ctx)?.let(::abandonFocus)
         }
         focusRequest = null
+        focusRequested = false
         holding = false
         owners.clear()
         attempts = 0

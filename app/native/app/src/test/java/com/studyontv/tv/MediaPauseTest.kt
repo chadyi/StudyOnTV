@@ -100,4 +100,13 @@ class MediaPauseTest {
         assertEquals(2, created)
         assertTrue(abandoned.isEmpty())
     }
+
+    @Test
+    fun transientAudioFocusPreservesTvSignalSourceOnFocusStack() {
+        // 必须使用 AUDIOFOCUS_GAIN_TRANSIENT，避免把 HDMI / LiveTV 信号源永久踢出焦点栈导致答完题无声
+        assertEquals(
+            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
+            com.studyontv.runtime.RuntimeMediaPause.FOCUS_GAIN_TYPE
+        )
+    }
 }
