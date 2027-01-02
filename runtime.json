@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.52",
-  "runtimeCode": 60,
+  "runtimeVersion": "1.4.53",
+  "runtimeCode": 61,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 家长重新验证密码后立即恢复设置放行，拍照答题放行期切到系统设置或受限应用自动收回\n- 改进听力原文自动剥离与朗读回退，避免系统语音与云端朗读重叠\n- 修复远程连接多分片传输与重连偶发中断问题\n- 修复电视端反馈倒计时后遥控器焦点丢失、选人页未响应远程锁屏及多处家长面板兼容问题",
-  "publishedAt": "2027-01-02T05:25:24.236Z",
+  "notes": "- 题库支持单独导出当前题库与导出选中题目，方便分享与分库备份\n- 倒计时角标新增显示时机设置，支持全程显示或仅在最后 3、5、10、15 分钟显示\n- 倒计时角标新增透明度调节，支持清晰、半透明与很淡三档，并在 Android 12+ 保持鼠标与触摸穿透\n- 支持 Tailscale 组网访问与局域网服务端口异常自愈，提升连接稳定性",
+  "publishedAt": "2027-01-02T10:36:59.882Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.52.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/6abf586ece54fbf86695051a4b1f06984d2b137d/StudyOnTV-Runtime-v1.4.52.apk",
-    "sha256": "e50f9276e9a87ea9d145155fde5bad73d8aa58c187d6e5af6ec1226210490cdc",
-    "size": 2640953,
+    "name": "StudyOnTV-Runtime-v1.4.53.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/e96609547d4fee41e766a7e756cff535b54d28ac/StudyOnTV-Runtime-v1.4.53.apk",
+    "sha256": "02cf8c441bfb28af38aff26a0d151472ae588aa06ed34bf1050d37e675ea14f1",
+    "size": 2648297,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
