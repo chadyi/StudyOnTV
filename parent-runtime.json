@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.20",
-  "runtimeCode": 21,
+  "runtimeVersion": "1.0.21",
+  "runtimeCode": 22,
   "minHostApi": 1,
   "maxHostApi": 2,
-  "notes": "- 家长端首页所有设备行均支持长按管理，可直接置顶、取消置顶或移除离线设备\n- 修复同时包含局域网记录与远程配对的设备移除不彻底，以及扫描结束偶发还原已删离线设备的问题\n- 离线设备断线提示页与远程连接异常顶栏同步补充「移除设备」入口",
-  "publishedAt": "2027-01-02T05:59:59.637Z",
+  "notes": "- 新增 mDNS 局域网发现并优化 Wi-Fi 直连与探测超时，改善同局域网偶发连不上设备的问题\n- 支持同时记住设备的局域网与 Tailscale 或域名地址，切换网络后自动回连",
+  "publishedAt": "2027-01-02T10:38:32.104Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.20.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/9df6e2482cf1405dbc17824a0b06f64217c110be/StudyOnTV-ParentRuntime-v1.0.20.apk",
-    "sha256": "4187424df199c68f933a8816940aea4d2b64da888a994e033b0f23a0f27a6f22",
-    "size": 207970,
+    "name": "StudyOnTV-ParentRuntime-v1.0.21.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/d34f04875e393030cc6c56d2a3c474525751debb/StudyOnTV-ParentRuntime-v1.0.21.apk",
+    "sha256": "0eacc6aaae411b09cbb3ed00156a86ca91745ac151decb4af57344097cb37f61",
+    "size": 216353,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
