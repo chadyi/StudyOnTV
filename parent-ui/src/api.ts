@@ -115,7 +115,7 @@ export async function api(
   body?: unknown,
   timeoutMs = defaultTimeout(path, method),
 ) {
-  if (import.meta.env.DEV && previewMode) {
+  if (import.meta.env?.DEV && previewMode) {
     const { previewApi } = await import('./dev-preview');
     return previewApi(path, method, body);
   }
@@ -132,18 +132,26 @@ export async function api(
       cache: 'no-store',
       signal: controller.signal,
     });
-    let result: any;
+    let result: any = null;
+    let parseFailed = false;
     try {
       result = await response.json();
     } catch {
-      throw new Error('设备返回异常，请重试');
+      parseFailed = true;
     }
-    if (!response.ok || result.error) {
-      const error: any = new Error(result.message || result.error || '请求失败');
+    const resultError = result && typeof result === 'object' ? result.error : undefined;
+    const resultMessage = result && typeof result === 'object' ? result.message : undefined;
+    if (!response.ok || resultError) {
+      const error: any = new Error(resultMessage || resultError || (parseFailed ? '设备返回异常，请重试' : '请求失败'));
       error.status = response.status;
       if (response.status === 401 && path !== '/api/auth' && path !== '/api/logout') {
         window.dispatchEvent(new Event('session-expired'));
       }
+      throw error;
+    }
+    if (parseFailed) {
+      const error: any = new Error('设备返回异常，请重试');
+      error.status = response.status;
       throw error;
     }
     return result;

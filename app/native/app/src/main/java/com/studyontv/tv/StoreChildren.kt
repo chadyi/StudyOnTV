@@ -176,16 +176,21 @@ internal fun LocalStore.verifyChildPinImpl(childId: String, pin: String): Boolea
     }
 }
 
-/** 删除孩子档案：连同他的学习记录、错题统计、复习进度、主观题批改和孤儿手写图一起清掉，题目本身保留 */
+internal fun escapeSqliteLike(raw: String): String =
+    raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+/** 删除孩子档案：连同他的学习记录、错题统计、复习进度、主观题批改、扩展文档和孤儿手写图一起清掉，题目本身保留 */
 internal fun LocalStore.deleteChildImpl(id: String): Boolean {
     require(id != LocalStore.DEFAULT_CHILD) { "第一个孩子不能删除，可以改名" }
+    require(isValidChildIdImpl(id)) { "孩子标识无效" }
     val db = writableDatabase
     // 统一锁顺序：永远先 childLock、再 SQLite 写事务，避免与 switchChild()/activeChild() 产生 AB-BA 死锁
     synchronized(childLock) {
         db.beginTransaction()
         try {
             db.delete("children", "id=?", arrayOf(id))
-            db.delete("kv", "k LIKE ?", arrayOf("child:$id:%"))
+            db.delete("kv", "k LIKE ? ESCAPE '\\'", arrayOf("child:${escapeSqliteLike(id)}:%"))
+            try { db.delete("rt_docs", "child=?", arrayOf(id)) } catch (_: Exception) { }
             db.delete("events", "child=?", arrayOf(id))
             db.delete("question_progress", "child=?", arrayOf(id))
             db.delete("question_stats", "child=?", arrayOf(id))

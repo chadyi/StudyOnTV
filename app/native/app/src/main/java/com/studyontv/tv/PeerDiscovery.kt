@@ -82,7 +82,9 @@ object PeerDiscovery {
             selfPort: Int,
             nowMs: Long = System.currentTimeMillis()
         ): Boolean {
-            if (!isPrivateLanIp(peer.ip) || peer.port !in 1024..65535) return false
+            if (peer.ip.isBlank() || peer.port !in 1..65535) return false
+            // 允许已通过校验的手动/跨网段节点（如 Tailscale 100.64.x / HTTPS 443），EU 本地隐私版仍强制 RFC1918
+            if (PeerHostParser.parseManualPeerHost(peer.host, peer.port, LocalOnlyGuard.enabled) == null) return false
             if (!selfId.isNullOrBlank() && peer.id == selfId) return false
             if (!selfIp.isNullOrBlank() && peer.ip == selfIp && peer.port == selfPort) return false
             peers.entries.removeAll { it.value.ip == peer.ip && it.value.port == peer.port && it.key != peer.id }

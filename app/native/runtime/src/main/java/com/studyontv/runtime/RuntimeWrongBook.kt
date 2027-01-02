@@ -123,7 +123,7 @@ internal object RuntimeWrongBook {
 
                 val id = q.optString("id")
                 val wrongCount = (answered - correct).coerceAtLeast(if (lastCorrectIsFalse) 1 else 0)
-                val lastAt = lastAtById[id] ?: 0L
+                val lastAt = lastAtById[id] ?: stats.optLong("lastAt", 0L)
                 val lastWrongAnswer = stats.optString("lastWrongAnswer").trim().ifEmpty { lastWrongById[id].orEmpty() }
                 val options = q.optJSONArray("a") ?: JSONArray()
                 val answer = try { learningPolicy.formatAnswerDisplay(q.toString()) } catch (_: Exception) { "" }

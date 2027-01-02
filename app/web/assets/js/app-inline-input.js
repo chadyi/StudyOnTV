@@ -9,6 +9,8 @@
   var RT_PHOTO_KEY = 'sotv_rt_photo_req';
   var strokes = [];
   var activeStroke = null;
+  var activeCanvas = null;
+  var windowMouseBound = false;
   var voicePrefix = '';
   var webRec = null;
 
@@ -74,39 +76,51 @@
     return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
   }
 
+  function handleStrokeMove(canvas, e) {
+    if (!activeStroke || !canvas) return;
+    if (e.cancelable) e.preventDefault();
+    activeStroke.push(pointFromEvent(canvas, e));
+    redrawCanvas();
+  }
+
+  function handleStrokeEnd() {
+    if (!activeStroke) return;
+    activeStroke = null;
+    activeCanvas = null;
+    exportCanvas();
+  }
+
   function bindHandwriteCanvas() {
     var canvas = $('inlineHandwriteCanvas');
     if (!canvas || canvas._bound) return;
     canvas._bound = true;
     var start = function (e) {
       if (e.cancelable) e.preventDefault();
+      activeCanvas = canvas;
       activeStroke = [pointFromEvent(canvas, e)];
       strokes.push(activeStroke);
       redrawCanvas();
     };
-    var move = function (e) {
-      if (!activeStroke) return;
-      if (e.cancelable) e.preventDefault();
-      activeStroke.push(pointFromEvent(canvas, e));
-      redrawCanvas();
-    };
-    var end = function () {
-      if (!activeStroke) return;
-      activeStroke = null;
-      exportCanvas();
-    };
+    var move = function (e) { handleStrokeMove(canvas, e); };
     canvas.addEventListener('touchstart', start, { passive: false });
     canvas.addEventListener('touchmove', move, { passive: false });
-    canvas.addEventListener('touchend', end);
-    canvas.addEventListener('touchcancel', end);
+    canvas.addEventListener('touchend', handleStrokeEnd);
+    canvas.addEventListener('touchcancel', handleStrokeEnd);
     canvas.addEventListener('mousedown', start);
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', end);
+    // 全局 mousemove/mouseup 只注册一次，避免每切一道手写题就叠加泄漏监听器
+    if (!windowMouseBound) {
+      windowMouseBound = true;
+      window.addEventListener('mousemove', function (e) {
+        if (activeStroke && activeCanvas) handleStrokeMove(activeCanvas, e);
+      });
+      window.addEventListener('mouseup', handleStrokeEnd);
+    }
   }
 
   function resetInlineHandwrite() {
     strokes = [];
     activeStroke = null;
+    activeCanvas = null;
   }
 
   function toggleInlineHandwrite() {

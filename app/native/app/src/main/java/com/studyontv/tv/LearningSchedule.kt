@@ -51,7 +51,7 @@ internal class ScheduleWindow(
     val until: String
 )
 
-/** 在 9 天窗口内查找下一个开放半小时槽；若周计划全禁（无任何 '1'）返回 0L，避免误报当前时刻或明日零点。 */
+/** 在 16 天窗口内查找下一个开放半小时槽（覆盖连续 9 天春节长假等场景）；若周计划全禁（无任何 '1'）返回 0L，避免误报当前时刻或明日零点。 */
 internal fun findNextAvailableSlotMillisImpl(
     slots: List<String>,
     nowMs: Long,
@@ -67,7 +67,7 @@ internal fun findNextAvailableSlotMillisImpl(
         }
         set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }
-    for (offset in 0..8) {
+    for (offset in 0..15) {
         val day = (base.clone() as Calendar).apply {
             add(Calendar.DAY_OF_YEAR, offset)
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)

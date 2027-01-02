@@ -408,7 +408,8 @@ object ParentApkPreloader {
                     break
                 }
                 val active = conn!!
-                val total = active.contentLengthLong
+                val total = active.getHeaderField("Content-Length")?.trim()?.toLongOrNull()
+                    ?: active.contentLength.toLong()
                 val digest = MessageDigest.getInstance("SHA-256")
                 var written = 0L
                 var lastPct = -1

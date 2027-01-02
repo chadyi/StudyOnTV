@@ -76,11 +76,14 @@ object IntegrationAuth {
         return Scope(p.getBoolean("read", true), p.getBoolean("control", false))
     }
 
-    /** 简单的总量限流：令牌已经足够随机，这里只防脚本反复刷接口。 */
+    /** 简单的总量限流：令牌已经足够随机，这里只防脚本反复刷接口（使用单调钟避免 NTP 校时回跳卡死窗口）。 */
     @Synchronized
     fun takeBudget(): Boolean {
-        val now = System.currentTimeMillis()
-        if (now - windowStart > 60_000) { windowStart = now; windowCount = 0 }
+        val now = System.nanoTime() / 1_000_000L
+        if (windowStart == 0L || now - windowStart > 60_000L || now < windowStart) {
+            windowStart = now
+            windowCount = 0
+        }
         windowCount++
         return windowCount <= PER_MINUTE
     }

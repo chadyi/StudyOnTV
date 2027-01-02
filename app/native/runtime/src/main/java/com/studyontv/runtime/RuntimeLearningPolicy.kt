@@ -85,6 +85,7 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         )
         private val PRESERVED_MATH_SYMBOLS = setOf(
             '+', '-', '*', '/', '%', '‰', '=', '<', '>', '^',
+            '(', ')', '[', ']', '{', '}', '|',
             '′', '″', '°', '∠', '√', '∛', '∜', 'π', '±', '∞',
             '≤', '≥', '≠', '≈', '≡', '×', '÷', '△', '⊥', '∥',
             '≌', '∽', '⊙', '⌒', '∵', '∴', 'Δ'
@@ -97,8 +98,25 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         private val RADICAL_SINGLE_ATOM_RE = Regex("([√∛∜])\\(([0-9]+(?:\\.[0-9]+)?|[a-z])\\)")
         private val DEGREE_MINUTE_RE = Regex("°\\s*(\\d+)\\s*'")
         private val MINUTE_SECOND_RE = Regex("′\\s*(\\d+)\\s*\"")
-        private val TRAILING_SENTENCE_PUNCT_RE = Regex("[。！!？?，,；;：:.]+$")
         private val LEADING_SENTENCE_PUNCT_RE = Regex("^[。！!？?，,；;：:]+")
+    }
+
+    private fun stripTrailingSentencePunct(value: String): String {
+        var end = value.length
+        while (end > 0) {
+            val c = value[end - 1]
+            if (c == '!') {
+                // 保留阶乘（如 5!、(n+1)!），仅剥离普通句子末尾感叹号
+                val prev = if (end >= 2) value[end - 2] else '\u0000'
+                if (prev.isDigit() || prev == ')') break
+                end--
+            } else if (c in "。！？?，,；;：:.") {
+                end--
+            } else {
+                break
+            }
+        }
+        return value.substring(0, end)
     }
 
     /** 在 NFKC 归一化之前保留上标幂次（如 x²→x^2）与分数语义（如 ½→1/2），防止 NFKC 把 x² 压扁成 x2。 */
@@ -127,7 +145,7 @@ internal class RuntimeLearningPolicy : LearningPolicy {
             }
             when (c) {
                 '\u2044' -> sb.append('/')
-                '\u2212' -> sb.append('-')
+                '\u2212', '\u2013' -> sb.append('-')
                 else -> sb.append(c)
             }
             i++
@@ -146,7 +164,9 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         val sb = StringBuilder(base.length)
         for (i in base.indices) {
             val c = base[i]
-            val keepMath = c in PRESERVED_MATH_SYMBOLS
+            val keepMath = c in PRESERVED_MATH_SYMBOLS ||
+                (c == '!' && ((i + 1 < base.length && base[i + 1] == '=') || (i > 0 && (base[i - 1].isDigit() || base[i - 1] == ')')))) ||
+                (c == ':' && i > 0 && i + 1 < base.length && base[i - 1].isLetterOrDigit() && base[i + 1].isLetterOrDigit())
             val keepDecimal = c == '.' && i > 0 && i + 1 < base.length && base[i - 1].isDigit() && base[i + 1].isDigit()
             if (keepMath || keepDecimal) {
                 sb.append(c)
@@ -169,7 +189,7 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         var s = normalizeTextExact(value)
         if (s.isEmpty()) return ""
         s = LEADING_SENTENCE_PUNCT_RE.replace(s, "")
-        s = TRAILING_SENTENCE_PUNCT_RE.replace(s, "").trim()
+        s = stripTrailingSentencePunct(s).trim()
         if (s.isEmpty()) return ""
         s = s.replace("×", "*")
             .replace("÷", "/")
@@ -348,7 +368,16 @@ internal class RuntimeLearningPolicy : LearningPolicy {
         val allowedTypes = if (req.typeMixEnabled) req.typeWeights.filterValues { it > 0 }.keys else emptySet()
 
         if (req.afterWrong) {
-            if (allowedTypes.isNotEmpty()) {
+            val focusWrong = req.focus == "wrong"
+            val focusDueMissed = req.focus == "due" && req.spacedWrongOnly
+            if (focusWrong || focusDueMissed) {
+                val unseenFocused = query(seen, focusWrong, focusDueMissed, emptySet())
+                if (unseenFocused != null) return QuestionPickResult(unseenFocused, cycled = false)
+                val cycledFocused = query(onlyLast, focusWrong, focusDueMissed, emptySet())
+                    ?: query(emptySet(), focusWrong, focusDueMissed, emptySet())
+                if (cycledFocused != null) return QuestionPickResult(cycledFocused, cycled = true)
+            }
+            if (allowedTypes.isNotEmpty() && !focusWrong && !focusDueMissed) {
                 val unseen = query(seen, false, false, allowedTypes)
                 if (unseen != null) return QuestionPickResult(unseen, cycled = false)
                 val cycledAllowed = query(onlyLast, false, false, allowedTypes) ?: query(emptySet(), false, false, allowedTypes)

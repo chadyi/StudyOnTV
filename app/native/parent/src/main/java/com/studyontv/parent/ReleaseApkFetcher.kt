@@ -43,6 +43,9 @@ object ReleaseApkFetcher {
     private fun manifestUrls(): List<String> = ParentRuntimeManager.withFallback { it.apkManifestUrls() }
 
     fun fetchLatestMeta(flavor: TvProvisioner.TargetFlavor): ReleaseMeta {
+        if (BuildConfig.LOCAL_ONLY) {
+            throw IOException("仅本地隐私版不支持在线获取安装包，请改选「本地安装包」")
+        }
         val errors = ArrayList<String>()
         try {
             fetchFromPgyer(flavor)?.let { return it }
@@ -190,6 +193,9 @@ object ReleaseApkFetcher {
         meta: ReleaseMeta,
         onProgress: (percent: Int) -> Unit
     ): File {
+        if (BuildConfig.LOCAL_ONLY) {
+            throw IOException("仅本地隐私版不支持在线下载安装包，请改选「本地安装包」")
+        }
         val dir = File(context.cacheDir, "apks").apply { mkdirs() }
         val target = cachedApkFile(context, meta.flavor, meta.version)
 
@@ -198,7 +204,7 @@ object ReleaseApkFetcher {
             return target
         }
 
-        val tmp = File(dir, "${target.name}.downloading")
+        val tmp = File(dir, "${target.name}.${System.nanoTime()}.downloading")
         if (tmp.exists()) tmp.delete()
 
         var currentUrl = meta.downloadUrl
@@ -234,7 +240,9 @@ object ReleaseApkFetcher {
             }
 
             val active = conn!!
-            val total = active.contentLengthLong.takeIf { it > 0L } ?: meta.expectedSize
+            val parsedLen = active.getHeaderField("Content-Length")?.trim()?.toLongOrNull()
+                ?: active.contentLength.toLong()
+            val total = parsedLen.takeIf { it > 0L } ?: meta.expectedSize
             val digest = MessageDigest.getInstance("SHA-256")
             var written = 0L
             var lastPct = -1

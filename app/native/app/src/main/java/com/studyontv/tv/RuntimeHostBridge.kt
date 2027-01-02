@@ -137,6 +137,10 @@ internal class RuntimeHostBridge(private val appCtx: Context) : HostBridge {
                 SpeechReader.deliverRuntimeNotice(payloadJson)
                 JSONObject().put("ok", true).toString()
             }
+            "speech_stop" -> {
+                SpeechReader.stop()
+                JSONObject().put("ok", true).toString()
+            }
             "quota_state_read" -> readQuotaStateJson().toString()
             "quota_state_write" -> writeQuotaStateFromRuntime(payload).toString()
             else -> JSONObject().put("ok", false).put("error", "unsupported_action").toString()

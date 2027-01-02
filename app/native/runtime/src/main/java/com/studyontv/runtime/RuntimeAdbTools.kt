@@ -295,12 +295,19 @@ object RuntimeAdbTools {
                 }
             }
 
-            socket.soTimeout = timeoutMs
+            val deadlineNs = System.nanoTime() + timeoutMs.toLong().coerceAtLeast(1L) * 1_000_000L
+            socket.soTimeout = timeoutMs.coerceAtLeast(1)
             val localId = 1
             writePacket(output, Packet(A_OPEN, localId, 0, "shell:$command\u0000".toByteArray(Charsets.UTF_8)))
             val remoteId = awaitStreamOpen(input, output, peerVersion, localId)
             val out = ByteArrayOutputStream()
             while (true) {
+                val remainMs = ((deadlineNs - System.nanoTime()) / 1_000_000L).toInt()
+                if (remainMs <= 0) {
+                    try { writePacket(output, Packet(A_CLSE, localId, remoteId, EMPTY)) } catch (_: Exception) { }
+                    throw SocketTimeoutException("本机 ADB 命令执行超时")
+                }
+                socket.soTimeout = remainMs
                 val pkt = readPacket(input, peerVersion)
                 when (pkt.command) {
                     A_WRTE -> {
@@ -308,6 +315,11 @@ object RuntimeAdbTools {
                             if (out.size() < maxBytes) {
                                 val remain = maxBytes - out.size()
                                 out.write(pkt.payload, 0, minOf(pkt.payload.size, remain))
+                            }
+                            if (out.size() >= maxBytes) {
+                                // 达到输出上限后立即发送 A_CLSE 终止流，避免 logcat 等持续输出命令锁死线程
+                                try { writePacket(output, Packet(A_CLSE, localId, pkt.arg0, EMPTY)) } catch (_: Exception) { }
+                                break
                             }
                             writePacket(output, Packet(A_OKAY, localId, pkt.arg0, EMPTY))
                         } else {

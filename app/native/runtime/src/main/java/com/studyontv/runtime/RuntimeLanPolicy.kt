@@ -120,19 +120,18 @@ internal class RuntimeLanPolicy(
         if (!request.isDevice && !request.isParent && !request.hasIntegration) {
             return LanAccessDecision(401, "unauthorized")
         }
-        if (request.hasIntegration && !request.isDevice && !request.isParent) {
+        if (request.isParent) return null
+        val devicePermitted = request.isDevice && isDeviceRouteAllowed(request.method, request.path)
+        if (devicePermitted) return null
+        if (request.hasIntegration) {
             val scope = integrationRequiredScope(request.method, request.path)
                 ?: return LanAccessDecision(403, "forbidden", "这个接口需要家长登录")
             if ((scope == "read" && !request.integrationRead) || (scope == "control" && !request.integrationControl)) {
                 return LanAccessDecision(403, "forbidden", "集成令牌没有这个权限")
             }
+            return null
         }
-        if (request.isDevice && !request.isParent && !request.hasIntegration &&
-            !isDeviceRouteAllowed(request.method, request.path)
-        ) {
-            return LanAccessDecision(403, "forbidden")
-        }
-        return null
+        return LanAccessDecision(403, "forbidden")
     }
 
     override fun maxRequestBodyBytes(path: String, isPublicApi: Boolean, isParent: Boolean, isDevice: Boolean): Long = when {
@@ -184,7 +183,7 @@ internal class RuntimeLanPolicy(
         val octets = IntArray(4)
         for (i in 0..3) {
             val p = parts[i]
-            if (p.isEmpty() || p.length > 3 || p.any { it !in '0'..'9' }) return false
+            if (p.isEmpty() || p.length > 3 || (p.length > 1 && p[0] == '0') || p.any { it !in '0'..'9' }) return false
             val v = p.toIntOrNull() ?: return false
             if (v !in 0..255) return false
             octets[i] = v

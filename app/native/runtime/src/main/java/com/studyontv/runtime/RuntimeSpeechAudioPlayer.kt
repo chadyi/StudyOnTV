@@ -265,7 +265,8 @@ object RuntimeSpeechAudioPlayer {
         request: Int,
         configuredMode: String = mode,
         localOnly: Boolean = false,
-        previousCloudError: String = ""
+        previousCloudError: String = "",
+        allowSystemFallback: Boolean = true
     ) {
         if (index >= parts.size || RuntimeSpeechEngine.currentGeneration() != request) return
         worker.execute {
@@ -309,9 +310,13 @@ object RuntimeSpeechAudioPlayer {
                             onStarted = if (index == 0) {
                                 { RuntimeSpeechEngine.notify(true, mode, "ok", language, language, false, "", request) }
                             } else null,
-                            onDone = { cloudPart(context, main, parts, index + 1, language, config, gradingJson, mode, request, configuredMode, localOnly, previousCloudError) },
+                            onDone = { cloudPart(context, main, parts, index + 1, language, config, gradingJson, mode, request, configuredMode, localOnly, previousCloudError, allowSystemFallback) },
                             onError = {
-                                RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode)
+                                if (allowSystemFallback) {
+                                    RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode)
+                                } else {
+                                    RuntimeSpeechEngine.notify(false, mode, "cloud-unavailable", language, "", true, "云端语音播放失败，请检查网络或电视语音设置", request)
+                                }
                             }
                         )
                     }
@@ -338,7 +343,7 @@ object RuntimeSpeechAudioPlayer {
                                     RuntimeSpeechEngine.markSpeaking(false)
                                     if (player === mp) player = null
                                     if (audioFile == file) audioFile = null
-                                    cloudPart(context, main, parts, index + 1, language, config, gradingJson, mode, request, configuredMode, localOnly, previousCloudError)
+                                    cloudPart(context, main, parts, index + 1, language, config, gradingJson, mode, request, configuredMode, localOnly, previousCloudError, allowSystemFallback)
                                 }
                             }
                             setOnErrorListener { mp, what, extra ->
@@ -348,8 +353,12 @@ object RuntimeSpeechAudioPlayer {
                                     RuntimeSpeechEngine.markSpeaking(false)
                                     if (player === mp) player = null
                                     if (audioFile == file) audioFile = null
-                                    log("warn", "cloud audio error mode=$mode what=$what extra=$extra, fallback to system")
-                                    RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode)
+                                    log("warn", "cloud audio error mode=$mode what=$what extra=$extra, fallback=$allowSystemFallback")
+                                    if (allowSystemFallback) {
+                                        RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode)
+                                    } else {
+                                        RuntimeSpeechEngine.notify(false, mode, "cloud-unavailable", language, "", true, "云端语音播放失败（what=$what extra=$extra）", request)
+                                    }
                                 }
                                 true
                             }
@@ -357,11 +366,15 @@ object RuntimeSpeechAudioPlayer {
                             if (index == 0) RuntimeSpeechEngine.notify(true, mode, "ok", language, language, false, "", request)
                         }
                     } catch (e: Exception) {
-                        log("warn", "cloud playback failed mode=$mode ${e.javaClass.simpleName}: ${e.message.orEmpty().take(120)}, fallback to system")
+                        log("warn", "cloud playback failed mode=$mode ${e.javaClass.simpleName}: ${e.message.orEmpty().take(120)}, fallback=$allowSystemFallback")
                         try { player?.release() } catch (_: Exception) { }
                         player = null; file.delete(); audioFile = null
                         if (RuntimeSpeechEngine.currentGeneration() == request) {
-                            RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode)
+                            if (allowSystemFallback) {
+                                RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode)
+                            } else {
+                                RuntimeSpeechEngine.notify(false, mode, "cloud-unavailable", language, "", true, "云端语音播放失败：${e.message.orEmpty().take(80)}", request)
+                            }
                         }
                     }
                 }
@@ -379,7 +392,8 @@ object RuntimeSpeechAudioPlayer {
                         cloudPart(
                             context, main, edgeParts, 0, language, config, gradingJson,
                             mode = "edge", request = request, configuredMode = "edge",
-                            localOnly = localOnly, previousCloudError = cloudNotice
+                            localOnly = localOnly, previousCloudError = cloudNotice,
+                            allowSystemFallback = allowSystemFallback
                         )
                     }
                     return@execute
@@ -389,8 +403,13 @@ object RuntimeSpeechAudioPlayer {
                 } else {
                     cloudNotice
                 }
+                if (!allowSystemFallback) {
+                    log("warn", "cloud synth failed mode=$mode ${e.javaClass.simpleName}: $errMsg (system already failed)")
+                    RuntimeSpeechEngine.notify(false, mode, "cloud-unavailable", language, "", true, finalNotice, request)
+                    return@execute
+                }
+                // 先回退系统朗读，仅在系统朗读也不可用时才上报失败，避免系统朗读正常发声时误退回听力次数或弹失败提示
                 log("warn", "cloud synth failed mode=$mode ${e.javaClass.simpleName}: $errMsg, fallback to system")
-                RuntimeSpeechEngine.notify(false, mode, "cloud-unavailable", language, "", true, finalNotice, request)
                 main.post {
                     if (RuntimeSpeechEngine.currentGeneration() != request) return@post
                     RuntimeSpeechEngine.fallbackToSystem(context, parts.drop(index).joinToString(""), language, request, mode, finalNotice)
@@ -427,11 +446,11 @@ object RuntimeSpeechAudioPlayer {
         val startedAtMs: Long
     ) {
         private val safeRate = sampleRate.coerceAtLeast(8_000).toLong()
-        private val maxPlausibleStep = safeRate * 2L
         val durationMs: Long = (totalFrames * 1000L / safeRate).coerceAtLeast(0L)
         private val minWallMs: Long = ((durationMs * 85L) / 100L).coerceAtMost(durationMs)
         private val maxWallMs: Long = durationMs + 3_000L
         private var lastHead: Long = initialHead and 0xFFFFFFFFL
+        private var lastPollMs: Long = startedAtMs
         var playedFrames: Long = 0L
             private set
 
@@ -439,6 +458,9 @@ object RuntimeSpeechAudioPlayer {
         fun shouldContinue(rawHead: Long, nowMs: Long): Boolean {
             val head = rawHead and 0xFFFFFFFFL
             val delta = (head - lastHead) and 0xFFFFFFFFL
+            // 阻塞式 AudioTrack.write() 超过 2 秒时，按实际流逝墙钟扩展合理帧增量上限，防止把已播帧误判为下溢而丢弃
+            val dtMs = (nowMs - lastPollMs).coerceAtLeast(1_000L)
+            val maxPlausibleStep = safeRate * ((dtMs / 1_000L) + 2L)
             if (delta in 1L..maxPlausibleStep) {
                 playedFrames += delta
             } else if (delta > maxPlausibleStep) {
@@ -446,6 +468,7 @@ object RuntimeSpeechAudioPlayer {
                 if (head in 1L..maxPlausibleStep) playedFrames += head
             }
             lastHead = head
+            lastPollMs = nowMs
             val elapsed = (nowMs - startedAtMs).coerceAtLeast(0L)
             if (elapsed >= maxWallMs) return false
             if (playedFrames >= totalFrames && elapsed >= minWallMs) return false

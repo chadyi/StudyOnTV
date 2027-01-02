@@ -165,6 +165,25 @@ function triggerBrowserDownload(filename: string, blob: Blob): void {
   setTimeout(() => URL.revokeObjectURL(url), BLOB_REVOKE_DELAY_MS);
 }
 
+async function blobToUint8Array(blob: Blob): Promise<Uint8Array> {
+  if (typeof blob.arrayBuffer === 'function') {
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  // 兼容 Android 8/9 Chromium 64-75 WebView（尚未实现 Blob.prototype.arrayBuffer）
+  return await new Promise<Uint8Array>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) {
+        resolve(new Uint8Array(reader.result));
+      } else {
+        reject(new Error('blob-read-failed'));
+      }
+    };
+    reader.onerror = () => reject(reader.error || new Error('blob-read-failed'));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 /**
  * 统一文件导出入口：
  * 1. 家长端 App / 手机受控端内置 WebView：通过原生桥落盘至下载目录并拉起系统分享；
@@ -176,7 +195,7 @@ export async function exportFile(opts: ExportFileOptions): Promise<ExportFileRes
   const mimeType = opts.mimeType || opts.blob.type || 'application/octet-stream';
   const bridges = resolveNativeBridges();
   if (bridges.length > 0) {
-    const bytes = new Uint8Array(await opts.blob.arrayBuffer());
+    const bytes = await blobToUint8Array(opts.blob);
     for (const invoke of bridges) {
       const nativeResult = exportViaBridge(invoke, opts.filename, mimeType, bytes, share);
       if (nativeResult) return nativeResult;

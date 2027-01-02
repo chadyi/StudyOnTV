@@ -167,6 +167,7 @@
     var prevExemptKey = (state.exemptApps || []).map(function (item) { return (item.packageName || '') + ':' + (item.label || ''); }).join('|');
     app.loadState(function (error) {
       if (error) return;
+      if (state.screen === 'dictation' || (app.isDictationActive && app.isDictationActive())) return;
       if (state.choosingChild) {
         state.wasFree = !!state.learning.free;
         if (app.setTopPill) app.setTopPill('');

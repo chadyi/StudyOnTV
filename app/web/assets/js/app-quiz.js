@@ -38,6 +38,7 @@
     state.busy = true;
     app.request('/api/quiz/start', payload, function (error, result) {
       state.busy = false;
+      if (state.screen === 'dictation' || (app.isDictationActive && app.isDictationActive())) return;
       if (error) {
         showRetry(error);
         return;
@@ -189,7 +190,8 @@
         // 听力题只播听力文本且默认出题自动播一次，不要求家长先开启全局「自动朗读」开关
         app.rt.lastAutoReadKey = readKey;
         app.playListen(item);
-      } else if (item.audio && state.speech && state.speech.autoRead && window.SOTVNative) {
+      } else if (item.audio && window.SOTVNative) {
+        // 带音频附件的听力题与 listen 保持一致：进入题目自动播放一次，无需先开全局自动朗读
         app.rt.lastAutoReadKey = readKey;
         app.nativeCall('playAudio', [item.audio]);
       } else if (state.speech && state.speech.autoRead) {

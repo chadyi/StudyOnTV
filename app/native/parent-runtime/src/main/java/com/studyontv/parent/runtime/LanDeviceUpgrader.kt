@@ -308,6 +308,10 @@ object LanDeviceUpgrader {
         var statusObj = parseJsonOrNull(statusResp.body)
             ?: return emit(UpgradeUiState(Stage.FALLBACK_ADB, "设备返回异常，已切到无线 ADB"))
 
+        if (statusObj.optBoolean("localOnly", false)) {
+            return emit(UpgradeUiState(Stage.LOCAL_ONLY_DEVICE, "该设备为纯本地隐私版，不支持在线更新"))
+        }
+
         // 若设备已经在安装流程中，直接回报当前状态，不重复提交
         val existingState = statusObj.optString("installState").trim().lowercase(Locale.US)
         if (existingState == "installing") {
@@ -325,6 +329,9 @@ object LanDeviceUpgrader {
                 return emit(mapNonSuccessHttp(checkResp, "触发更新检查"))
             }
             parseJsonOrNull(checkResp.body)?.let { statusObj = it }
+            if (statusObj.optBoolean("localOnly", false)) {
+                return emit(UpgradeUiState(Stage.LOCAL_ONLY_DEVICE, "该设备为纯本地隐私版，不支持在线更新"))
+            }
             var polls = 0
             while (!statusObj.optBoolean("hasUpdate", false) && polls < CHECK_POLL_MAX) {
                 val stillChecking = statusObj.optBoolean("checking", false)
@@ -334,6 +341,9 @@ object LanDeviceUpgrader {
                 statusResp = callDeviceHttp(bridge, "GET", "$baseUrl/api/update", token, timeoutMs = 5_000)
                 if (!statusResp.ok) return emit(mapNonSuccessHttp(statusResp, "查询更新结果"))
                 statusObj = parseJsonOrNull(statusResp.body) ?: break
+                if (statusObj.optBoolean("localOnly", false)) {
+                    return emit(UpgradeUiState(Stage.LOCAL_ONLY_DEVICE, "该设备为纯本地隐私版，不支持在线更新"))
+                }
                 lastSilentCap = statusObj.optString("silentCapability").trim().lowercase(Locale.US).ifEmpty { lastSilentCap }
             }
             if (!statusObj.optBoolean("hasUpdate", false)) {

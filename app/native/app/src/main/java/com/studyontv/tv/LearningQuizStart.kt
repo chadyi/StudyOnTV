@@ -148,6 +148,10 @@ internal fun LearningEngine.startImpl(options: JSONObject): JSONObject {
         round = null
     }
     val voluntary = decision.voluntary
+    // 强制解锁答题时不能沿用此前自由时段残留的自主练习（voluntary=true），否则做完一轮也不会发放观看时长
+    if (round != null && !voluntary && round.optBoolean("voluntary")) {
+        round = null
+    }
     // 自主学习（无管控、已达标或空闲时从学习主页点不同专项）允许切换专项；强制解锁中的半途任务不允许重置逃课
     if (round != null && explicitStudy && (!supervision || voluntary || round.optBoolean("voluntary"))) {
         val changed = (focus.isNotEmpty() && focus != round.optString("focus")) ||

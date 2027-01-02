@@ -17,7 +17,15 @@ internal fun computeRemoteOverrideLeftMs(
     nowWall: Long
 ): Long {
     val sameBoot = TimePolicy.isSameBoot(record, currentBoot, elapsed) && record.optLong("untilElapsed") > 0L
-    return if (sameBoot) record.optLong("untilElapsed") - elapsed else record.optLong("until") - nowWall
+    if (sameBoot) return record.optLong("untilElapsed") - elapsed
+    val at = record.optLong("at", 0L)
+    if (at > 0L && nowWall + 60_000L < at) {
+        // 断电后 RTC 回退至 1970 等远早于记录创建时间的值：按已失效处理，避免重启复活已过期解锁
+        return 0L
+    }
+    val wallLeft = record.optLong("until") - nowWall
+    val minutes = record.optInt("minutes", 0)
+    return if (minutes > 0) wallLeft.coerceAtMost(minutes * 60_000L) else wallLeft
 }
 
 /**

@@ -47,7 +47,9 @@ internal class LanStaticAssets(
             path.startsWith("/assets/") -> "web" + path to mime(path)
             else -> if (local) "web/index.html" to "text/html; charset=utf-8" else "admin/index.html" to "text/html; charset=utf-8"
         }
-        if (assetPath.contains("..")) return server.reply(out, 404, "text/plain; charset=utf-8", "404".toByteArray(), origin = origin)
+        if (assetPath.contains("..") || assetPath.contains("//") || assetPath.contains("/./") || assetPath.endsWith("/.")) {
+            return server.reply(out, 404, "text/plain; charset=utf-8", "404".toByteArray(), origin = origin)
+        }
         val hashed = Regex("-[A-Za-z0-9_-]{8}\\.(js|css)$").containsMatchIn(assetPath) || assetPath.contains("/vendor/")
         val cache = if (hashed) "public, max-age=31536000, immutable" else "no-cache"
         val etag = currentEtag()
@@ -58,9 +60,12 @@ internal class LanStaticAssets(
             val cacheKey = "$etag|$assetPath"
             val bytes = if (gzip && compressible) {
                 extra["Content-Encoding"] = "gzip"; extra["Vary"] = "Accept-Encoding"
-                gzipCache.getOrPut(cacheKey) {
+                gzipCache[cacheKey] ?: run {
                     val raw = assetBytes(assetPath)
-                    ByteArrayOutputStream().also { buf -> GZIPOutputStream(buf).use { it.write(raw) } }.toByteArray()
+                    val compressed = ByteArrayOutputStream().also { buf -> GZIPOutputStream(buf).use { it.write(raw) } }.toByteArray()
+                    // 限制内存缓存条目数，防止局域网未鉴权构造变体路径打爆低配电视内存
+                    if (gzipCache.size < 128) gzipCache[cacheKey] = compressed
+                    compressed
                 }
             } else assetBytes(assetPath)
             server.reply(out, 200, contentType, bytes, extra, origin)

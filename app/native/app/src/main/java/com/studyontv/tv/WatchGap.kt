@@ -39,7 +39,7 @@ object WatchGap {
         return awake.coerceAtMost(maxMs.coerceAtLeast(0L))
     }
 
-    /** 心跳节流：计时中每 5 秒写一次；停止计时时立刻写一次 inactive */
+    /** 心跳节流：计时中每 5 秒写一次（从 inactive 恢复计时时立刻补写一次）；停止计时时立刻写一次 inactive */
     fun beatDue(lastBeatAt: Long, now: Long, counting: Boolean, alreadyInactive: Boolean): Boolean =
-        counting && (lastBeatAt <= 0L || now - lastBeatAt >= 5_000L) || !counting && !alreadyInactive
+        counting && (alreadyInactive || lastBeatAt <= 0L || now - lastBeatAt >= 5_000L) || !counting && !alreadyInactive
 }

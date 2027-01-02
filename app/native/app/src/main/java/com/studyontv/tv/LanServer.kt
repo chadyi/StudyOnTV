@@ -68,7 +68,8 @@ class LanServer(
     }
 
     private var socket: ServerSocket? = null
-    private val pool = Executors.newFixedThreadPool(if (BuildConfig.FLAVOR == "tv") 4 else 6)
+    // 预留足够线程容纳热更路由内环 localApi() 递归调用，避免 4 个并发请求把线程池占满导致自死锁
+    private val pool = Executors.newFixedThreadPool(if (BuildConfig.FLAVOR == "tv") 8 else 10)
     internal val router = Router()
     private val staticAssets = LanStaticAssets(context, assets)
     @Volatile private var running = false
@@ -158,7 +159,8 @@ class LanServer(
                         (adminKey != null && AdminAuth.verify(context, adminKey))
                     val integrationToken = token?.takeIf { it.startsWith("sotv_") }
                     integration = IntegrationAuth.verify(context, integrationToken)
-                    if (integration != null && !deviceAccess && !parent && !IntegrationAuth.takeBudget()) {
+                    val allowedByDevice = deviceAccess && LanAccessPolicy.isDeviceRouteAllowed(method, path)
+                    if (integration != null && !parent && !allowedByDevice && !IntegrationAuth.takeBudget()) {
                         return json(out, 429, err("too_many_requests").put("message", "请求太频繁，请稍后再试"), origin)
                     }
                     if (!deviceAccess && !parent && integration == null) {

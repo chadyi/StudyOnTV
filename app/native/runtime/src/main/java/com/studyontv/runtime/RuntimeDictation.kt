@@ -71,7 +71,13 @@ object RuntimeDictation {
         }
     }
 
+    private fun stopSpeechSafe(host: HostBridge?) {
+        try { RuntimeSpeechEngine.stop() } catch (_: Throwable) { }
+        try { host?.performControlAction("speech_stop", "{}") } catch (_: Throwable) { }
+    }
+
     fun stopRuntime() {
+        val bridgeToStop: HostBridge?
         val bridgeToRefresh: HostBridge?
         synchronized(lock) {
             cancelScheduledLocked()
@@ -84,11 +90,13 @@ object RuntimeDictation {
             waitingManual = false
             updatedAt = 0L
             updatedAtMono = 0L
+            bridgeToStop = activeBridge
             bridgeToRefresh = if (hadGate) activeBridge else null
             activeBridge = null
             executor?.shutdownNow()
             executor = null
         }
+        stopSpeechSafe(bridgeToStop)
         try { bridgeToRefresh?.refreshGateNow() } catch (_: Throwable) { }
     }
 
@@ -263,6 +271,7 @@ object RuntimeDictation {
         }
         val action = input.optString("action").trim()
         var refreshGate = false
+        var shouldStopSpeech = false
         synchronized(lock) {
             expireIfStaleLocked()
             when (action) {
@@ -272,6 +281,7 @@ object RuntimeDictation {
                         stepToken++
                         state = STATE_PAUSED
                         touchUpdatedLocked()
+                        shouldStopSpeech = true
                     }
                 }
                 "resume" -> {
@@ -295,20 +305,24 @@ object RuntimeDictation {
                             startSpeakingLocked(host, currentIndex + 1)
                         } else {
                             enterAnswersLocked()
+                            shouldStopSpeech = true
                         }
                     }
                 }
                 "finish" -> {
                     if (state == STATE_PLAYING || state == STATE_PAUSED) {
                         enterAnswersLocked()
+                        shouldStopSpeech = true
                     }
                 }
                 "close" -> {
                     refreshGate = closeSessionLocked()
+                    shouldStopSpeech = true
                 }
                 else -> return err(400, "bad_action", "不支持的听写操作")
             }
         }
+        if (shouldStopSpeech) stopSpeechSafe(host)
         if (refreshGate) try { host.refreshGateNow() } catch (_: Throwable) { }
         return ok(parentStateJson(host))
     }
@@ -319,11 +333,15 @@ object RuntimeDictation {
         }
         val action = input.optString("action").trim()
         var refreshGate = false
+        var shouldStopSpeech = false
         var answerToSpeak: Pair<String, String>? = null
         synchronized(lock) {
             expireIfStaleLocked()
             when (action) {
-                "close" -> refreshGate = closeSessionLocked()
+                "close" -> {
+                    refreshGate = closeSessionLocked()
+                    shouldStopSpeech = true
+                }
                 "repeat" -> {
                     if ((state == STATE_PLAYING || state == STATE_PAUSED) && items.isNotEmpty()) {
                         startSpeakingLocked(host, currentIndex)
@@ -335,6 +353,7 @@ object RuntimeDictation {
                             startSpeakingLocked(host, currentIndex + 1)
                         } else {
                             enterAnswersLocked()
+                            shouldStopSpeech = true
                         }
                     }
                 }
@@ -348,6 +367,7 @@ object RuntimeDictation {
                 else -> return err(400, "bad_action", "不支持的设备端操作")
             }
         }
+        if (shouldStopSpeech) stopSpeechSafe(host)
         if (refreshGate) try { host.refreshGateNow() } catch (_: Throwable) { }
         answerToSpeak?.let { (word, lang) -> try { host.speak(word, lang) } catch (_: Throwable) { } }
         return ok(deviceStateJson())

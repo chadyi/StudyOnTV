@@ -142,7 +142,7 @@ object RuntimeCloudSpeech {
 
     fun prepareSave(currentSpeech: JSONObject, currentGrading: JSONObject, input: JSONObject): ValidatedSpeechSave {
         val next = JSONObject(currentSpeech.toString())
-        val mode = input.optString("mode", "system")
+        val mode = if (input.has("mode")) input.optString("mode", "system") else currentSpeech.optString("mode", "auto").ifBlank { "auto" }
         require(mode in MODES) { "未知朗读通路" }
         val childPatch = extractChildReadingPatch(input)
         next.put("mode", mode)

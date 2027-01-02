@@ -41,7 +41,7 @@ class VideoLessons(private val store: LocalStore, private val random: Random = R
             random: Random = Random()
         ): Int {
             if (urls.size <= 1) return 0
-            if (playOrder != ORDER_RANDOM) return Math.floorMod(sequence, urls.size)
+            if (playOrder != ORDER_RANDOM) return ((sequence % urls.size) + urls.size) % urls.size
             val candidates = urls.indices.filter { urls[it] != lastUrl }.ifEmpty { urls.indices.toList() }
             return candidates[random.nextInt(candidates.size)]
         }

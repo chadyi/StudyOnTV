@@ -178,11 +178,15 @@ function drawMedal(ctx: CanvasRenderingContext2D, badge: BadgeProgress, cx: numb
     return;
   }
 
+  const prevBaseline = ctx.textBaseline;
+  ctx.save();
   ctx.fillStyle = grad;
   ctx.font = `700 ${Math.round(radius * 0.44)}px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(badge.mark, cx, cy + radius * 0.03);
+  ctx.restore();
+  ctx.textBaseline = prevBaseline;
 }
 
 /** 在给定 Canvas 上绘制 1080×1440 战绩徽章海报（纯离线，零外部图片依赖）。 */

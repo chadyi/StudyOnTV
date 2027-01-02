@@ -34,6 +34,7 @@ internal class RuntimeAccessControlPolicy(
 
         private val VENDOR_SECURITY_CENTERS = setOf(
             "com.miui.securitycenter",
+            "com.miui.securitymanager",
             "com.miui.guardprovider",
             "com.lbe.security.miui",
             "com.coloros.safecenter",

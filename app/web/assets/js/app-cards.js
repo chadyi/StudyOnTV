@@ -41,7 +41,7 @@
     app.renderMedia(card);
     if (!state.cardRevealed) {
       if (card.listen) app.playListen(card);
-      else if (card.audio && state.speech && state.speech.autoRead && window.SOTVNative) app.nativeCall('playAudio', [card.audio]);
+      else if (card.audio && window.SOTVNative) app.nativeCall('playAudio', [card.audio]);
       else if (state.speech && state.speech.autoRead) app.nativeCall('readInLanguage', [app.speakable(card.q, card), card.language || '']);
       else app.nativeCall('stopReading');
     }

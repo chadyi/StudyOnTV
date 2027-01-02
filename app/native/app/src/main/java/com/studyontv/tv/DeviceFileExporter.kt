@@ -85,7 +85,9 @@ internal object DeviceFileExporter {
         val ext = if (rawExt in ALLOWED_EXTENSIONS) rawExt else "txt"
         val cleanStem = rawStem.trim('.', ' ', '-').ifEmpty { "studyontv-export" }
         val maxStemLen = (96 - ext.length - 1).coerceAtLeast(8)
-        val stem = if (cleanStem.length > maxStemLen) cleanStem.substring(0, maxStemLen) else cleanStem
+        val stem = (if (cleanStem.length > maxStemLen) cleanStem.substring(0, maxStemLen) else cleanStem)
+            .trimEnd('.', ' ', '-')
+            .ifEmpty { "studyontv-export" }
         return "$stem.$ext"
     }
 
@@ -105,14 +107,48 @@ internal object DeviceFileExporter {
         else -> "application/octet-stream"
     }
 
+    private fun b64Val(c: Char): Int = when (c) {
+        in 'A'..'Z' -> c.code - 'A'.code
+        in 'a'..'z' -> c.code - 'a'.code + 26
+        in '0'..'9' -> c.code - '0'.code + 52
+        '+' -> 62
+        '/' -> 63
+        else -> -1
+    }
+
+    private fun decodeBase64(raw: String): ByteArray? {
+        val clean = StringBuilder(raw.length)
+        for (ch in raw) if (!ch.isWhitespace()) clean.append(ch)
+        val len = clean.length
+        if (len == 0) return ByteArray(0)
+        if (len % 4 != 0) return null
+        val pad = when {
+            clean[len - 1] == '=' && clean[len - 2] == '=' -> 2
+            clean[len - 1] == '=' -> 1
+            else -> 0
+        }
+        val out = ByteArray((len / 4) * 3 - pad)
+        var outIdx = 0
+        var i = 0
+        while (i < len) {
+            val v0 = b64Val(clean[i]); val v1 = b64Val(clean[i + 1])
+            val c2 = clean[i + 2]; val c3 = clean[i + 3]
+            val v2 = if (c2 == '=' && i + 4 == len) 0 else b64Val(c2)
+            val v3 = if (c3 == '=' && i + 4 == len) 0 else b64Val(c3)
+            if (v0 < 0 || v1 < 0 || v2 < 0 || v3 < 0 || (c2 == '=' && c3 != '=')) return null
+            val triple = (v0 shl 18) or (v1 shl 12) or (v2 shl 6) or v3
+            out[outIdx++] = ((triple ushr 16) and 0xFF).toByte()
+            if (outIdx < out.size) out[outIdx++] = ((triple ushr 8) and 0xFF).toByte()
+            if (outIdx < out.size) out[outIdx++] = (triple and 0xFF).toByte()
+            i += 4
+        }
+        return out
+    }
+
     private fun handleSingleShot(activity: Activity, payload: JSONObject): String {
         val name = sanitizeFileName(payload.optString("filename"))
         val share = payload.optBoolean("share", true)
-        val bytes = try {
-            Base64.decode(payload.optString("base64"), Base64.DEFAULT)
-        } catch (_: Exception) {
-            return errJson("invalid_base64")
-        }
+        val bytes = decodeBase64(payload.optString("base64")) ?: return errJson("invalid_base64")
         if (bytes.size.toLong() > MAX_EXPORT_BYTES) return errJson("file_too_large")
         val stagingDir = File(activity.cacheDir, STAGING_DIR).apply { mkdirs() }
         val tempFile = File(stagingDir, "single-${System.currentTimeMillis()}-${UUID.randomUUID().toString().take(8)}.part")
@@ -144,18 +180,19 @@ internal object DeviceFileExporter {
 
     private fun handleChunk(payload: JSONObject): String {
         val id = payload.optString("id").trim()
-        val bytes = try {
-            Base64.decode(payload.optString("base64"), Base64.DEFAULT)
-        } catch (_: Exception) {
-            return errJson("invalid_base64")
-        }
+        val bytes = decodeBase64(payload.optString("base64")) ?: return errJson("invalid_base64")
         synchronized(sessionsLock) {
             val active = sessions[id] ?: return errJson("session_not_found")
             if (active.writtenBytes + bytes.size > MAX_EXPORT_BYTES) {
                 sessions.remove(id)?.tempFile?.delete()
                 return errJson("file_too_large")
             }
-            FileOutputStream(active.tempFile, true).use { it.write(bytes) }
+            try {
+                FileOutputStream(active.tempFile, true).use { it.write(bytes) }
+            } catch (e: Exception) {
+                sessions.remove(id)?.tempFile?.delete()
+                return errJson(e.message ?: "write_failed")
+            }
             active.writtenBytes += bytes.size
         }
         return JSONObject().put("ok", true).put("handled", true).toString()

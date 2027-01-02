@@ -42,12 +42,19 @@ internal class LocalAdbClient private constructor(
 
     @Synchronized
     fun shell(command: String, timeoutMs: Int = 10_000, maxBytes: Int = DEFAULT_MAX_BYTES): String {
-        socket.soTimeout = timeoutMs
+        val deadlineNs = System.nanoTime() + timeoutMs.toLong().coerceAtLeast(1L) * 1_000_000L
+        socket.soTimeout = timeoutMs.coerceAtLeast(1)
         val localId = nextLocalId++
         writePacket(output, Packet(A_OPEN, localId, 0, "shell:$command\u0000".toByteArray(Charsets.UTF_8)))
         val remoteId = awaitStreamOpen(localId)
         val out = ByteArrayOutputStream()
         while (true) {
+            val remainMs = ((deadlineNs - System.nanoTime()) / 1_000_000L).toInt()
+            if (remainMs <= 0) {
+                try { writePacket(output, Packet(A_CLSE, localId, remoteId, EMPTY)) } catch (_: Exception) { }
+                throw SocketTimeoutException("本机 ADB 命令执行超时")
+            }
+            socket.soTimeout = remainMs
             val pkt = readPacket(input, peerVersion)
             when (pkt.command) {
                 A_WRTE -> {
@@ -55,6 +62,10 @@ internal class LocalAdbClient private constructor(
                         if (out.size() < maxBytes) {
                             val remain = maxBytes - out.size()
                             out.write(pkt.payload, 0, minOf(pkt.payload.size, remain))
+                        }
+                        if (out.size() >= maxBytes) {
+                            try { writePacket(output, Packet(A_CLSE, localId, pkt.arg0, EMPTY)) } catch (_: Exception) { }
+                            break
                         }
                         writePacket(output, Packet(A_OKAY, localId, pkt.arg0, EMPTY))
                     } else {
@@ -104,10 +115,10 @@ internal class LocalAdbClient private constructor(
         }
 
         private fun readUntilLine(timeoutMs: Int, match: (String) -> Boolean): String {
-            val deadline = System.currentTimeMillis() + timeoutMs
+            val deadlineNs = System.nanoTime() + timeoutMs.toLong().coerceAtLeast(1L) * 1_000_000L
             while (true) {
                 extractMatchedLine(match)?.let { return it }
-                val remain = (deadline - System.currentTimeMillis()).toInt()
+                val remain = ((deadlineNs - System.nanoTime()) / 1_000_000L).toInt()
                 if (remain <= 0) throw SocketTimeoutException("等待输入守护响应超时")
                 socket.soTimeout = remain
                 val pkt = readPacket(input, peerVersion)

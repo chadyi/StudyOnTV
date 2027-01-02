@@ -77,10 +77,11 @@ object TvProvisioner {
         fun onWaitingForTvApproval(ip: String)
     }
 
-    private val SAFE_A11Y_REGEX = Regex("^[A-Za-z0-9._/$-]+$")
+    private val SAFE_A11Y_REGEX = Regex("^[A-Za-z][A-Za-z0-9_.-]*/[A-Za-z0-9_.$]+$")
 
     /**
      * 非破坏性合并 `enabled_accessibility_services`：
+     * - 按行拆分并过滤 Android 5/6 linker WARNING 等非组件杂讯行；
      * - 清洗 `null` / 空串 / 多余冒号；
      * - 保留所有既有服务顺序；
      * - 兼容简写与全限定类名去重（如 `pkg/.WatchAccessibilityService` 与 `pkg/com.studyontv.tv.WatchAccessibilityService`）。
@@ -96,11 +97,15 @@ object TvProvisioner {
 
         val raw = existingRaw.orEmpty().trim()
         if (raw.isNotEmpty() && !raw.equals("null", ignoreCase = true)) {
-            for (token in raw.split(':')) {
-                val item = token.trim()
-                if (item.isEmpty() || item.equals("null", ignoreCase = true)) continue
-                if (!item.matches(SAFE_A11Y_REGEX)) continue
-                if (seenCanonical.add(canonicalComponentKey(item))) result.add(item)
+            for (line in raw.lineSequence()) {
+                val cleanLine = line.trim()
+                if (cleanLine.isEmpty() || cleanLine.equals("null", ignoreCase = true)) continue
+                for (token in cleanLine.split(':')) {
+                    val item = token.trim()
+                    if (item.isEmpty() || item.equals("null", ignoreCase = true)) continue
+                    if (!item.matches(SAFE_A11Y_REGEX)) continue
+                    if (seenCanonical.add(canonicalComponentKey(item))) result.add(item)
+                }
             }
         }
         if (canonicalComponentKey(cleanedTarget) !in seenCanonical &&
@@ -281,8 +286,11 @@ object TvProvisioner {
                 safeShell(client, "settings put global adb_allowed_connection_time 0", 8_000)
             }
 
-            // 4. 重启并启动应用（确保部分电视重新读取刚授予的 AppOps），再探测 /api/hello
+            // 4. 重启并启动应用（安装/重装模式顺手恢复可能残留禁用的桌面入口），再探测 /api/hello
             emit(listener, "launch", "启动应用", StepState.RUNNING)
+            if (mode == Mode.INSTALL_AND_CONFIGURE) {
+                safeShell(client, "pm enable $targetPkg/com.studyontv.tv.Launcher", 8_000)
+            }
             try { client.shell("am force-stop $targetPkg", 10_000) } catch (_: Exception) {}
             val startOut = safeShell(client, "am start -n $targetPkg/$MAIN_ACTIVITY_CLASS")
             var discovered: LanNet.DiscoveredDevice? = null

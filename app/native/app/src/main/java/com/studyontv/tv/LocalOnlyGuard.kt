@@ -36,7 +36,7 @@ object LocalOnlyGuard {
         val octets = IntArray(4)
         for (i in 0..3) {
             val p = parts[i]
-            if (p.isEmpty() || p.length > 3 || p.any { it !in '0'..'9' }) return false
+            if (p.isEmpty() || p.length > 3 || (p.length > 1 && p[0] == '0') || p.any { it !in '0'..'9' }) return false
             val v = p.toIntOrNull() ?: return false
             if (v !in 0..255) return false
             octets[i] = v

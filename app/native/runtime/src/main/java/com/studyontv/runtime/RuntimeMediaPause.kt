@@ -81,6 +81,7 @@ object RuntimeMediaPause {
     private val owners = CopyOnWriteArraySet<String>()
     @Volatile private var holding = false
     private var muted = false
+    private var api21StreamMuted = false
     private var attempts = 0
     private var lastKey = 0L
     private var originalVolume = 0
@@ -168,28 +169,35 @@ object RuntimeMediaPause {
 
     @Suppress("DEPRECATION")
     private fun setMuted(audio: AudioManager, value: Boolean) {
+        if (Build.VERSION.SDK_INT < 23) {
+            // Android 5.x setStreamMute 按客户端进程引用计数：重复 mute 会叠高计数导致单次 unmute 无法恢复
+            if (value && api21StreamMuted) return
+            if (!value && !api21StreamMuted && try { audio.getStreamVolume(AudioManager.STREAM_MUSIC) > 0 } catch (_: Exception) { false }) {
+                return
+            }
+            muteWrites++
+            log("info", "mute write $value (#$muteWrites)")
+            audio.setStreamMute(AudioManager.STREAM_MUSIC, value)
+            api21StreamMuted = value
+            return
+        }
         val already = try {
-            if (Build.VERSION.SDK_INT >= 23) audio.isStreamMute(AudioManager.STREAM_MUSIC)
-            else audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0
+            audio.isStreamMute(AudioManager.STREAM_MUSIC)
         } catch (_: Exception) { false }
         if (already == value) return
         muteWrites++
         log("info", "mute write $value (#$muteWrites)")
-        if (Build.VERSION.SDK_INT >= 23) {
-            audio.adjustStreamVolume(
-                AudioManager.STREAM_MUSIC,
-                if (value) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,
-                0
-            )
-            if (value && !try { audio.isStreamMute(AudioManager.STREAM_MUSIC) } catch (_: Exception) { true }) {
-                try {
-                    audio.setStreamMute(AudioManager.STREAM_MUSIC, true)
-                } catch (e: SecurityException) {
-                    throw e
-                } catch (_: Exception) { }
-            }
-        } else {
-            audio.setStreamMute(AudioManager.STREAM_MUSIC, value)
+        audio.adjustStreamVolume(
+            AudioManager.STREAM_MUSIC,
+            if (value) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,
+            0
+        )
+        if (value && !try { audio.isStreamMute(AudioManager.STREAM_MUSIC) } catch (_: Exception) { true }) {
+            try {
+                audio.setStreamMute(AudioManager.STREAM_MUSIC, true)
+            } catch (e: SecurityException) {
+                throw e
+            } catch (_: Exception) { }
         }
     }
 
@@ -325,6 +333,10 @@ object RuntimeMediaPause {
             val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
             val preWriteVolume = computePreRestoreVolume(originallyMuted, touched, savedVolume, current)
             val writeVolume = preWriteVolume != null
+            if (Build.VERSION.SDK_INT < 23 && !originallyMuted) {
+                // Android 5.x 必须先解引用计数静音再设音量，避免音量被静音层吞掉
+                setMuted(audio, false)
+            }
             if (preWriteVolume != null) {
                 audio.setStreamVolume(
                     AudioManager.STREAM_MUSIC,
@@ -333,8 +345,10 @@ object RuntimeMediaPause {
                 )
             }
             if (!originallyMuted) {
-                setMuted(audio, false)
-                if (Build.VERSION.SDK_INT >= 23) try { audio.setStreamMute(AudioManager.STREAM_MUSIC, false) } catch (_: Exception) { }
+                if (Build.VERSION.SDK_INT >= 23) {
+                    setMuted(audio, false)
+                    try { audio.setStreamMute(AudioManager.STREAM_MUSIC, false) } catch (_: Exception) { }
+                }
                 val nowVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
                 val postWriteVolume = computePostUnmuteVolume(originallyMuted, writeVolume, touched, savedVolume, userVolume, nowVolume)
                 if (postWriteVolume != null) {
@@ -391,6 +405,11 @@ object RuntimeMediaPause {
     @Synchronized
     fun release(context: Context, ownerId: String) {
         val action = evaluateOwnerRelease(owners, ownerId)
+        if (action == OwnerReleaseAction.IGNORE_UNHELD) {
+            // 热更切换新内核后内存 owners 已空但磁盘仍标记 media_muted=true 时，兜底恢复音量
+            if (owners.isEmpty()) recover(context)
+            return
+        }
         if (action != OwnerReleaseAction.RELEASE_ALL) return
         lastReleaseAt = SystemClock.elapsedRealtime()
         if (ownerId.isNotEmpty()) log("info", "release owner=$ownerId, active=false muted=$muted")

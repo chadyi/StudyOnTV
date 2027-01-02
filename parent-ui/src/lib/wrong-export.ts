@@ -47,7 +47,8 @@ export function cleanWrongText(raw?: string | null): string {
     .replace(/<img\b[^>]*>/gi, '[含配图]')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
+    // 剥离 HTML 富文本与危险标签（含属性），同时保留数学不等式中的 < 与 >（如 $a < b$ 且 $b > c$）
+    .replace(/<\/?(?:script|style|iframe|object|embed|svg|math|form|input|button|select|textarea|link|meta|p|div|span|strong|b|em|i|u|s|del|ins|sub|sup|ul|ol|li|table|thead|tbody|tfoot|tr|td|th|h[1-6]|blockquote|pre|code|a|font|small|big|mark|hr|section|article|header|footer|figure|figcaption|video|audio|source|canvas|label|nav|main|aside|details|summary|ruby|rt|rp)(?:\s+(?:[a-zA-Z_:][\w:.-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?\s*)*)?\/?>/gi, '')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')

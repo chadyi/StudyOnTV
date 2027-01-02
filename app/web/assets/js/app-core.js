@@ -104,8 +104,10 @@
   // 听力题：listen 只交给朗读，屏幕上不显示；listenTimes 限制本组最多播几次（默认 5 次）
   // 闪卡（memorize）与测验（quiz）阶段分开计数；朗读失败时自动退回本次计数
   function listenKey(item) {
-    var phase = (state.round && state.round.studyPhase === 'memorize') ? 'memorize' : 'quiz';
-    return phase + ':' + String((item && (item.id || item.q)) || '');
+    var r = state.round || {};
+    var phase = r.studyPhase === 'memorize' ? 'memorize' : 'quiz';
+    var scope = phase === 'quiz' ? String(r.nonce || '') : String(r.id || '');
+    return phase + ':' + scope + ':' + String((item && (item.id || item.q)) || '');
   }
   function listenCap(item) {
     var cap = Number(item && item.listenTimes);
