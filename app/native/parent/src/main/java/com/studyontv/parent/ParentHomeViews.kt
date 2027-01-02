@@ -31,6 +31,7 @@ internal class ParentHomeViews(
         fun onOpenMenu()
         fun onPullRefresh()
         fun onOpenDevice(dev: DeviceStore.SavedDevice)
+        fun onLongPressDevice(dev: DeviceStore.SavedDevice)
         fun onUpgradeDevice(dev: DeviceStore.SavedDevice)
         fun onAddDevice()
         fun onSubmitManualHost(raw: String)
@@ -331,6 +332,10 @@ internal class ParentHomeViews(
             isClickable = true
             isFocusable = true
             setOnClickListener { callbacks.onOpenDevice(dev) }
+            setOnLongClickListener {
+                callbacks.onLongPressDevice(dev)
+                true
+            }
         }
 
         val statusDot = View(activity).apply {

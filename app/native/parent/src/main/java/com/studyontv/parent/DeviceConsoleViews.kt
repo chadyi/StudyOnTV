@@ -28,6 +28,7 @@ internal class DeviceConsoleViews(
         fun onCopyUrl()
         fun onReconnect()
         fun onOpenAdbFix()
+        fun onRemoveDevice()
     }
 
     val rootView: View
@@ -170,6 +171,10 @@ internal class DeviceConsoleViews(
         overlay.addView(ParentUi.spacer(activity, 10))
         overlay.addView(applyOfflineBtn(ParentUi.tintedButton(activity, p.accentSoft, p.accentText, activity.getString(R.string.console_fix_perms)) {
             callbacks.onOpenAdbFix()
+        }))
+        overlay.addView(ParentUi.spacer(activity, 10))
+        overlay.addView(applyOfflineBtn(ParentUi.tintedButton(activity, p.redSoft, p.red, "移除设备") {
+            callbacks.onRemoveDevice()
         }))
         overlay.addView(ParentUi.spacer(activity, 10))
         overlay.addView(applyOfflineBtn(ParentUi.secondaryButton(activity, p, activity.getString(R.string.common_back)) { callbacks.onBack() }))

@@ -30,7 +30,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -246,9 +245,44 @@ class ParentConsoleDelegate(
         }
         offlineReason = reasonView
         offline.addView(reasonView)
-        offline.addView(Button(activity).apply {
+        val btnW = minOf((activity.resources.displayMetrics.widthPixels - dp(56)).coerceAtLeast(dp(180)), dp(280))
+        val redText = if (dark) Color.parseColor("#F87171") else Color.parseColor("#DC2626")
+        val redSoft = if (dark) Color.parseColor("#450A0A") else Color.parseColor("#FEF2F2")
+        offline.addView(TextView(activity).apply {
             this.text = "重新连接"
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+            paint.isFakeBoldText = true
+            gravity = Gravity.CENTER
+            minHeight = dp(46)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(accent)
+            }
+            layoutParams = LinearLayout.LayoutParams(btnW, WRAP_CONTENT)
+            isClickable = true
+            isFocusable = true
             setOnClickListener { hideOffline(); webView?.loadUrl(adminUrl) }
+        })
+        offline.addView(TextView(activity).apply {
+            this.text = "移除设备"
+            setTextColor(redText)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+            paint.isFakeBoldText = true
+            gravity = Gravity.CENTER
+            minHeight = dp(46)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(redSoft)
+            }
+            layoutParams = LinearLayout.LayoutParams(btnW, WRAP_CONTENT).apply { topMargin = dp(10) }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { performRemoveDevice() }
         })
         container.addView(offline, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
@@ -487,6 +521,20 @@ class ParentConsoleDelegate(
         return null
     }
 
+    private fun performRemoveDevice() {
+        mutateSavedDevices { arr ->
+            val out = JSONArray()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                if (obj.optString("id") != deviceId) out.put(obj)
+            }
+            out
+        }
+        kernel.bridge.saveSessionToken(deviceId, "")
+        Toast.makeText(activity, "已移除设备", Toast.LENGTH_SHORT).show()
+        activity.finish()
+    }
+
     private inner class ConsoleJsBridge {
         @JavascriptInterface
         fun getSavedToken(): String {
@@ -575,19 +623,7 @@ class ParentConsoleDelegate(
         @JavascriptInterface
         fun removeDevice() {
             if (!isOriginTrusted()) return
-            activity.runOnUiThread {
-                mutateSavedDevices { arr ->
-                    val out = JSONArray()
-                    for (i in 0 until arr.length()) {
-                        val obj = arr.optJSONObject(i) ?: continue
-                        if (obj.optString("id") != deviceId) out.put(obj)
-                    }
-                    out
-                }
-                kernel.bridge.saveSessionToken(deviceId, "")
-                Toast.makeText(activity, "已移除设备", Toast.LENGTH_SHORT).show()
-                activity.finish()
-            }
+            activity.runOnUiThread { performRemoveDevice() }
         }
     }
 }

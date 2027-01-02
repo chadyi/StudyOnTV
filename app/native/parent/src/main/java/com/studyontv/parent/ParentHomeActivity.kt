@@ -90,6 +90,7 @@ class ParentHomeActivity : Activity() {
 
                 override fun onPullRefresh() = triggerLanScan(fromPull = true)
                 override fun onOpenDevice(dev: DeviceStore.SavedDevice) = openDeviceConsole(dev)
+                override fun onLongPressDevice(dev: DeviceStore.SavedDevice) = showDeviceManageSheet(dev)
                 override fun onUpgradeDevice(dev: DeviceStore.SavedDevice) =
                     openAdbWizard(prefillIp = dev.ip, fixOnly = false, flavor = if (dev.isTv) "tv" else "mobile")
                 override fun onAddDevice() = openAdbWizard(prefillIp = null, fixOnly = false)
@@ -308,6 +309,29 @@ class ParentHomeActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun showDeviceManageSheet(dev: DeviceStore.SavedDevice) {
+        val pinLabel = if (dev.pinned) "取消置顶" else "置顶设备"
+        ParentUi.showBottomSheet(
+            activity = this,
+            p = ParentUi.palette(this),
+            title = dev.name,
+            subtitle = dev.host,
+            items = listOf(
+                Triple(pinLabel, "") {
+                    devices = DeviceStore.togglePin(this, dev.id)
+                    refreshHomeViews(force = true)
+                    Toast.makeText(this, if (dev.pinned) "已取消置顶" else "已置顶", Toast.LENGTH_SHORT).show()
+                },
+                Triple("移除设备", "") {
+                    devices = DeviceStore.remove(this, dev.id)
+                    onlineIds = onlineIds - dev.id
+                    refreshHomeViews(force = true)
+                    Toast.makeText(this, "已移除设备", Toast.LENGTH_SHORT).show()
+                }
+            )
+        )
     }
 
     private fun openDeviceConsole(dev: DeviceStore.SavedDevice) {

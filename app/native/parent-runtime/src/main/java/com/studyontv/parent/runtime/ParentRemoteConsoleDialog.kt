@@ -59,7 +59,7 @@ internal object ParentRemoteConsoleDialog {
         activity: Activity,
         bridge: ParentHostBridge,
         device: ParentRemoteTunnel.RemoteDevice,
-        onRemoved: () -> Unit = {}
+        onRemoved: (removeLanToo: Boolean) -> Unit = {}
     ) {
         val p = ParentHomeRuntimeView.readPalette(activity)
         val density = activity.resources.displayMetrics.density
@@ -70,11 +70,19 @@ internal object ParentRemoteConsoleDialog {
         lateinit var topBar: LinearLayout
         lateinit var statusDot: View
         lateinit var statusLabel: TextView
+        lateinit var removeBtn: TextView
         lateinit var progressBar: ProgressBar
         var proxy: ParentRemoteTunnel.RemoteLoopbackProxy? = null
         var maintenanceToastShown = false
         val filePicker = ParentRemoteFilePickerSession(activity, bridge)
         val cleanedUp = AtomicBoolean(false)
+
+        fun removeDeviceAndClose() {
+            ParentRemoteTunnel.removeByRoomOrId(bridge, device.roomId)
+            Toast.makeText(activity, "已移除设备", Toast.LENGTH_SHORT).show()
+            onRemoved(true)
+            dialog.dismiss()
+        }
 
         fun cleanupResources() {
             if (!cleanedUp.compareAndSet(false, true)) return
@@ -112,6 +120,7 @@ internal object ParentRemoteConsoleDialog {
                 statusDot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
                 statusLabel.text = label
                 statusLabel.setTextColor(color)
+                removeBtn.visibility = if (st == "offline" || st == "error") View.VISIBLE else View.GONE
             }
         }
 
@@ -158,6 +167,18 @@ internal object ParentRemoteConsoleDialog {
         }
         topBar.addView(statusDot)
         topBar.addView(statusLabel)
+        removeBtn = TextView(activity).apply {
+            text = "移除"
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(p.red)
+            setPadding(dp(8), dp(4), dp(6), dp(4))
+            visibility = View.GONE
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { removeDeviceAndClose() }
+        }
+        topBar.addView(removeBtn)
         topBar.addView(TextView(activity).apply {
             text = "刷新"
             textSize = 13f
@@ -268,7 +289,7 @@ internal object ParentRemoteConsoleDialog {
                 }
                 if (act == "removeRemotePair") {
                     ParentRemoteTunnel.removeByRoomOrId(bridge, device.roomId)
-                    activity.runOnUiThread { onRemoved() }
+                    activity.runOnUiThread { onRemoved(false) }
                     return """{"ok":true}"""
                 }
                 return """{"ok":true,"remote":true}"""
@@ -304,12 +325,7 @@ internal object ParentRemoteConsoleDialog {
             @JavascriptInterface
             fun removeDevice() {
                 if (!isOriginTrusted()) return
-                activity.runOnUiThread {
-                    ParentRemoteTunnel.removeByRoomOrId(bridge, device.roomId)
-                    Toast.makeText(activity, "已移除远程设备", Toast.LENGTH_SHORT).show()
-                    onRemoved()
-                    dialog.dismiss()
-                }
+                activity.runOnUiThread { removeDeviceAndClose() }
             }
         }, "StudyOnTVParent")
 

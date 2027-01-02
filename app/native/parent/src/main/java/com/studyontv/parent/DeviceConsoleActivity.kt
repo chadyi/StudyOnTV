@@ -172,6 +172,11 @@ class DeviceConsoleActivity : Activity() {
                 }
 
                 override fun onOpenAdbFix() = launchAdbWizard(fixOnly = true)
+                override fun onRemoveDevice() {
+                    DeviceStore.remove(this@DeviceConsoleActivity, deviceId)
+                    Toast.makeText(this@DeviceConsoleActivity, "已移除设备", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
             }
         )
         setContentView(views.rootView)

@@ -112,6 +112,13 @@ object ParentHomeRuntimeView {
         return list.sortedByDescending { it.pinned }
     }
 
+    fun toggleSavedDevicePin(existing: List<SavedDev>, id: String): List<SavedDev> =
+        existing.map { if (it.id == id) it.copy(pinned = !it.pinned) else it }
+            .sortedByDescending { it.pinned }
+
+    fun removeSavedDevice(existing: List<SavedDev>, id: String): List<SavedDev> =
+        existing.filterNot { it.id == id }
+
     private val LOCALE_OPTIONS = listOf(
         "zh-CN" to "简体中文",
         "zh-TW" to "繁體中文",
@@ -198,6 +205,8 @@ object ParentHomeRuntimeView {
         val greenSoft: Int,
         val amber: Int,
         val amberSoft: Int,
+        val red: Int,
+        val redSoft: Int,
         val offlineDot: Int
     )
 
@@ -244,6 +253,8 @@ object ParentHomeRuntimeView {
                 greenSoft = Color.parseColor("#0D3329"),
                 amber = Color.parseColor("#FBBF24"),
                 amberSoft = Color.parseColor("#36260A"),
+                red = Color.parseColor("#F87171"),
+                redSoft = Color.parseColor("#450A0A"),
                 offlineDot = Color.parseColor("#525E73")
             )
         } else {
@@ -266,6 +277,8 @@ object ParentHomeRuntimeView {
                 greenSoft = Color.parseColor("#ECFDF5"),
                 amber = Color.parseColor("#D97706"),
                 amberSoft = Color.parseColor("#FFFBEB"),
+                red = Color.parseColor("#DC2626"),
+                redSoft = Color.parseColor("#FEF2F2"),
                 offlineDot = Color.parseColor("#CBD5E1")
             )
         }
@@ -978,13 +991,110 @@ object ParentHomeRuntimeView {
         }
 
         private fun openRemoteDevice(rem: ParentRemoteTunnel.RemoteDevice) {
-            ParentRemoteConsoleDialog.open(activity, bridge, rem) {
+            ParentRemoteConsoleDialog.open(activity, bridge, rem) { removeLanToo ->
                 remoteDevices = ParentRemoteTunnel.loadSaved(bridge)
                 remoteOnlineIds = remoteOnlineIds - rem.id
                 remoteOnlineRooms = remoteOnlineRooms - rem.roomId
+                remoteMaintenanceIds = remoteMaintenanceIds - rem.id
+                remoteMaintenanceRooms = remoteMaintenanceRooms - rem.roomId
+                if (removeLanToo) removeLanDeviceById(rem.id)
+                updateScanStatusLabel()
                 updateWifiBanner()
                 renderDeviceList()
             }
+        }
+
+        private fun showDeviceManageSheet(
+            dev: SavedDev,
+            remotePair: ParentRemoteTunnel.RemoteDevice?,
+            isLanOnline: Boolean,
+            isRemoteOnline: Boolean
+        ) {
+            val sheet = createSheetDialog()
+            val card = buildSheetContainer()
+            card.addView(TextView(activity).apply {
+                text = dev.name
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textPrimary)
+                setPadding(dp(20), dp(6), dp(20), dp(2))
+            })
+            card.addView(TextView(activity).apply {
+                text = dev.host
+                textSize = 12.5f
+                setTextColor(p.textMuted)
+                setPadding(dp(20), 0, dp(20), dp(12))
+            })
+            card.addView(hairline())
+            card.addView(buildSheetRow(if (dev.pinned) "取消置顶" else "置顶设备", "") {
+                sheet.dismiss()
+                val nowPinned = togglePinSavedDevice(dev.id)
+                renderDeviceList()
+                Toast.makeText(activity, if (nowPinned) "已置顶" else "已取消置顶", Toast.LENGTH_SHORT).show()
+            })
+            if (remotePair != null) {
+                card.addView(hairline(insetStartDp = 20))
+                card.addView(buildSheetRow("远程连接", "") {
+                    sheet.dismiss()
+                    openRemoteDevice(remotePair)
+                })
+            }
+            if (isLanOnline || (remotePair != null && isRemoteOnline)) {
+                val target = if (isLanOnline) ParentQuickActions.QuickTarget.Lan(dev)
+                else ParentQuickActions.QuickTarget.Remote(remotePair!!)
+                card.addView(hairline(insetStartDp = 20))
+                card.addView(buildSheetRow("恢复按规则管控", "") {
+                    sheet.dismiss()
+                    ParentQuickActions.runCancelOverride(activity, bridge, target)
+                })
+            }
+            if (remotePair != null) {
+                card.addView(hairline(insetStartDp = 20))
+                card.addView(buildSheetRow("仅移除远程配对", "") {
+                    sheet.dismiss()
+                    remoteDevices = ParentRemoteTunnel.removeByRoomOrId(bridge, remotePair.roomId)
+                    remoteOnlineIds = remoteOnlineIds - remotePair.id
+                    remoteOnlineRooms = remoteOnlineRooms - remotePair.roomId
+                    remoteMaintenanceIds = remoteMaintenanceIds - remotePair.id
+                    remoteMaintenanceRooms = remoteMaintenanceRooms - remotePair.roomId
+                    updateScanStatusLabel()
+                    updateWifiBanner()
+                    renderDeviceList()
+                    Toast.makeText(activity, "已移除远程配对", Toast.LENGTH_SHORT).show()
+                })
+            }
+            card.addView(hairline(insetStartDp = 20))
+            card.addView(buildSheetRow("移除设备", "", danger = true) {
+                sheet.dismiss()
+                removeLanDeviceById(dev.id)
+                if (remotePair != null) {
+                    remoteDevices = ParentRemoteTunnel.removeByRoomOrId(bridge, remotePair.roomId)
+                    remoteOnlineIds = remoteOnlineIds - remotePair.id
+                    remoteOnlineRooms = remoteOnlineRooms - remotePair.roomId
+                    remoteMaintenanceIds = remoteMaintenanceIds - remotePair.id
+                    remoteMaintenanceRooms = remoteMaintenanceRooms - remotePair.roomId
+                }
+                updateScanStatusLabel()
+                updateWifiBanner()
+                renderDeviceList()
+                Toast.makeText(activity, "已移除设备", Toast.LENGTH_SHORT).show()
+            })
+            card.addView(hairline())
+            card.addView(TextView(activity).apply {
+                text = str("common_cancel", "取消")
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(p.textSecondary)
+                gravity = Gravity.CENTER
+                minHeight = dp(50)
+                setPadding(dp(20), dp(12), dp(20), dp(16))
+                background = roundedBg(Color.TRANSPARENT, radiusDp = 0, clickable = true)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { sheet.dismiss() }
+            })
+            sheet.setContentView(card)
+            sheet.show()
         }
 
         private fun showRemoteManageSheet(rem: ParentRemoteTunnel.RemoteDevice) {
@@ -1008,11 +1118,14 @@ object ParentHomeRuntimeView {
                 ParentQuickActions.runCancelOverride(activity, bridge, ParentQuickActions.QuickTarget.Remote(rem))
             })
             card.addView(hairline(insetStartDp = 20))
-            card.addView(buildSheetRow("移除远程配对", "") {
+            card.addView(buildSheetRow("移除远程配对", "", danger = true) {
                 sheet.dismiss()
                 remoteDevices = ParentRemoteTunnel.removeByRoomOrId(bridge, rem.roomId)
                 remoteOnlineIds = remoteOnlineIds - rem.id
                 remoteOnlineRooms = remoteOnlineRooms - rem.roomId
+                remoteMaintenanceIds = remoteMaintenanceIds - rem.id
+                remoteMaintenanceRooms = remoteMaintenanceRooms - rem.roomId
+                updateScanStatusLabel()
                 updateWifiBanner()
                 renderDeviceList()
                 Toast.makeText(activity, "已移除远程配对", Toast.LENGTH_SHORT).show()
@@ -1153,14 +1266,12 @@ object ParentHomeRuntimeView {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    if (useRemote && remotePair != null) openRemoteDevice(remotePair)
+                    if (!isLanOnline && remotePair != null) openRemoteDevice(remotePair)
                     else bridge.openDeviceConsole(activity, dev.toJson().toString())
                 }
-                if (remotePair != null) {
-                    setOnLongClickListener {
-                        showRemoteManageSheet(remotePair)
-                        true
-                    }
+                setOnLongClickListener {
+                    showDeviceManageSheet(dev, remotePair, isLanOnline, isRemoteOnline)
+                    true
                 }
             }
 
@@ -1523,6 +1634,7 @@ object ParentHomeRuntimeView {
             title: String,
             rightText: String,
             rightAccent: Boolean = false,
+            danger: Boolean = false,
             onClick: () -> Unit
         ): LinearLayout = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1536,8 +1648,14 @@ object ParentHomeRuntimeView {
             addView(TextView(activity).apply {
                 text = title
                 textSize = 15f
-                setTextColor(if (rightAccent) p.accentText else p.textPrimary)
-                if (rightAccent) setTypeface(typeface, Typeface.BOLD)
+                setTextColor(
+                    when {
+                        danger -> p.red
+                        rightAccent -> p.accentText
+                        else -> p.textPrimary
+                    }
+                )
+                if (rightAccent || danger) setTypeface(typeface, Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
             })
             if (rightText.isNotEmpty()) {
@@ -1709,7 +1827,7 @@ object ParentHomeRuntimeView {
                     val finalRemoteRooms = remoteLiveRoomSet.toSet()
                     val finalRemoteMaintIds = remoteMaintIdSet.toSet()
                     val finalRemoteMaintRooms = remoteMaintRoomSet.toSet()
-                    val finalList = if (foundMap.isNotEmpty()) mergeAndSaveDevices(foundMap.values.toList()) else savedSnapshot
+                    val finalList = if (foundMap.isNotEmpty()) mergeAndSaveDevices(foundMap.values.toList()) else loadSavedDevices()
                     val finalRemotes = ParentRemoteTunnel.loadSaved(bridge)
                     val uniqueIds = (finalList.map { it.id } + finalRemotes.map { it.id }).toSet()
                     val uniqueOnline = finalLive + finalRemoteLive
@@ -2221,13 +2339,45 @@ object ParentHomeRuntimeView {
             return sortDevices(out)
         }
 
-        private fun mergeAndSaveDevices(discovered: List<SavedDev>): List<SavedDev> = synchronized(deviceStoreLock) {
-            val sorted = mergeDevicesStable(loadSavedDevices(), discovered)
+        private fun persistSavedDevicesLocked(sorted: List<SavedDev>): List<SavedDev> {
             val arr = JSONArray()
             for (item in sorted) arr.put(item.toJson())
             activity.getSharedPreferences(PREF_DEVICES, Context.MODE_PRIVATE)
                 .edit().putString(KEY_DEVICES, arr.toString()).apply()
-            sorted
+            return sorted
+        }
+
+        private fun mergeAndSaveDevices(discovered: List<SavedDev>): List<SavedDev> = synchronized(deviceStoreLock) {
+            persistSavedDevicesLocked(mergeDevicesStable(loadSavedDevices(), discovered))
+        }
+
+        private fun togglePinSavedDevice(id: String): Boolean {
+            val next = synchronized(deviceStoreLock) {
+                persistSavedDevicesLocked(toggleSavedDevicePin(loadSavedDevices(), id))
+            }
+            devices = next
+            return next.firstOrNull { it.id == id }?.pinned == true
+        }
+
+        private fun removeLanDeviceById(id: String) {
+            val next = synchronized(deviceStoreLock) {
+                persistSavedDevicesLocked(removeSavedDevice(loadSavedDevices(), id))
+            }
+            devices = next
+            onlineIds = onlineIds - id
+            upgradeStates.remove(id)
+            bridge.saveSessionToken(id, "")
+        }
+
+        private fun updateScanStatusLabel() {
+            if (scanning.get()) return
+            val uniqueIds = (devices.map { it.id } + remoteDevices.map { it.id }).toSet()
+            val uniqueOnline = onlineIds + remoteOnlineIds
+            scanStatusView.text = when {
+                uniqueOnline.isNotEmpty() -> str("home_online_count", "在线 ${uniqueOnline.size} 台", uniqueOnline.size)
+                uniqueIds.isNotEmpty() -> str("home_total_count", "共 ${uniqueIds.size} 台", uniqueIds.size)
+                else -> ""
+            }
         }
 
         private fun sortDevices(list: List<SavedDev>): List<SavedDev> =
