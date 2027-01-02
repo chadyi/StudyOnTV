@@ -30,16 +30,33 @@ object RuntimeSpeechAudioPlayer {
     data class TrackSpec(val sampleRate: Int, val channelMask: Int, val usage: Int)
     data class PlaybackRoute(val attributes: AudioAttributes, val usage: Int, val gain: Float)
 
-    private val worker = Executors.newSingleThreadExecutor()
-    private val prefetchWorker = Executors.newSingleThreadExecutor()
+    private val workerLock = Any()
+    @Volatile private var worker = newDaemonSingleExecutor("sotv-speech-play")
+    @Volatile private var prefetchWorker = newDaemonSingleExecutor("sotv-speech-prefetch")
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private var player: MediaPlayer? = null
     private val trackLock = Any()
     private var cachedTrack: AudioTrack? = null
     private var cachedSpec: TrackSpec? = null
+    private var trackInUse = false
+    private var pendingReleaseTrack = false
     private var idleReleaseTask: Runnable? = null
     private var audioFile: File? = null
     @Volatile private var lastFallbackRouteAt = 0L
+
+    private fun newDaemonSingleExecutor(name: String) = Executors.newSingleThreadExecutor { r ->
+        Thread(r, name).apply { isDaemon = true }
+    }
+
+    private fun ensureWorker() = synchronized(workerLock) {
+        if (worker.isShutdown) worker = newDaemonSingleExecutor("sotv-speech-play")
+        worker
+    }
+
+    private fun ensurePrefetchWorker() = synchronized(workerLock) {
+        if (prefetchWorker.isShutdown) prefetchWorker = newDaemonSingleExecutor("sotv-speech-prefetch")
+        prefetchWorker
+    }
 
     private fun log(level: String, msg: String) {
         try { RuntimeOsController.currentKernel()?.log(level, "Speech", msg) } catch (_: Throwable) { }
@@ -156,9 +173,15 @@ object RuntimeSpeechAudioPlayer {
             if (t != null) {
                 try { t.pause(); t.flush() } catch (_: Exception) { }
                 if (releaseTrack) {
-                    try { t.release() } catch (_: Exception) { }
-                    cachedTrack = null
-                    cachedSpec = null
+                    if (trackInUse) {
+                        // 正在阻塞 write() 时不可并发 release()，标记延迟释放由 playPcm finally 回收
+                        pendingReleaseTrack = true
+                    } else {
+                        try { t.release() } catch (_: Exception) { }
+                        cachedTrack = null
+                        cachedSpec = null
+                        pendingReleaseTrack = false
+                    }
                 } else {
                     scheduleIdleReleaseLocked()
                 }
@@ -170,7 +193,13 @@ object RuntimeSpeechAudioPlayer {
         audioFile = null
     }
 
-    fun stopRuntime() = stopNow(releaseTrack = true)
+    fun stopRuntime() {
+        stopNow(releaseTrack = true)
+        synchronized(workerLock) {
+            try { worker.shutdownNow() } catch (_: Throwable) { }
+            try { prefetchWorker.shutdownNow() } catch (_: Throwable) { }
+        }
+    }
 
     private fun cancelIdleReleaseLocked() {
         val pending = idleReleaseTask
@@ -183,17 +212,19 @@ object RuntimeSpeechAudioPlayer {
     private fun scheduleIdleReleaseLocked() {
         cancelIdleReleaseLocked()
         val task = Runnable {
-            worker.execute {
-                synchronized(trackLock) {
-                    if (RuntimeSpeechEngine.speaking()) return@execute
-                    val t = cachedTrack ?: return@execute
-                    cachedTrack = null
-                    cachedSpec = null
-                    idleReleaseTask = null
-                    try { t.pause(); t.flush() } catch (_: Exception) { }
-                    try { t.release() } catch (_: Exception) { }
+            try {
+                ensureWorker().execute {
+                    synchronized(trackLock) {
+                        if (RuntimeSpeechEngine.speaking() || trackInUse) return@execute
+                        val t = cachedTrack ?: return@execute
+                        cachedTrack = null
+                        cachedSpec = null
+                        idleReleaseTask = null
+                        try { t.pause(); t.flush() } catch (_: Exception) { }
+                        try { t.release() } catch (_: Exception) { }
+                    }
                 }
-            }
+            } catch (_: Throwable) { }
         }
         idleReleaseTask = task
         try { mainHandler.postDelayed(task, TRACK_IDLE_RELEASE_MS) } catch (_: Throwable) { }
@@ -269,18 +300,20 @@ object RuntimeSpeechAudioPlayer {
         allowSystemFallback: Boolean = true
     ) {
         if (index >= parts.size || RuntimeSpeechEngine.currentGeneration() != request) return
-        worker.execute {
+        ensureWorker().execute {
             if (RuntimeSpeechEngine.currentGeneration() != request) return@execute
             try {
                 val bytes = RuntimeCloudSpeech.synthWithCache(context, mode, config, gradingJson, language, parts[index])
                 if (index + 1 < parts.size && mode in listOf("edge", "deepseek")) {
-                    prefetchWorker.execute {
-                        if (RuntimeSpeechEngine.currentGeneration() == request) {
-                            try {
-                                RuntimeCloudSpeech.synthWithCache(context, mode, config, gradingJson, language, parts[index + 1])
-                            } catch (_: Exception) { }
+                    try {
+                        ensurePrefetchWorker().execute {
+                            if (RuntimeSpeechEngine.currentGeneration() == request) {
+                                try {
+                                    RuntimeCloudSpeech.synthWithCache(context, mode, config, gradingJson, language, parts[index + 1])
+                                } catch (_: Exception) { }
+                            }
                         }
-                    }
+                    } catch (_: Throwable) { }
                 }
                 // DeepSeek 直接解析 WAV；Edge / Azure / 阿里云 MP3 优先用 MediaCodec 在进程内解码成 PCM 走 AudioTrack（#258）
                 var tempMp3File: File? = null
@@ -486,7 +519,7 @@ object RuntimeSpeechAudioPlayer {
         onDone: () -> Unit,
         onError: (String) -> Unit
     ) {
-        worker.execute {
+        ensureWorker().execute {
             var activeTrack: AudioTrack? = null
             var broken = false
             try {
@@ -497,9 +530,10 @@ object RuntimeSpeechAudioPlayer {
                 val obtained = synchronized(trackLock) {
                     if (request != RuntimeSpeechEngine.currentGeneration()) return@execute
                     cancelIdleReleaseLocked()
+                    pendingReleaseTrack = false
                     val existing = cachedTrack
                     val existingValid = existing != null && try { existing.state == AudioTrack.STATE_INITIALIZED } catch (_: Exception) { false }
-                    if (canReuseTrack(cachedSpec, wantedSpec, existingValid)) {
+                    val track = if (canReuseTrack(cachedSpec, wantedSpec, existingValid)) {
                         try {
                             if (existing!!.playState != AudioTrack.PLAYSTATE_PLAYING) existing.flush()
                         } catch (_: Exception) { }
@@ -524,6 +558,8 @@ object RuntimeSpeechAudioPlayer {
                         cachedSpec = wantedSpec
                         created
                     }
+                    trackInUse = true
+                    track
                 }
                 activeTrack = obtained
                 try { obtained.setVolume(route.gain.coerceIn(0f, 1f)) } catch (_: Exception) { }
@@ -564,7 +600,10 @@ object RuntimeSpeechAudioPlayer {
             } finally {
                 if (request == RuntimeSpeechEngine.currentGeneration()) RuntimeSpeechEngine.markSpeaking(false)
                 synchronized(trackLock) {
-                    if (broken) {
+                    trackInUse = false
+                    val shouldRelease = broken || pendingReleaseTrack
+                    pendingReleaseTrack = false
+                    if (shouldRelease) {
                         releaseTrackLocked(activeTrack)
                     } else if (activeTrack != null && cachedTrack === activeTrack) {
                         try { activeTrack.pause() } catch (_: Exception) { }

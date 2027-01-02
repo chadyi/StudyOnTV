@@ -167,11 +167,22 @@ object RuntimeMediaPause {
         } catch (_: Exception) { }
     }
 
+    @Volatile internal var gateActiveProvider: () -> Boolean = { false }
+
     @Suppress("DEPRECATION")
     private fun setMuted(audio: AudioManager, value: Boolean) {
         if (Build.VERSION.SDK_INT < 23) {
-            // Android 5.x setStreamMute 按客户端进程引用计数：重复 mute 会叠高计数导致单次 unmute 无法恢复
-            if (value && api21StreamMuted) return
+            // Android 5.x setStreamMute 按客户端进程引用计数：重复 mute 会叠高计数导致单次 unmute 无法恢复；
+            // 若孩子按音量+把音量顶起来，直接置 0 而不重复叠 setStreamMute 引用计数。
+            if (value && api21StreamMuted) {
+                val vol = try { audio.getStreamVolume(AudioManager.STREAM_MUSIC) } catch (_: Exception) { 0 }
+                if (vol > 0) {
+                    muteWrites++
+                    log("info", "mute write api21 zero-volume (#$muteWrites)")
+                    audio.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                }
+                return
+            }
             if (!value && !api21StreamMuted && try { audio.getStreamVolume(AudioManager.STREAM_MUSIC) > 0 } catch (_: Exception) { false }) {
                 return
             }
@@ -393,7 +404,7 @@ object RuntimeMediaPause {
 
     @Synchronized
     fun recover(context: Context) {
-        if (!active) try { restore(context) } catch (_: Throwable) { }
+        if (!active && !gateActiveProvider()) try { restore(context) } catch (_: Throwable) { }
     }
 
     @Synchronized

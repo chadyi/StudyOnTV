@@ -102,7 +102,10 @@ const EMBEDDED_LISTEN_RES: Array<[RegExp, boolean]> = [
   [new RegExp(`[（(]\\s*${EMBEDDED_LISTEN_LABEL}\\s*[:：]\\s*([^）)\\n]+?)\\s*[）)]`, 'i'), false],
   [new RegExp(`(?:^|\\n)\\s*[【\\[]\\s*${EMBEDDED_LISTEN_LABEL}\\s*[】\\]]\\s*[:：]?\\s*\\n?([\\s\\S]*?)${EMBEDDED_LISTEN_STOP}`, 'i'), true],
   [new RegExp(`(?:^|\\n)\\s*${EMBEDDED_LISTEN_LABEL}\\s*[:：]\\s*\\n?([\\s\\S]*?)${EMBEDDED_LISTEN_STOP}`, 'i'), true],
+  [new RegExp(`(?:[。！？!?;；]|\\s)\\s*${EMBEDDED_LISTEN_LABEL}\\s*[:：]\\s*([\\s\\S]*?)${EMBEDDED_LISTEN_STOP}`, 'i'), false],
 ];
+const CUE_STEM_LISTEN_RE = /^(听(?:录音|音频|对话|短文|句子|材料|单词|音)[^：:\n]{0,24}?)\s*[:：]\s*\n?([\s\S]+)$/;
+const DIALOGUE_SPEAKER_RE = /^\s*(?:[A-Z]|Boy|Girl|Man|Woman|Teacher|Student|男|女)\s*[:：]/m;
 
 /** 剥离外部 AI 或文档误塞进题干的听力原文，避免直接展示在答题屏并自动补齐 listen。 */
 export function extractEmbeddedListen(rawStem: string): { q: string; listen: string } {
@@ -121,6 +124,16 @@ export function extractEmbeddedListen(rawStem: string): { q: string; listen: str
       .replace(/\n{3,}/g, '\n\n')
       .trim();
     return { q: cleaned, listen: extracted };
+  }
+  const cueMatch = CUE_STEM_LISTEN_RE.exec(normalized);
+  if (cueMatch) {
+    const stemPart = cueMatch[1].trim();
+    const payload = cueMatch[2].trim();
+    const looksDialogue = DIALOGUE_SPEAKER_RE.test(payload);
+    const bareQuestionOnly = !looksDialogue && /[?？]$/.test(payload) && !payload.includes('\n');
+    if (payload && !bareQuestionOnly) {
+      return { q: stemPart, listen: clean(payload).slice(0, 1000) };
+    }
   }
   return { q: normalized, listen: '' };
 }
@@ -236,7 +249,7 @@ export function parseSelection(raw: any, options: string[], numbering: 'zero' | 
       new Set(mapped).size === mapped.length;
     if (isConcatLetters) tokens = chars;
     else if (/^[A-Za-zＡ-Ｚａ-ｚ]$/.test(plain)) tokens = [plain];
-    else tokens = plain.split(/[,，、;；/|&和及]+/).filter(Boolean);
+    else tokens = s.split(/[,，、;；/|&和及]+/).map((part) => part.trim()).filter(Boolean);
   } else return [];
   const indices: number[] = [];
   for (const token of tokens) {
@@ -245,9 +258,12 @@ export function parseSelection(raw: any, options: string[], numbering: 'zero' | 
       continue;
     }
     const s = String(token ?? '').trim();
-    // "A" 或 "A. 北京" 都要认成选项 A
+    // "A" 或 "A. C" 都要认成前导选项字母 A，而不是剥掉 "A." 后误把选项内容 "C" 当成字母 C
     const bare = s.replace(OPTION_LABEL, '').trim();
-    const letter = letterIndex(s) >= 0 ? letterIndex(s) : letterIndex(bare);
+    const leadingLabelMatch = /^\s*(?:[（(]\s*([A-Za-zＡ-Ｚ])\s*[)）]|([A-Za-zＡ-Ｚ])\s*[.、．:：)）])/.exec(s);
+    const leadingLetter = leadingLabelMatch ? letterIndex(leadingLabelMatch[1] || leadingLabelMatch[2]) : -1;
+    const directLetter = letterIndex(s);
+    const letter = directLetter >= 0 ? directLetter : leadingLetter;
     if (letter >= 0) { indices.push(letter); continue; }
     if (/^\d+$/.test(s)) { const n = Number(s); indices.push(numbering === 'one' ? n - 1 : n); continue; }
     // 有些题库直接把选项原文写进 answer（排除空字符串的纯图片选项）

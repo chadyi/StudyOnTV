@@ -83,15 +83,48 @@ internal fun sanitizeKvValueForLocalOnlyImpl(key: String, value: String, localOn
             cfg.toString()
         } catch (_: Exception) { value }
         "bank_market_sources" -> try {
-            val arr = JSONArray(value)
-            val kept = JSONArray()
-            for (i in 0 until arr.length()) {
-                val item = arr.optJSONObject(i) ?: continue
-                val url = item.optString("url").trim()
-                if (url.isNotEmpty() && LocalOnlyGuard.isLocalUrl(url)) kept.put(item)
+            val trimmed = value.trim()
+            if (trimmed.startsWith("[")) {
+                val arr = JSONArray(trimmed)
+                val kept = JSONArray()
+                for (i in 0 until arr.length()) {
+                    val item = arr.optJSONObject(i) ?: continue
+                    val url = item.optString("url").trim()
+                    if (url.isNotEmpty() && LocalOnlyGuard.isLocalUrl(url)) kept.put(item)
+                }
+                kept.toString()
+            } else if (trimmed.startsWith("{")) {
+                val obj = JSONObject(trimmed)
+                val keptObj = JSONObject()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = obj.opt(k)
+                    if (v is JSONArray) {
+                        val keptArr = JSONArray()
+                        for (i in 0 until v.length()) {
+                            val item = v.optJSONObject(i) ?: continue
+                            val url = item.optString("url").trim()
+                            if (url.isNotEmpty() && LocalOnlyGuard.isLocalUrl(url)) keptArr.put(item)
+                        }
+                        keptObj.put(k, keptArr)
+                    } else if (v is JSONObject) {
+                        val url = v.optString("url").trim()
+                        if (url.isEmpty() || LocalOnlyGuard.isLocalUrl(url)) keptObj.put(k, v)
+                    } else if (v is String) {
+                        val s = v.trim()
+                        if (!s.startsWith("http://", true) && !s.startsWith("https://", true) || LocalOnlyGuard.isLocalUrl(s)) {
+                            keptObj.put(k, v)
+                        }
+                    } else {
+                        keptObj.put(k, v)
+                    }
+                }
+                keptObj.toString()
+            } else {
+                "{}"
             }
-            kept.toString()
-        } catch (_: Exception) { value }
+        } catch (_: Exception) { "{}" }
         "bank_automation" -> try {
             sanitizeBankAutomationForLocalOnlyImpl(JSONObject(value), localOnly).toString()
         } catch (_: Exception) { value }

@@ -325,8 +325,6 @@ internal object RuntimeManager {
         lastSource = source
         lastError = ""
         val oldAssets = activeAssetsRoot
-        if (oldAssets != null && oldAssets.absolutePath != targetAssets.absolutePath) prevAssetsRoot = oldAssets
-        activeAssetsRoot = targetAssets
         val appliedLive: Boolean
         if (applyMode.equals("stage", ignoreCase = true)) {
             stagedVersion = verified.runtimeVersion
@@ -334,6 +332,8 @@ internal object RuntimeManager {
             appliedLive = false
             Diag.info("Runtime", "staged runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $source")
         } else if (activeDexSha256.isNotEmpty() && verified.dexSha256 == activeDexSha256) {
+            if (oldAssets != null && oldAssets.absolutePath != targetAssets.absolutePath) prevAssetsRoot = oldAssets
+            activeAssetsRoot = targetAssets
             activeVersionOverride = verified.runtimeVersion
             activeCodeOverride = verified.runtimeCode
             activeSource = "hot"
@@ -351,6 +351,8 @@ internal object RuntimeManager {
                 null
             }
             if (liveLoaded != null && activateModule(appCtx, liveLoaded)) {
+                if (oldAssets != null && oldAssets.absolutePath != targetAssets.absolutePath) prevAssetsRoot = oldAssets
+                activeAssetsRoot = targetAssets
                 activeVersionOverride = ""
                 activeCodeOverride = 0
                 activeDexCode = verified.runtimeCode
@@ -369,12 +371,13 @@ internal object RuntimeManager {
                 Diag.info("Runtime", "staged runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) from $source")
             }
         }
-        notifyAssetsChanged()
-        // 仅换 Web 资源时不切 DEX，必须把当前仍挂载的 activeDexCode 留在保护集合里，防止 60 秒 GC 删掉在用 APK/odex
+        if (appliedLive) notifyAssetsChanged()
+        // 仅换 Web 资源时不切 DEX，必须把当前仍挂载的 activeDexCode 与 stagedCode 留在保护集合里，防止 60 秒 GC 删掉在用或待启包
         val keepCodes = buildSet {
             add(activeCode())
             add(verified.runtimeCode)
             if (activeDexCode > 0) add(activeDexCode)
+            if (stagedCode > 0) add(stagedCode)
         }
         Thread({
             try { Thread.sleep(60_000L) } catch (_: InterruptedException) { }
@@ -383,6 +386,7 @@ internal object RuntimeManager {
                 addAll(keepCodes)
                 add(activeCode())
                 if (activeDexCode > 0) add(activeDexCode)
+                if (stagedCode > 0) add(stagedCode)
             }
             RuntimeStorage.cleanupOldDirs(appCtx, currentKeep)
         }, "sotv-rt-gc").apply { isDaemon = true }.start()
@@ -393,6 +397,7 @@ internal object RuntimeManager {
             .put("code", verified.runtimeCode)
     }
 
+    @Synchronized
     fun rollbackToBuiltin(ctx: Context): JSONObject {
         val appCtx = ctx.applicationContext ?: ctx
         val prevCode = maxOf(activeCode(), stagedCode)

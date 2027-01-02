@@ -53,7 +53,10 @@ internal fun LocalStore.recentEventsImpl(limit: Int): JSONArray {
     val out = JSONArray()
     readableDatabase.rawQuery("SELECT type,payload,ts FROM events WHERE type!='usage' AND child=? ORDER BY id DESC LIMIT ${limit.coerceIn(1, 500)}",
         arrayOf(activeChild())).use { c ->
-        while (c.moveToNext()) out.put(JSONObject().put("type", c.getString(0)).put("payload", JSONObject(c.getString(1))).put("ts", c.getLong(2)))
+        while (c.moveToNext()) {
+            val payloadObj = try { JSONObject(c.getString(1)) } catch (_: Exception) { JSONObject() }
+            out.put(JSONObject().put("type", c.getString(0)).put("payload", payloadObj).put("ts", c.getLong(2)))
+        }
     }
     return out
 }

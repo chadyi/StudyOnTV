@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -45,7 +46,6 @@ object RuntimePhotoInput {
 
     private val KNOWN_SYSTEM_MEDIA_PACKAGES = setOf(
         "android",
-        "com.lbe.security.miui",
         "com.miui.gallery",
         "com.android.camera",
         "com.android.camera2",
@@ -80,6 +80,23 @@ object RuntimePhotoInput {
         ".permissioncontroller"
     )
 
+    private val DENIED_SETTINGS_PACKAGES = setOf(
+        "com.android.settings",
+        "com.android.tv.settings",
+        "com.google.android.tv.settings",
+        "com.miui.securitycenter",
+        "com.miui.securitymanager",
+        "com.miui.guardprovider",
+        "com.lbe.security.miui",
+        "com.coloros.safecenter",
+        "com.oplus.safecenter",
+        "com.vivo.permissionmanager",
+        "com.iqoo.secure",
+        "com.huawei.systemmanager",
+        "com.hihonor.systemmanager",
+        "com.zui.safecenter"
+    )
+
     private data class PhotoResult(
         val accepted: Boolean,
         val dataUrl: String,
@@ -89,6 +106,8 @@ object RuntimePhotoInput {
 
     private val seq = AtomicLong(0L)
     private val results = ConcurrentHashMap<String, PhotoResult>()
+    private val launchedRequests = ConcurrentHashMap<String, Boolean>()
+    private val pendingPhotoFiles = ConcurrentHashMap<String, File>()
     @Volatile private var activeRequestId: String = ""
 
     fun shouldUseRuntimePhotoInput(isTv: Boolean, hasKernel: Boolean): Boolean = !isTv && hasKernel
@@ -96,8 +115,9 @@ object RuntimePhotoInput {
     fun isAllowedCameraOrPickerPackage(pkg: String?, allowedPackages: Set<String>): Boolean {
         val clean = pkg?.trim().orEmpty()
         if (clean.isEmpty()) return false
-        if (clean in allowedPackages) return true
         val lower = clean.lowercase(Locale.US)
+        if (lower in DENIED_SETTINGS_PACKAGES) return false
+        if (clean in allowedPackages) return true
         if (lower in KNOWN_SYSTEM_MEDIA_PACKAGES) return true
         return KNOWN_MEDIA_SUFFIXES.any { lower.endsWith(it) }
     }
@@ -138,6 +158,8 @@ object RuntimePhotoInput {
 
     internal fun resetInMemoryState() {
         results.clear()
+        launchedRequests.clear()
+        pendingPhotoFiles.clear()
         activeRequestId = ""
     }
 
@@ -169,11 +191,7 @@ object RuntimePhotoInput {
             putString("requestId", requestId)
             putBoolean("fromOverlay", fromOverlay)
         }
-        val flags = if (fromOverlay) {
-            Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
-        } else {
-            0
-        }
+        val flags = Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
         val opened = kernel.openProxyActivity(SLOT, extras, translucent = true, flags = flags)
         if (!opened) {
             if (activeRequestId == requestId) activeRequestId = ""
@@ -247,7 +265,14 @@ object RuntimePhotoInput {
                 val list = pm.queryIntentActivities(probe, 0)
                 for (info in list) {
                     val pkg = info.activityInfo?.packageName?.trim().orEmpty()
-                    if (pkg.isNotEmpty() && pkg != selfPkg) out.add(pkg)
+                    if (pkg.isEmpty() || pkg == selfPkg) continue
+                    val lower = pkg.lowercase(Locale.US)
+                    if (lower in DENIED_SETTINGS_PACKAGES) continue
+                    val appFlags = info.activityInfo?.applicationInfo?.flags ?: 0
+                    val isSystem = (appFlags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+                    if (isSystem || lower in KNOWN_SYSTEM_MEDIA_PACKAGES || KNOWN_MEDIA_SUFFIXES.any { lower.endsWith(it) }) {
+                        out.add(pkg)
+                    }
                 }
             } catch (_: Throwable) { }
         }
@@ -265,14 +290,16 @@ object RuntimePhotoInput {
         private val mainHandler = Handler(Looper.getMainLooper())
         private val requestId: String get() = activity.intent?.getStringExtra("requestId").orEmpty()
         private val fromOverlay: Boolean get() = activity.intent?.getBooleanExtra("fromOverlay", false) == true
-        private var launched = false
         private var delivered = false
         private var pendingPhotoFile: File? = null
 
         override fun onCreate(savedInstanceState: Bundle?) {
-            if (launched) return
-            launched = true
-            gatePolicy.extendPhotoLaunchGrace(requestId, gatePolicy.nowElapsedMs(), PHOTO_LAUNCH_GRACE_MS)
+            val req = requestId
+            pendingPhotoFile = if (req.isNotEmpty()) pendingPhotoFiles[req] else null
+            if (req.isNotEmpty() && launchedRequests.putIfAbsent(req, true) != null) {
+                return
+            }
+            gatePolicy.extendPhotoLaunchGrace(req, gatePolicy.nowElapsedMs(), PHOTO_LAUNCH_GRACE_MS)
             if (launchCameraOrPicker()) return
             finishWith(accepted = false, dataUrl = "", error = "当前设备无法打开相机或相册")
         }
@@ -335,6 +362,7 @@ object RuntimePhotoInput {
                     }
                 }
                 pendingPhotoFile = photoFile
+                if (requestId.isNotEmpty()) pendingPhotoFiles[requestId] = photoFile
                 cam
             }
         } catch (e: Throwable) {
@@ -349,7 +377,7 @@ object RuntimePhotoInput {
                 finishWith(accepted = false, dataUrl = "", error = "")
                 return
             }
-            val file = pendingPhotoFile
+            val file = pendingPhotoFile ?: pendingPhotoFiles[requestId]
             val pickedUri = data?.data
             @Suppress("DEPRECATION")
             val inlineThumb = data?.extras?.get("data") as? Bitmap
@@ -364,6 +392,7 @@ object RuntimePhotoInput {
                 }
                 mainHandler.post {
                     pendingPhotoFile = null
+                    if (requestId.isNotEmpty()) pendingPhotoFiles.remove(requestId)
                     if (!encoded.isNullOrEmpty()) {
                         finishWith(accepted = true, dataUrl = encoded, error = "")
                     } else {
@@ -376,6 +405,10 @@ object RuntimePhotoInput {
         private fun finishWith(accepted: Boolean, dataUrl: String, error: String) {
             if (delivered) return
             delivered = true
+            if (requestId.isNotEmpty()) {
+                launchedRequests.remove(requestId)
+                pendingPhotoFiles.remove(requestId)
+            }
             complete(requestId, accepted = accepted, dataUrl = dataUrl, error = error, nowMs = gatePolicy.nowElapsedMs())
             restoreGatePolicy()
             if (!activity.isFinishing && !activity.isDestroyed) {
@@ -399,13 +432,15 @@ object RuntimePhotoInput {
         }
 
         private fun cleanupTempFile() {
-            pendingPhotoFile?.let { runCatching { it.delete() } }
+            val f = pendingPhotoFile ?: if (requestId.isNotEmpty()) pendingPhotoFiles.remove(requestId) else null
+            f?.let { runCatching { it.delete() } }
             pendingPhotoFile = null
         }
 
         override fun onDestroy() {
             if (!delivered && !activity.isChangingConfigurations) {
                 delivered = true
+                if (requestId.isNotEmpty()) launchedRequests.remove(requestId)
                 cleanupTempFile()
                 complete(requestId, accepted = false, dataUrl = "", error = "", nowMs = gatePolicy.nowElapsedMs())
                 restoreGatePolicy()

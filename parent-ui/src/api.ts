@@ -1,4 +1,5 @@
 import { exportFile, type ExportFileResult } from './lib/file-export';
+import { shouldPersistOverlaySession } from './lib/overlay-fallback';
 import { isRemoteRelayMode, pollInterval } from './lib/remote-poll';
 import {
   SESSION_STORAGE_KEY,
@@ -59,6 +60,7 @@ export function getApiOrigin(): string {
 export function setToken(value: string, persist?: boolean) {
   token = value;
   if (persist === false) return;
+  if (typeof window !== 'undefined' && !shouldPersistOverlaySession(window.location.search)) return;
   const storedHost = getHost();
   if (!storedHost) return;
   if (value) {

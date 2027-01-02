@@ -35,8 +35,12 @@ function useIsWide() {
   return useSyncExternalStore(
     callback => {
       const mql = window.matchMedia(WIDE_QUERY);
-      mql.addEventListener('change', callback);
-      return () => mql.removeEventListener('change', callback);
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', callback);
+        return () => mql.removeEventListener('change', callback);
+      }
+      mql.addListener(callback);
+      return () => mql.removeListener(callback);
     },
     () => window.matchMedia(WIDE_QUERY).matches,
     () => false,

@@ -127,13 +127,19 @@ function useTheme() {
       document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0f1218' : '#f7f8fa');
     };
     apply();
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
+    if (typeof media.addEventListener === 'function') {
+      media.addEventListener('change', apply);
+      return () => media.removeEventListener('change', apply);
+    }
+    media.addListener(apply);
+    return () => media.removeListener(apply);
   }, [theme]);
   return { theme };
 }
 
 function App() {
+  // 订阅语言上下文，语言切换时原地重绘而不卸载子树，避免丢失非持久化或悬浮回退会话
+  useI18n();
   const [session, setSession] = useState(() => (restoreSession() ? 1 : 0));
   const [next, setNext] = useState(2);
   const theme = useTheme();
@@ -167,6 +173,7 @@ function App() {
 }
 
 function Login({ onLogin }: { onLogin: () => void }) {
+  useI18n();
   const parentShell = useUnifiedParentTopBar();
   const overlayFallback = typeof window !== 'undefined' && isOverlayFallbackMode(window.location.search);
   const [host, updateHost] = useState(getHost()), [secret, setSecret] = useState(''), [remember, setRemember] = useState(() => (overlayFallback ? false : getRememberPreference()));
@@ -294,17 +301,29 @@ function Dashboard({ sessionId, logout, onSwitchHost }: { sessionId: number; log
   const connected = !offline;
   const localOnly = !!device.data?.localOnly;
   const autoBackupAttempted = useRef(false);
-  useEffect(() => { autoBackupAttempted.current = false; }, [sessionId]);
-  // 连接稳定 5 秒后按周期在后台把整机数据备份到手机存储或浏览器数据库，避免设备误清数据时丢失题库与错题本
+  const latestDeviceRef = useRef<any>(null);
+  const latestQuestionsRef = useRef<number | undefined>(undefined);
+  latestDeviceRef.current = device.data;
+  latestQuestionsRef.current = state.data?.questions;
+  const updateChecked = useRef(false);
   useEffect(() => {
-    if (!connected || !device.data || typeof state.data?.questions !== 'number' || autoBackupAttempted.current) return;
-    autoBackupAttempted.current = true;
+    autoBackupAttempted.current = false;
+    updateChecked.current = false;
+  }, [sessionId]);
+  // 连接稳定 5 秒后按周期在后台把整机数据备份到手机存储或浏览器数据库，避免设备误清数据时丢失题库与错题本
+  const hasQuestionCount = typeof state.data?.questions === 'number';
+  useEffect(() => {
+    if (!connected || !device.data || !hasQuestionCount || autoBackupAttempted.current) return;
     const timer = window.setTimeout(() => {
-      void runAutoBackupIfDue({ device: device.data, host: getHost(), questionCount: state.data.questions });
+      if (autoBackupAttempted.current) return;
+      const dev = latestDeviceRef.current;
+      const qCount = latestQuestionsRef.current;
+      if (!dev || typeof qCount !== 'number') return;
+      autoBackupAttempted.current = true;
+      void runAutoBackupIfDue({ device: dev, host: getHost(), questionCount: qCount });
     }, 5000);
     return () => window.clearTimeout(timer);
-  }, [connected, !!device.data, state.data?.questions, sessionId]);
-  const updateChecked = useRef(false);
+  }, [connected, !!device.data, hasQuestionCount, sessionId]);
   // 打开家长后台时自动检查一次版本；开启后台自动下载时等安装包下载就绪后再弹提示
   useEffect(() => {
     if (!device.data || device.data.localOnly || updateChecked.current) return;

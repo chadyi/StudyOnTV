@@ -623,7 +623,12 @@ object ParentRemoteTunnel {
                                 val merged = ByteArrayOutputStream()
                                 for (part in arr) if (part != null) merged.write(part)
                                 val raw = merged.toByteArray()
-                                val finalBytes = if (respGzipped) ParentRemoteCrypto.gunzip(raw) ?: raw else raw
+                                val finalBytes = if (respGzipped) {
+                                    ParentRemoteCrypto.gunzip(raw) ?: run {
+                                        finish(ApiCallResult(ok = false, status = 502, error = "响应解压失败或超出上限"))
+                                        return
+                                    }
+                                } else raw
                                 val textBody = String(finalBytes, Charsets.UTF_8)
                                 val ok = respStatus in 200..299
                                 finish(ApiCallResult(ok = ok, status = respStatus, body = textBody, error = if (ok) "" else "HTTP $respStatus"))
@@ -694,6 +699,7 @@ object ParentRemoteTunnel {
         @Volatile private var endpointAttempt: Int = 0
         @Volatile private var activeLinkKey: ByteArray? = null
         @Volatile private var serverSocket: ServerSocket? = null
+        @Volatile private var pinnedUiHash: String = ""
         private val acceptPool = Executors.newCachedThreadPool { r -> Thread(r, "sotv-par-proxy").apply { isDaemon = true } }
         private val scheduler = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "sotv-par-ws").apply { isDaemon = true } }
         private var pingTask: ScheduledFuture<*>? = null
@@ -708,6 +714,7 @@ object ParentRemoteTunnel {
             val srv = ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"))
             serverSocket = srv
             port = srv.localPort
+            if (pinnedUiHash.isEmpty()) pinnedUiHash = ParentAdminUiStore.pinActiveHash(context)
             connectWs()
             acceptPool.execute {
                 while (!closed.get()) {
@@ -732,6 +739,9 @@ object ParentRemoteTunnel {
             }
             try { serverSocket?.close() } catch (_: Exception) { }
             try { oldWs?.close(1000, "dialog_closed") } catch (_: Exception) { }
+            val pinned = pinnedUiHash
+            pinnedUiHash = ""
+            if (pinned.isNotEmpty()) ParentAdminUiStore.unpinHash(context, pinned)
             for (call in pending.values) call.latch.countDown()
             pending.clear()
             try { scheduler.shutdownNow() } catch (_: Exception) { }
@@ -773,6 +783,7 @@ object ParentRemoteTunnel {
             if (!maintenanceMode.get()) onStatusChange("connecting")
             relayReached.set(false)
             peerOnline.set(false)
+            onlineLatchRef.set(CountDownLatch(1))
             activeLinkKey = null
             onlineLatchRef.set(CountDownLatch(1))
             val ecdh = ParentRemoteCrypto.EphemeralEcdh()
@@ -849,6 +860,7 @@ object ParentRemoteTunnel {
                 cur
             }
             peerOnline.set(false)
+            onlineLatchRef.set(CountDownLatch(1))
             activeLinkKey = null
             val unreachable = everConnected.get() &&
                 !relayReached.get() &&
@@ -897,6 +909,7 @@ object ParentRemoteTunnel {
                         onlineLatchRef.get().countDown()
                         onStatusChange("online")
                     } else {
+                        onlineLatchRef.set(CountDownLatch(1))
                         onStatusChange("offline")
                     }
                 }
@@ -907,6 +920,7 @@ object ParentRemoteTunnel {
                         onlineLatchRef.get().countDown()
                         onStatusChange("online")
                     } else {
+                        onlineLatchRef.set(CountDownLatch(1))
                         onStatusChange("offline")
                     }
                 }
@@ -950,7 +964,13 @@ object ParentRemoteTunnel {
                             val merged = ByteArrayOutputStream()
                             for (part in arr) if (part != null) merged.write(part)
                             val raw = merged.toByteArray()
-                            val finalBytes = if (call.gzipped) ParentRemoteCrypto.gunzip(raw) ?: raw else raw
+                            val finalBytes = if (call.gzipped) {
+                                ParentRemoteCrypto.gunzip(raw) ?: run {
+                                    call.result = TunnelResponse(502, "application/json; charset=utf-8", """{"error":"bad_gzip","message":"响应解压失败或超出上限"}""".toByteArray(Charsets.UTF_8))
+                                    call.latch.countDown()
+                                    return
+                                }
+                            } else raw
                             call.result = TunnelResponse(call.status, call.contentType, finalBytes)
                             call.latch.countDown()
                         }
@@ -968,9 +988,10 @@ object ParentRemoteTunnel {
                 if (parts.size < 2) return
                 val method = parts[0].uppercase(Locale.US)
                 val target = parts[1]
-                var contentLength = 0
+                var contentLength = -1L
                 var contentType = ""
                 var cookieHeader = ""
+                var isChunked = false
                 while (true) {
                     val line = readLine(input) ?: break
                     if (line.isEmpty()) break
@@ -979,12 +1000,26 @@ object ParentRemoteTunnel {
                     val k = line.substring(0, colon).trim().lowercase(Locale.US)
                     val v = line.substring(colon + 1).trim()
                     when (k) {
-                        "content-length" -> contentLength = v.toIntOrNull()?.coerceIn(0, ParentRemoteCrypto.MAX_PAYLOAD_BYTES) ?: 0
+                        "content-length" -> contentLength = v.toLongOrNull() ?: -1L
+                        "transfer-encoding" -> if (v.lowercase(Locale.US).contains("chunked")) isChunked = true
                         "content-type" -> contentType = v
                         "cookie" -> cookieHeader = v
                     }
                 }
-                val reqBody = if (contentLength > 0) readExact(input, contentLength) else ByteArray(0)
+                if (contentLength > ParentRemoteCrypto.MAX_PAYLOAD_BYTES) {
+                    writeHttp(sock, 413, "application/json; charset=utf-8", """{"error":"payload_too_large","message":"请求体积超过远程中继上限"}""".toByteArray(Charsets.UTF_8))
+                    return
+                }
+                val reqBody = try {
+                    when {
+                        isChunked -> readChunked(input, ParentRemoteCrypto.MAX_PAYLOAD_BYTES)
+                        contentLength > 0L -> readExact(input, contentLength.toInt())
+                        else -> ByteArray(0)
+                    }
+                } catch (_: PayloadTooLargeException) {
+                    writeHttp(sock, 413, "application/json; charset=utf-8", """{"error":"payload_too_large","message":"请求体积超过远程中继上限"}""".toByteArray(Charsets.UTF_8))
+                    return
+                }
 
                 if (target.startsWith("/__sotv_auth?k=")) {
                     val token = target.substringAfter("?k=").substringBefore('&')
@@ -1018,7 +1053,10 @@ object ParentRemoteTunnel {
                     ) {
                         ParentAdminUiStore.ensureReadyBlocking(context, bridge, timeoutMs = 3_500L)
                     }
-                    ParentAdminUiStore.readAsset(context, target)?.let { hit ->
+                    if (pinnedUiHash.isEmpty()) {
+                        pinnedUiHash = ParentAdminUiStore.pinActiveHash(context)
+                    }
+                    ParentAdminUiStore.readAsset(context, target, preferredHash = pinnedUiHash)?.let { hit ->
                         writeHttp(sock, hit.status, hit.contentType, hit.body, cacheControlOverride = hit.cacheControl)
                         return
                     }
@@ -1080,7 +1118,13 @@ object ParentRemoteTunnel {
                     val sent = synchronized(wsLock) { ws?.sendText(JSONObject().put("t", "msg").put("d", cipher).toString()) == true }
                     if (!sent) return null
                 }
-                val timeoutSec = if (path.startsWith("/api/grading/") || path.startsWith("/api/questions/generate")) 90L else 25L
+                val timeoutSec = when {
+                    path.startsWith("/api/questions/generate") -> 185L
+                    path.startsWith("/api/grading/") -> 95L
+                    path.startsWith("/api/backup") || path.startsWith("/api/questions") ||
+                        path.startsWith("/api/media") || path.startsWith("/api/logs") -> 60L
+                    else -> 25L
+                }
                 call.latch.await(timeoutSec, TimeUnit.SECONDS)
                 return call.result
             } catch (_: InterruptedException) {
@@ -1238,6 +1282,28 @@ object ParentRemoteTunnel {
                 out.write(b)
                 prev = b
             }
+        }
+
+        private class PayloadTooLargeException : java.io.IOException("payload too large")
+
+        private fun readChunked(input: InputStream, maxBytes: Int): ByteArray {
+            val out = ByteArrayOutputStream()
+            while (true) {
+                val sizeLine = readLine(input) ?: break
+                val size = sizeLine.substringBefore(';').trim().toIntOrNull(16) ?: break
+                if (size <= 0) {
+                    while (true) {
+                        val trailer = readLine(input) ?: break
+                        if (trailer.isEmpty()) break
+                    }
+                    break
+                }
+                if (out.size() + size > maxBytes) throw PayloadTooLargeException()
+                val chunk = readExact(input, size)
+                out.write(chunk)
+                readLine(input)
+            }
+            return out.toByteArray()
         }
 
         private fun readExact(input: InputStream, n: Int): ByteArray {

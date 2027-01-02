@@ -31,8 +31,10 @@ object LanNet {
     const val MAGIC_PEER = "SOTV_PEER_V1"
     private const val MAX_PACKET_BYTES = 512
 
-    internal fun formatHostPort(host: String, port: Int, scheme: String = "http"): String =
-        if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) host else "$host:$port"
+    internal fun formatHostPort(host: String, port: Int, scheme: String = "http"): String {
+        val fmtHost = if (host.contains(':') && !host.startsWith("[")) "[$host]" else host
+        return if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) fmtHost else "$fmtHost:$port"
+    }
 
     data class ParsedHost(val ip: String, val port: Int, val scheme: String = "http") {
         val host: String get() = formatHostPort(ip, port, scheme)

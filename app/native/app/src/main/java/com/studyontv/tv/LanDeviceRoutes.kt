@@ -128,6 +128,9 @@ internal fun LanServer.registerDeviceRoutes() {
         if (action == "cancel" || action == "lock") {
             AdminAuth.clearVerified()
             SystemSettingsGuard.revoke()
+        } else if (action == "unlock") {
+            AdminAuth.clearVerified()
+            SystemSettingsGuard.revokeGrant()
         }
         UsageTelemetrySummary.record(store, "remote_$action")
         GateService.refreshNow()

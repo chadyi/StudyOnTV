@@ -8,7 +8,9 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.util.ArrayDeque
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -85,6 +87,14 @@ object ParentMdnsDiscovery {
         val exec = Executors.newSingleThreadExecutor { r ->
             Thread(r, "parent-mdns-resolve").apply { isDaemon = true }
         }
+        // Android 14+ NsdManager 注销回调后仍可能异步投递 onServiceInfoCallbackUnregistered，
+        // 吞掉关闭后的拒绝异常避免崩溃。
+        val safeExec = Executor { r ->
+            try {
+                if (!exec.isShutdown) exec.execute(r)
+            } catch (_: RejectedExecutionException) {
+            }
+        }
         val doneLatch = CountDownLatch(1)
 
         fun emit(dev: LanNet.DiscoveredDevice) {
@@ -152,7 +162,7 @@ object ParentMdnsDiscovery {
                     if (stopped) return
                     activeCallbacks.add(cb)
                 }
-                runCatching { mgr.registerServiceInfoCallback(info, exec, cb) }
+                runCatching { mgr.registerServiceInfoCallback(info, safeExec, cb) }
                     .onFailure { synchronized(lock) { activeCallbacks.remove(cb) } }
             } else {
                 synchronized(lock) {
@@ -205,7 +215,7 @@ object ParentMdnsDiscovery {
                 }
             }
         }
-        exec.shutdownNow()
+        exec.shutdown()
         return synchronized(lock) { found.values.toList() }
     }
 }

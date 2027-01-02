@@ -57,7 +57,10 @@ object RuntimeDictation {
         return if (elapsed > 0L) elapsed else ((System.nanoTime() - monoStartNano) / 1_000_000L) + 1_000L
     }
 
-    fun needsGateOverlay(): Boolean = gateFallbackActive && state != STATE_IDLE
+    fun needsGateOverlay(): Boolean = synchronized(lock) {
+        expireIfStaleLocked()
+        gateFallbackActive && state != STATE_IDLE
+    }
 
     /** 可注入墙钟、单调钟与调度器，供纯 JVM 单元测试验证状态机与并发不变量。 */
     var clockMs: () -> Long = { System.currentTimeMillis() }

@@ -1,4 +1,4 @@
-import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import zhCN from './locales/zh-CN.json';
 import en from './locales/en.json';
 import {
@@ -140,7 +140,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   return (
     <I18nContext.Provider value={value}>
-      <Fragment key={`${locale}:${tick}`}>{children}</Fragment>
+      {children}
     </I18nContext.Provider>
   );
 }

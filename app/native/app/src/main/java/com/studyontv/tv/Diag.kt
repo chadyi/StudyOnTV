@@ -68,6 +68,18 @@ object Diag {
 
     private fun rotate(context: Context) = rotateInDir(dir(context))
 
+    @Synchronized
+    private fun snapshotLogFiles(context: Context): List<Pair<String, ByteArray>> {
+        val out = ArrayList<Pair<String, ByteArray>>()
+        dir(context).listFiles()?.filter { it.isFile }?.sortedBy { it.name }?.forEach { file ->
+            try {
+                out.add(file.name to file.readBytes())
+            } catch (_: Exception) { }
+        }
+        return out
+    }
+
+    @Synchronized
     fun read(context: Context, limit: Int = 500, query: String = ""): JSONArray {
         val lines = ArrayList<String>()
         val files = (KEEP downTo 1).map { File(dir(context), "$FILE.$it") } + File(dir(context), FILE)
@@ -106,8 +118,8 @@ object Diag {
     fun export(context: Context): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
-            dir(context).listFiles()?.filter { it.isFile }?.forEach { file ->
-                zip.putNextEntry(ZipEntry("logs/${file.name}")); zip.write(file.readBytes()); zip.closeEntry()
+            snapshotLogFiles(context).forEach { (name, bytes) ->
+                zip.putNextEntry(ZipEntry("logs/$name")); zip.write(bytes); zip.closeEntry()
             }
             zip.putNextEntry(ZipEntry("device.json")); zip.write(buildDeviceJson(context).toString(2).toByteArray()); zip.closeEntry()
             try {
@@ -374,9 +386,9 @@ object Diag {
     private fun buildRuntimeZip(context: Context): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
-            dir(context).listFiles()?.filter { it.isFile }?.sortedBy { it.name }?.forEach { file ->
-                zip.putNextEntry(ZipEntry("logs/${file.name}"))
-                zip.write(file.readBytes())
+            snapshotLogFiles(context).forEach { (name, bytes) ->
+                zip.putNextEntry(ZipEntry("logs/$name"))
+                zip.write(bytes)
                 zip.closeEntry()
             }
             zip.putNextEntry(ZipEntry("device.json"))
@@ -406,9 +418,9 @@ object Diag {
             zip.closeEntry()
 
             // 最近的日志文件
-            dir(context).listFiles()?.filter { it.isFile }?.sortedBy { it.name }?.forEach { file ->
-                zip.putNextEntry(ZipEntry("logs/${file.name}"))
-                zip.write(file.readBytes())
+            snapshotLogFiles(context).forEach { (name, bytes) ->
+                zip.putNextEntry(ZipEntry("logs/$name"))
+                zip.write(bytes)
                 zip.closeEntry()
             }
 

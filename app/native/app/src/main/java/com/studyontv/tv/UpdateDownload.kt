@@ -196,27 +196,16 @@ internal object UpdateDownload {
     }
 
     fun updateInstallState(
-        state: String,
-        progress: Int,
-        message: String,
-        version: String,
-        nowMs: Long = System.currentTimeMillis(),
-        waitingUser: Boolean = false
+        state: String, progress: Int, message: String, version: String,
+        nowMs: Long = System.currentTimeMillis(), waitingUser: Boolean = false
     ): Updater.InstallSnapshot {
         val next = Updater.InstallSnapshot(state, progress.coerceIn(0, 100), message, version, nowMs, waitingUser)
-        installSnapshotRef.set(next)
-        InstallStateStore.persist(next)
-        return next
+        installSnapshotRef.set(next); InstallStateStore.persist(next); return next
     }
 
     fun compareAndUpdateInstallState(
-        expected: Updater.InstallSnapshot,
-        state: String,
-        progress: Int,
-        message: String,
-        version: String,
-        nowMs: Long = System.currentTimeMillis(),
-        waitingUser: Boolean = false
+        expected: Updater.InstallSnapshot, state: String, progress: Int, message: String, version: String,
+        nowMs: Long = System.currentTimeMillis(), waitingUser: Boolean = false
     ): Boolean {
         val next = Updater.InstallSnapshot(state, progress.coerceIn(0, 100), message, version, nowMs, waitingUser)
         val updated = installSnapshotRef.compareAndSet(expected, next)
@@ -226,15 +215,7 @@ internal object UpdateDownload {
 
     fun onInstallPendingUserAction(nowMs: Long = System.currentTimeMillis(), version: String = "") {
         val cur = currentInstallSnapshot(nowMs)
-        val targetVersion = cur.version.ifBlank { version.trim() }
-        updateInstallState(
-            state = "installing",
-            progress = 100,
-            message = "安装包已就绪，请在设备屏幕上点「继续更新」确认安装",
-            version = targetVersion,
-            nowMs = nowMs,
-            waitingUser = true
-        )
+        updateInstallState("installing", 100, "安装包已就绪，请在设备屏幕上点「继续更新」确认安装", cur.version.ifBlank { version.trim() }, nowMs, waitingUser = true)
     }
 
     fun onInstallResult(success: Boolean, message: String = "", nowMs: Long = System.currentTimeMillis()) {
@@ -291,6 +272,14 @@ internal object UpdateDownload {
         }
     }
 
+    @Volatile private var permanentFailedPreDownloadVersion = ""
+
+    internal fun isPermanentPreDownloadError(err: String): Boolean {
+        val m = err.trim()
+        return m.contains("签名") || m.contains("包名") || m.contains("不是本应用") ||
+            m.contains("不兼容") || m.contains("校验未通过")
+    }
+
     /** 发现新版本且家长开启了后台自动预下载时，静默在后台下载并校验 APK 到本地缓存，完成后再通知界面弹提示。 */
     fun preDownloadIfNeeded(ctx: Context, info: Updater.Info?, forceRetry: Boolean = false) {
         val newer = Updater.newerThanCurrent(ctx, info)
@@ -299,6 +288,9 @@ internal object UpdateDownload {
             return
         }
         val targetInfo = newer!!
+        if (!forceRetry && permanentFailedPreDownloadVersion == targetInfo.latest) {
+            return
+        }
         val nowMs = System.currentTimeMillis()
         if (!forceRetry && !canRetryPreDownload(lastPreDownloadAtMs, lastPreDownloadVersion, targetInfo.latest, nowMs)) {
             return
@@ -330,11 +322,16 @@ internal object UpdateDownload {
                     }
                 )
                 if (file != null) {
+                    permanentFailedPreDownloadVersion = ""
                     markApkReady(appCtx, targetInfo.latest, targetInfo.sha256.ifBlank { ApkInstaller.lastDownloadSha256 })
                     ready = true
                     Diag.info("Update", "background pre-download ready for v${targetInfo.latest}")
                 } else {
-                    Diag.warn("Update", "background pre-download failed: ${ApkInstaller.lastError}")
+                    val err = ApkInstaller.lastError
+                    if (isPermanentPreDownloadError(err)) {
+                        permanentFailedPreDownloadVersion = targetInfo.latest
+                    }
+                    Diag.warn("Update", "background pre-download failed: $err")
                 }
                 resetInstallState()
             } catch (e: Exception) {
@@ -466,29 +463,13 @@ internal object UpdateDownload {
         try {
             val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             if (Build.VERSION.SDK_INT >= 26) {
-                manager.createNotificationChannel(
-                    NotificationChannel(UPDATE_CHANNEL_ID, "版本更新", NotificationManager.IMPORTANCE_HIGH)
-                )
+                manager.createNotificationChannel(NotificationChannel(UPDATE_CHANNEL_ID, "版本更新", NotificationManager.IMPORTANCE_HIGH))
             }
-            val pi = PendingIntent.getActivity(
-                ctx,
-                7,
-                launchIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val builder = if (Build.VERSION.SDK_INT >= 26) {
-                Notification.Builder(ctx, UPDATE_CHANNEL_ID)
-            } else {
-                Notification.Builder(ctx)
-            }
-            val notification = builder
-                .setContentTitle("新版本 v$version 已下载就绪")
-                .setContentText("点击立即安装更新（题库与设置不会丢失）")
-                .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                .setContentIntent(pi)
-                .setAutoCancel(true)
-                .setPriority(Notification.PRIORITY_HIGH)
-                .build()
+            val pi = PendingIntent.getActivity(ctx, 7, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, UPDATE_CHANNEL_ID) else Notification.Builder(ctx)
+            val notification = builder.setContentTitle("新版本 v$version 已下载就绪")
+                .setContentText("点击立即安装更新（题库与设置不会丢失）").setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentIntent(pi).setAutoCancel(true).setPriority(Notification.PRIORITY_HIGH).build()
             manager.notify(UPDATE_NOTIFICATION_ID, notification)
         } catch (e: Exception) {
             Diag.warn("Update", "post install notification failed: ${e.javaClass.simpleName}")

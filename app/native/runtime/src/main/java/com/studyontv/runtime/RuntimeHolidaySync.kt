@@ -79,7 +79,8 @@ object RuntimeHolidaySync {
             if (bridge !== b) return
             if (curYear >= MIN_VALID_YEAR && syncedYear == curYear) return
             ensureSchedulerLocked()
-            scheduleLocked(generation.get(), delayMs = 1_000L, targetYearHint = curYear, retryIdx = 0)
+            // 不把未校时本地年份硬传作 targetYearHint，交由宿主用网络校时 DeviceClock 判定当年
+            scheduleLocked(generation.get(), delayMs = 1_000L, targetYearHint = 0, retryIdx = 0)
         }
     }
 
@@ -179,7 +180,8 @@ object RuntimeHolidaySync {
     }
 
     private fun yearFromEpochMs(ms: Long): Int {
-        val cal = Calendar.getInstance(TimeZone.getDefault()).apply { timeInMillis = ms }
+        // dayStartMs 按孩子时区 00:00 计算，加 12 小时避免跨时区元旦零点被设备默认时区前移一天落回上一年
+        val cal = Calendar.getInstance(TimeZone.getDefault()).apply { timeInMillis = ms + 12L * 3_600_000L }
         val y = cal.get(Calendar.YEAR)
         return if (y >= MIN_VALID_YEAR) y else 0
     }

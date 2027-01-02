@@ -109,6 +109,7 @@ class RuntimeEntryImpl : RuntimeModule {
         RuntimeExemptApps.resetInMemoryState()
         RuntimeTvTextInput.resetInMemoryState()
         RuntimePhotoInput.resetInMemoryState()
+        RuntimeMediaPause.gateActiveProvider = { gatePolicy.lastTickHasGateOverlay() }
         RuntimeRemoteRelay.start(bridge)
         RuntimeDictation.startRuntime(bridge)
         RuntimeHolidaySync.start(bridge)
@@ -155,6 +156,10 @@ class RuntimeEntryImpl : RuntimeModule {
             "config_saved" -> {
                 RuntimeRemoteRelay.retryLoadIfStorePending(bridge)
                 RuntimeHolidaySync.onConfigSaved(bridge, payloadJson)
+            }
+            "parent_verified" -> {
+                lanPolicy.clearRecentlyVerifiedWindowSuppression()
+                accessControlPolicy.clearRecentlyVerifiedSuppression()
             }
         }
     }

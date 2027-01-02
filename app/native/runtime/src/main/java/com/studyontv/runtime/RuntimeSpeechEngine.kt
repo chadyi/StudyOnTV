@@ -501,6 +501,8 @@ object RuntimeSpeechEngine {
             if (!matchesCurrentUtterance(utteranceId, generation, activeEngineInstanceSeq)) return
             val request = utteranceId?.split("-")?.getOrNull(1)?.toIntOrNull() ?: return
             cancelStartWatchdog()
+            // 先停掉队列里尚未播放的其余分片，避免重试或降级 Edge 时双路叠音并继续回调 onError
+            try { system?.stop() } catch (_: Exception) { }
             markSpeaking(false)
             val text = currentText; val context = cachedContext
             val fallback = defaultLanguage()

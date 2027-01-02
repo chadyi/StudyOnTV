@@ -24,7 +24,7 @@ open class MainActivity : Activity() {
     private var pendingCameraUri: Uri? = null
     private var page = "quiz"
     private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
-    private val clearCameraChooserTask = Runnable { cameraChooserActive = false; GateService.refreshNow() }
+    private val clearCameraChooserTask = Runnable { clearCameraChooser(); GateService.refreshNow() }
     private val remote = RemoteKeys { GateService.onOpeningParent(); startActivity(Intent(this, ParentActivity::class.java)) }
 
     private fun handleWatchdogRevive(intent: Intent?): Boolean {
@@ -302,7 +302,7 @@ open class MainActivity : Activity() {
         super.onResume()
         if (osShell.isActive) { osShell.onResume(); return }
         mainHandler.removeCallbacks(clearCameraChooserTask)
-        cameraChooserActive = false
+        clearCameraChooser()
         syncHideOverlayWindows()
         if (!webReleased) web?.onResume()
         // 前台重试一次遗留静音恢复（非前台时系统可能拦截音量写入）。
@@ -369,17 +369,10 @@ open class MainActivity : Activity() {
                 @Suppress("DEPRECATION")
                 val resolvedCameras = packageManager.queryIntentActivities(cam, 0)
                 if (resolvedCameras.isNotEmpty() || cam.resolveActivity(packageManager) != null) {
+                    val uriFlags = Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
                     for (info in resolvedCameras) {
                         val pkg = info.activityInfo?.packageName.orEmpty()
-                        if (pkg.isNotEmpty()) {
-                            runCatching {
-                                grantUriPermission(
-                                    pkg,
-                                    uri,
-                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                )
-                            }
-                        }
+                        if (pkg.isNotEmpty()) runCatching { grantUriPermission(pkg, uri, uriFlags) }
                     }
                     pendingCameraUri = uri
                     cam
@@ -387,8 +380,7 @@ open class MainActivity : Activity() {
             } catch (_: Exception) { null }
         } else null
         val pickIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = WebShell.resolveFileChooserMimeType(params.acceptTypes)
+            addCategory(Intent.CATEGORY_OPENABLE); type = WebShell.resolveFileChooserMimeType(params.acceptTypes)
         }
         val launchIntent = when {
             params.isCaptureEnabled && captureIntent != null -> captureIntent
@@ -397,16 +389,27 @@ open class MainActivity : Activity() {
             }
             else -> pickIntent
         }
+        val allowedChooserPkgs = LinkedHashSet<String>()
+        val sysMask = android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP
+        @Suppress("DEPRECATION")
+        listOfNotNull(captureIntent, pickIntent).forEach { probe ->
+            runCatching {
+                packageManager.queryIntentActivities(probe, 0).forEach { info ->
+                    val pkg = info.activityInfo?.packageName?.trim().orEmpty()
+                    val isSys = ((info.activityInfo?.applicationInfo?.flags ?: 0) and sysMask) != 0
+                    if (pkg.isNotEmpty() && pkg != packageName && isSys && !SystemSettingsGuard.isSettings(this, pkg)) {
+                        allowedChooserPkgs.add(pkg)
+                    }
+                }
+            }
+        }
         return try {
-            cameraChooserActive = true
+            beginCameraChooser(allowedChooserPkgs)
             @Suppress("DEPRECATION")
             startActivityForResult(launchIntent, REQ_MEDIA_CHOOSER)
             true
         } catch (_: Exception) {
-            cameraChooserActive = false
-            pendingCameraUri = null
-            fileChooserCallback = null
-            cb.onReceiveValue(null)
+            clearCameraChooser(); pendingCameraUri = null; fileChooserCallback = null; cb.onReceiveValue(null)
             android.widget.Toast.makeText(this, "当前设备无法打开相机或相册", android.widget.Toast.LENGTH_SHORT).show()
             false
         }
@@ -452,7 +455,7 @@ open class MainActivity : Activity() {
     override fun onDestroy() {
         if (osShell.isActive) { osShell.onDestroy(); super.onDestroy(); return }
         mainHandler.removeCallbacks(clearCameraChooserTask)
-        cameraChooserActive = false
+        clearCameraChooser()
         fileChooserCallback?.onReceiveValue(null)
         fileChooserCallback = null
         pendingCameraUri = null
@@ -472,8 +475,28 @@ open class MainActivity : Activity() {
     companion object {
         const val EXTRA_WATCHDOG_REVIVE = "watchdog_revive"
         private const val REQ_MEDIA_CHOOSER = 9421
+        private const val CAMERA_CHOOSER_MAX_MS = 180_000L
         @Volatile var cameraChooserActive = false
             private set
+        @Volatile private var cameraChooserUntil = 0L
+        @Volatile private var cameraChooserAllowedPkgs: Set<String> = emptySet()
+
+        internal fun beginCameraChooser(allowedPackages: Set<String>, now: Long = android.os.SystemClock.elapsedRealtime()) {
+            cameraChooserAllowedPkgs = allowedPackages; cameraChooserUntil = now + CAMERA_CHOOSER_MAX_MS; cameraChooserActive = true
+        }
+
+        internal fun isCameraChooserActive(now: Long = android.os.SystemClock.elapsedRealtime()): Boolean {
+            if (!cameraChooserActive) return false
+            if (cameraChooserUntil > 0L && now >= cameraChooserUntil) { clearCameraChooser(); return false }
+            return true
+        }
+
+        internal fun isAllowedCameraChooserPackage(pkg: String?): Boolean =
+            !pkg.isNullOrBlank() && pkg.trim() in cameraChooserAllowedPkgs
+
+        internal fun clearCameraChooser() {
+            cameraChooserActive = false; cameraChooserUntil = 0L; cameraChooserAllowedPkgs = emptySet()
+        }
 
         /** 电源 / 休眠 / 待机键：任何页面都不能拦截，否则电视关不了机（#143） */
         fun isPowerKey(code: Int): Boolean = code == KeyEvent.KEYCODE_POWER || code == KeyEvent.KEYCODE_SLEEP ||

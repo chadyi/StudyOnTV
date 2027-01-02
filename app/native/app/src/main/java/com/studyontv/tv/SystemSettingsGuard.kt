@@ -18,6 +18,7 @@ object SystemSettingsGuard {
     fun isVendorSecurityCenter(pkg: String?): Boolean =
         RuntimeManager.withFallback { it.accessControl.isVendorSecurityCenter(pkg) }
     const val GRACE_MS = 120_000L
+    const val INSTALL_GRACE_MS = 60_000L
     const val TAMPER_CLEAR_GUARD_MS = 1_500L
     /** 仅悬浮窗（无法识别前台包名 pkg == null）模式下防卸载锁的最长存活时间，避免永久锁死 */
     const val TAMPER_MAX_DURATION_MS = 60_000L
@@ -29,19 +30,51 @@ object SystemSettingsGuard {
     /** 家长确认身份后的放行截止时间（elapsedRealtime） */
     @Volatile private var until = 0L
 
+    /** 仅放行系统包安装确认窗的截止时间（绝不放行系统设置、安全中心或娱乐应用） */
+    @Volatile private var installOnlyUntil = 0L
+
     /** 检测到取消激活设备管理员或卸载本应用时的拦截时间戳（>0 表示待拦截，由 grant/revoke 或切走应用清除） */
     @Volatile private var tamperAt = 0L
 
     fun active(now: Long = SystemClock.elapsedRealtime()): Boolean = until > 0L && now < until
 
+    fun installOnlyActive(now: Long = SystemClock.elapsedRealtime()): Boolean =
+        installOnlyUntil > 0L && now < installOnlyUntil
+
     fun grant(durationMs: Long = GRACE_MS, now: Long = SystemClock.elapsedRealtime()) {
         tamperAt = 0L
+        installOnlyUntil = 0L
         until = now + durationMs
+    }
+
+    fun grantInstallOnly(durationMs: Long = INSTALL_GRACE_MS, now: Long = SystemClock.elapsedRealtime()) {
+        installOnlyUntil = now + durationMs
+    }
+
+    fun revokeInstallOnly() {
+        installOnlyUntil = 0L
+    }
+
+    /** 仅收回设置/安装放行窗口，保留防卸载 tamperAt（防止全屏拦截页恢复时顺手清掉正在进行的防卸载锁）。 */
+    fun revokeGrant() {
+        until = 0L
+        installOnlyUntil = 0L
     }
 
     fun revoke() {
         until = 0L
+        installOnlyUntil = 0L
         tamperAt = 0L
+    }
+
+    fun isPackageInstaller(pkg: String?): Boolean {
+        val clean = pkg?.trim()?.lowercase().orEmpty()
+        if (clean.isEmpty()) return false
+        return clean == "com.android.packageinstaller" ||
+            clean == "com.google.android.packageinstaller" ||
+            clean.endsWith(".packageinstaller") ||
+            clean == "com.miui.packageinstaller" ||
+            clean == "com.oplus.appdetail"
     }
 
     fun flagTamperAttempt(now: Long = SystemClock.elapsedRealtime()) {

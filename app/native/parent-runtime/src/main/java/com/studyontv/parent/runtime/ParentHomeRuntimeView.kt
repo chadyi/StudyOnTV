@@ -141,7 +141,10 @@ object ParentHomeRuntimeView {
     ) {
         val baseUrl: String get() = LanDeviceUpgrader.buildDeviceBaseUrl(scheme, ip, port)
         val host: String
-            get() = if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) ip else "$ip:$port"
+            get() {
+                val fmtIp = if (ip.contains(':') && !ip.startsWith("[")) "[$ip]" else ip
+                return if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) fmtIp else "$fmtIp:$port"
+            }
 
         fun toJson(): JSONObject = JSONObject()
             .put("id", id)
@@ -325,7 +328,25 @@ object ParentHomeRuntimeView {
                 else -> return null
             }
             val inner = hostPart.substring(1, hostPart.length - 1)
-            if (inner.isEmpty() || inner == "::" || inner == "::1" || inner.startsWith("fe8") || inner.startsWith("ff")) return null
+            if (inner.isEmpty() || inner.length > 45 || !inner.contains(':') ||
+                inner.any { it !in '0'..'9' && it !in 'a'..'f' && it != ':' && it != '.' }
+            ) return null
+            val addr = try { InetAddress.getByName(inner) } catch (_: Exception) { return null }
+            if (addr.isAnyLocalAddress || addr.isLoopbackAddress || addr.isLinkLocalAddress || addr.isMulticastAddress) return null
+            val rawBytes = addr.address
+            if (rawBytes.size == 4) {
+                val a = rawBytes[0].toInt() and 0xFF
+                val b = rawBytes[1].toInt() and 0xFF
+                if (a == 0 || a == 127 || (a == 169 && b == 254) || a >= 224) return null
+            } else if (rawBytes.size == 16) {
+                val zero10 = (0 until 10).all { rawBytes[it].toInt() == 0 }
+                val embeddedV4 = zero10 && ((rawBytes[10] == 0xFF.toByte() && rawBytes[11] == 0xFF.toByte()) || (rawBytes[10].toInt() == 0 && rawBytes[11].toInt() == 0))
+                if (embeddedV4) {
+                    val a = rawBytes[12].toInt() and 0xFF
+                    val b = rawBytes[13].toInt() and 0xFF
+                    if (a == 0 || a == 127 || (a == 169 && b == 254) || a >= 224) return null
+                }
+            } else return null
         } else {
             val colon = auth.indexOf(':')
             if (colon < 0) {
@@ -349,7 +370,7 @@ object ParentHomeRuntimeView {
                 }
                 if (octets[0] == 0 || octets[0] == 127 || (octets[0] == 169 && octets[1] == 254) || octets[0] >= 224) return null
             } else {
-                if (hostPart == "localhost" || hostPart.endsWith(".localhost")) return null
+                if (hostPart == "localhost" || hostPart.endsWith(".localhost") || hostPart == "ip6-localhost") return null
                 val labels = hostPart.split('.')
                 if (labels.any { it.isEmpty() || it.length > 63 || it.startsWith('-') || it.endsWith('-') }) return null
                 if (labels.any { l -> l.any { it !in 'a'..'z' && it !in '0'..'9' && it != '-' } }) return null
@@ -661,6 +682,7 @@ object ParentHomeRuntimeView {
 
                 override fun onDetachedFromWindow() {
                     super.onDetachedFromWindow()
+                    ParentRemoteConsoleDialog.dismissForActivity(activity)
                     setRefreshSpinning(false)
                     registerHostSelfReadyListener(false)
                     io.shutdownNow()
@@ -1629,7 +1651,7 @@ object ParentHomeRuntimeView {
                                 val res = ParentRemoteTunnel.probeRemote(
                                     bridge = bridge,
                                     rawPairCode = rem.pairCode,
-                                    timeoutMs = 5_000L,
+                                    timeoutMs = 4_500L,
                                     existing = rem,
                                     context = activity
                                 )
@@ -1666,7 +1688,8 @@ object ParentHomeRuntimeView {
                         }
                     }
                     if (taskCount > 0) {
-                        val waitMs = if (remoteProbeTargets.isNotEmpty()) 5_500L else 2_600L
+                        // 远程探测含主备节点故障切换，放宽等待窗口避免主节点超时后备节点被提前中断
+                        val waitMs = if (remoteProbeTargets.isNotEmpty()) 10_500L else 2_600L
                         try { latch.await(waitMs, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { }
                     }
                     probePool.shutdownNow()

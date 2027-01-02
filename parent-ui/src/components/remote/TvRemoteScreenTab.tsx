@@ -76,9 +76,21 @@ export default function TvRemoteScreenTab({ connected, active, foregroundApp = '
     if (!el) return null;
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
+    // object-contain 会在宽屏容器里给竖屏截图左右留白，需按实际绘制区域换算真实坐标
+    const natW = el.naturalWidth || dims?.w || rect.width;
+    const natH = el.naturalHeight || dims?.h || rect.height;
+    const scale = Math.min(rect.width / natW, rect.height / natH);
+    const contentW = natW * scale;
+    const contentH = natH * scale;
+    const offsetX = (rect.width - contentW) / 2;
+    const offsetY = (rect.height - contentH) / 2;
+    const x = Math.min(1, Math.max(0, (clientX - (rect.left + offsetX)) / Math.max(1, contentW)));
+    const y = Math.min(1, Math.max(0, (clientY - (rect.top + offsetY)) / Math.max(1, contentH)));
     return {
-      x: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)),
-      y: Math.min(1, Math.max(0, (clientY - rect.top) / rect.height)),
+      x,
+      y,
+      rippleX: ((offsetX + x * contentW) / rect.width) * 100,
+      rippleY: ((offsetY + y * contentH) / rect.height) * 100,
     };
   };
 
@@ -96,7 +108,7 @@ export default function TvRemoteScreenTab({ connected, active, foregroundApp = '
     const dist = Math.hypot(end.x - start.x, end.y - start.y);
     try {
       if (dist < 0.03) {
-        setRipple({ x: end.x * 100, y: end.y * 100 });
+        setRipple({ x: end.rippleX, y: end.rippleY });
         window.setTimeout(() => setRipple(null), 450);
         await api('/api/tv-remote/tap', 'POST', { x: end.x, y: end.y });
       } else {

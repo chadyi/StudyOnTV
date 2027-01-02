@@ -51,8 +51,10 @@ function normalizeItem(item: any, numbering: 'zero' | 'one'): any {
   if (id) out.id = id;
 
   if (type === 'boolean') {
-    // 本项目用 k 表示选项序号：0 = 正确，1 = 错误；外部题库多用「正确 / 对 / √」
-    const correct = typeof answer === 'number' ? answer === 0 : boolOf(answer);
+    // 本项目自有字段 k 用 0 = 正确 / 1 = 错误；外部题库数值答案通常 1 = 正确 / 0 = 错误
+    const correct = typeof answer === 'number'
+      ? (ownAnswer !== undefined ? answer === 0 : answer === 1)
+      : boolOf(answer);
     if (correct === null) throw new Error('判断题缺少正确答案（正确 / 错误）');
     out.a = ['正确', '错误'];
     out.k = correct ? 0 : 1;

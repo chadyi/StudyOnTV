@@ -83,6 +83,7 @@ object DeviceRuntime {
                     token = Prefs.crashToken(app)
                 )
             }
+            runCatching { LauncherIcon.reconcileOnStart(app) }
             runCatching {
                 GuardSync.ensure(app)
                 GuardSync.heal(app)

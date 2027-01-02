@@ -372,7 +372,7 @@ internal class RuntimeGatePolicy(
         return when (val cur = allowance) {
             GateAllowance.None -> null
             is GateAllowance.PhotoCapture -> {
-                if (nowMs >= cur.untilMs) {
+                if (nowMs >= cur.untilMs || input.settingsBlocked || input.appRestricted) {
                     allowance = GateAllowance.None
                     null
                 } else if (input.ownForeground) {

@@ -27,6 +27,7 @@ class ParentActivity : Activity() {
     private var showingWeb = false
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
     private var awaitingFileChooser = false
+    private var fileChooserStartedAt = 0L
     private val remote = RemoteKeys { }
 
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -196,6 +197,10 @@ class ParentActivity : Activity() {
         if (osShell.isActive) { osShell.onStop(); super.onStop(); return }
         super.onStop()
         stoppedAt = android.os.SystemClock.elapsedRealtime()
+        // 家长按 Home 离开本机管理页交回给孩子时立刻收回本机验密宽限；仅跳系统权限/文件选择器时保留
+        if (!isChangingConfigurations && !awaitingFileChooser && !SystemSettingsGuard.active()) {
+            AdminAuth.clearVerified()
+        }
     }
 
     private fun openFileChooser(
@@ -205,6 +210,7 @@ class ParentActivity : Activity() {
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = filePathCallback
         awaitingFileChooser = true
+        fileChooserStartedAt = android.os.SystemClock.elapsedRealtime()
         AdminAuth.markVerified()
         try { GateService.openingSystemPage(parentAuthorized = true) } catch (_: Exception) { }
         val acceptRaw = fileChooserParams.acceptTypes.orEmpty().joinToString(",")
@@ -267,8 +273,11 @@ class ParentActivity : Activity() {
     override fun onStart() {
         super.onStart()
         if (osShell.isActive) { osShell.onStart(); return }
-        // 去系统权限页转一圈回来不用重新输密码；选文件期间不超时重建，避免丢失已选文件回调
-        if (!awaitingFileChooser && verified && stoppedAt > 0 && android.os.SystemClock.elapsedRealtime() - stoppedAt > 60000) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val chooserActive = awaitingFileChooser && fileChooserStartedAt > 0L && now - fileChooserStartedAt <= 180_000L
+        if (awaitingFileChooser && !chooserActive) awaitingFileChooser = false
+        // 去系统权限页转一圈回来不用重新输密码；选文件期间在 3 分钟内不重建，避免丢失回调同时也防永久绕过超时重验
+        if (!chooserActive && verified && stoppedAt > 0 && now - stoppedAt > 60_000L) {
             verified = false
             releaseWeb()
             form(false)

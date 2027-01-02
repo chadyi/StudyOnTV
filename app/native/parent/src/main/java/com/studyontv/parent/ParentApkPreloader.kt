@@ -303,8 +303,24 @@ object ParentApkPreloader {
             return
         }
         try {
-            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) ParentApkProvider.uriFor(activity, apkFile)
-            else Uri.fromFile(apkFile)
+            val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                ParentApkProvider.uriFor(activity, apkFile)
+            } else {
+                // Android 5-6 系统安装器无法跨 UID 读取 mode 0700 的私有 cacheDir，复制到 externalCacheDir 零权限可读
+                val extDir = activity.externalCacheDir
+                val readableFile = if (extDir != null) {
+                    try {
+                        val copy = File(extDir, SELF_APK_NAME)
+                        apkFile.copyTo(copy, overwrite = true)
+                        copy
+                    } catch (_: Exception) {
+                        apkFile
+                    }
+                } else {
+                    apkFile
+                }
+                Uri.fromFile(readableFile)
+            }
             activity.startActivity(
                 Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, ParentApkProvider.MIME_APK)

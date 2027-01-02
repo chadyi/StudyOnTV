@@ -149,6 +149,7 @@
   }
 
   function resetToHubOrStart() {
+    rt.startGen = (rt.startGen || 0) + 1;
     app.clearNextTimer(); state.busy = false; state.awaiting = false; state.reviewed = false;
     state.round = null; app.hideFeedback();
     if ((state.children || []).length > 1 && !state.chosen) { app.chooseChild(); return; }
@@ -164,13 +165,35 @@
     if (rt.stateLoads || !app.pollAllowed()) return;
     var version = state.config.version, quizGeneration = state.learning.quizGeneration || 0;
     var wasFree = !!state.learning.free, wasPure = app.isPureStudyMode(), prevOvKey = app.overrideKey(state.learning);
+    var prevSessionToken = state.sessionToken;
     var prevExemptKey = (state.exemptApps || []).map(function (item) { return (item.packageName || '') + ':' + (item.label || ''); }).join('|');
     app.loadState(function (error) {
       if (error) return;
       if (state.screen === 'dictation' || (app.isDictationActive && app.isDictationActive())) return;
       if (state.choosingChild) {
-        state.wasFree = !!state.learning.free;
-        if (app.setTopPill) app.setTopPill('');
+        var nextOvKey = app.overrideKey(state.learning);
+        var nextReason = state.learning.reason;
+        var needExitChooser =
+          (state.settingsGate && app.isSettingsLockActive()) ||
+          state.restrictedGate ||
+          (!app.isPureStudyMode() && nextOvKey !== prevOvKey) ||
+          (!app.isPureStudyMode() && (nextReason === 'locked' || nextReason === 'rest')) ||
+          (!app.isPureStudyMode() && state.config.playMode !== 'practice' && wasFree !== !!state.learning.free);
+        if (!needExitChooser) {
+          state.wasFree = !!state.learning.free;
+          if (app.setTopPill) app.setTopPill('');
+          return;
+        }
+        state.choosingChild = false;
+        if (state.settingsGate && app.isSettingsLockActive()) { app.lock('settings'); return; }
+        if (state.restrictedGate && state.restrictedApp) { app.lock('app_restricted'); return; }
+        if (!app.isPureStudyMode() && (nextReason === 'locked' || nextReason === 'rest')) { app.lock(nextReason); return; }
+        route(true);
+        return;
+      }
+      if (prevSessionToken && state.sessionToken && prevSessionToken !== state.sessionToken && (state.children || []).length > 1) {
+        state.chosen = false;
+        resetToHubOrStart();
         return;
       }
       if (quizGeneration !== (state.learning.quizGeneration || 0)) { resetToHubOrStart(); return; }
@@ -358,7 +381,7 @@
     rt.pagePaused = false;
     if (app.pollRuntimeTextInput) app.pollRuntimeTextInput();
     if (app.pollRuntimePhotoInput) app.pollRuntimePhotoInput();
-    if (document.readyState === 'complete' && !state.busy && state.screen !== 'pair') resumeSync();
+    if (document.readyState === 'complete' && (!state.busy || !!state.feedback) && state.screen !== 'pair') resumeSync();
   };
   document.addEventListener('visibilitychange', function () { if (document.hidden) rt.pollGeneration++; });
   window.addEventListener('hashchange', route);

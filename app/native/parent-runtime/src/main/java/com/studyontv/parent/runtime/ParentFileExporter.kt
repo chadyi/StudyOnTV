@@ -48,7 +48,10 @@ object ParentFileExporter {
     private const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L
     private const val MAX_CACHED_FILES = 16
 
-    private val ALLOWED_EXTENSIONS = setOf("zip", "json", "md", "txt", "jpg", "jpeg", "png")
+    private val ALLOWED_EXTENSIONS = setOf(
+        "zip", "json", "md", "txt", "jpg", "jpeg", "png",
+        "pdf", "csv", "html", "docx", "mp3", "wav", "m4a"
+    )
     private val INVALID_NAME_CHARS = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]+")
 
     private data class ExportSession(
@@ -170,6 +173,13 @@ object ParentFileExporter {
         "jpg", "jpeg" -> "image/jpeg"
         "png" -> "image/png"
         "txt" -> "text/plain"
+        "pdf" -> "application/pdf"
+        "csv" -> "text/csv"
+        "html" -> "text/html"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "mp3" -> "audio/mpeg"
+        "wav" -> "audio/wav"
+        "m4a" -> "audio/mp4"
         // MediaStore 对 text/plain 之外的 Markdown 易自动拼 .txt，使用通用二进制 MIME 保留原 .md 扩展名
         else -> "application/octet-stream"
     }
@@ -178,7 +188,11 @@ object ParentFileExporter {
         "jpg", "jpeg" -> "image/jpeg"
         "png" -> "image/png"
         "zip" -> "application/zip"
-        // 微信对 text/plain 常按纯文本而非文件附件处理，.json / .md / .txt 统一用 application/octet-stream 走文件发送
+        "pdf" -> "application/pdf"
+        "mp3" -> "audio/mpeg"
+        "wav" -> "audio/wav"
+        "m4a" -> "audio/mp4"
+        // 微信对 text/plain 常按纯文本而非文件附件处理，.json / .md / .txt / .csv 等统一走通用附件
         else -> "application/octet-stream"
     }
 
@@ -324,7 +338,9 @@ object ParentFileExporter {
         share: Boolean
     ): JSONObject {
         val mediaUri = saveToDownloadsMediaStore(context, safeName, sourceFile)
-        val savedPath = if (mediaUri != null) "Download/StudyOnTV/$safeName" else ""
+        val legacySavedPath = if (mediaUri == null) saveToLegacyExternalDownloads(context, safeName, sourceFile) else ""
+        val saved = mediaUri != null || legacySavedPath.isNotEmpty()
+        val savedPath = if (mediaUri != null) "Download/StudyOnTV/$safeName" else legacySavedPath
         val providerUri = writeProviderCacheIfSupported(context, safeName, sourceFile)
         val shareUri = providerUri ?: mediaUri
         if (share && shareUri != null) {
@@ -334,12 +350,12 @@ object ParentFileExporter {
                     .put("ok", true)
                     .put("handled", true)
                     .put("mode", "shared")
-                    .put("saved", mediaUri != null)
+                    .put("saved", saved)
                     .put("savedPath", savedPath)
                     .put("filename", safeName)
             }
         }
-        if (mediaUri != null) {
+        if (saved) {
             return JSONObject()
                 .put("ok", true)
                 .put("handled", true)
@@ -352,6 +368,20 @@ object ParentFileExporter {
             .put("ok", false)
             .put("handled", false)
             .put("error", "storage_unavailable")
+    }
+
+    /** Android 5-9 零权限回退：落盘到应用专属外部下载目录，避免无 MediaStore.Downloads 时纯保存失败。 */
+    private fun saveToLegacyExternalDownloads(context: Context, safeName: String, sourceFile: File): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return ""
+        return try {
+            val base = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return ""
+            val dir = File(base, "StudyOnTV").apply { mkdirs() }
+            val dest = File(dir, safeName)
+            sourceFile.copyTo(dest, overwrite = true)
+            dest.absolutePath
+        } catch (_: Throwable) {
+            ""
+        }
     }
 
     private fun saveToDownloadsMediaStore(context: Context, safeName: String, sourceFile: File): Uri? {

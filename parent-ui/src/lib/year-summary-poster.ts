@@ -165,8 +165,8 @@ export function drawYearSummaryPoster(canvas: HTMLCanvasElement, opts: YearSumma
 
   let y = drawTitle(ctx, pal, opts, sheetTop + 170) + 48;
   y = drawCells(ctx, pal, opts.cells, y);
-  // 活跃月少时版面更空，节与节之间多留一些呼吸
-  const gap = span.journey ? 90 : 62;
+  // 活跃月少时版面更空适当放宽间距；3 个活跃月 + 3 学科时收紧节距，防止学科条溢出纸页底边
+  const gap = span.journey ? (span.active.length >= 3 ? 62 : 84) : 62;
 
   if (span.active.length > 0) {
     y += gap;

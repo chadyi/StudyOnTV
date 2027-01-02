@@ -61,6 +61,20 @@ class DeviceBridge(private val activity: Activity, private val connectionAllowed
     fun lanInfo(): String = if (connectionAllowed) DeviceRuntime.connection(activity).toString() else ""
 
     @JavascriptInterface
+    fun isLauncherHidden(): Boolean = connectionAllowed && LauncherIcon.hidden(activity)
+
+    @JavascriptInterface
+    fun restoreLauncherIcon(): Boolean {
+        if (!connectionAllowed) return false
+        return try {
+            !LauncherIcon.setHidden(activity, false)
+        } catch (e: Exception) {
+            Diag.warn("Launcher", "on-device restore icon failed: ${e.message}")
+            false
+        }
+    }
+
+    @JavascriptInterface
     fun openParent() {
         GateService.onOpeningParent()
         activity.runOnUiThread {

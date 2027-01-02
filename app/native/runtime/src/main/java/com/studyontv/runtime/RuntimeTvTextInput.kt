@@ -116,7 +116,11 @@ object RuntimeTvTextInput {
             putBoolean("passwordMode", passwordMode)
             putBoolean("fromOverlay", openedFromOverlay)
         }
-        val opened = kernel.openProxyActivity(SLOT, extras)
+        val opened = kernel.openProxyActivity(
+            SLOT,
+            extras,
+            flags = Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
+        )
         if (!opened) {
             if (activeRequestId == requestId) activeRequestId = ""
             return JSONObject().put("ok", false).put("handled", false).toString()

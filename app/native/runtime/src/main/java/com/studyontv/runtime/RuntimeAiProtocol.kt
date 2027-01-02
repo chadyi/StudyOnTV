@@ -28,6 +28,8 @@ object RuntimeAiProtocol {
     private val inlineListenRe = Regex("(?i)[（(]\\s*$LISTEN_LABEL_PATTERN\\s*[:：]\\s*([^）)\\n]+?)\\s*[）)]")
     private val bracketListenRe = Regex("(?i)(?:^|\\n)\\s*[【\\[]\\s*$LISTEN_LABEL_PATTERN\\s*[】\\]]\\s*[:：]?\\s*\\n?([\\s\\S]*?)$STEM_RESUME_LOOKAHEAD")
     private val lineListenRe = Regex("(?i)(?:^|\\n)\\s*$LISTEN_LABEL_PATTERN\\s*[:：]\\s*\\n?([\\s\\S]*?)$STEM_RESUME_LOOKAHEAD")
+    private val sameLineListenRe = Regex("(?i)(?:[。！？!?;；]|\\s)\\s*$LISTEN_LABEL_PATTERN\\s*[:：]\\s*([\\s\\S]*?)$STEM_RESUME_LOOKAHEAD")
+    private val cueStemListenRe = Regex("^(听(?:录音|音频|对话|短文|句子|材料|单词|音)[^：:\\n]{0,24}?)\\s*[:：]\\s*\\n?([\\s\\S]+)$")
 
     private fun extractListenField(item: JSONObject): String {
         val lowerToKey = HashMap<String, String>()
@@ -48,7 +50,7 @@ object RuntimeAiProtocol {
     fun extractEmbeddedListen(rawQ: String): Pair<String, String> {
         val normalized = rawQ.replace("\r\n", "\n").replace('\r', '\n').trim()
         if (normalized.isEmpty()) return "" to ""
-        val patterns = listOf(inlineListenRe to false, bracketListenRe to true, lineListenRe to true)
+        val patterns = listOf(inlineListenRe to false, bracketListenRe to true, lineListenRe to true, sameLineListenRe to false)
         for ((re, isBlock) in patterns) {
             val match = re.find(normalized) ?: continue
             val extracted = match.groupValues.getOrNull(1)?.trim().orEmpty()
@@ -63,6 +65,16 @@ object RuntimeAiProtocol {
                 .replace(Regex("\\n{3,}"), "\n\n")
                 .trim()
             return cleaned to extracted.take(1000)
+        }
+        val cueMatch = cueStemListenRe.find(normalized)
+        if (cueMatch != null) {
+            val stemPart = cueMatch.groupValues[1].trim()
+            val payload = cueMatch.groupValues[2].trim()
+            val looksDialogue = Regex("(?m)^\\s*(?:[A-Z]|Boy|Girl|Man|Woman|Teacher|Student|男|女)\\s*[:：]").containsMatchIn(payload)
+            val bareQuestionOnly = !looksDialogue && (payload.endsWith("?") || payload.endsWith("？")) && !payload.contains('\n')
+            if (payload.isNotEmpty() && !bareQuestionOnly) {
+                return stemPart to payload.take(1000)
+            }
         }
         return normalized to ""
     }

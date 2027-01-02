@@ -488,7 +488,7 @@ object MediaStore {
     }
 
     /** 清理不再被题库、批改记录或进行中任务引用的孤儿媒体文件，返回删除数量。 */
-    fun pruneUnreferenced(dir: File, referenced: Set<String>): Int {
+    fun pruneUnreferenced(dir: File, referenced: Set<String>, minAgeMs: Long = 0L): Int {
         if (!dir.exists()) return 0
         val files = dir.listFiles() ?: return 0
         var removed = 0
@@ -497,6 +497,7 @@ object MediaStore {
             if (!file.isFile) continue
             val name = file.name
             if (NAME_PATTERN.matches(name) && name !in referenced) {
+                if (minAgeMs > 0L && now - file.lastModified() in 0 until minAgeMs) continue
                 if (file.delete()) removed++
             } else if (name.endsWith(".tmp") && now - file.lastModified() > 300_000L) {
                 file.delete()

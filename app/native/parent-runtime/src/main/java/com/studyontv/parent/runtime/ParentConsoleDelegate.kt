@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -95,7 +96,8 @@ class ParentConsoleDelegate(
         fun buildBaseUrl(scheme: String, ip: String, port: Int): String {
             val cleanScheme = if (scheme.equals("https", ignoreCase = true)) "https" else "http"
             val defaultPort = if (cleanScheme == "https") 443 else 80
-            val hostPart = if (port == defaultPort) ip else "$ip:$port"
+            val fmtIp = if (ip.contains(':') && !ip.startsWith("[")) "[$ip]" else ip
+            val hostPart = if (port == defaultPort) fmtIp else "$fmtIp:$port"
             return "$cleanScheme://$hostPart"
         }
     }
@@ -115,6 +117,13 @@ class ParentConsoleDelegate(
     private var targetScheme = "http"
     private var baseUrl = ""
     private var adminUrl = ""
+    @Volatile private var currentMainUrl = ""
+
+    private fun isOriginTrusted(): Boolean {
+        val url = currentMainUrl
+        if (url.isBlank()) return false
+        return isSameConsoleOrigin(Uri.parse(url), targetScheme, targetIp, targetPort)
+    }
 
     private fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density).toInt()
     private fun isDark(): Boolean =
@@ -126,7 +135,8 @@ class ParentConsoleDelegate(
         val rawIp = intent?.getStringExtra(EXTRA_IP).orEmpty().trim()
         val rawScheme = intent?.getStringExtra(EXTRA_SCHEME).orEmpty().lowercase(Locale.US).let { if (it == "https") "https" else "http" }
         val rawPort = intent?.getIntExtra(EXTRA_PORT, if (rawScheme == "https") 443 else 8099) ?: 8099
-        val candidate = "$rawScheme://${if (rawPort == if (rawScheme == "https") 443 else 80) rawIp else "$rawIp:$rawPort"}"
+        val fmtRawIp = if (rawIp.contains(':') && !rawIp.startsWith("[")) "[$rawIp]" else rawIp
+        val candidate = "$rawScheme://${if (rawPort == if (rawScheme == "https") 443 else 80) fmtRawIp else "$fmtRawIp:$rawPort"}"
         val parsed = ParentHomeRuntimeView.parseManualHost(candidate, kernel.env.localOnly)
         if (parsed == null) {
             Toast.makeText(activity, "无效的设备地址", Toast.LENGTH_SHORT).show()
@@ -138,6 +148,7 @@ class ParentConsoleDelegate(
         targetScheme = parsed.third
         baseUrl = buildBaseUrl(targetScheme, targetIp, targetPort)
         adminUrl = "$baseUrl/admin/"
+        currentMainUrl = adminUrl
         deviceId = intent?.getStringExtra(EXTRA_DEVICE_ID).orEmpty().ifBlank { "$targetIp:$targetPort" }
         deviceName = intent?.getStringExtra(EXTRA_DEVICE_NAME).orEmpty().ifBlank { targetIp }
 
@@ -265,7 +276,8 @@ class ParentConsoleDelegate(
             allowFileAccess = false
             allowContentAccess = true
             useWideViewPort = true
-            loadWithOverviewMode = true
+            // 禁止 Android WebView 在局部元素超宽时自动拉宽布局视口，避免抽屉/弹窗向右下方溢出
+            loadWithOverviewMode = false
             setSupportZoom(false)
             builtInZoomControls = false
             displayZoomControls = false
@@ -274,6 +286,21 @@ class ParentConsoleDelegate(
             }
         }
         wv.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                if (!url.isNullOrBlank()) currentMainUrl = url
+                super.onPageStarted(view, url, favicon)
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (!url.isNullOrBlank()) currentMainUrl = url
+                super.onPageFinished(view, url)
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                if (!url.isNullOrBlank()) currentMainUrl = url
+                super.doUpdateVisitedHistory(view, url, isReload)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = handleNav(request.url)
             @Suppress("DEPRECATION")
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = handleNav(Uri.parse(url))
@@ -296,7 +323,11 @@ class ParentConsoleDelegate(
 
             @Suppress("DEPRECATION")
             override fun onReceivedError(view: WebView, errorCode: Int, description: String?, failingUrl: String?) {
-                showOffline(description.orEmpty())
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M &&
+                    (failingUrl.isNullOrEmpty() || failingUrl == view.url)
+                ) {
+                    showOffline(description.orEmpty())
+                }
             }
         }
         wv.webChromeClient = object : WebChromeClient() {
@@ -385,6 +416,7 @@ class ParentConsoleDelegate(
 
     private fun showOffline(reason: String) {
         activity.runOnUiThread {
+            topBar?.visibility = View.VISIBLE
             offlineReason?.text = reason.ifBlank { "请确认手机与设备在同一个 Wi-Fi 下" }
             offlineBox?.visibility = View.VISIBLE
         }
@@ -457,10 +489,14 @@ class ParentConsoleDelegate(
 
     private inner class ConsoleJsBridge {
         @JavascriptInterface
-        fun getSavedToken(): String = kernel.bridge.getSessionToken(deviceId)
+        fun getSavedToken(): String {
+            if (!isOriginTrusted()) return ""
+            return kernel.bridge.getSessionToken(deviceId)
+        }
 
         @JavascriptInterface
         fun saveToken(token: String?) {
+            if (!isOriginTrusted()) return
             val clean = token.orEmpty()
             kernel.bridge.saveSessionToken(deviceId, clean)
             if (clean.isNotBlank() && !kernel.env.localOnly) {
@@ -470,6 +506,7 @@ class ParentConsoleDelegate(
 
         @JavascriptInterface
         fun runtimeCall(action: String?, payloadJson: String?): String {
+            if (!isOriginTrusted()) return """{"ok":false,"error":"forbidden_origin"}"""
             val act = action.orEmpty()
             if (ParentFileExporter.isExportAction(act)) {
                 return ParentFileExporter.handleAction(activity, act, payloadJson.orEmpty())
@@ -479,32 +516,48 @@ class ParentConsoleDelegate(
         }
 
         @JavascriptInterface
-        fun closeConsole() = activity.runOnUiThread { activity.finish() }
+        fun closeConsole() {
+            if (!isOriginTrusted()) return
+            activity.runOnUiThread { activity.finish() }
+        }
 
         @JavascriptInterface
-        fun setNativeTopBarVisible(visible: Boolean) = activity.runOnUiThread {
-            if (!activity.isFinishing && !activity.isDestroyed) {
-                topBar?.visibility = if (visible) View.VISIBLE else View.GONE
+        fun setNativeTopBarVisible(visible: Boolean) {
+            if (!isOriginTrusted()) return
+            activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    topBar?.visibility = if (visible) View.VISIBLE else View.GONE
+                }
             }
         }
 
         @JavascriptInterface
-        fun openAdbFix() = activity.runOnUiThread {
-            val isTv = findSavedDeviceJson()?.optBoolean("isTv", true) != false
-            kernel.bridge.openAdbWizard(activity, targetIp, fixOnly = true, flavor = if (isTv) "tv" else "mobile")
+        fun openAdbFix() {
+            if (!isOriginTrusted()) return
+            activity.runOnUiThread {
+                val isTv = findSavedDeviceJson()?.optBoolean("isTv", true) != false
+                kernel.bridge.openAdbWizard(activity, targetIp, fixOnly = true, flavor = if (isTv) "tv" else "mobile")
+            }
         }
 
         @JavascriptInterface
-        fun openAdbInstall() = activity.runOnUiThread {
-            val isTv = findSavedDeviceJson()?.optBoolean("isTv", true) != false
-            kernel.bridge.openAdbWizard(activity, targetIp, fixOnly = false, flavor = if (isTv) "tv" else "mobile")
+        fun openAdbInstall() {
+            if (!isOriginTrusted()) return
+            activity.runOnUiThread {
+                val isTv = findSavedDeviceJson()?.optBoolean("isTv", true) != false
+                kernel.bridge.openAdbWizard(activity, targetIp, fixOnly = false, flavor = if (isTv) "tv" else "mobile")
+            }
         }
 
         @JavascriptInterface
-        fun isPinned(): Boolean = findSavedDeviceJson()?.optBoolean("pinned", false) == true
+        fun isPinned(): Boolean {
+            if (!isOriginTrusted()) return false
+            return findSavedDeviceJson()?.optBoolean("pinned", false) == true
+        }
 
         @JavascriptInterface
         fun togglePin(): Boolean {
+            if (!isOriginTrusted()) return false
             var nowPinned = false
             mutateSavedDevices { arr ->
                 for (i in 0 until arr.length()) {
@@ -520,17 +573,21 @@ class ParentConsoleDelegate(
         }
 
         @JavascriptInterface
-        fun removeDevice() = activity.runOnUiThread {
-            mutateSavedDevices { arr ->
-                val out = JSONArray()
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    if (obj.optString("id") != deviceId) out.put(obj)
+        fun removeDevice() {
+            if (!isOriginTrusted()) return
+            activity.runOnUiThread {
+                mutateSavedDevices { arr ->
+                    val out = JSONArray()
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        if (obj.optString("id") != deviceId) out.put(obj)
+                    }
+                    out
                 }
-                out
+                kernel.bridge.saveSessionToken(deviceId, "")
+                Toast.makeText(activity, "已移除设备", Toast.LENGTH_SHORT).show()
+                activity.finish()
             }
-            Toast.makeText(activity, "已移除设备", Toast.LENGTH_SHORT).show()
-            activity.finish()
         }
     }
 }

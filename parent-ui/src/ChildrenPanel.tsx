@@ -50,7 +50,7 @@ export default function ChildrenPanel({ sessionId }: { sessionId: number }) {
   };
 
   const submitDraft = async () => {
-    if (!draft) return;
+    if (!draft || busy) return;
     const name = draft.name.trim();
     if (!name) return;
     const pin = draft.pin.trim();
@@ -62,13 +62,13 @@ export default function ChildrenPanel({ sessionId }: { sessionId: number }) {
   };
 
   const clearPin = async () => {
-    if (!draft) return;
+    if (!draft || busy) return;
     const done = await run('clear-pin', '/api/children', 'PUT', { id: draft.id, name: draft.name.trim() || t('children.t023'), pin: '' }, t('children.t024'));
     if (done) setDraft(null);
   };
 
   const submitOnEnter = (e: KeyboardEvent) => {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' || busy) return;
     e.preventDefault();
     void submitDraft();
   };

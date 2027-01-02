@@ -19,12 +19,16 @@ internal fun computeRemoteOverrideLeftMs(
     val sameBoot = TimePolicy.isSameBoot(record, currentBoot, elapsed) && record.optLong("untilElapsed") > 0L
     if (sameBoot) return record.optLong("untilElapsed") - elapsed
     val at = record.optLong("at", 0L)
+    val minutes = record.optInt("minutes", 0)
     if (at > 0L && nowWall + 60_000L < at) {
-        // 断电后 RTC 回退至 1970 等远早于记录创建时间的值：按已失效处理，避免重启复活已过期解锁
+        // 断电后 RTC 回退至 1970 等远早于记录创建时间的值：
+        // 临时解锁按失效处理（防重启复活旧解锁）；定时锁定保守维持原定时长上限（防断电/改表绕过锁屏）。
+        if (record.optString("mode") == "lock" && minutes > 0) {
+            return (minutes * 60_000L - elapsed).coerceAtLeast(0L)
+        }
         return 0L
     }
     val wallLeft = record.optLong("until") - nowWall
-    val minutes = record.optInt("minutes", 0)
     return if (minutes > 0) wallLeft.coerceAtMost(minutes * 60_000L) else wallLeft
 }
 
@@ -102,7 +106,7 @@ internal fun LearningEngine.overrideImpl(): JSONObject? {
     }
     if (mode == "indefinite") return o.put("remainingSeconds", -1)
     if (until == 0L) return o.put("remainingSeconds", -1)
-    val left = computeRemoteOverrideLeftMs(o, store.bootCount(), elapsed, System.currentTimeMillis())
+    val left = computeRemoteOverrideLeftMs(o, store.bootCount(), elapsed, store.clockReading().millis)
     if (left <= 0) {
         store.set("remote_override", "")
         store.logEvent("remote", JSONObject().put("action", "expired").put("mode", o.optString("mode")))
@@ -120,7 +124,7 @@ internal fun LearningEngine.remoteImpl(action: String, minutes: Int, source: Str
         "cancel" -> store.set("remote_override", "")
         "indefinite" -> {
             store.set("remote_override", JSONObject().put("mode", "indefinite").put("minutes", 0)
-                .put("at", System.currentTimeMillis()).put("source", source).put("boot", store.bootCount())
+                .put("at", store.clockReading().millis).put("source", source).put("boot", store.bootCount())
                 .put("until", 0L).put("untilElapsed", 0L).toString())
         }
         "unlock", "lock" -> {
@@ -129,7 +133,7 @@ internal fun LearningEngine.remoteImpl(action: String, minutes: Int, source: Str
             val boot = store.bootCount()
             require(!untilShutdown || boot >= 0) { "当前设备无法可靠识别开机状态，请使用定时解锁" }
             val ms = minutes * 60000L
-            val wall = System.currentTimeMillis()
+            val wall = store.clockReading().millis
             val elapsed = elapsedRealtime()
             val record = JSONObject().put("mode", action).put("minutes", minutes)
                 .put("at", wall).put("source", source).put("boot", boot)

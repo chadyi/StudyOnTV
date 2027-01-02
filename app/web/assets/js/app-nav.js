@@ -102,6 +102,10 @@
 
   function activate(el) {
     if (!el) el = (app.isPinModalOpen() ? document.querySelector('#pinModal.show .focused') : null) || document.querySelector('.screen.active .focused') || document.querySelector('.focused');
+    if (state.screen === 'quiz' && state.feedback && !app.isPinModalOpen() && (!el || el.classList.contains('answered'))) {
+      var goBtn = $('fbNext');
+      if (goBtn && !goBtn.disabled) { app.proceed(); return; }
+    }
     if (!el) return;
     var action = el.getAttribute('data-action');
     var guardedAction = action === 'submit' || action === 'reveal-card' || action === 'rate-card' || action === 'next-card' || action === 'finish-memorize';
@@ -149,6 +153,7 @@
     if (action === 'launch-exempt-app') { if (app.launchExemptApp) app.launchExemptApp(el.getAttribute('data-pkg') || ''); return; }
     if (action === 'open-local-admin') { app.openLocalAdmin(); return; }
     if (action === 'copy-pair-url') { app.copyPairUrl(); return; }
+    if (action === 'restore-launcher-icon' && app.restoreLauncherIcon) { app.restoreLauncherIcon(); return; }
     if (action === 'permissions' || action === 'password') app.nativeCall(action === 'permissions' ? 'openPermissions' : 'changePassword');
     if (action === 'watch-lesson') app.nativeCall('watchLesson');
     if (action === 'play-audio' && state.round) {
@@ -251,7 +256,9 @@
       }
       if (res.accepted) window.SOTV_INPUT({ text: res.text || '' });
       else window.SOTV_INPUT_CANCEL();
-    } else if (!res.pending && Date.now() - (rt.runtimeInputAt || 0) > 15000) {
+    } else if (res.pending) {
+      if (!rt.runtimeInputTimer) rt.runtimeInputTimer = window.setInterval(pollRuntimeTextInput, 250);
+    } else if (Date.now() - (rt.runtimeInputAt || 0) > 15000) {
       clearRuntimeInputState();
     }
   }

@@ -19,7 +19,7 @@
     sessionToken: ''
   };
   var rt = {
-    pagePaused: false, pollGeneration: 0, stateLoads: 0, pendingPosts: 0,
+    pagePaused: false, pollGeneration: 0, startGen: 0, stateLoads: 0, pendingPosts: 0,
     toastTimer: null, nextTimer: null, resumeTimer: null,
     taps: 0, lastTap: 0, upTaps: 0, lastUpTap: 0,
     renderedQuestionNonce: null, questionInputAllowedAt: 0,
@@ -349,8 +349,9 @@
     rt.stateLoads++;
     request(path, null, function (error, result) {
       rt.stateLoads--;
-      // 后台读请求不能覆盖切孩子、答题、页面恢复等显式操作的状态。
-      if (polling && (generation !== rt.pollGeneration || !pollAllowed())) return;
+      // 已被更新请求取代的过期响应一律丢弃，后台轮询还要确认当前仍允许轮询。
+      if (generation !== rt.pollGeneration) return;
+      if (polling && !pollAllowed()) return;
       if (!error) {
         state.config = result.config || {};
         state.learning = result.learning || {};

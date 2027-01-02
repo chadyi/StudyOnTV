@@ -44,9 +44,10 @@ function copyWithExecCommand(value: string): boolean {
     ta.focus({ preventScroll: true });
     ta.select();
     ta.setSelectionRange(0, value.length);
-    // 关键校验：确认选中内容真的等于要复制的文本，否则 execCommand 会“成功”地复制空字符串
+    // 关键校验：确认焦点留在临时输入框且确实选中了文本，兼容 Firefox 对 textarea 返回空 document.getSelection() 的行为
     const selection = typeof document.getSelection === 'function' ? String(document.getSelection()) : '';
-    if (selection && selection.length > 0) copied = document.execCommand('copy');
+    const textareaSelected = document.activeElement === ta && ta.selectionEnd > ta.selectionStart;
+    if (textareaSelected || selection.length > 0) copied = document.execCommand('copy');
   } catch {
     copied = false;
   } finally {

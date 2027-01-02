@@ -60,6 +60,8 @@ object ParentAdminUiStore {
     )
 
     private val syncLock = Any()
+    private val pinLock = Any()
+    private val pinnedHashes = HashMap<String, Int>()
     private val inFlightLatchRef = AtomicReference<CountDownLatch?>(null)
     private val monoStartNano = System.nanoTime()
 
@@ -121,15 +123,50 @@ object ParentAdminUiStore {
         }
     }
 
-    /** 直接从手机本地磁盘读取 `/admin/` 与静态资源；本地尚未就绪时返回 null，交由隧道兜底。 */
-    fun readAsset(context: Context, rawTarget: String): LocalAsset? =
-        readAssetFrom(rootDir(context), rawTarget)
+    fun pinActiveHash(context: Context): String {
+        val baseDir = rootDir(context)
+        return synchronized(pinLock) {
+            val h = activeHashIn(baseDir)
+            if (h.isNotEmpty()) {
+                pinnedHashes[h] = (pinnedHashes[h] ?: 0) + 1
+            }
+            h
+        }
+    }
 
-    fun readAssetFrom(baseDir: File, rawTarget: String): LocalAsset? {
+    fun unpinHash(context: Context, hash: String) {
+        if (hash.isEmpty()) return
+        val baseDir = rootDir(context)
+        val shouldCleanup = synchronized(pinLock) {
+            val next = (pinnedHashes[hash] ?: 0) - 1
+            if (next <= 0) {
+                pinnedHashes.remove(hash)
+                true
+            } else {
+                pinnedHashes[hash] = next
+                false
+            }
+        }
+        if (shouldCleanup) {
+            val active = activeHashIn(baseDir)
+            if (active.isNotEmpty() && active != hash) {
+                cleanupOldVersions(baseDir, keepHash = active)
+            }
+        }
+    }
+
+    /** 直接从手机本地磁盘读取 `/admin/` 与静态资源；本地尚未就绪时返回 null，交由隧道兜底。 */
+    fun readAsset(context: Context, rawTarget: String, preferredHash: String = ""): LocalAsset? =
+        readAssetFrom(rootDir(context), rawTarget, preferredHash)
+
+    fun readAssetFrom(baseDir: File, rawTarget: String, preferredHash: String = ""): LocalAsset? {
         val pathOnly = rawTarget.substringBefore('?').trim()
         if (pathOnly != "/admin" && !pathOnly.startsWith("/admin/")) return null
-        val hash = activeHashIn(baseDir)
-        if (hash.isEmpty()) return null
+        val activeHash = activeHashIn(baseDir)
+        val candidateHashes = ArrayList<String>(2)
+        if (preferredHash.isNotEmpty() && UI_HASH_RE.matches(preferredHash)) candidateHashes.add(preferredHash)
+        if (activeHash.isNotEmpty() && activeHash != preferredHash) candidateHashes.add(activeHash)
+        if (candidateHashes.isEmpty()) return null
         val rel = when {
             pathOnly == "/admin" || pathOnly == "/admin/" -> "index.html"
             else -> pathOnly.removePrefix("/admin/")
@@ -137,24 +174,29 @@ object ParentAdminUiStore {
         if (rel.isEmpty() || rel.startsWith("/") || rel.contains("..") || rel.contains('\\') || rel.contains('\u0000')) {
             return null
         }
-        val versionDir = File(baseDir, hash)
-        val targetFile = File(versionDir, rel)
-        return try {
-            val baseCanon = versionDir.canonicalPath + File.separator
-            val fileCanon = targetFile.canonicalPath
-            if (!fileCanon.startsWith(baseCanon) || !targetFile.isFile) return null
-            val bytes = targetFile.readBytes()
-            val isHtml = rel == "index.html" || rel.endsWith(".html")
-            val isHashedAsset = rel.startsWith("assets/") && rel.substringAfterLast('/').contains('-')
-            val cc = when {
-                isHtml -> "no-cache"
-                isHashedAsset -> "public, max-age=31536000, immutable"
-                else -> "public, max-age=3600"
+        for (hash in candidateHashes) {
+            val versionDir = File(baseDir, hash)
+            val targetFile = File(versionDir, rel)
+            val asset = try {
+                val baseCanon = versionDir.canonicalPath + File.separator
+                val fileCanon = targetFile.canonicalPath
+                if (!fileCanon.startsWith(baseCanon) || !targetFile.isFile) null else {
+                    val bytes = targetFile.readBytes()
+                    val isHtml = rel == "index.html" || rel.endsWith(".html")
+                    val isHashedAsset = rel.startsWith("assets/") && rel.substringAfterLast('/').contains('-')
+                    val cc = when {
+                        isHtml -> "no-cache"
+                        isHashedAsset -> "public, max-age=31536000, immutable"
+                        else -> "public, max-age=3600"
+                    }
+                    LocalAsset(200, guessMime(rel), bytes, cc)
+                }
+            } catch (_: Exception) {
+                null
             }
-            LocalAsset(200, guessMime(rel), bytes, cc)
-        } catch (_: Exception) {
-            null
+            if (asset != null) return asset
         }
+        return null
     }
 
     fun parseMeta(rawJson: String): BundleMeta? {
@@ -389,10 +431,11 @@ object ParentAdminUiStore {
     }
 
     private fun cleanupOldVersions(baseDir: File, keepHash: String) {
+        val pinned = synchronized(pinLock) { pinnedHashes.keys.toSet() }
         val children = baseDir.listFiles() ?: return
         for (child in children) {
             val n = child.name
-            if (n == ACTIVE_FILE || n == keepHash) continue
+            if (n == ACTIVE_FILE || n == keepHash || n in pinned) continue
             if (child.isDirectory) child.deleteRecursively()
         }
     }
@@ -430,6 +473,7 @@ object ParentAdminUiStore {
         cachedActiveHash = null
         lastSyncAt = 0L
         inFlightLatchRef.set(null)
+        synchronized(pinLock) { pinnedHashes.clear() }
         monotonicMsProvider = { defaultMonotonicMs() }
     }
 }

@@ -32,7 +32,8 @@ export function parseQuestionText(text:string):any[]{
   let listen='';
   let language='';
   const listenLabel='(?:听力原文|听力文本|听力内容|听力材料|朗读原文|朗读内容|朗读文本|录音原文|录音内容|录音文本|录音材料|播放内容|语音内容|音频原文|音频文本|音频内容|audio\\s*script|listening\\s*text|listen\\s*text|audio\\s*text|listening|transcript|script|听力|朗读)';
-  const listenStop='(?=\\n\\s*(?:[A-H][.、．:：)]|(?:朗读语言|语言|参考答案|正确答案|答案|解析|解答|问题|题目|题干)\\s*[:：]|(?:请|听录音|根据(?:录音|听力|对话|短文)|Listen\\b))|$)';
+  // 不把 A: / B: 当作选项终止边界，避免英文听力对话说话人 A:/B: 截断听力原文并被误拆为选项
+  const listenStop='(?=\\n\\s*(?:[A-H][.、．)]|(?:朗读语言|语言|参考答案|正确答案|答案|解析|解答|问题|题目|题干)\\s*[:：]|(?:请|听录音|根据(?:录音|听力|对话|短文)|Listen\\b))|$)';
   const listenLineRe=new RegExp(`(?:^|\\n)\\s*(?:[【\\[]\\s*${listenLabel}\\s*[】\\]]\\s*[:：]?|${listenLabel}\\s*[:：])\\s*\\n?([\\s\\S]*?)${listenStop}`,'i');
   const langLineRe=/(?:^|\n)\s*(?:朗读语言|语言)\s*[:：]\s*([^\n]+)/;
   const lm=body.match(listenLineRe)||afterAnswer.match(listenLineRe);
@@ -45,17 +46,41 @@ export function parseQuestionText(text:string):any[]{
    language=normalizeDocLanguage(lgm[1]);
    body=body.replace(langLineRe,'').trim();
   }
-  const pattern=/(?:^|\n|\s{1,})([A-H])[.、．:：)]\s*/g;
-  const matches=[...body.matchAll(pattern)];
+  // 兼容旧版 WebView（不依赖 String.prototype.matchAll），并优先按完整选项序列匹配，避免题干内嵌几何点 A、B、C 或对话 A: 误拆
+  const findMatches=(re:RegExp,src:string)=>{
+   const out:Array<{index:number;text:string;letter:string}>=[];
+   let m:RegExpExecArray|null;
+   while((m=re.exec(src))!==null){
+    out.push({index:m.index,text:m[0],letter:m[1]});
+    if(m[0].length===0)re.lastIndex++;
+   }
+   return out;
+  };
+  const lineOptMatches=findMatches(/(?:^|\n)\s*([A-H])[.、．:：)]\s*/g,body);
+  const inlineOptMatches=findMatches(/(?:^|\n|\s+)([A-H])[.．)]\s*/g,body);
+  const pickMonotonic=(list:Array<{index:number;text:string;letter:string}>)=>{
+   const start=list.findIndex(x=>x.letter==='A');
+   if(start<0)return [] as Array<{index:number;text:string;letter:string}>;
+   const seq=[list[start]];
+   for(let i=start+1;i<list.length;i++){
+    const prevCode=seq[seq.length-1].letter.charCodeAt(0);
+    const curCode=list[i].letter.charCodeAt(0);
+    if(curCode===prevCode+1)seq.push(list[i]);
+   }
+   return seq;
+  };
+  const lineSeq=pickMonotonic(lineOptMatches);
+  const inlineSeq=pickMonotonic(inlineOptMatches);
+  const matches=lineSeq.length>=2?lineSeq:inlineSeq;
   const raw=answer[1].trim();
   const tipText=tip?.[1].replace(listenLineRe,'').replace(langLineRe,'').trim()||'';
   const q:any={q:body,difficulty:2,tip:tipText};
   if(matches.length>=2){
    q.q=body.slice(0,matches[0].index).trim();
-   q.a=matches.map((m,i)=>body.slice((m.index||0)+m[0].length,matches[i+1]?.index??body.length).trim());
+   q.a=matches.map((m,i)=>body.slice(m.index+m.text.length,matches[i+1]?.index??body.length).trim());
    const letters=raw.toUpperCase().replace(/[\s,，、;；]/g,'');
    if(!/^[A-H]+$/.test(letters)){failures.push(index+1);return;}
-   const indices=[...new Set(letters.split('').map(letter=>matches.findIndex(m=>m[1]===letter)))];
+   const indices=[...new Set(letters.split('').map(letter=>matches.findIndex(m=>m.letter===letter)))];
    if(indices.some(i=>i<0)){failures.push(index+1);return;}
    q.type=indices.length>1?'multiple':'single';
    if(q.type==='multiple')q.correctIndices=indices;else q.k=indices[0];

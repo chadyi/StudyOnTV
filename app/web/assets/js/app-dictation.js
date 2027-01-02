@@ -199,6 +199,10 @@
 
     var enteredNow = state.screen !== 'dictation';
     if (enteredNow) {
+      if (state.screen === 'pair') return;
+      if (app.isPinModalOpen && app.isPinModalOpen() && app.closePinModal) app.closePinModal();
+      state.choosingChild = false;
+      app.rt.startGen = (app.rt.startGen || 0) + 1;
       app.show('dictation');
     }
     ensureFastTimer();

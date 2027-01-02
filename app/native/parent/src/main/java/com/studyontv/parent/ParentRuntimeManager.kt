@@ -225,7 +225,7 @@ internal object ParentRuntimeManager {
             activeSource = "hot"
             activeAssetsRoot = if (assetsDir.isDirectory) assetsDir else null
             if (!activateModule(appCtx, loaded)) throw IllegalStateException("hot onStart failed")
-            if (armProbation) markBootHealthy(appCtx)
+            // 延后到首屏稳定存活后再调用 markBootHealthy，避免初始化阶段过早清零防崩计数
             notifyChanged()
         } catch (t: Throwable) {
             ParentDiag.error("ParentRuntime", "boot hot runtime code=$code failed, reverting", t)
@@ -248,7 +248,15 @@ internal object ParentRuntimeManager {
         sp(appCtx).edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).putInt(KEY_VERIFIED_CODE, code).commit()
         Thread {
             try {
-                cleanupOldDirs(appCtx, setOf(code))
+                val keep = LinkedHashSet<Int>().apply {
+                    add(code)
+                    val ptrCode = try {
+                        val f = pointerFile(appCtx)
+                        if (f.isFile) JSONObject(f.readText(Charsets.UTF_8)).optInt("code", 0) else 0
+                    } catch (_: Exception) { 0 }
+                    if (ptrCode > 0) add(ptrCode)
+                }
+                cleanupOldDirs(appCtx, keep)
             } catch (_: Throwable) { }
         }.apply { isDaemon = true; name = "sotv-parent-rt-clean" }.start()
     }
@@ -412,7 +420,12 @@ internal object ParentRuntimeManager {
             sp(appCtx).edit().remove(KEY_BOOT_PENDING).remove(KEY_BOOT_FAILS).putInt(KEY_VERIFIED_CODE, verified.runtimeCode).commit()
             activeSource = "hot"
         }
-        cleanupOldDirs(appCtx, setOf(verified.runtimeCode))
+        val keepCodes = LinkedHashSet<Int>().apply {
+            add(verified.runtimeCode)
+            // stage 或未原地生效时保留当前仍在运行的旧热更目录，避免正在加载的类和资源被删
+            if (!appliedLive && activeSource == "hot" && activeCode() > 0) add(activeCode())
+        }
+        cleanupOldDirs(appCtx, keepCodes)
         ParentDiag.info("ParentRuntime", "installed parent runtime v${verified.runtimeVersion} (#${verified.runtimeCode}) live=$appliedLive from $source")
         notifyChanged()
         return JSONObject()

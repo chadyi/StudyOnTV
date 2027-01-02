@@ -7,8 +7,12 @@ export function useIsMobile() {
   return React.useSyncExternalStore(
     (callback) => {
       const mql = window.matchMedia(MOBILE_QUERY)
-      mql.addEventListener('change', callback)
-      return () => mql.removeEventListener('change', callback)
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', callback)
+        return () => mql.removeEventListener('change', callback)
+      }
+      mql.addListener(callback)
+      return () => mql.removeListener(callback)
     },
     () => window.matchMedia(MOBILE_QUERY).matches,
     () => false

@@ -4,6 +4,8 @@ import { useMutation } from '@tanstack/react-query';
 import { LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, setToken as setSessionToken } from '@/api';
+import { shouldPersistOverlaySession } from '@/lib/overlay-fallback';
+import { getRememberPreference } from '@/session-storage';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -17,7 +19,10 @@ export default function PasswordChangeForm({ onPasswordChanged }: { onPasswordCh
     onSuccess: (res: any) => {
       setPassword({ current: '', next: '', confirm: '' });
       if (res?.token) {
-        setSessionToken(res.token);
+        const allowPersist =
+          (typeof window === 'undefined' || shouldPersistOverlaySession(window.location.search)) &&
+          getRememberPreference();
+        setSessionToken(res.token, allowPersist);
         toast.success(t('device.t109'));
       } else {
         toast.success(t('device.t110'));

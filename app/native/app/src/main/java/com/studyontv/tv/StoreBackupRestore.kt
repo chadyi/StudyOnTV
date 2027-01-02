@@ -132,6 +132,8 @@ internal fun LocalStore.applyScopedSyncImpl(payload: JSONObject, scopes: Set<Str
                 payload.optJSONArray("questions")?.let { arr ->
                     if (replaceQuestions) {
                         db.delete("questions", null, null)
+                        db.delete("question_progress", null, null)
+                        db.delete("kv", "k='active_round' OR k LIKE 'child:%:active_round' OR k='review_feedback' OR k LIKE 'child:%:review_feedback'", null)
                     }
                     for (i in 0 until minOf(arr.length(), 50000)) {
                         val q = arr.optJSONObject(i) ?: continue

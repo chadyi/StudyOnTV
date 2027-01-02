@@ -202,6 +202,7 @@
     if (!state.feedback) return;
     var now = Date.now();
     var seconds = Math.max(0, Math.ceil(((state.feedbackUntil || 0) - now) / 1000)), go = $('fbNext');
+    var wasDisabled = !!go.disabled;
     go.disabled = seconds > 0;
     if (seconds > 0) {
       go.textContent = T('feedback.reviewWait', { seconds: seconds });
@@ -210,6 +211,14 @@
     } else {
       var autoSeconds = state.feedbackAutoAt != null ? Math.max(0, Math.ceil((state.feedbackAutoAt - now) / 1000)) : 0;
       go.textContent = autoSeconds > 0 ? T('feedback.autoNextWait', { seconds: autoSeconds }) : T('common.continue');
+    }
+    if (seconds === 0 && app.isTv && app.isTv() && !(app.isPinModalOpen && app.isPinModalOpen()) && app.focusables && app.setFocus) {
+      var list = app.focusables(), hasValidFocus = false, goIdx = -1;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] === go) goIdx = i;
+        if (list[i].classList && list[i].classList.contains('focused')) hasValidFocus = true;
+      }
+      if (goIdx >= 0 && (wasDisabled || !hasValidFocus)) app.setFocus(goIdx);
     }
     if (!renderOnly && seconds === 0 && state.feedbackAutoAt != null && now >= state.feedbackAutoAt &&
         state.screen === 'quiz' && !rt.pagePaused && !document.hidden) proceed();

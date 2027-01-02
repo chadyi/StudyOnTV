@@ -35,8 +35,10 @@
     if (payload.focus) state.lastStartOpts = payload;
     else if (!arg) state.lastStartOpts = null;
     if (fromGate === true) payload.fromGate = true;
+    var reqGen = ++app.rt.startGen;
     state.busy = true;
     app.request('/api/quiz/start', payload, function (error, result) {
+      if (reqGen !== app.rt.startGen) return;
       state.busy = false;
       if (state.screen === 'dictation' || (app.isDictationActive && app.isDictationActive())) return;
       if (error) {

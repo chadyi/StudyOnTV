@@ -62,7 +62,7 @@ export default function RemoteActionDialog({
         if (!open) onChangeCustom(null);
       }}
     >
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             {custom?.mode === 'credit'

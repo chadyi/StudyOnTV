@@ -161,7 +161,13 @@ internal fun LocalStore.pruneMediaImpl(): Int {
     db.rawQuery("SELECT v FROM kv WHERE v LIKE '%media%'", null).use { c ->
         while (c.moveToNext()) c.getString(0)?.let { MediaStore.collectMediaNamesFromJson(it, referenced) }
     }
-    return MediaStore.pruneUnreferenced(mediaDir, referenced)
+    try {
+        db.rawQuery("SELECT v FROM rt_docs WHERE v LIKE '%media%'", null).use { c ->
+            while (c.moveToNext()) c.getString(0)?.let { MediaStore.collectMediaNamesFromJson(it, referenced) }
+        }
+    } catch (_: Exception) { }
+    // 给并发 WAL 事务正在落盘的新媒体留 60 秒保护窗，避免提交瞬间被误清
+    return MediaStore.pruneUnreferenced(mediaDir, referenced, minAgeMs = 60_000L)
 }
 
 /** 导出备份或跨设备同步时，把 config / rt_cfg_rest_image 中的本地休息图片内联为 Data URL。 */

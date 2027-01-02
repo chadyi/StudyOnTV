@@ -119,7 +119,7 @@ export default function DictationDialog({ open, onOpenChange, sessionId }: Props
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center justify-between gap-2 pr-6">
             <span>{t('dictation.dialogTitle')}</span>

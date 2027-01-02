@@ -140,7 +140,7 @@ export default function AiGenerateDialog({open,onOpenChange,sessionId,onOpenImpo
     extra:aiForm.extra,
     withTip:aiForm.withTip,
     skipDuplicates:aiForm.skipDuplicates,
-   },90000);
+   },195000);
    setAiItems((result.items||[]).map((q:any)=>({
     ...q,
     subject:q.subject||fallbackSubject,

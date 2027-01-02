@@ -5,11 +5,16 @@
  * 2. 旧底座悬浮层会把返回键/确定键转发到 window.TV，在此承接返回键退出回锁屏页与确定键触发提交。
  */
 export function isOverlayFallbackMode(search: string): boolean {
+  const s = String(search || '');
+  if (!s) return false;
   try {
-    return new URLSearchParams(search).get('overlay_fallback') === '1';
+    if (typeof URLSearchParams === 'function') {
+      return new URLSearchParams(s).get('overlay_fallback') === '1';
+    }
   } catch {
-    return false;
+    // 老旧 WebView 缺少 URLSearchParams 时走下方正则兜底，绝不静默返回 false 放行持久化
   }
+  return /(?:^|[?&])overlay_fallback=1(?:&|$)/.test(s);
 }
 
 /** 锁屏兜底入口与学习页共享 WebView 存储，必须强制重验密码且绝不写入免密登录态。 */

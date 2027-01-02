@@ -323,7 +323,7 @@ class GateService : Service() {
                 }
                 return
             }
-            SystemSettingsGuard.revoke()
+            SystemSettingsGuard.revokeGrant()
             instance?.parentLaunchUntil = 0L
             if (isLearningActivity) {
                 instance?.let { service ->
@@ -337,10 +337,10 @@ class GateService : Service() {
             }
         }
 
-        /** 安装更新时放行系统安装确认页 2 分钟，避免闸门盖住安装按钮 */
+        /** 安装更新时仅放行系统安装确认页，不放行系统设置、厂商管家或娱乐应用 */
         fun allowInstallPage() {
             instance?.let { service ->
-                SystemSettingsGuard.grant()
+                SystemSettingsGuard.grantInstallOnly()
                 service.wasUsing = false
             }
             hideGates()

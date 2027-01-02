@@ -166,6 +166,9 @@ export function buildFallbackYearSummary(opts: {
   let peakDay: YearSummaryPeakDay | null = null;
 
   for (const item of items.slice().reverse()) {
+    const dateStr = String(item?.date || item?.label || '');
+    const mMatch = dateStr.match(/^(\d{4})-(\d{2})-\d{2}$/);
+    if (mMatch && Number(mMatch[1]) !== year) continue;
     const ans = nonNegInt(item?.answered);
     const cor = Math.min(ans, Math.round((ans * clampPct(item?.accuracy)) / 100));
     watchMinutes += nonNegInt(item?.watch);
@@ -173,10 +176,8 @@ export function buildFallbackYearSummary(opts: {
     if (ans > 0) {
       histAnswered += ans; histCorrect += cor; activeDays++; curStreak++;
       if (curStreak > bestStreak) bestStreak = curStreak;
-      const dateStr = String(item?.date || item?.label || '');
       if (!firstActiveDay && dateStr) firstActiveDay = dateStr;
       if (!peakDay || ans >= peakDay.answered) peakDay = { date: dateStr, answered: ans, correct: cor };
-      const mMatch = dateStr.match(/^(\d{4})-(\d{2})-\d{2}$/);
       if (mMatch) {
         const m = Number(mMatch[2]);
         if (m >= 1 && m <= 12) { monthly[m - 1].answered += ans; monthly[m - 1].correct += cor; monthly[m - 1].activeDays += 1; }
@@ -217,8 +218,15 @@ export async function fetchYearSummary(
     const raw = await requestApi(`/api/runtime-ext/year-summary${query}`);
     if (raw && raw.ok !== false && Number(raw.year) >= 2020) return normalizeYearSummary(raw, fallbackChildName);
   } catch { /* 旧版设备尚未升级 :runtime 时自动降级 */ }
-  const [analyticsRes, historyRes, stateRes] = await Promise.allSettled([
-    requestApi('/api/analytics?days=60'), requestApi('/api/history?days=90'), requestApi('/api/state'),
+  const settle = <T,>(p: Promise<T>) =>
+    p.then(
+      value => ({ status: 'fulfilled' as const, value }),
+      reason => ({ status: 'rejected' as const, reason }),
+    );
+  const [analyticsRes, historyRes, stateRes] = await Promise.all([
+    settle(requestApi('/api/analytics?days=60')),
+    settle(requestApi('/api/history?days=90')),
+    settle(requestApi('/api/state')),
   ]);
   return buildFallbackYearSummary({
     analytics: analyticsRes.status === 'fulfilled' ? analyticsRes.value : undefined,

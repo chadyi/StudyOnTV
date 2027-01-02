@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -30,6 +31,9 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import com.studyontv.parent.host.ParentHostBridge
+import java.util.WeakHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 家长端加密远程控制台容器：
@@ -37,6 +41,18 @@ import com.studyontv.parent.host.ParentHostBridge
  * 无需更新宿主 APK 即可在 `parent-v0.7.4+` 上 100% 复用 `parent-ui` 全部管理与遥控能力。
  */
 internal object ParentRemoteConsoleDialog {
+    private val activeLock = Any()
+    private val activeDialogs = WeakHashMap<Activity, Pair<Dialog, () -> Unit>>()
+
+    fun dismissForActivity(activity: Activity) {
+        val entry = synchronized(activeLock) { activeDialogs.remove(activity) } ?: return
+        try {
+            if (entry.first.isShowing) entry.first.dismiss()
+        } catch (_: Throwable) {
+        } finally {
+            entry.second()
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     fun open(
@@ -58,6 +74,21 @@ internal object ParentRemoteConsoleDialog {
         var proxy: ParentRemoteTunnel.RemoteLoopbackProxy? = null
         var maintenanceToastShown = false
         val filePicker = ParentRemoteFilePickerSession(activity, bridge)
+        val cleanedUp = AtomicBoolean(false)
+
+        fun cleanupResources() {
+            if (!cleanedUp.compareAndSet(false, true)) return
+            synchronized(activeLock) {
+                if (activeDialogs[activity]?.first === dialog) activeDialogs.remove(activity)
+            }
+            filePicker.cancel()
+            try { proxy?.close() } catch (_: Exception) { }
+            proxy = null
+            try {
+                webView.stopLoading()
+                webView.destroy()
+            } catch (_: Exception) { }
+        }
 
         fun updateStatusUi(st: String) {
             activity.runOnUiThread {
@@ -172,13 +203,7 @@ internal object ParentRemoteConsoleDialog {
                 } else false
             }
             setOnDismissListener {
-                filePicker.cancel()
-                try { proxy?.close() } catch (_: Exception) { }
-                proxy = null
-                try {
-                    webView.stopLoading()
-                    webView.destroy()
-                } catch (_: Exception) { }
+                cleanupResources()
             }
         }
 
@@ -213,6 +238,11 @@ internal object ParentRemoteConsoleDialog {
         ParentAdminUiStore.syncAsync(activity, bridge, force = false)
         proxy = startedProxy
         val expectedPort = startedProxy.port
+        val currentMainUrl = AtomicReference(startedProxy.entryUrl)
+        fun isOriginTrusted(): Boolean {
+            val uri = try { Uri.parse(currentMainUrl.get()) } catch (_: Exception) { return false }
+            return uri.scheme == "http" && uri.host == "127.0.0.1" && uri.port == expectedPort
+        }
 
         CookieManager.getInstance().setAcceptCookie(true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -221,13 +251,14 @@ internal object ParentRemoteConsoleDialog {
 
         webView.addJavascriptInterface(object {
             @JavascriptInterface
-            fun getSavedToken(): String = "sotv_remote_e2e"
+            fun getSavedToken(): String = if (isOriginTrusted()) "sotv_remote_e2e" else ""
 
             @JavascriptInterface
             fun saveToken(token: String?) { }
 
             @JavascriptInterface
             fun runtimeCall(action: String?, payloadJson: String?): String {
+                if (!isOriginTrusted()) return """{"ok":false,"error":"forbidden_origin"}"""
                 val act = action.orEmpty()
                 if (ParentFileExporter.isExportAction(act)) {
                     return ParentFileExporter.handleAction(activity, act, payloadJson.orEmpty())
@@ -245,16 +276,19 @@ internal object ParentRemoteConsoleDialog {
 
             @JavascriptInterface
             fun closeConsole() {
+                if (!isOriginTrusted()) return
                 activity.runOnUiThread { dialog.dismiss() }
             }
 
             @JavascriptInterface
             fun setNativeTopBarVisible(visible: Boolean) {
+                if (!isOriginTrusted()) return
                 activity.runOnUiThread { topBar.visibility = if (visible) View.VISIBLE else View.GONE }
             }
 
             @JavascriptInterface
             fun openAdbFix() {
+                if (!isOriginTrusted()) return
                 activity.runOnUiThread { Toast.makeText(activity, "远程模式下暂不支持无线 ADB", Toast.LENGTH_SHORT).show() }
             }
 
@@ -269,6 +303,7 @@ internal object ParentRemoteConsoleDialog {
 
             @JavascriptInterface
             fun removeDevice() {
+                if (!isOriginTrusted()) return
                 activity.runOnUiThread {
                     ParentRemoteTunnel.removeByRoomOrId(bridge, device.roomId)
                     Toast.makeText(activity, "已移除远程设备", Toast.LENGTH_SHORT).show()
@@ -307,6 +342,21 @@ internal object ParentRemoteConsoleDialog {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                if (!url.isNullOrBlank()) currentMainUrl.set(url)
+                super.onPageStarted(view, url, favicon)
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (!url.isNullOrBlank()) currentMainUrl.set(url)
+                super.onPageFinished(view, url)
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                if (!url.isNullOrBlank()) currentMainUrl.set(url)
+                super.doUpdateVisitedHistory(view, url, isReload)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 handleNav(request.url)
 
@@ -371,7 +421,13 @@ internal object ParentRemoteConsoleDialog {
             }.apply { isDaemon = true; name = "sotv-remote-export" }.start()
         }
 
-        dialog.show()
-        webView.loadUrl(startedProxy.entryUrl)
+        dismissForActivity(activity)
+        synchronized(activeLock) { activeDialogs[activity] = dialog to ::cleanupResources }
+        try {
+            dialog.show()
+            webView.loadUrl(startedProxy.entryUrl)
+        } catch (_: Throwable) {
+            cleanupResources()
+        }
     }
 }

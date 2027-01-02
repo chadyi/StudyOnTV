@@ -30,10 +30,35 @@ object LauncherIcon {
         return ComponentName(context.packageName, name)
     }
 
+    private const val PREF_HIDDEN = "launcher_hidden_by_parent"
+
+    private fun prefs(context: Context) = context.getSharedPreferences("sotv", android.content.Context.MODE_PRIVATE)
+
     fun hidden(context: Context): Boolean = try {
         context.packageManager.getComponentEnabledSetting(alias(context)) ==
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
     } catch (_: Exception) { false }
+
+    /**
+     * 全新重装时若系统残留了旧安装记录里的组件禁用标记，导致桌面图标一直不显示，自动恢复启用；
+     * 已有配置的升级用户则补写标记，不误恢复家长主动隐藏的图标。
+     */
+    fun reconcileOnStart(context: Context) {
+        try {
+            if (!hidden(context)) return
+            val p = prefs(context)
+            if (p.getBoolean(PREF_HIDDEN, false)) return
+            val existingUser = AdminAuth.configured(context) || Prefs.onboarded(context)
+            if (existingUser) {
+                p.edit().putBoolean(PREF_HIDDEN, true).apply()
+            } else {
+                setHidden(context, false)
+                Diag.info("Launcher", "auto-restored residual disabled launcher alias on fresh install")
+            }
+        } catch (e: Exception) {
+            Diag.warn("Launcher", "reconcile failed: ${e.javaClass.simpleName}")
+        }
+    }
 
     /** DONT_KILL_APP：改完不能重启进程，否则管控会中断一次 */
     fun setHidden(context: Context, hidden: Boolean): Boolean {
@@ -44,6 +69,7 @@ object LauncherIcon {
         )
         val now = hidden(context)
         if (now != hidden) throw IllegalStateException(if (hidden) "隐藏桌面图标失败" else "恢复桌面图标失败")
+        prefs(context).edit().putBoolean(PREF_HIDDEN, now).apply()
         return now
     }
 }

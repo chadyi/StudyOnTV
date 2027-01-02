@@ -163,38 +163,26 @@ class AdbClient internal constructor(
                 .put(SYNC_DONE)
                 .putInt(mtimeSeconds.toInt())
                 .array()
-            writeStreamAndAwaitOkay(localId, remoteId, doneFrame)
+            // 部分电视 adbd 在回传 DONE 的传输层 A_OKAY 之前就会先发 A_WRTE("OKAY")，必须暂存而非丢弃
+            val reply = ByteArrayOutputStream()
+            writeStreamAndAwaitOkay(localId, remoteId, doneFrame, earlyReply = reply)
 
             // 4. 等待 adbd 返回 OKAY 或 FAIL + msg
-            val reply = ByteArrayOutputStream()
-            while (true) {
-                val pkt = readPacket(peerVersion)
-                when (pkt.command) {
-                    A_WRTE -> {
-                        if (pkt.arg1 == localId) {
-                            reply.write(pkt.payload)
-                            writePacket(Packet(A_OKAY, localId, pkt.arg0, EMPTY))
-                            val bytes = reply.toByteArray()
-                            if (bytes.size >= 8) {
-                                val tag = String(bytes, 0, 4, Charsets.US_ASCII)
-                                val arg = ByteBuffer.wrap(bytes, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
-                                when (tag) {
-                                    "OKAY" -> break
-                                    "FAIL" -> {
-                                        val msgLen = arg.coerceIn(0, 4096)
-                                        if (bytes.size >= 8 + msgLen) {
-                                            val reason = String(bytes, 8, msgLen, Charsets.UTF_8)
-                                            throw IOException("电视接收安装包失败：$reason")
-                                        }
-                                    }
-                                    else -> throw IOException("电视返回未知同步状态：$tag")
-                                }
+            if (!isSyncReplyComplete(reply.toByteArray())) {
+                while (true) {
+                    val pkt = readPacket(peerVersion)
+                    when (pkt.command) {
+                        A_WRTE -> {
+                            if (pkt.arg1 == localId) {
+                                reply.write(pkt.payload)
+                                writePacket(Packet(A_OKAY, localId, pkt.arg0, EMPTY))
+                                if (isSyncReplyComplete(reply.toByteArray())) break
                             }
                         }
-                    }
-                    A_CLSE -> {
-                        if (pkt.arg1 == localId) {
-                            throw IOException("推送完成前电视提前关闭了 ADB 连接")
+                        A_CLSE -> {
+                            if (pkt.arg1 == localId) {
+                                throw IOException("推送完成前电视提前关闭了 ADB 连接")
+                            }
                         }
                     }
                 }
@@ -234,7 +222,30 @@ class AdbClient internal constructor(
         }
     }
 
-    private fun writeStreamAndAwaitOkay(localId: Int, remoteId: Int, data: ByteArray) {
+    private fun isSyncReplyComplete(bytes: ByteArray): Boolean {
+        if (bytes.size < 8) return false
+        val tag = String(bytes, 0, 4, Charsets.US_ASCII)
+        val arg = ByteBuffer.wrap(bytes, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
+        return when (tag) {
+            "OKAY" -> true
+            "FAIL" -> {
+                val msgLen = arg.coerceIn(0, 4096)
+                if (bytes.size >= 8 + msgLen) {
+                    val reason = String(bytes, 8, msgLen, Charsets.UTF_8)
+                    throw IOException("电视接收安装包失败：$reason")
+                }
+                false
+            }
+            else -> throw IOException("电视返回未知同步状态：$tag")
+        }
+    }
+
+    private fun writeStreamAndAwaitOkay(
+        localId: Int,
+        remoteId: Int,
+        data: ByteArray,
+        earlyReply: ByteArrayOutputStream? = null
+    ) {
         var offset = 0
         while (offset < data.size) {
             val chunkLen = minOf(peerMaxPayload, data.size - offset)
@@ -252,7 +263,7 @@ class AdbClient internal constructor(
                         if (pkt.arg1 != localId) {
                             writePacket(Packet(A_CLSE, pkt.arg1, pkt.arg0, EMPTY))
                         } else {
-                            // 极少数情况同步通道在传输中提前发 FAIL
+                            // 极少数情况同步通道在传输中提前发 FAIL 或在 DONE 后提前发 OKAY
                             writePacket(Packet(A_OKAY, localId, pkt.arg0, EMPTY))
                             if (pkt.payload.size >= 8 &&
                                 String(pkt.payload, 0, 4, Charsets.US_ASCII) == "FAIL"
@@ -260,6 +271,7 @@ class AdbClient internal constructor(
                                 val msg = String(pkt.payload, 8, pkt.payload.size - 8, Charsets.UTF_8)
                                 throw IOException("电视中止接收文件：$msg")
                             }
+                            earlyReply?.write(pkt.payload)
                         }
                     }
                 }
@@ -450,16 +462,9 @@ class AdbClient internal constructor(
             return sum
         }
 
-        internal fun encodeHeader(packet: Packet): ByteArray {
-            val buf = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
-            buf.putInt(packet.command)
-            buf.putInt(packet.arg0)
-            buf.putInt(packet.arg1)
-            buf.putInt(packet.payload.size)
-            buf.putInt(checksum(packet.payload))
-            buf.putInt(packet.command xor -1)
-            return buf.array()
-        }
+        internal fun encodeHeader(packet: Packet): ByteArray = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(packet.command).putInt(packet.arg0).putInt(packet.arg1)
+            .putInt(packet.payload.size).putInt(checksum(packet.payload)).putInt(packet.command xor -1).array()
 
         internal fun writePacket(out: OutputStream, packet: Packet) {
             out.write(encodeHeader(packet))
@@ -468,26 +473,14 @@ class AdbClient internal constructor(
         }
 
         internal fun readPacket(input: InputStream, negotiatedVersion: Int): Packet {
-            val hdr = readFully(input, 24)
-            val bb = ByteBuffer.wrap(hdr).order(ByteOrder.LITTLE_ENDIAN)
-            val command = bb.int
-            val arg0 = bb.int
-            val arg1 = bb.int
-            val dataLen = bb.int
-            val dataCheck = bb.int
-            val magic = bb.int
-
-            if (magic != (command xor -1)) {
-                throw IOException("ADB 数据包校验魔数不匹配（可能对方端口不是 ADB 服务）")
-            }
-            if (dataLen !in 0..MAX_FRAME_PAYLOAD) {
-                throw IOException("ADB 数据包长度异常：$dataLen")
-            }
+            val bb = ByteBuffer.wrap(readFully(input, 24)).order(ByteOrder.LITTLE_ENDIAN)
+            val command = bb.int; val arg0 = bb.int; val arg1 = bb.int
+            val dataLen = bb.int; val dataCheck = bb.int; val magic = bb.int
+            if (magic != (command xor -1)) throw IOException("ADB 数据包校验魔数不匹配（可能对方端口不是 ADB 服务）")
+            if (dataLen !in 0..MAX_FRAME_PAYLOAD) throw IOException("ADB 数据包长度异常：$dataLen")
             val payload = if (dataLen == 0) EMPTY else readFully(input, dataLen)
             val skipChecksum = dataCheck == 0 && negotiatedVersion >= ADB_VERSION_SKIP_CHECKSUM
-            if (!skipChecksum && checksum(payload) != dataCheck) {
-                throw IOException("ADB 数据包内容校验和失败")
-            }
+            if (!skipChecksum && checksum(payload) != dataCheck) throw IOException("ADB 数据包内容校验和失败")
             return Packet(command, arg0, arg1, payload)
         }
 

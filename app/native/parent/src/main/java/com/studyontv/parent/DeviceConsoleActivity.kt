@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -73,67 +74,52 @@ class DeviceConsoleActivity : Activity() {
     private var deviceId: String = ""
     private var deviceName: String = ""
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    @Volatile private var currentMainUrl: String = ""
+
+    private fun isSameConsoleOrigin(uri: Uri?): Boolean {
+        if (uri == null || !this::targetHost.isInitialized) return false
+        val scheme = uri.scheme?.lowercase().orEmpty()
+        val uriPort = when {
+            uri.port > 0 -> uri.port
+            scheme == "https" -> 443
+            scheme == "http" -> 80
+            else -> -1
+        }
+        val expectedHost = targetHost.ip.trim('[', ']')
+        return scheme == targetHost.scheme && uri.host.equals(expectedHost, ignoreCase = true) && uriPort == targetHost.port
+    }
+
+    private fun isOriginTrusted(): Boolean = currentMainUrl.isNotBlank() && isSameConsoleOrigin(Uri.parse(currentMainUrl))
 
     private inner class ParentSessionBridge {
-        @JavascriptInterface
-        fun getSavedToken(): String = DeviceStore.loadSessionToken(this@DeviceConsoleActivity, deviceId)
+        @JavascriptInterface fun getSavedToken(): String = if (isOriginTrusted()) DeviceStore.loadSessionToken(this@DeviceConsoleActivity, deviceId) else ""
 
-        @JavascriptInterface
-        fun saveToken(token: String?) {
+        @JavascriptInterface fun saveToken(token: String?) {
+            if (!isOriginTrusted()) return
             val clean = token.orEmpty()
             DeviceStore.saveSessionToken(this@DeviceConsoleActivity, deviceId, clean)
-            if (clean.isNotBlank()) {
-                ParentRuntimeManager.maybeTriggerDeviceUpdateCheck(this@DeviceConsoleActivity, io, deviceId, targetHost.baseUrl, clean)
-            }
+            if (clean.isNotBlank()) ParentRuntimeManager.maybeTriggerDeviceUpdateCheck(this@DeviceConsoleActivity, io, deviceId, targetHost.baseUrl, clean)
         }
 
-        @JavascriptInterface
-        fun runtimeCall(action: String?, payloadJson: String?): String {
+        @JavascriptInterface fun runtimeCall(action: String?, payloadJson: String?): String {
+            if (!isOriginTrusted()) return """{"ok":false,"error":"forbidden_origin"}"""
             val act = action.orEmpty()
-            if (ParentFileExporter.isExportAction(act)) {
-                return ParentFileExporter.handleAction(this@DeviceConsoleActivity, act, payloadJson.orEmpty())
-            }
+            if (ParentFileExporter.isExportAction(act)) return ParentFileExporter.handleAction(this@DeviceConsoleActivity, act, payloadJson.orEmpty())
             val devJson = DeviceStore.load(this@DeviceConsoleActivity).firstOrNull { it.id == deviceId }?.toJson()?.toString() ?: "{}"
-            return ParentRuntimeManager.withFallback {
-                it.handleConsoleBridge(act, payloadJson.orEmpty(), devJson)
-            }.orEmpty()
+            return ParentRuntimeManager.withFallback { it.handleConsoleBridge(act, payloadJson.orEmpty(), devJson) }.orEmpty()
         }
 
-        @JavascriptInterface
-        fun closeConsole() {
-            runOnUiThread { finish() }
+        @JavascriptInterface fun closeConsole() { if (isOriginTrusted()) runOnUiThread { finish() } }
+        @JavascriptInterface fun setNativeTopBarVisible(visible: Boolean) {
+            if (isOriginTrusted()) runOnUiThread { if (!isFinishing && !isDestroyed) views.setTopBarVisible(visible) }
         }
-
-        @JavascriptInterface
-        fun setNativeTopBarVisible(visible: Boolean) {
-            runOnUiThread {
-                if (!isFinishing && !isDestroyed) views.setTopBarVisible(visible)
-            }
-        }
-
-        @JavascriptInterface
-        fun openAdbFix() = runOnUiThread { launchAdbWizard(fixOnly = true) }
-
-        @JavascriptInterface
-        fun openAdbInstall() = runOnUiThread { launchAdbWizard(fixOnly = false) }
-
-        @JavascriptInterface
-        fun isPinned(): Boolean =
-            DeviceStore.load(this@DeviceConsoleActivity).firstOrNull { it.id == deviceId }?.pinned == true
-
-        @JavascriptInterface
-        fun togglePin(): Boolean {
-            val updated = DeviceStore.togglePin(this@DeviceConsoleActivity, deviceId)
-            return updated.firstOrNull { it.id == deviceId }?.pinned == true
-        }
-
-        @JavascriptInterface
-        fun removeDevice() {
-            runOnUiThread {
-                DeviceStore.remove(this@DeviceConsoleActivity, deviceId)
-                Toast.makeText(this@DeviceConsoleActivity, "已移除设备", Toast.LENGTH_SHORT).show()
-                finish()
-            }
+        @JavascriptInterface fun openAdbFix() { if (isOriginTrusted()) runOnUiThread { launchAdbWizard(fixOnly = true) } }
+        @JavascriptInterface fun openAdbInstall() { if (isOriginTrusted()) runOnUiThread { launchAdbWizard(fixOnly = false) } }
+        @JavascriptInterface fun isPinned(): Boolean = isOriginTrusted() && DeviceStore.load(this@DeviceConsoleActivity).firstOrNull { it.id == deviceId }?.pinned == true
+        @JavascriptInterface fun togglePin(): Boolean = if (isOriginTrusted()) DeviceStore.togglePin(this@DeviceConsoleActivity, deviceId).firstOrNull { it.id == deviceId }?.pinned == true else false
+        @JavascriptInterface fun removeDevice() {
+            if (!isOriginTrusted()) return
+            runOnUiThread { DeviceStore.remove(this@DeviceConsoleActivity, deviceId); Toast.makeText(this@DeviceConsoleActivity, "已移除设备", Toast.LENGTH_SHORT).show(); finish() }
         }
     }
 
@@ -239,6 +225,21 @@ class DeviceConsoleActivity : Activity() {
         }
 
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                if (!url.isNullOrBlank()) currentMainUrl = url
+                super.onPageStarted(view, url, favicon)
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (!url.isNullOrBlank()) currentMainUrl = url
+                super.onPageFinished(view, url)
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                if (!url.isNullOrBlank()) currentMainUrl = url
+                super.doUpdateVisitedHistory(view, url, isReload)
+            }
+
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 return handleUrlNavigation(request.url)
             }
@@ -250,17 +251,10 @@ class DeviceConsoleActivity : Activity() {
 
             private fun handleUrlNavigation(uri: Uri?): Boolean {
                 if (uri == null) return true
-                val scheme = uri.scheme?.lowercase().orEmpty()
-                val uriPort = when {
-                    uri.port > 0 -> uri.port
-                    scheme == "https" -> 443
-                    scheme == "http" -> 80
-                    else -> -1
-                }
-                val expectedHost = targetHost.ip.trim('[', ']')
-                if (scheme == targetHost.scheme && uri.host.equals(expectedHost, ignoreCase = true) && uriPort == targetHost.port) {
+                if (isSameConsoleOrigin(uri)) {
                     return false // 同一目标设备内导航，留在 WebView
                 }
+                val scheme = uri.scheme?.lowercase().orEmpty()
                 if (scheme == "https" || scheme == "http") {
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW, uri))
@@ -280,7 +274,11 @@ class DeviceConsoleActivity : Activity() {
 
             @Suppress("DEPRECATION")
             override fun onReceivedError(view: WebView, errorCode: Int, description: String?, failingUrl: String?) {
-                showOffline(description.orEmpty())
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M &&
+                    (failingUrl.isNullOrEmpty() || failingUrl == view.url)
+                ) {
+                    showOffline(description.orEmpty())
+                }
             }
         }
 
@@ -401,6 +399,7 @@ class DeviceConsoleActivity : Activity() {
     }
 
     private fun loadAdminHome() {
+        currentMainUrl = targetHost.adminUrl
         views.webView.loadUrl(targetHost.adminUrl)
     }
 

@@ -393,11 +393,15 @@ class UpdateActivity : Activity() {
         if (url.isEmpty() && preDownloaded == null) { button.text = "没有下载地址"; return }
 
         if (!ApkInstaller.canInstall(this)) {
-            // Android 8+ 是按应用授权的：没开之前调起安装器只会失败，先去设置里打开
+            // Android 8+ 是按应用授权的：没开之前调起安装器只会失败；仅允许已验证家长进入系统设置授权，防止孩子借更新入口拿设置宽限
             Updater.updateInstallState("error", 100, "系统尚未允许「题了个题」安装未知应用，请在设备上授权后重试", targetVersion)
+            if (AdminAuth.configured(this) && !AdminAuth.recentlyVerified()) {
+                status.text = "需要家长先验证管理密码，再开启「允许安装未知应用」权限"
+                return
+            }
             status.text = "先允许「题了个题」安装应用，允许后返回这里再点一次"
             try {
-                GateService.openingSystemPage(parentAuthorized = true)
+                GateService.openingSystemPage(parentAuthorized = false)
                 startActivity(ApkInstaller.permissionIntent(this))
             } catch (e: Exception) {
                 status.text = "这台电视找不到「安装未知应用」设置页，请到 设置 → 应用 里允许「题了个题」安装应用"

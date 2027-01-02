@@ -40,7 +40,10 @@ internal object DeviceFileExporter {
     private const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L
     private const val MAX_CACHED_FILES = 16
 
-    private val ALLOWED_EXTENSIONS = setOf("zip", "json", "md", "txt", "jpg", "jpeg", "png")
+    private val ALLOWED_EXTENSIONS = setOf(
+        "zip", "json", "md", "txt", "jpg", "jpeg", "png",
+        "pdf", "csv", "html", "docx", "mp3", "wav", "m4a"
+    )
     private val INVALID_NAME_CHARS = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]+")
 
     private data class ExportSession(
@@ -97,6 +100,13 @@ internal object DeviceFileExporter {
         "jpg", "jpeg" -> "image/jpeg"
         "png" -> "image/png"
         "txt" -> "text/plain"
+        "pdf" -> "application/pdf"
+        "csv" -> "text/csv"
+        "html" -> "text/html"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "mp3" -> "audio/mpeg"
+        "wav" -> "audio/wav"
+        "m4a" -> "audio/mp4"
         else -> "application/octet-stream"
     }
 
@@ -104,6 +114,10 @@ internal object DeviceFileExporter {
         "jpg", "jpeg" -> "image/jpeg"
         "png" -> "image/png"
         "zip" -> "application/zip"
+        "pdf" -> "application/pdf"
+        "mp3" -> "audio/mpeg"
+        "wav" -> "audio/wav"
+        "m4a" -> "audio/mp4"
         else -> "application/octet-stream"
     }
 
@@ -232,7 +246,21 @@ internal object DeviceFileExporter {
 
     private fun saveAndShareFile(activity: Activity, safeName: String, sourceFile: File, share: Boolean): JSONObject {
         val mediaUri = saveToDownloadsMediaStore(activity, safeName, sourceFile)
-        val savedPath = if (mediaUri != null) "Download/StudyOnTV/$safeName" else ""
+        val legacySavedPath = if (mediaUri == null && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            try {
+                val base = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                if (base != null) {
+                    val dir = File(base, "StudyOnTV").apply { mkdirs() }
+                    val dest = File(dir, safeName)
+                    sourceFile.copyTo(dest, overwrite = true)
+                    dest.absolutePath
+                } else ""
+            } catch (_: Throwable) {
+                ""
+            }
+        } else ""
+        val saved = mediaUri != null || legacySavedPath.isNotEmpty()
+        val savedPath = if (mediaUri != null) "Download/StudyOnTV/$safeName" else legacySavedPath
         val exportsDir = File(activity.cacheDir, ApkProvider.EXPORTS_DIR).apply { mkdirs() }
         pruneCachedExports(exportsDir)
         val cached = File(exportsDir, safeName)
@@ -270,12 +298,12 @@ internal object DeviceFileExporter {
                     .put("ok", true)
                     .put("handled", true)
                     .put("mode", "shared")
-                    .put("saved", mediaUri != null)
+                    .put("saved", saved)
                     .put("savedPath", savedPath)
                     .put("filename", safeName)
             }
         }
-        if (mediaUri != null) {
+        if (saved) {
             return JSONObject()
                 .put("ok", true)
                 .put("handled", true)

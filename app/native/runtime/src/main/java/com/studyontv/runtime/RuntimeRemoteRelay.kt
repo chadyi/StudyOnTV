@@ -51,10 +51,11 @@ object RuntimeRemoteRelay {
     )
 
     private class PendingUpload(
-        val method: String,
-        val path: String,
-        val contentType: String,
-        val gzipped: Boolean,
+        var method: String,
+        var path: String,
+        var contentType: String,
+        var gzipped: Boolean,
+        var hasMeta: Boolean,
         val totalChunks: Int,
         val createdAt: Long = monotonicMsProvider()
     ) {
@@ -154,6 +155,7 @@ object RuntimeRemoteRelay {
         StoreReadyRetryTask::class.java
         synchronized(lock) {
             bridge = hostBridge
+            cachedUiHash = null
             storeReadyRetryTask?.cancel(false)
             storeReadyRetryTask = null
             if (scheduler == null || scheduler?.isShutdown == true) {
@@ -195,6 +197,7 @@ object RuntimeRemoteRelay {
             lastEventPushAt.set(0L)
             monotonicMsProvider = { defaultMonotonicMs() }
             bridge = null
+            cachedUiHash = null
             pendingUploads.clear()
             try { scheduler?.shutdownNow() } catch (_: Exception) { }
             scheduler = null
@@ -264,8 +267,9 @@ object RuntimeRemoteRelay {
                 config = updated
                 val respBody = statusJson(hostBridge).toString()
                 if (updated.enabled && updated.keyBase64Url.isNotEmpty()) {
-                    // 先推进代次并取消旧重连与心跳再异步建连，避免旧重连任务抢跑撞车
-                    val pendingGen = generation.incrementAndGet()
+                    // 若当前正经远程隧道执行配置更新，延迟 300ms 再推进代次并重连，确保本次 HTTP 200 响应能沿旧隧道完整发回
+                    val hadWs = activeWs != null
+                    val currentGen = generation.get()
                     sessionEpoch.incrementAndGet()
                     reconnectTask?.cancel(false)
                     reconnectTask = null
@@ -276,12 +280,31 @@ object RuntimeRemoteRelay {
                     val okBody = statusJson(hostBridge).toString()
                     val expectedKey = updated.keyBase64Url
                     val expectedUrl = updated.relayUrl
-                    workerPool.execute {
+                    val triggerReconnect = Runnable {
                         synchronized(lock) {
-                            if (generation.get() == pendingGen && config.enabled && config.keyBase64Url == expectedKey && config.relayUrl == expectedUrl) {
+                            if (generation.get() == currentGen && config.enabled && config.keyBase64Url == expectedKey && config.relayUrl == expectedUrl) {
+                                generation.incrementAndGet()
                                 connectLocked(resetBackoff = true)
                             }
                         }
+                    }
+                    if (hadWs && scheduler?.isShutdown == false) {
+                        try {
+                            scheduler?.schedule(triggerReconnect, 300L, TimeUnit.MILLISECONDS)
+                        } catch (_: Throwable) {
+                            try { workerPool.execute(triggerReconnect) } catch (_: Throwable) { }
+                        }
+                    } else {
+                        val pendingGen = generation.incrementAndGet()
+                        try {
+                            workerPool.execute {
+                                synchronized(lock) {
+                                    if (generation.get() == pendingGen && config.enabled && config.keyBase64Url == expectedKey && config.relayUrl == expectedUrl) {
+                                        connectLocked(resetBackoff = true)
+                                    }
+                                }
+                            }
+                        } catch (_: Throwable) { }
                     }
                     return RuntimeApiResponse(200, okBody)
                 } else {
@@ -811,36 +834,65 @@ object RuntimeRemoteRelay {
             var upload = pendingUploads[key]
             if (upload == null) {
                 val fresh = PendingUpload(
-                    method = inner.optString("m", "POST").uppercase(Locale.US),
-                    path = inner.optString("p", ""),
-                    contentType = inner.optString("ct", ""),
-                    gzipped = inner.optBoolean("gz", false),
+                    method = if (idx == 0) inner.optString("m", "POST").uppercase(Locale.US) else "POST",
+                    path = if (idx == 0) inner.optString("p", "") else "",
+                    contentType = if (idx == 0) inner.optString("ct", "") else "",
+                    gzipped = if (idx == 0) inner.optBoolean("gz", false) else false,
+                    hasMeta = idx == 0,
                     totalChunks = total
                 )
                 upload = pendingUploads.putIfAbsent(key, fresh) ?: fresh
             }
             if (idx !in 0 until upload.totalChunks) return
+            var tooLarge = false
             val completeBytes: ByteArray? = synchronized(upload) {
+                // 并发分块乱序到达时，chunk 0 晚于 chunk 1 到达也必须补齐路由与编码元数据
+                if (idx == 0) {
+                    upload.method = inner.optString("m", "POST").uppercase(Locale.US)
+                    upload.path = inner.optString("p", "")
+                    upload.contentType = inner.optString("ct", "")
+                    upload.gzipped = inner.optBoolean("gz", false)
+                    upload.hasMeta = true
+                }
                 if (upload.chunks[idx] == null) {
                     upload.chunks[idx] = chunkBytes
                     upload.received++
                 }
-                if (upload.received < upload.totalChunks) null
+                if (upload.received < upload.totalChunks || !upload.hasMeta) null
                 else {
                     val merged = ByteArrayOutputStream()
                     for (part in upload.chunks) {
                         if (part != null) merged.write(part)
-                        if (merged.size() > RemoteRelayCrypto.MAX_PAYLOAD_BYTES) return
+                        if (merged.size() > RemoteRelayCrypto.MAX_PAYLOAD_BYTES) {
+                            tooLarge = true
+                            break
+                        }
                     }
-                    merged.toByteArray()
+                    if (tooLarge) null else merged.toByteArray()
                 }
+            }
+            if (tooLarge) {
+                pendingUploads.remove(key)
+                sendChunkedResponse(
+                    gen, keys, sid, reqId, 413, "application/json; charset=utf-8",
+                    """{"error":"payload_too_large","message":"请求体积超过远程中继上限"}""".toByteArray(Charsets.UTF_8)
+                )
+                return
             }
             if (completeBytes == null) return
             pendingUploads.remove(key)
             method = upload.method
             path = upload.path
             contentType = upload.contentType
-            rawBody = if (upload.gzipped) RemoteRelayCrypto.gunzip(completeBytes) ?: return else completeBytes
+            rawBody = if (upload.gzipped) {
+                RemoteRelayCrypto.gunzip(completeBytes) ?: run {
+                    sendChunkedResponse(
+                        gen, keys, sid, reqId, 400, "application/json; charset=utf-8",
+                        """{"error":"bad_gzip","message":"请求压缩数据无效或超限"}""".toByteArray(Charsets.UTF_8)
+                    )
+                    return
+                }
+            } else completeBytes
         }
 
         val (status, respCt, respBytes) = executeLocalHttp(hostBridge, method, path, contentType, rawBody)
@@ -886,11 +938,13 @@ object RuntimeRemoteRelay {
             .put("ts", System.currentTimeMillis())
             .toString()
             .toByteArray(Charsets.UTF_8)
-        workerPool.execute {
-            for (targetSid in targets) {
-                sendEncrypted(gen, keys, targetSid, payload)
+        try {
+            workerPool.execute {
+                for (targetSid in targets) {
+                    sendEncrypted(gen, keys, targetSid, payload)
+                }
             }
-        }
+        } catch (_: Throwable) { }
     }
 
     private fun resolveLocalUiHash(hostBridge: HostBridge): String {
@@ -965,7 +1019,8 @@ object RuntimeRemoteRelay {
         val res = try { JSONObject(raw) } catch (_: Exception) {
             return Triple(502, "text/plain; charset=utf-8", "bad gateway".toByteArray())
         }
-        val status = res.optInt("status", 502)
+        val rawStatus = res.optInt("status", 502)
+        val status = if (rawStatus in 100..599) rawStatus else 502
         val ct = res.optJSONObject("headers")?.optString("content-type").orEmpty().ifBlank { guessMime(pathOnly) }
         val bytes = RemoteRelayCrypto.decodeBase64(res.optString("bodyBase64")) ?: ByteArray(0)
         return Triple(status, ct, bytes)

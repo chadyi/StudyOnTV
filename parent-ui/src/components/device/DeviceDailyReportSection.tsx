@@ -52,6 +52,11 @@ export default function DeviceDailyReportSection({ sessionId, localOnly }: { ses
   const [tick, setTick] = useState(0);
   const [preview, setPreview] = useState('');
   const again = useRef(false);
+  const urlRef = useRef(url);
+  const secretRef = useRef(secret);
+  urlRef.current = url;
+  secretRef.current = secret;
+  const sentSnapshotRef = useRef({ url: '', secret: '' });
 
   useEffect(() => {
     if (!data || dirty) return;
@@ -71,17 +76,26 @@ export default function DeviceDailyReportSection({ sessionId, localOnly }: { ses
   const save = useMutation({
     mutationFn: () => {
       const { hour, minute } = parseTime(timeValue);
+      const trimmedUrl = url.trim();
+      const trimmedSecret = secret.trim();
+      sentSnapshotRef.current = { url: trimmedUrl, secret: trimmedSecret };
       return api('/api/daily-report', 'PUT', {
-        enabled, channel, url: url.trim(), clearUrl: clearUrl && !url.trim(), secret: secret.trim(), clearSecret: clearSecret && !secret.trim(), hour, minute, skipIfIdle,
+        enabled, channel, url: trimmedUrl, clearUrl: clearUrl && !trimmedUrl, secret: trimmedSecret, clearSecret: clearSecret && !trimmedSecret, hour, minute, skipIfIdle,
       });
     },
     onSuccess: (result: any) => {
       client.setQueryData(['daily-report', sessionId], result);
-      setUrl('');
-      setClearUrl(false);
-      setSecret('');
-      setClearSecret(false);
-      setDirty(false);
+      const urlUnchanged = urlRef.current.trim() === sentSnapshotRef.current.url;
+      const secretUnchanged = secretRef.current.trim() === sentSnapshotRef.current.secret;
+      if (urlUnchanged) {
+        setUrl('');
+        setClearUrl(false);
+      }
+      if (secretUnchanged) {
+        setSecret('');
+        setClearSecret(false);
+      }
+      if (urlUnchanged && secretUnchanged && !again.current) setDirty(false);
     },
     onError: (err: any) => {
       toast.error(err?.message || t('device.t034'));

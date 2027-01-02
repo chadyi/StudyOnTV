@@ -231,11 +231,13 @@
 
   function pollRuntimePhotoInput() {
     if (!state.draft || !$('photoAnswerInput')) return;
+    var curNonce = (state.round && state.round.nonce) || '';
     var reqId = rt.runtimePhotoReqId;
     if (!reqId) {
       try {
         var saved = JSON.parse(window.localStorage.getItem(RT_PHOTO_KEY) || 'null');
-        if (saved && saved.id && Date.now() - (saved.at || 0) < 300000) {
+        if (saved && saved.id && Date.now() - (saved.at || 0) < 300000 &&
+            (!saved.nonce || !curNonce || saved.nonce === curNonce)) {
           reqId = String(saved.id);
           rt.runtimePhotoReqId = reqId;
           rt.runtimePhotoAt = saved.at || Date.now();
@@ -255,7 +257,9 @@
       clearRuntimePhotoState();
       if (res.accepted && res.dataUrl) applyPhotoDataUrl(res.dataUrl);
       else if (res.error) app.toast(res.error);
-    } else if (!res.pending && Date.now() - (rt.runtimePhotoAt || 0) > 15000) {
+    } else if (res.pending) {
+      if (!rt.runtimePhotoTimer) rt.runtimePhotoTimer = window.setInterval(pollRuntimePhotoInput, 300);
+    } else if (Date.now() - (rt.runtimePhotoAt || 0) > 15000) {
       clearRuntimePhotoState();
     }
   }
@@ -285,7 +289,8 @@
         if (res.ok && res.requestId) {
           rt.runtimePhotoReqId = String(res.requestId);
           rt.runtimePhotoAt = Date.now();
-          try { window.localStorage.setItem(RT_PHOTO_KEY, JSON.stringify({ id: rt.runtimePhotoReqId, at: rt.runtimePhotoAt })); } catch (e) {}
+          var photoNonce = (state.round && state.round.nonce) || '';
+          try { window.localStorage.setItem(RT_PHOTO_KEY, JSON.stringify({ id: rt.runtimePhotoReqId, nonce: photoNonce, at: rt.runtimePhotoAt })); } catch (e) {}
           window.clearInterval(rt.runtimePhotoTimer);
           rt.runtimePhotoTimer = window.setInterval(pollRuntimePhotoInput, 300);
           return;

@@ -18,6 +18,7 @@ object BankAutomation {
     @Volatile private var autoAiFailureCount = 0
     @Volatile private var autoAiNextRetryAt = 0L
     @Volatile private var autoAiPausedFingerprint = ""
+    private val sourceFailState = java.util.concurrent.ConcurrentHashMap<String, Pair<Int, Long>>()
     private const val TICK_INTERVAL_MS = 15 * 60_000L
     private const val MAX_AI_BACKOFF_MS = 4 * 60 * 60_000L
     private const val MIN_VALID_REFILL_YEAR = 2024
@@ -27,15 +28,17 @@ object BankAutomation {
 
     /**
      * 区分「配置/鉴权/余额等不可自愈的失败」与「临时网络抖动」：
-     * 401/402/404/未配置等错误不会靠每 15 分钟死磕自愈，在家长改配置或手动触发前暂停自动重试。
+     * 401/402/404/未配置/缺少出题范围等错误不会靠每 15 分钟死磕自愈，在家长改配置或手动触发前暂停自动重试。
      */
     internal fun isPermanentAutoAiFailure(e: Throwable): Boolean {
         val msg = e.message.orEmpty()
-        return msg.contains("API Key 无效") ||
+        return msg.contains("API Key") ||
             msg.contains("余额不足") ||
             msg.contains("HTTP 404") ||
             msg.contains("未配置") ||
             msg.contains("请先填写") ||
+            msg.contains("请先在设置") ||
+            msg.contains("请填写出题范围") ||
             msg.contains("仅本地隐私版")
     }
 
@@ -98,6 +101,7 @@ object BankAutomation {
         autoAiFailureCount = 0
         autoAiNextRetryAt = 0L
         autoAiPausedFingerprint = ""
+        sourceFailState.clear()
     }
     /** AI 补题可选题型（#125：电视上填空题输入麻烦，家长可以只补单选题） */
     private val QUESTION_TYPES = listOf("single", "multiple", "boolean", "text", "subjective")
@@ -210,14 +214,28 @@ object BankAutomation {
                 val config = settings(store)
                 val results = JSONArray()
                 val sources = config.getJSONArray("sources")
+                val nowMono = android.os.SystemClock.elapsedRealtime()
                 for (i in 0 until sources.length()) {
                     val source = sources.getJSONObject(i)
                     if (!source.optBoolean("enabled", true)) continue
-                    if (LocalOnlyGuard.enabled && !LocalOnlyGuard.isLocalUrl(source.optString("url"))) continue
+                    val srcUrl = source.optString("url")
+                    if (LocalOnlyGuard.enabled && !LocalOnlyGuard.isLocalUrl(srcUrl)) continue
                     val entry = JSONObject().put("name", source.getString("name"))
-                    try { entry.put("imported", syncSource(store, source)).put("ok", true) }
-                    catch (e: Exception) {
-                        Diag.warn("BankAuto", "syncSource failed name=${source.optString("name")}: ${e.javaClass.simpleName}: ${e.message}")
+                    val prevFail = sourceFailState[srcUrl]
+                    if (!manual && prevFail != null && prevFail.second > nowMono) {
+                        val waitMin = ((prevFail.second - nowMono + 59_999L) / 60_000L).coerceAtLeast(1L)
+                        entry.put("ok", false).put("skipped", true).put("message", "上次同步失败，约 $waitMin 分钟后重试")
+                        results.put(entry)
+                        continue
+                    }
+                    try {
+                        entry.put("imported", syncSource(store, source)).put("ok", true)
+                        sourceFailState.remove(srcUrl)
+                    } catch (e: Exception) {
+                        val failCount = (prevFail?.first ?: 0) + 1
+                        val backoff = computeAutoAiBackoffMs(failCount)
+                        sourceFailState[srcUrl] = failCount to (nowMono + backoff)
+                        Diag.warn("BankAuto", "syncSource failed name=${source.optString("name")} (failures=$failCount): ${e.javaClass.simpleName}: ${e.message}")
                         entry.put("ok", false).put("message", formatFailureMessage("同步失败", "本地题库已保留", e))
                     }
                     results.put(entry)

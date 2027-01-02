@@ -88,6 +88,7 @@
   }
 
   function lock(reason) {
+    app.rt.startGen = (app.rt.startGen || 0) + 1;
     app.nativeCall('stopReading');
     if (app.isPureStudyMode() && reason !== 'settings' && reason !== 'app_restricted') { app.renderHub(); return; }
     if (app.hideFeedback) app.hideFeedback();
@@ -259,7 +260,29 @@
     } else {
       var qr = window.qrcode(0, 'M'); qr.addData(lanUrl); qr.make(); $('pairQr').innerHTML = qr.createImgTag(8, 8);
     }
+    var restoreBtn = $('pairRestoreIcon');
+    if (restoreBtn) {
+      var hiddenIcon = app.nativeCall('isLauncherHidden') === true;
+      restoreBtn.style.display = hiddenIcon ? '' : 'none';
+      if (hiddenIcon) restoreBtn.classList.add('focusable');
+      else restoreBtn.classList.remove('focusable');
+    }
     app.focusDefault();
+  }
+
+  function restoreLauncherIcon() {
+    var ok = app.nativeCall('restoreLauncherIcon') === true;
+    if (ok) {
+      var restoreBtn = $('pairRestoreIcon');
+      if (restoreBtn) {
+        restoreBtn.style.display = 'none';
+        restoreBtn.classList.remove('focusable');
+      }
+      app.toast('桌面图标已恢复');
+      app.focusDefault();
+    } else {
+      app.toast('恢复桌面图标失败');
+    }
   }
 
   function openLocalAdmin() {
@@ -360,6 +383,7 @@
   app.renderExemptApps = renderExemptApps;
   app.launchExemptApp = launchExemptApp;
   app.pair = pair;
+  app.restoreLauncherIcon = restoreLauncherIcon;
   app.openLocalAdmin = openLocalAdmin;
   app.copyPairUrl = copyPairUrl;
   app.requestParentUnlock = requestParentUnlock;

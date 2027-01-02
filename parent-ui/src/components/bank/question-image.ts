@@ -1,4 +1,5 @@
 import { t } from '@/i18n';
+import { readFileText } from '@/document-import';
 
 const MAX_DATA_URL_LENGTH = 450000;
 
@@ -42,7 +43,7 @@ export async function compressImageFile(
 ): Promise<string> {
   if (isSvgFile(file)) {
     if (options?.rasterOnly) throw new Error(t('rules.restImageRasterOnly'));
-    return sanitizeSvgToDataUrl(await file.text());
+    return sanitizeSvgToDataUrl(await readFileText(file));
   }
   const isHeic =
     /heic|heif/i.test(file.type || '') || /\.(heic|heif)$/i.test(file.name || '');

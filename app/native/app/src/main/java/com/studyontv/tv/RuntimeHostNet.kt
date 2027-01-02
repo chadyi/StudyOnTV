@@ -236,9 +236,13 @@ internal object RuntimeHostNet {
             }
             val sock = try {
                 val raw = Socket(Proxy.NO_PROXY)
+                socket = raw
                 raw.connect(InetSocketAddress(host, port), 10_000)
+                raw.soTimeout = 15_000
                 if (tls) {
                     val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, port, true) as SSLSocket
+                    socket = ssl
+                    ssl.soTimeout = 15_000
                     ssl.startHandshake()
                     if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.session)) {
                         try { ssl.close() } catch (_: Exception) { }
@@ -247,7 +251,10 @@ internal object RuntimeHostNet {
                     ssl
                 } else raw
             } catch (e: Exception) {
-                listener.onFailure((e.message ?: e.javaClass.simpleName).take(160)); return
+                if (!closed) listener.onFailure((e.message ?: e.javaClass.simpleName).take(160))
+                closed = true
+                try { socket?.close() } catch (_: Exception) { }
+                return
             }
             socket = sock
             try {
@@ -286,26 +293,30 @@ internal object RuntimeHostNet {
         }
 
         private fun readFrames(input: InputStream) {
+            var fragOpcode = -1
+            val fragBuf = ByteArrayOutputStream()
             while (!closed) {
                 val b0 = input.read()
                 if (b0 < 0) break
                 val b1 = input.read()
                 if (b1 < 0) break
+                val fin = (b0 and 0x80) != 0
                 val opcode = b0 and 0x0F
                 val masked = (b1 and 0x80) != 0
                 var len = (b1 and 0x7F).toLong()
-                if (len == 126L) len = ((input.read() and 0xFF) shl 8 or (input.read() and 0xFF)).toLong()
-                else if (len == 127L) {
+                if (len == 126L) {
+                    val ext = readExact(input, 2)
+                    len = (((ext[0].toInt() and 0xFF) shl 8) or (ext[1].toInt() and 0xFF)).toLong()
+                } else if (len == 127L) {
+                    val ext = readExact(input, 8)
                     len = 0L
-                    repeat(8) { len = (len shl 8) or (input.read() and 0xFF).toLong() }
+                    for (i in 0..7) len = (len shl 8) or (ext[i].toLong() and 0xFFL)
                 }
                 if (len < 0 || len > MAX_WS_FRAME_BYTES) throw IllegalStateException("ws frame too large")
                 val mask = if (masked) readExact(input, 4) else null
                 val payload = readExact(input, len.toInt())
                 if (mask != null) for (i in payload.indices) payload[i] = (payload[i].toInt() xor mask[i and 3].toInt()).toByte()
                 when (opcode) {
-                    0x1 -> listener.onText(String(payload, Charsets.UTF_8))
-                    0x2 -> listener.onBinary(payload)
                     0x8 -> {
                         val code = if (payload.size >= 2) ((payload[0].toInt() and 0xFF) shl 8) or (payload[1].toInt() and 0xFF) else 1000
                         val reason = if (payload.size > 2) String(payload, 2, payload.size - 2, Charsets.UTF_8) else ""
@@ -314,6 +325,35 @@ internal object RuntimeHostNet {
                         return
                     }
                     0x9 -> sendFrame(0xA, payload)
+                    0xA -> Unit
+                    0x1, 0x2 -> {
+                        if (fin) {
+                            fragOpcode = -1
+                            fragBuf.reset()
+                            if (opcode == 0x1) listener.onText(String(payload, Charsets.UTF_8))
+                            else listener.onBinary(payload)
+                        } else {
+                            fragOpcode = opcode
+                            fragBuf.reset()
+                            fragBuf.write(payload)
+                        }
+                    }
+                    0x0 -> {
+                        if (fragOpcode != -1) {
+                            if (fragBuf.size() + payload.size > MAX_WS_FRAME_BYTES) {
+                                throw IllegalStateException("ws frame too large")
+                            }
+                            fragBuf.write(payload)
+                            if (fin) {
+                                val full = fragBuf.toByteArray()
+                                val doneOp = fragOpcode
+                                fragOpcode = -1
+                                fragBuf.reset()
+                                if (doneOp == 0x1) listener.onText(String(full, Charsets.UTF_8))
+                                else listener.onBinary(full)
+                            }
+                        }
+                    }
                 }
             }
             if (!closed) {
