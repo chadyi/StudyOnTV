@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.19",
-  "runtimeCode": 20,
+  "runtimeVersion": "1.0.20",
+  "runtimeCode": 21,
   "minHostApi": 1,
   "maxHostApi": 2,
-  "notes": "- 加固内嵌控制台页面校验与远程连接生命周期管理\n- 修复远程连接分片传输、离线面板升级期间资源丢失与主备节点切换扫描中断问题\n- 修复手机本地备份并发卡死，补齐文档与音频格式导出支持",
-  "publishedAt": "2027-01-02T05:30:52.449Z",
+  "notes": "- 家长端首页所有设备行均支持长按管理，可直接置顶、取消置顶或移除离线设备\n- 修复同时包含局域网记录与远程配对的设备移除不彻底，以及扫描结束偶发还原已删离线设备的问题\n- 离线设备断线提示页与远程连接异常顶栏同步补充「移除设备」入口",
+  "publishedAt": "2027-01-02T05:59:59.637Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.19.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/c68e02dc9add342d2cf39288664e8a42beef1ac3/StudyOnTV-ParentRuntime-v1.0.19.apk",
-    "sha256": "e23cfafac5a44576a441743601383ace6e0437afa2dc3d5904cb7ddf5ee5b0e4",
-    "size": 203934,
+    "name": "StudyOnTV-ParentRuntime-v1.0.20.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/9df6e2482cf1405dbc17824a0b06f64217c110be/StudyOnTV-ParentRuntime-v1.0.20.apk",
+    "sha256": "4187424df199c68f933a8816940aea4d2b64da888a994e033b0f23a0f27a6f22",
+    "size": 207970,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
