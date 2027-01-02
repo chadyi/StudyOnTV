@@ -1,21 +1,21 @@
 {
-  "version": "0.7.10",
-  "versionCode": 89,
+  "version": "0.7.11",
+  "versionCode": 90,
   "force": false,
-  "notes": "- 新增「加今日上限 · 需答题」调时方式：今日用时已满但答题次数未满时，可临时放宽上限并继续按规则答题换时长，次日自动恢复\n- 学情掌握进度、分科目统计与科目详情按当前孩子出题范围独立计算，多孩新增题库不再误关已有题库\n- 错题本支持原位直接编辑改题并显示所属题库，「全部题目」置顶便于跨库查找\n- 新增学习徽章、年度学习总结长图、答题页右上角徽章展示与休息页护眼远眺画面\n- 新增手机本地存储与浏览器自动定期备份，自动同步当年法定节假日并补齐 2027 节假日底表\n- 语音朗读优化：修复 TCL 等电视音频解码失败与音量偏低，规范化算式与符号朗读，新增 0.7× 慢速档位与遥控器重读快捷键\n- 电视与平板核心体验修复：修复小米电视悬浮答题键盘回退、创维软键盘拉起、黑屏假待机持续扣时、单应用限时与锁屏连点 5 下闪回，数学符号栏改为按需展开",
-  "publishedAt": "2027-01-01T06:05:31.379Z",
+  "notes": "- 完善小米 HyperOS 手机管家防卸载保护，修复自动朗读降级、长句切分与播放末尾卡顿\n- 音频听力题默认自动播一次，修复重做听力题次数锁死与数学填空题符号判分\n- 兼容 Android 5/6 视频学习轮播与系统音量恢复，修复春节 9 天长假时段扫描与断电重启临时解锁残留\n- 加固局域网三类令牌权限隔离、仅本地隐私版网络守卫、多设备跨网段探测与删孩子数据清理",
+  "publishedAt": "2027-01-02T03:43:46.990Z",
   "assets": {
     "tv": {
-      "name": "StudyOnTV-Android-TV-v0.7.10.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.10/StudyOnTV-Android-TV-v0.7.10.apk",
-      "sha256": "73d21479b1e3d562ac6ef1e45938622579535e8b59e61b5c25a45d6dd9a7f399",
-      "size": 4922022
+      "name": "StudyOnTV-Android-TV-v0.7.11.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.11/StudyOnTV-Android-TV-v0.7.11.apk",
+      "sha256": "df38125037b033ba4b2d34e99752a42e6468950dd20ccfb6ab501524c63a0f59",
+      "size": 4968942
     },
     "mobile": {
-      "name": "StudyOnTV-Mobile-v0.7.10.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.10/StudyOnTV-Mobile-v0.7.10.apk",
-      "sha256": "c4309548f0771c6f511a86275eeda17333ccf03e8e9b9ff0d810942bab75ffc6",
-      "size": 4921553
+      "name": "StudyOnTV-Mobile-v0.7.11.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/v0.7.11/StudyOnTV-Mobile-v0.7.11.apk",
+      "sha256": "72ab4e42a0f43efabab0be8b35827fe0952ee037faa0308ec5641ec13b078607",
+      "size": 4969177
     },
     "parent": {
       "name": "StudyOnTV-Parent-v0.7.7.apk",
