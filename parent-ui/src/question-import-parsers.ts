@@ -26,7 +26,13 @@ export const IMAGES_KEYS = ['images', 'imageUrls', 'imgs', '配图', '图片列�
 export const OPTION_IMAGES_KEYS = ['optionImages', 'option_images', '选项配图', '选项图片'];
 export const AUDIO_KEYS = ['audio', 'audioUrl', '音频', '音频地址'];
 // 听力文本：只交给朗读、不显示在屏幕上（与 audio 二选一）
-export const LISTEN_KEYS = ['listen', 'listenText', 'listening', '听力', '听力文本', '朗读文本', '听力内容'];
+export const LISTEN_KEYS = [
+  'listen', 'listenText', 'listen_text', 'listening', 'listeningText', 'listening_text',
+  'audioText', 'audio_text', 'script', 'audioScript', 'audio_script', 'transcript', 'readingText',
+  '听力', '听力文本', '听力原文', '听力内容', '听力材料',
+  '朗读文本', '朗读原文', '朗读内容', '录音原文', '录音内容', '录音文本', '录音材料',
+  '播放内容', '语音内容', '音频原文', '音频文本', '音频内容',
+];
 export const LANGUAGE_KEYS = ['language', 'lang', '语言'];
 
 // 本项目的答案字段（序号从 0 开始）；其余答案字段（answer / 答案…）的序号规则要看整份题库。
@@ -86,6 +92,37 @@ export function textOf(value: any): string {
 export function stemOf(item: any): string {
   // 按 STEM_KEYS 的顺序取第一个非空字段：q / stem / question 比 title 更可能是题干
   return cleanMultiline(lookup(item, STEM_KEYS));
+}
+
+const EMBEDDED_LISTEN_LABEL =
+  '(?:听力原文|听力文本|听力内容|听力材料|朗读原文|朗读内容|朗读文本|录音原文|录音内容|录音文本|录音材料|播放内容|语音内容|音频原文|音频文本|音频内容|audio\\s*script|listening\\s*text|listen\\s*text|audio\\s*text|listening|transcript|script|听力|朗读)';
+const EMBEDDED_LISTEN_STOP =
+  '(?=\\n\\s*(?:(?:问题|题目|题干|请问|Question|Q)\\s*[:：]|(?:请|听录音|根据(?:录音|听力|对话|短文)|Listen\\b))|$)';
+const EMBEDDED_LISTEN_RES: Array<[RegExp, boolean]> = [
+  [new RegExp(`[（(]\\s*${EMBEDDED_LISTEN_LABEL}\\s*[:：]\\s*([^）)\\n]+?)\\s*[）)]`, 'i'), false],
+  [new RegExp(`(?:^|\\n)\\s*[【\\[]\\s*${EMBEDDED_LISTEN_LABEL}\\s*[】\\]]\\s*[:：]?\\s*\\n?([\\s\\S]*?)${EMBEDDED_LISTEN_STOP}`, 'i'), true],
+  [new RegExp(`(?:^|\\n)\\s*${EMBEDDED_LISTEN_LABEL}\\s*[:：]\\s*\\n?([\\s\\S]*?)${EMBEDDED_LISTEN_STOP}`, 'i'), true],
+];
+
+/** 剥离外部 AI 或文档误塞进题干的听力原文，避免直接展示在答题屏并自动补齐 listen。 */
+export function extractEmbeddedListen(rawStem: string): { q: string; listen: string } {
+  const normalized = rawStem.replace(/\r\n?/g, '\n').trim();
+  if (!normalized) return { q: '', listen: '' };
+  for (const [re, isBlock] of EMBEDDED_LISTEN_RES) {
+    const match = re.exec(normalized);
+    if (!match) continue;
+    const extracted = clean(match[1]).slice(0, 1000);
+    if (!extracted) continue;
+    const before = normalized.slice(0, match.index);
+    const after = normalized.slice(match.index + match[0].length);
+    const sep = isBlock && before.trim() && after.trim() && !before.endsWith('\n') && !after.startsWith('\n') ? '\n' : '';
+    const cleaned = `${before}${sep}${after}`
+      .replace(/[^\S\n]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    return { q: cleaned, listen: extracted };
+  }
+  return { q: normalized, listen: '' };
 }
 
 function optionImagesRawOf(item: any, rawList?: any[]): string[] {
@@ -179,9 +216,25 @@ export function parseSelection(raw: any, options: string[], numbering: 'zero' | 
   else if (typeof raw === 'string') {
     const s = raw.trim();
     if (!s) return [];
+    const bareWhole = s.replace(OPTION_LABEL, '').trim();
+    // 优先匹配完整选项原文（防止英文答案如 "cat"/"bed"/"egg" 被拆成多选字母误判或拒收）
+    const exactMatch = options.findIndex((option) => !!option && (option === s || option === bareWhole));
+    if (exactMatch >= 0) return [exactMatch];
+    const ciMatches = options
+      .map((option, idx) => (option && (option.toLowerCase() === s.toLowerCase() || option.toLowerCase() === bareWhole.toLowerCase()) ? idx : -1))
+      .filter((idx) => idx >= 0);
+    if (ciMatches.length === 1 && s.length > 1) return ciMatches;
+
     const plain = s.replace(/[（）()【】\s]/g, '');
-    // "ABD" / "ac" 这种连写的字母
-    if (/^[A-Za-zＡ-Ｚａ-ｚ]+$/.test(plain) && plain.length > 1) tokens = plain.split('');
+    // "ABD" / "ac" 连写字母：仅当每个字符都是当前选项范围内的唯一字母时才拆分成多选
+    const chars = plain.split('');
+    const mapped = chars.map(letterIndex);
+    const isConcatLetters =
+      plain.length > 1 &&
+      /^[A-Za-zＡ-Ｚａ-ｚ]+$/.test(plain) &&
+      mapped.every((idx) => idx >= 0 && idx < options.length) &&
+      new Set(mapped).size === mapped.length;
+    if (isConcatLetters) tokens = chars;
     else if (/^[A-Za-zＡ-Ｚａ-ｚ]$/.test(plain)) tokens = [plain];
     else tokens = plain.split(/[,，、;；/|&和及]+/).filter(Boolean);
   } else return [];

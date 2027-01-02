@@ -211,6 +211,7 @@ class DeviceBridge(private val activity: Activity, private val connectionAllowed
 
     @JavascriptInterface
     fun backToQuiz() {
+        AdminAuth.clearVerified()
         activity.runOnUiThread {
             activity.startActivity(Intent(activity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
             if (activity is ParentActivity) activity.finish()

@@ -194,24 +194,25 @@ class ParentRemoteCryptoTest {
     }
 
     @Test
-    fun parentEncryptedCdnEndpointDecryptsNodeVectorMigratesOfficialAndPreservesSavedDuringMaintenance() {
+    fun parentBuiltinEndpointMigratesOfficialIsolatesCustomAndPreservesSavedDuringMaintenance() {
         try {
-            val testKeyHex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
-            val keyBytes = ParentRelayEndpoint.decodeKey(testKeyHex)!!
-            val nodeVector = """
+            val parsed = ParentRelayEndpoint.parsePlaintext(
+                """
                 {
                   "v": 1,
-                  "alg": "A256GCM",
-                  "kid": "k1",
-                  "iv": "R2c6jQxvwVPK5m_w",
-                  "ct": "5eHkL3Zn_Yc5x4ERzDkzsEgclKNbVTUuWkKKGqxq4RmzoX2dymBnDGXLRCqrcSC_VZatCnc-jyqu9lAE9xazDLiyopsfWQak2RGHKMvno1a9e-BoQvBcud9_YY5LKSlHVw2HLBTVd1eYB_n73_vhHu7WCN1tuouy4cu5Y16wxS5UELnayMqCXwh8BPXyDH2-NPyvO61pChjeNohUVcxrlpd-Owpfmhg2LJJ2MkUYYSKkEF8NxJF2Vah4RmfBPSVMnBtnvrPOWlh5aPwfDivwPy0MRZasez6D4Rwt7YmSf1DhQjLozPvH1UHbKkMBfusvJbWbZkOZHcSn5VzdIBKFKVG5xieU3sj_BqmlFgE8CS4EEPlFB2Ni3LCIJJqBcYL_W3ytsyLI2R5y"
+                  "relayUrl": "wss://new-relay.example.com:9443/ws",
+                  "fallbackUrls": ["wss://backup-relay.example.com/ws"],
+                  "retiredUrls": ["ws://old-relay.example.com:8443/ws"],
+                  "maintenance": false,
+                  "updatedAt": "2027-01-02T00:00:00Z"
                 }
-            """.trimIndent()
-            val parsed = ParentRelayEndpoint.decryptEnvelope(nodeVector, keyBytes, source = "jsdelivr")
+                """.trimIndent(),
+                source = "builtin"
+            )
             assertNotNull(parsed)
             assertEquals("wss://new-relay.example.com:9443/ws", parsed!!.relayUrl)
             assertTrue("ws://old-relay.example.com:8443/ws" in parsed.retiredUrls)
-            assertNull(ParentRelayEndpoint.decryptEnvelope(nodeVector.replace("\"k1\"", "\"k9\""), keyBytes))
+            assertNull(ParentRelayEndpoint.parsePlaintext("""{"v":1,"relayUrl":"http://evil.example/ws","maintenance":false}"""))
 
             ParentRelayEndpoint.resetForTest(parsed)
             val rawKey = ByteArray(32) { i -> (i + 5).toByte() }
@@ -226,11 +227,9 @@ class ParentRemoteCryptoTest {
             assertEquals("wss://selfhosted.example.org/ws", customRes.relayUrl)
 
             // During maintenance with empty relayUrl, saved bare pair code stays visible and probe returns maintenance immediately without opening WS.
-            val maintEnv = ParentRelayEndpoint.encryptEnvelope(
-                JSONObject().put("v", 1).put("relayUrl", "").put("maintenance", true).put("maintenanceMessage", "正在维护中，请稍后再试。").toString(),
-                keyBytes
-            )
-            val maintParsed = ParentRelayEndpoint.decryptEnvelope(maintEnv, keyBytes)!!
+            val maintParsed = ParentRelayEndpoint.parsePlaintext(
+                JSONObject().put("v", 1).put("relayUrl", "").put("maintenance", true).put("maintenanceMessage", "正在维护中，请稍后再试。").toString()
+            )!!
             ParentRelayEndpoint.resetForTest(maintParsed)
             var wsCalls = 0
             val kv = HashMap<String, String>()
@@ -265,15 +264,14 @@ class ParentRemoteCryptoTest {
             assertEquals("正在维护中，请稍后再试。", probeRes.error)
             assertEquals(0, wsCalls)
 
-            // EU localOnly never initiates HTTP CDN refresh.
-            var euHttpCalls = 0
+            // EU localOnly never opens WebSocket or loads remote devices.
             val euBridge = object : ParentHostBridge by bridge {
                 override val env = ParentHostEnv("0.7.7", 86, localOnly = true, debug = true)
-                override fun httpRequest(reqJson: String): String { euHttpCalls++; return """{"ok":false,"status":0}""" }
             }
-            ParentRelayEndpoint.resetForTest()
-            assertFalse(ParentRelayEndpoint.refresh(euBridge, force = true, keyRaw = testKeyHex))
-            assertEquals(0, euHttpCalls)
+            assertTrue(ParentRemoteTunnel.loadSaved(euBridge).isEmpty())
+            val euProbe = ParentRemoteTunnel.probeRemote(euBridge, barePair)
+            assertFalse(euProbe.ok)
+            assertEquals(0, wsCalls)
         } finally {
             ParentRelayEndpoint.resetForTest()
         }

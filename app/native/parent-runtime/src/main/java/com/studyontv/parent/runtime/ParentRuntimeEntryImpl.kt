@@ -51,8 +51,6 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
 
     override fun onStart(bridge: ParentHostBridge) {
         this.bridge = bridge
-        ParentRelayEndpoint.loadCached(bridge)
-        ParentRelayEndpoint.refreshAsync(bridge, force = false)
         bridge.log("info", "ParentRuntime", "parent runtime started: ${describe(bridge.env)}")
     }
 
@@ -304,7 +302,6 @@ class ParentRuntimeEntryImpl : ParentRuntimeModule {
             if (b.env.localOnly) return """{"ok":false,"error":"local_only"}"""
             val payload = try { JSONObject(payloadJson.ifBlank { "{}" }) } catch (_: Exception) { return """{"ok":false}""" }
             val devObj = try { JSONObject(deviceJson.ifBlank { "{}" }) } catch (_: Exception) { JSONObject() }
-            ParentRelayEndpoint.loadCached(b)
             val parsed = ParentRemoteCrypto.parsePairCode(
                 payload.optString("pairCode"),
                 defaultRelayUrl = ParentRelayEndpoint.currentDefaultRelayUrl(),

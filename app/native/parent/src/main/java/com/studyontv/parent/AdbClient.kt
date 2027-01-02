@@ -249,13 +249,17 @@ class AdbClient internal constructor(
                         throw IOException("文件传输过程中电视断开了 ADB 连接")
                     }
                     A_WRTE -> {
-                        // 极少数情况同步通道在传输中提前发 FAIL
-                        writePacket(Packet(A_OKAY, localId, pkt.arg0, EMPTY))
-                        if (pkt.arg1 == localId && pkt.payload.size >= 8 &&
-                            String(pkt.payload, 0, 4, Charsets.US_ASCII) == "FAIL"
-                        ) {
-                            val msg = String(pkt.payload, 8, pkt.payload.size - 8, Charsets.UTF_8)
-                            throw IOException("电视中止接收文件：$msg")
+                        if (pkt.arg1 != localId) {
+                            writePacket(Packet(A_CLSE, pkt.arg1, pkt.arg0, EMPTY))
+                        } else {
+                            // 极少数情况同步通道在传输中提前发 FAIL
+                            writePacket(Packet(A_OKAY, localId, pkt.arg0, EMPTY))
+                            if (pkt.payload.size >= 8 &&
+                                String(pkt.payload, 0, 4, Charsets.US_ASCII) == "FAIL"
+                            ) {
+                                val msg = String(pkt.payload, 8, pkt.payload.size - 8, Charsets.UTF_8)
+                                throw IOException("电视中止接收文件：$msg")
+                            }
                         }
                     }
                 }

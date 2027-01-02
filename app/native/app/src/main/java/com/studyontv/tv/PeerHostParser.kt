@@ -40,14 +40,23 @@ internal object PeerHostParser {
         val inner = bracketed.substring(1, bracketed.length - 1).lowercase(Locale.US)
         if (inner.isEmpty() || inner.length > 45 || !inner.contains(':')) return false
         if (inner.any { it !in '0'..'9' && it !in 'a'..'f' && it != ':' && it != '.' }) return false
-        if (inner == "::" || inner == "::1" || inner.startsWith("fe8") || inner.startsWith("fe9") ||
-            inner.startsWith("fea") || inner.startsWith("feb") || inner.startsWith("ff")
-        ) return false
-        val groups = inner.split(':').filter { it.isNotEmpty() }
-        if (groups.isEmpty()) return false
-        if (groups.all { it.all { ch -> ch == '0' } } ||
-            (groups.dropLast(1).all { it.all { ch -> ch == '0' } } && groups.last().trimStart('0') == "1")
-        ) return false
+        val addr = try { java.net.InetAddress.getByName(inner) } catch (_: Exception) { return false }
+        if (addr.isAnyLocalAddress || addr.isLoopbackAddress || addr.isLinkLocalAddress || addr.isMulticastAddress) return false
+        val raw = addr.address
+        if (raw.size == 4) {
+            val a = raw[0].toInt() and 0xFF
+            val b = raw[1].toInt() and 0xFF
+            return !(a == 0 || a == 127 || (a == 169 && b == 254) || a >= 224)
+        }
+        if (raw.size != 16) return false
+        val first10Zero = (0 until 10).all { raw[it].toInt() == 0 }
+        val ipv4Mapped = first10Zero && raw[10] == 0xFF.toByte() && raw[11] == 0xFF.toByte()
+        val ipv4Compat = first10Zero && raw[10].toInt() == 0 && raw[11].toInt() == 0
+        if (ipv4Mapped || ipv4Compat) {
+            val a = raw[12].toInt() and 0xFF
+            val b = raw[13].toInt() and 0xFF
+            if (a == 0 || a == 127 || (a == 169 && b == 254) || a >= 224) return false
+        }
         return true
     }
 

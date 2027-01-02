@@ -19,6 +19,7 @@ import {
   cleanMultiline,
   detectNumbering,
   difficultyOf,
+  extractEmbeddedListen,
   languageOf,
   lookup,
   optionsAndImagesOf,
@@ -32,8 +33,11 @@ export type BankImport = { items: any[]; issues: ImportIssue[]; total: number };
 
 function normalizeItem(item: any, numbering: 'zero' | 'one'): any {
   if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('不是一条题目对象');
-  const listen = clean(lookup(item, LISTEN_KEYS)).slice(0, 1000);
-  const stem = stemOf(item) || (listen ? '听录音作答' : '');
+  const explicitListen = clean(lookup(item, LISTEN_KEYS)).slice(0, 1000);
+  const rawStem = stemOf(item);
+  const split = extractEmbeddedListen(rawStem);
+  const listen = (explicitListen || split.listen).slice(0, 1000);
+  const stem = (split.listen ? split.q : rawStem) || (listen ? '听录音作答' : '');
   if (!stem) throw new Error('缺少题干（可用字段：q / question / 题目 / 题干）');
   if (stem.length > 5000) throw new Error('题干超过 5000 字');
   const { options, optionImages } = optionsAndImagesOf(item);
@@ -99,6 +103,7 @@ function normalizeItem(item: any, numbering: 'zero' | 'one'): any {
   if (listen && listenRate >= 0.7 && listenRate <= 1.5) out.listenRate = listenRate;
   const language = lookup(item, LANGUAGE_KEYS);
   if (language !== undefined) out.language = languageOf(language);
+  else if (listen && /[A-Za-z]/.test(listen) && !/[\u4e00-\u9fff]/.test(listen)) out.language = 'en-US';
   const rawEnabled = lookup(item, ['enabled', '启用']);
   if (rawEnabled === false) out.enabled = false;
   return out;

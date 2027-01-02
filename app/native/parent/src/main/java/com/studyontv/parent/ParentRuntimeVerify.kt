@@ -129,7 +129,7 @@ internal object ParentRuntimeVerify {
             conn.outputStream.use { it.write(form.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+                ?.use { readBoundedUtf8(it, MAX_JSON_RESPONSE_BYTES) }.orEmpty()
             require(code in 200..299) { "HTTP $code" }
             val root = JSONObject(text)
             require(root.optInt("code", -1) == 0) { root.optString("message").ifEmpty { "蒲公英内核查询失败" } }
@@ -314,6 +314,22 @@ internal object ParentRuntimeVerify {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    private const val MAX_JSON_RESPONSE_BYTES = 1_000_000
+
+    internal fun readBoundedUtf8(input: java.io.InputStream, maxBytes: Int): String {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val n = input.read(buf)
+            if (n <= 0) break
+            total += n
+            require(total <= maxBytes) { "响应过大" }
+            out.write(buf, 0, n)
+        }
+        return out.toString("UTF-8")
+    }
+
     fun httpGet(url: String): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -325,9 +341,8 @@ internal object ParentRuntimeVerify {
         try {
             val code = conn.responseCode
             val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+                ?.use { readBoundedUtf8(it, MAX_JSON_RESPONSE_BYTES) }.orEmpty()
             require(code in 200..299) { "HTTP $code" }
-            require(text.length < 1_000_000) { "响应过大" }
             return text
         } finally {
             conn.disconnect()

@@ -237,7 +237,15 @@ object RuntimeAppDailyLimits {
         if (bridge == null) return
         val today = dayKeyAt(bridge, if (dayStartMs > 0L) dayStartMs else wallMsProvider())
         val existing = parseLedger(bridge.kvGet(KV_USAGE, childScoped = true))
-        if (existing != null && existing.day.isNotEmpty() && today < existing.day) return
+        if (existing != null && existing.day.isNotEmpty()) {
+            if (today < existing.day) return
+            // 冷启动 1970 墙钟尚未校时时，NTP 首次校时推进到正常年份应重打日期并保留已累计时长，不能误清零
+            if (existing.day < MIN_VALID_DAY && today >= MIN_VALID_DAY) {
+                writeLedger(bridge, UsageLedger(today, existing.ms))
+                return
+            }
+        }
+        if (today < MIN_VALID_DAY) return
         writeLedger(bridge, UsageLedger(today, LinkedHashMap()))
     }
 
@@ -304,9 +312,17 @@ object RuntimeAppDailyLimits {
 
     private data class UsageLedger(val day: String, val ms: LinkedHashMap<String, Long>)
 
+    private const val MIN_VALID_DAY = "2020-01-01"
+
     private fun readLedger(bridge: HostBridge, today: String): UsageLedger {
         val parsed = parseLedger(bridge.kvGet(KV_USAGE, childScoped = true))
         if (parsed == null) return UsageLedger(today, LinkedHashMap())
+        // 冷启动未校时（1970）累计的今日时长，待 NTP 校时推进到正常年份时保留用量并重打今日日期
+        if (parsed.day.isNotEmpty() && parsed.day < MIN_VALID_DAY && today >= MIN_VALID_DAY) {
+            val migrated = UsageLedger(today, parsed.ms)
+            writeLedger(bridge, migrated)
+            return migrated
+        }
         // 仅在日期严格向前推进时清零；遇到冷启动时钟回拨（today < parsed.day）时保留已有记录
         if (parsed.day.isNotEmpty() && today > parsed.day) {
             val fresh = UsageLedger(today, LinkedHashMap())

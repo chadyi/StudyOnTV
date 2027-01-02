@@ -1,3 +1,5 @@
+import { extractEmbeddedListen } from './question-import-parsers.ts';
+
 function normalizeDocLanguage(raw:string):string{
  const v=raw.trim();
  const lower=v.toLowerCase();
@@ -29,7 +31,9 @@ export function parseQuestionText(text:string):any[]{
   const tip=chunk.match(/(?:^|\n)\s*(?:解析|解答)\s*[:：]\s*([\s\S]*)/);
   let listen='';
   let language='';
-  const listenLineRe=/(?:^|\n)\s*(?:听力原文|听力文本|听力内容|听力|朗读原文|朗读内容|朗读)\s*[:：]\s*([^\n]+)/;
+  const listenLabel='(?:听力原文|听力文本|听力内容|听力材料|朗读原文|朗读内容|朗读文本|录音原文|录音内容|录音文本|录音材料|播放内容|语音内容|音频原文|音频文本|音频内容|audio\\s*script|listening\\s*text|listen\\s*text|audio\\s*text|listening|transcript|script|听力|朗读)';
+  const listenStop='(?=\\n\\s*(?:[A-H][.、．:：)]|(?:朗读语言|语言|参考答案|正确答案|答案|解析|解答|问题|题目|题干)\\s*[:：]|(?:请|听录音|根据(?:录音|听力|对话|短文)|Listen\\b))|$)';
+  const listenLineRe=new RegExp(`(?:^|\\n)\\s*(?:[【\\[]\\s*${listenLabel}\\s*[】\\]]\\s*[:：]?|${listenLabel}\\s*[:：])\\s*\\n?([\\s\\S]*?)${listenStop}`,'i');
   const langLineRe=/(?:^|\n)\s*(?:朗读语言|语言)\s*[:：]\s*([^\n]+)/;
   const lm=body.match(listenLineRe)||afterAnswer.match(listenLineRe);
   if(lm){
@@ -58,6 +62,11 @@ export function parseQuestionText(text:string):any[]{
   }else if(['正确','错误','对','错','√','×'].includes(raw)){
    q.type='boolean';q.a=['正确','错误'];q.k=['正确','对','√'].includes(raw)?0:1;
   }else {q.type='text';q.answers=raw.split(/[|｜]/).map(s=>s.trim()).filter(Boolean);}
+  const embedded=extractEmbeddedListen(q.q);
+  if(embedded.listen){
+   if(!listen)listen=embedded.listen;
+   q.q=embedded.q;
+  }
   if(listen){
    q.listen=listen;
    if(!q.q)q.q='听录音作答';

@@ -21,7 +21,8 @@ internal class RuntimeGatePolicy(
     },
     private val standbyVerifier: (String?, Boolean) -> Boolean = { _, _ -> false },
     private val onStandbyChanged: (Boolean) -> Unit = { },
-    private val mediaPlaybackActiveProvider: () -> Boolean = { true }
+    private val mediaPlaybackActiveProvider: () -> Boolean = { true },
+    private val onTempUnlockObserved: () -> Unit = { }
 ) : GatePolicy {
 
     companion object {
@@ -54,6 +55,7 @@ internal class RuntimeGatePolicy(
 
     @Volatile private var lastTickIsTv: Boolean? = null
     @Volatile private var lastTickHasGate: Boolean = false
+    @Volatile private var lastTickFree: Boolean = false
     @Volatile private var lastTickStaleWhitelist: Boolean = false
     @Volatile private var lastTickStandbyForeground: Boolean = false
     @Volatile private var lastLoggedStaleKey: String = ""
@@ -154,6 +156,7 @@ internal class RuntimeGatePolicy(
     internal fun resetState() {
         lastTickIsTv = null
         lastTickHasGate = false
+        lastTickFree = false
         lastTickStaleWhitelist = false
         lastTickStandbyForeground = false
         lastLoggedStaleKey = ""
@@ -194,6 +197,22 @@ internal class RuntimeGatePolicy(
         val last = lastMediaPlayingAtMs
         if (last < 0L || nowMs < last) return false
         return nowMs - last < MEDIA_PAUSE_DEBOUNCE_MS
+    }
+
+    private fun isOverrideModeUnlock(bridge: HostBridge?): Boolean {
+        if (bridge == null) return false
+        return try {
+            val raw = bridge.localApi("GET", "/api/learning/state", "", asParent = false, bypassIntercept = true)
+            val env = JSONObject(raw)
+            if (env.optInt("status", 0) !in 200..299) {
+                false
+            } else {
+                val body = JSONObject(env.optString("body"))
+                body.optJSONObject("learning")?.optJSONObject("override")?.optString("mode") == "unlock"
+            }
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun isTvDevice(): Boolean = bridgeProvider()?.isTv() ?: lastTickIsTv ?: true
@@ -424,6 +443,8 @@ internal class RuntimeGatePolicy(
     override fun evaluateTick(input: GateTickInput): GateTickDecision {
         lastTickIsTv = input.isTv
         lastTickHasGate = input.hasGate
+        val enteredFree = input.free && !lastTickFree
+        lastTickFree = input.free
         val nowMs = nowElapsedMs()
         if (input.ownForeground) {
             overlayAdminActive = false
@@ -432,8 +453,12 @@ internal class RuntimeGatePolicy(
         } else if (overlayAdminActive && input.free) {
             overlayAdminActive = false
         }
-        evaluateAllowance(input, nowMs)?.let { return it }
         val bridge = bridgeProvider()
+        if (enteredFree && input.monitoring && isOverrideModeUnlock(bridge)) {
+            // 兼容旧底座锁定页直接调用 quizUnlock 且 WebView 抢先销毁未回调 notifyParentUnlock 的场景
+            onTempUnlockObserved()
+        }
+        evaluateAllowance(input, nowMs)?.let { return it }
         val pkg = input.pkg
         val standbyForeground = input.awake && !input.ownForeground && !pkg.isNullOrEmpty() && standbyVerifier(pkg, input.isTv)
         if (standbyForeground != lastTickStandbyForeground) {

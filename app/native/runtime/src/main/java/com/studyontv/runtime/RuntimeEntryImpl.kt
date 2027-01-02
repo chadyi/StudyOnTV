@@ -37,6 +37,7 @@ class RuntimeEntryImpl : RuntimeModule {
     private val sleepEpoch = AtomicInteger(0)
 
     private val accessControlPolicy = RuntimeAccessControlPolicy { bridge }
+    private val lanPolicy = RuntimeLanPolicy({ bridge }, accessControlPolicy)
     private val accessibilityPolicy = RuntimeAccessibilityPolicy(
         accessControl = accessControlPolicy,
         bridgeProvider = { bridge },
@@ -64,9 +65,11 @@ class RuntimeEntryImpl : RuntimeModule {
         mediaPlaybackActiveProvider = {
             RuntimeOsController.mediaPlaybackProbeForTest?.invoke()
                 ?: if (kernelAttached) RuntimeOsController.isMediaPlaybackActive() else true
+        },
+        onTempUnlockObserved = {
+            lanPolicy.suppressRecentlyVerifiedWindow()
         }
     )
-    private val lanPolicy = RuntimeLanPolicy({ bridge }, accessControlPolicy)
     init {
         accessControlPolicy.observedClassProvider = { accessibilityPolicy.observedClassFor(it) }
     }

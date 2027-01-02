@@ -31,8 +31,9 @@ object RemoteRelayCrypto {
     const val MAX_PAYLOAD_BYTES = 16 * 1024 * 1024
     const val CHUNK_RAW_BYTES = 262_144
 
-    /** 默认中继地址由构建期 local.properties / RELAY_URL 注入；未配置或 EU 本地版时为空串。 */
-    val DEFAULT_RELAY_URL: String = normalizeExplicitRelayUrl(BuildConfig.DEFAULT_RELAY_URL).orEmpty()
+    /** 默认中继地址由构建期私有密文合入（或自建 RELAY_URL）解析；开源默认构建与 EU 仅本地版为空串。 */
+    val DEFAULT_RELAY_URL: String
+        get() = RelayEndpointConfig.builtinRelayUrl()
 
     private val rng = SecureRandom()
     private const val B64_STD = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"

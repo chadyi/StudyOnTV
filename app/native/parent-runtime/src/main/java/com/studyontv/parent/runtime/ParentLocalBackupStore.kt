@@ -56,8 +56,16 @@ object ParentLocalBackupStore {
         val auto: Boolean,
         val tempFile: File,
         val createdAt: Long,
+        val createdAtMono: Long,
         var writtenBytes: Long = 0L
     )
+
+    private val monoStartNano = System.nanoTime()
+
+    private fun defaultMonotonicMs(): Long {
+        val elapsed = try { android.os.SystemClock.elapsedRealtime() } catch (_: Throwable) { 0L }
+        return if (elapsed > 0L) elapsed else ((System.nanoTime() - monoStartNano) / 1_000_000L) + 1_000L
+    }
 
     private data class ReadCache(
         val id: String,
@@ -164,7 +172,8 @@ object ParentLocalBackupStore {
             deviceName = normalizeDeviceName(payload.optString("deviceName")),
             auto = payload.optBoolean("auto", false),
             tempFile = tempFile,
-            createdAt = nowMs
+            createdAt = nowMs,
+            createdAtMono = defaultMonotonicMs()
         )
         JSONObject().put("ok", true).put("handled", true).put("id", id).toString()
     }
@@ -196,22 +205,31 @@ object ParentLocalBackupStore {
     private fun handleSaveFinish(rootDir: File, payload: JSONObject, nowMs: Long): String {
         val id = payload.optString("id").trim()
         val session = synchronized(lock) { sessions.remove(id) } ?: return errJson("session_not_found")
+        val bytes = synchronized(session) {
+            try {
+                if (!session.tempFile.isFile || session.tempFile.length() <= 0L) return errJson("empty_backup")
+                if (session.tempFile.length() > MAX_SINGLE_RAW_BYTES) return errJson("backup_too_large")
+                session.tempFile.readBytes()
+            } catch (e: Exception) {
+                return errJson(e.message ?: "save_failed")
+            } finally {
+                try { session.tempFile.delete() } catch (_: Throwable) { }
+            }
+        }
         return try {
-            if (!session.tempFile.isFile || session.tempFile.length() <= 0L) return errJson("empty_backup")
-            if (session.tempFile.length() > MAX_SINGLE_RAW_BYTES) return errJson("backup_too_large")
-            val bytes = session.tempFile.readBytes()
             commitBackupBytes(rootDir, session.deviceKey, session.deviceName, session.auto, bytes, nowMs)
         } catch (e: Exception) {
             errJson(e.message ?: "save_failed")
-        } finally {
-            try { session.tempFile.delete() } catch (_: Throwable) { }
         }
     }
 
     private fun handleSaveCancel(payload: JSONObject): String {
         val id = payload.optString("id").trim()
-        synchronized(lock) {
-            sessions.remove(id)?.tempFile?.delete()
+        val session = synchronized(lock) { sessions.remove(id) }
+        if (session != null) {
+            synchronized(session) {
+                try { session.tempFile.delete() } catch (_: Throwable) { }
+            }
         }
         return JSONObject().put("ok", true).put("handled", true).toString()
     }
@@ -524,11 +542,17 @@ object ParentLocalBackupStore {
         raw.trim().ifEmpty { "StudyOnTV" }.take(64)
 
     private fun pruneStaleSessionsLocked(nowMs: Long) {
+        val nowMono = defaultMonotonicMs()
         val it = sessions.entries.iterator()
         while (it.hasNext()) {
             val entry = it.next()
-            if (nowMs - entry.value.createdAt > SESSION_TTL_MS) {
-                try { entry.value.tempFile.delete() } catch (_: Throwable) { }
+            val s = entry.value
+            val expiredByMono = nowMono >= s.createdAtMono && nowMono - s.createdAtMono > SESSION_TTL_MS
+            val expiredByWall = nowMs < s.createdAt || nowMs - s.createdAt > SESSION_TTL_MS
+            if (expiredByMono || expiredByWall) {
+                synchronized(s) {
+                    try { s.tempFile.delete() } catch (_: Throwable) { }
+                }
                 it.remove()
             }
         }

@@ -220,7 +220,12 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
                 db.delete("question_progress", null, null)
                 db.delete("question_stats", null, null)
                 db.delete("rt_docs", null, null)
-                db.delete("kv", "k NOT IN ('admin_token','grading_settings','speech_settings','daily_report_settings','onboarded')", null)
+                db.delete(
+                    "kv",
+                    "k NOT IN ('admin_token','grading_settings','speech_settings','daily_report_settings','onboarded') " +
+                        "AND k NOT LIKE 'rt_secret_%' AND k NOT LIKE '%:rt_secret_%'",
+                    null
+                )
                 if (backup.optBoolean("includeQuestions", true) && backup.has("questions")) {
                     db.delete("questions", null, null)
                 }
@@ -256,7 +261,7 @@ internal fun LocalStore.restoreBackupImpl(backup: JSONObject, mode: String, scop
                 val keys = kv.keys()
                 while (keys.hasNext()) {
                     val k = keys.next()
-                    if (k in LocalStore.SECRET_KV_KEYS || LocalStore.isEphemeralKvKey(k)) continue
+                    if (k in LocalStore.SECRET_KV_KEYS || k.startsWith("rt_secret_") || k.contains(":rt_secret_") || LocalStore.isEphemeralKvKey(k)) continue
                     // 合并备份时，已有账本继续使用本机的来源和组数。
                     val field = k.substringAfterLast(':')
                     if (field in usageDayFields && (k.removeSuffix(field) + "usage_day") in priorUsageDays) continue

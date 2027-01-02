@@ -40,11 +40,16 @@ internal class RuntimeLanPolicy(
             if (action == "cancel" || action == "lock") {
                 ac?.suppressRecentlyVerified(BASE_RECENTLY_VERIFIED_WINDOW_MS + 5_000L)
                 suppressRecentlyVerifiedWindow(BASE_RECENTLY_VERIFIED_WINDOW_MS + 5_000L)
-            } else if (action == "unlock" || action == "indefinite") {
+            } else if (action == "unlock") {
+                // 临时放开仅放行娱乐观看时长，必须压制本机 2 分钟验密宽限，防止从本机家长页点临时放开后顺带放行系统设置与卸载
+                ac?.clearRecentlyVerifiedSuppression()
+                suppressRecentlyVerifiedWindow(BASE_RECENTLY_VERIFIED_WINDOW_MS + 5_000L)
+            } else if (action == "indefinite") {
                 ac?.clearRecentlyVerifiedSuppression()
             }
-        } else if (request.method == "POST" && request.path == "/api/children/switch") {
+        } else if (request.method == "POST" && (request.path == "/api/children/switch" || request.path == "/api/children/delete")) {
             (accessControl as? RuntimeAccessControlPolicy)?.invalidateOverrideCache(2_500L)
+            RuntimeAppDailyLimits.resetInMemoryState()
         }
         return RuntimeSpeechEngine.interceptApi(request, bridgeProvider())
             ?: RuntimeAiGenerate.intercept(request, bridgeProvider())

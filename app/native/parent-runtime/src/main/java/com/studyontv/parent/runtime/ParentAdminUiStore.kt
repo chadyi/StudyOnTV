@@ -61,6 +61,15 @@ object ParentAdminUiStore {
 
     private val syncLock = Any()
     private val inFlightLatchRef = AtomicReference<CountDownLatch?>(null)
+    private val monoStartNano = System.nanoTime()
+
+    private fun defaultMonotonicMs(): Long {
+        val elapsed = try { android.os.SystemClock.elapsedRealtime() } catch (_: Throwable) { 0L }
+        return if (elapsed > 0L) elapsed else ((System.nanoTime() - monoStartNano) / 1_000_000L) + 1_000L
+    }
+
+    var monotonicMsProvider: () -> Long = { defaultMonotonicMs() }
+
     @Volatile private var lastSyncAt: Long = 0L
     @Volatile private var cachedActiveHash: String? = null
 
@@ -229,24 +238,24 @@ object ParentAdminUiStore {
         cdnBases: List<String> = CDN_BASES
     ): Boolean {
         if (bridge.env.localOnly) return false
-        val now = System.currentTimeMillis()
+        val now = monotonicMsProvider()
         val hasLocal = activeHashIn(baseDir).isNotEmpty()
         val minInterval = when {
             !hasLocal -> FORCE_COOLDOWN_MS / 2
             force -> FORCE_COOLDOWN_MS
             else -> META_TTL_MS
         }
-        if (lastSyncAt > 0L && now - lastSyncAt < minInterval) return false
+        if (lastSyncAt > 0L && now >= lastSyncAt && now - lastSyncAt < minInterval) return false
 
         synchronized(syncLock) {
-            val freshNow = System.currentTimeMillis()
+            val freshNow = monotonicMsProvider()
             val stillHasLocal = activeHashIn(baseDir).isNotEmpty()
             val freshMin = when {
                 !stillHasLocal -> FORCE_COOLDOWN_MS / 2
                 force -> FORCE_COOLDOWN_MS
                 else -> META_TTL_MS
             }
-            if (lastSyncAt > 0L && freshNow - lastSyncAt < freshMin) return false
+            if (lastSyncAt > 0L && freshNow >= lastSyncAt && freshNow - lastSyncAt < freshMin) return false
             lastSyncAt = freshNow
 
             var meta: BundleMeta? = null
@@ -421,5 +430,6 @@ object ParentAdminUiStore {
         cachedActiveHash = null
         lastSyncAt = 0L
         inFlightLatchRef.set(null)
+        monotonicMsProvider = { defaultMonotonicMs() }
     }
 }

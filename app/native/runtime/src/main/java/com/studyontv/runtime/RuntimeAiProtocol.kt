@@ -14,6 +14,58 @@ object RuntimeAiProtocol {
     private val maxTokensBetweenRe = Regex("""between\s+\d+\s+and\s+(\d+)""")
     private val dedupPunctRe = Regex("[\\s,，。？?！!、；;：:（）()\"'“”‘’《》<>]")
     private val ALLOWED_TYPES = listOf("single", "multiple", "boolean", "text", "subjective")
+    private val LISTEN_ALIASES = listOf(
+        "listen", "listentext", "listen_text", "listening", "listeningtext", "listening_text",
+        "audiotext", "audio_text", "script", "audioscript", "audio_script", "transcript", "readingtext",
+        "听力", "听力原文", "听力文本", "听力内容", "听力材料",
+        "朗读原文", "朗读内容", "朗读文本", "录音原文", "录音内容", "录音文本", "录音材料",
+        "播放内容", "语音内容", "音频原文", "音频文本", "音频内容"
+    )
+    private const val LISTEN_LABEL_PATTERN =
+        "(?:听力原文|听力文本|听力内容|听力材料|朗读原文|朗读内容|朗读文本|录音原文|录音内容|录音文本|录音材料|播放内容|语音内容|音频原文|音频文本|音频内容|audio\\s*script|listening\\s*text|listen\\s*text|audio\\s*text|listening|transcript|script|听力|朗读)"
+    private const val STEM_RESUME_LOOKAHEAD =
+        "(?=\\n\\s*(?:(?:问题|题目|题干|请问|Question|Q)\\s*[:：]|(?:请|听录音|根据(?:录音|听力|对话|短文)|Listen\\b))|$)"
+    private val inlineListenRe = Regex("(?i)[（(]\\s*$LISTEN_LABEL_PATTERN\\s*[:：]\\s*([^）)\\n]+?)\\s*[）)]")
+    private val bracketListenRe = Regex("(?i)(?:^|\\n)\\s*[【\\[]\\s*$LISTEN_LABEL_PATTERN\\s*[】\\]]\\s*[:：]?\\s*\\n?([\\s\\S]*?)$STEM_RESUME_LOOKAHEAD")
+    private val lineListenRe = Regex("(?i)(?:^|\\n)\\s*$LISTEN_LABEL_PATTERN\\s*[:：]\\s*\\n?([\\s\\S]*?)$STEM_RESUME_LOOKAHEAD")
+
+    private fun extractListenField(item: JSONObject): String {
+        val lowerToKey = HashMap<String, String>()
+        val it = item.keys()
+        while (it.hasNext()) {
+            val k = it.next()
+            lowerToKey[k.lowercase(Locale.US)] = k
+        }
+        for (alias in LISTEN_ALIASES) {
+            val hit = lowerToKey[alias.lowercase(Locale.US)] ?: continue
+            val value = item.nonBlankScalar(hit)
+            if (value.isNotEmpty()) return value.take(1000)
+        }
+        return ""
+    }
+
+    /** 兜底剥离模型误塞进题干 q 的听力原文/录音材料段落，防止直接展示在答题屏上并补齐 listen 字段。 */
+    fun extractEmbeddedListen(rawQ: String): Pair<String, String> {
+        val normalized = rawQ.replace("\r\n", "\n").replace('\r', '\n').trim()
+        if (normalized.isEmpty()) return "" to ""
+        val patterns = listOf(inlineListenRe to false, bracketListenRe to true, lineListenRe to true)
+        for ((re, isBlock) in patterns) {
+            val match = re.find(normalized) ?: continue
+            val extracted = match.groupValues.getOrNull(1)?.trim().orEmpty()
+            if (extracted.isEmpty()) continue
+            val before = normalized.substring(0, match.range.first)
+            val after = normalized.substring(match.range.last + 1)
+            val sep = if (isBlock && before.trim().isNotEmpty() && after.trim().isNotEmpty() &&
+                !before.endsWith('\n') && !after.startsWith('\n')
+            ) "\n" else ""
+            val cleaned = (before + sep + after)
+                .replace(Regex("[^\\S\\n]+\\n"), "\n")
+                .replace(Regex("\\n{3,}"), "\n\n")
+                .trim()
+            return cleaned to extracted.take(1000)
+        }
+        return normalized to ""
+    }
 
     private fun normKey(text: String): String =
         text.lowercase(Locale.US).replace(dedupPunctRe, "")
@@ -52,8 +104,12 @@ object RuntimeAiProtocol {
         for (i in 0 until raw.length()) {
             val item = raw.optJSONObject(i) ?: continue
             val type = item.optString("type")
-            val listen = item.optString("listen").trim().take(1000)
-            val q = item.optString("q").trim().ifEmpty { if (listen.isNotEmpty()) "听录音作答" else "" }
+            val explicitListen = extractListenField(item)
+            val rawQ = item.optString("q").trim()
+            val (strippedQ, embeddedListen) = extractEmbeddedListen(rawQ)
+            val listen = (if (explicitListen.isNotEmpty()) explicitListen else embeddedListen).take(1000)
+            val cleanedQ = if (embeddedListen.isNotEmpty()) strippedQ else rawQ
+            val q = cleanedQ.ifEmpty { if (listen.isNotEmpty()) "听录音作答" else "" }
             if (type !in ALLOWED_TYPES || q.isEmpty() || q.length > 500) continue
             val key = questionDedupKey(q, listen)
             if (skipDuplicates && key.isNotEmpty() && !existingKeys.add(key)) { duplicate++; continue }

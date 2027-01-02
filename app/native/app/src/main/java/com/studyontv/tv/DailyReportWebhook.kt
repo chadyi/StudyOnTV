@@ -237,6 +237,8 @@ object DailyReportWebhook {
         val urlStr = raw.optString("url").trim()
         if (!enabled || urlStr.isEmpty()) return
         val cal = store.calendarFor(store.activeChild())
+        // 冷启动未校时（1970 等异常年份）跳过日报定时推送，防止发出无效历史日期日报
+        if (cal.get(Calendar.YEAR) < 2020) return
         val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = cal.timeZone }.format(Date(cal.timeInMillis))
         val status = statusOf(store)
         val shouldSend = shouldTriggerScheduledPush(

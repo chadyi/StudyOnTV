@@ -76,7 +76,8 @@ object RuntimeRemoteRelay {
     @Volatile private var lastInternetCheckAt: Long = 0L
     @Volatile private var lastInternetCheckOk: Boolean = false
     @Volatile private var bridge: HostBridge? = null
-    @Volatile private var config: RelayConfig = RelayConfig(false, RemoteRelayCrypto.DEFAULT_RELAY_URL, "")
+    @Volatile private var config: RelayConfig = RelayConfig(false, "", "")
+    @Volatile private var officialEndpointAttempt: Int = 0
     @Volatile private var derived: RemoteRelayCrypto.DerivedKeys? = null
     @Volatile private var activeLinkKey: ByteArray? = null
     @Volatile private var activeWs: HostWebSocket? = null
@@ -135,7 +136,6 @@ object RuntimeRemoteRelay {
             storeLoaded = true
             storeReadyRetryTask?.cancel(false)
             storeReadyRetryTask = null
-            RelayEndpointConfig.loadCached(activeBridge)
             val loaded = loadConfig(activeBridge)
             config = loaded
             if (!loaded.enabled || loaded.keyBase64Url.isEmpty()) {
@@ -150,7 +150,6 @@ object RuntimeRemoteRelay {
     fun start(hostBridge: HostBridge) {
         // 提前加载断线重连与探测任务类，避免热更替换旧包后后台回调才首次加载匿名 Lambda 触发 NoClassDefFoundError
         ReconnectTask::class.java
-        RefreshEndpointTask::class.java
         InternetCheckTask::class.java
         StoreReadyRetryTask::class.java
         synchronized(lock) {
@@ -169,15 +168,7 @@ object RuntimeRemoteRelay {
             }
             val ready = isStoreReady(hostBridge)
             storeLoaded = ready
-            RelayEndpointConfig.loadCached(hostBridge)
             config = loadConfig(hostBridge)
-            if (!hostBridge.env.localOnly) {
-                workerPool.execute {
-                    if (RelayEndpointConfig.refresh(hostBridge, force = false)) {
-                        onEndpointRefreshed(hostBridge)
-                    }
-                }
-            }
             if (hostBridge.env.localOnly) {
                 disconnectLocked("disabled", "")
                 return
@@ -192,34 +183,6 @@ object RuntimeRemoteRelay {
                 return
             }
             connectLocked(resetBackoff = true)
-        }
-    }
-
-    private fun onEndpointRefreshed(hostBridge: HostBridge) {
-        synchronized(lock) {
-            if (bridge !== hostBridge || hostBridge.env.localOnly) return
-            if (!storeLoaded && isStoreReady(hostBridge)) {
-                storeLoaded = true
-                storeReadyRetryTask?.cancel(false)
-                storeReadyRetryTask = null
-                config = loadConfig(hostBridge)
-            }
-            if (!config.enabled) return
-            val target = RelayEndpointConfig.resolveTarget(config.relayUrl, config.customUrl)
-            if (!target.usingOfficial) return
-            if (target.maintenanceMessage != null) {
-                if (state != "error" || lastError != target.maintenanceMessage || activeWs != null) {
-                    connectLocked(resetBackoff = false)
-                }
-                return
-            }
-            if (target.relayUrl.isNotEmpty() && (activeWs == null || target.relayUrl != config.relayUrl)) {
-                if (target.relayUrl != config.relayUrl) {
-                    config = config.copy(relayUrl = target.relayUrl, customUrl = false)
-                    saveConfig(hostBridge, config)
-                }
-                connectLocked(resetBackoff = true)
-            }
         }
     }
 
@@ -265,10 +228,7 @@ object RuntimeRemoteRelay {
                 storeReadyRetryTask = null
                 val current = loadConfig(hostBridge)
                 val nextEnabled = if (body.has("enabled")) body.optBoolean("enabled", current.enabled) else current.enabled
-                val defaultRelay = RelayEndpointConfig.currentDefaultRelayUrl().ifEmpty {
-                    RelayEndpointConfig.refresh(hostBridge, force = true)
-                    RelayEndpointConfig.currentDefaultRelayUrl()
-                }
+                val defaultRelay = RelayEndpointConfig.currentDefaultRelayUrl()
                 val nextCustomUrl: Boolean
                 val nextUrl: String
                 if (body.has("relayUrl")) {
@@ -358,8 +318,8 @@ object RuntimeRemoteRelay {
         val localOnly = hostBridge.env.localOnly
         val cfg = config
         val target = RelayEndpointConfig.resolveTarget(cfg.relayUrl, cfg.customUrl)
-        val defaultUrl = RelayEndpointConfig.currentDefaultRelayUrl()
-        val displayUrl = if (target.usingOfficial) defaultUrl else target.relayUrl
+        val defaultUrl = if (localOnly) "" else RelayEndpointConfig.currentDefaultRelayUrl()
+        val displayUrl = if (localOnly) "" else if (target.usingOfficial) defaultUrl else target.relayUrl
         val pairCode = if (!localOnly && cfg.enabled && cfg.keyBase64Url.isNotEmpty()) {
             if (target.usingOfficial) {
                 "${RemoteRelayCrypto.PAIR_PREFIX}${cfg.keyBase64Url}"
@@ -431,6 +391,7 @@ object RuntimeRemoteRelay {
         connectedAtMono = 0L
         lastActivityAt = 0L
         onlineParents = 0
+        officialEndpointAttempt = 0
         pendingUploads.clear()
         activeParentSids.clear()
         try { old?.close(1000, "stop") } catch (_: Exception) { }
@@ -458,13 +419,6 @@ object RuntimeRemoteRelay {
         if (target.maintenanceMessage != null || target.relayUrl.isEmpty()) {
             state = "error"
             lastError = target.maintenanceMessage ?: MAINTENANCE_MESSAGE
-            if (target.usingOfficial && !workerPool.isShutdown) {
-                workerPool.execute {
-                    if (RelayEndpointConfig.refresh(hostBridge, force = true)) {
-                        onEndpointRefreshed(hostBridge)
-                    }
-                }
-            }
             scheduleReconnectLocked(gen, minDelaySec = 60L)
             return
         }
@@ -475,9 +429,20 @@ object RuntimeRemoteRelay {
             state = "connecting"
             lastError = ""
         }
-        if (resetBackoff) backoffSec.set(2)
+        if (resetBackoff) {
+            backoffSec.set(2)
+            officialEndpointAttempt = 0
+        }
 
-        val relayUrl = target.relayUrl
+        val candidates = if (target.usingOfficial) {
+            buildList {
+                add(target.relayUrl)
+                RelayEndpointConfig.current()?.fallbackUrls?.forEach { if (it != target.relayUrl) add(it) }
+            }
+        } else {
+            listOf(target.relayUrl)
+        }
+        val relayUrl = candidates[officialEndpointAttempt % candidates.size]
         val ecdh = RemoteRelayCrypto.EphemeralEcdh()
         val wsReady = java.util.concurrent.CountDownLatch(1)
         val listener = object : HostWebSocketListener {
@@ -661,27 +626,12 @@ object RuntimeRemoteRelay {
                     }
                 }
             }
+            officialEndpointAttempt = (officialEndpointAttempt + 1) and 0x3FFFFFFF
             scheduleReconnectLocked(gen)
-        }
-        val currentBridge = bridge
-        if (currentBridge != null && !currentBridge.env.localOnly && !workerPool.isShutdown &&
-            RelayEndpointConfig.isOfficialUrl(config.relayUrl, config.customUrl)
-        ) {
-            try { workerPool.execute(RefreshEndpointTask(currentBridge)) } catch (_: Throwable) { }
         }
         val checkBridge = needInternetCheck
         if (checkBridge != null && !workerPool.isShutdown) {
             try { workerPool.execute(InternetCheckTask(checkBridge, checkEpoch)) } catch (_: Throwable) { }
-        }
-    }
-
-    private class RefreshEndpointTask(private val hostBridge: HostBridge) : Runnable {
-        override fun run() {
-            try {
-                if (RelayEndpointConfig.refresh(hostBridge, force = true)) {
-                    onEndpointRefreshed(hostBridge)
-                }
-            } catch (_: Throwable) { }
         }
     }
 
@@ -770,6 +720,7 @@ object RuntimeRemoteRelay {
                     connectedAt = System.currentTimeMillis()
                     connectedAtMono = monotonicMsProvider()
                     onlineParents = env.optInt("parents", 0).coerceAtLeast(0)
+                    officialEndpointAttempt = 0
                     sessionEpoch.incrementAndGet()
                     if (!config.everConnected) {
                         config = config.copy(everConnected = true)
