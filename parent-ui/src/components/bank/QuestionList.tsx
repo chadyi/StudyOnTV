@@ -31,6 +31,7 @@ type Props = {
   bankLocked?: boolean;
   banks: string[];
   bulkPending: boolean;
+  exporting: boolean;
   deleteBankPending: boolean;
   onPage: (page: number) => void;
   onToggle: (id: string) => void;
@@ -43,7 +44,9 @@ type Props = {
   onClearSelection: () => void;
   onOpen: (id: string) => void;
   onEdit: (q?: any, copy?: boolean) => void;
+  onExportBank: (bank: string) => void;
   onDeleteBank: (bank: string) => void;
+  onExportSelected: () => void;
   onBulkPause: (enabled: boolean) => void;
   onBulkDelete: () => void;
   onReset: () => void;
@@ -114,6 +117,9 @@ export default function QuestionList(props: Props) {
                 <Button size="sm" variant="ghost" disabled={bulkPending} onClick={() => props.onBulkPause(false)}>{t('bank.t176')}</Button>
               )}
               <Button size="sm" variant="ghost" disabled={bulkPending} onClick={() => props.onBulkPause(true)}>{t('bank.t175')}</Button>
+              <Button size="sm" variant="ghost" disabled={bulkPending || props.exporting} onClick={props.onExportSelected}>
+                {props.exporting ? t('bank.t101') : t('logs.t008')}
+              </Button>
               {pausedOnly && total > selected.length && (
                 <InlineConfirm
                   resetKey={total}
@@ -214,6 +220,10 @@ export default function QuestionList(props: Props) {
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem disabled={!items.length} onSelect={props.onSelectPage}>
                     {t('bank.t285')}</DropdownMenuItem>
+                  {bankFilter !== 'all' && (
+                    <DropdownMenuItem disabled={props.exporting} onSelect={() => props.onExportBank(bankFilter)}>
+                      {props.exporting ? t('bank.t101') : t('bank.exportCurrentBank')}</DropdownMenuItem>
+                  )}
                   {bankFilter !== 'all' && (
                     <DropdownMenuItem
                       variant="destructive"

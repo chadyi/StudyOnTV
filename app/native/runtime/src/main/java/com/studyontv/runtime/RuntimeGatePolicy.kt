@@ -1,5 +1,6 @@
 package com.studyontv.runtime
 
+import android.app.Service
 import android.os.SystemClock
 import com.studyontv.host.CountdownInput
 import com.studyontv.host.FullscreenAction
@@ -22,7 +23,8 @@ internal class RuntimeGatePolicy(
     private val standbyVerifier: (String?, Boolean) -> Boolean = { _, _ -> false },
     private val onStandbyChanged: (Boolean) -> Unit = { },
     private val mediaPlaybackActiveProvider: () -> Boolean = { true },
-    private val onTempUnlockObserved: () -> Unit = { }
+    private val onTempUnlockObserved: () -> Unit = { },
+    private val gateServiceProvider: () -> Service? = { null }
 ) : GatePolicy {
 
     companion object {
@@ -69,6 +71,7 @@ internal class RuntimeGatePolicy(
     @Volatile private var overlayAdminActive: Boolean = false
     @Volatile private var cachedConfigRaw: String = ""
     @Volatile private var cachedPauseWhenNotPlaying: Boolean = false
+    @Volatile private var cachedCountdownPrefs: RuntimeCountdownOverlay.Prefs = RuntimeCountdownOverlay.Prefs()
     @Volatile private var lastMediaPlayingAtMs: Long = -1L
     @Volatile private var lastMediaPauseLogPkg: String = ""
     private val jvmStartNano: Long = System.nanoTime()
@@ -170,22 +173,29 @@ internal class RuntimeGatePolicy(
         overlayAdminActive = false
         cachedConfigRaw = ""
         cachedPauseWhenNotPlaying = false
+        cachedCountdownPrefs = RuntimeCountdownOverlay.Prefs()
         lastMediaPlayingAtMs = -1L
         lastMediaPauseLogPkg = ""
     }
 
-    private fun isPauseWhenNotPlayingEnabled(bridge: HostBridge?): Boolean {
+    private fun refreshConfigCache(bridge: HostBridge?) {
         val raw = try { bridge?.configJson().orEmpty() } catch (_: Throwable) { "" }
-        if (raw == cachedConfigRaw) return cachedPauseWhenNotPlaying
-        val enabled = try {
+        if (raw == cachedConfigRaw) return
+        val pauseWhenNotPlaying = try {
             if (raw.isEmpty()) false
             else JSONObject(raw).optJSONObject("ext")?.optBoolean("pauseWhenNotPlaying", false) == true
         } catch (_: Throwable) {
             false
         }
+        val countdownPrefs = RuntimeCountdownOverlay.parsePrefs(raw)
+        cachedPauseWhenNotPlaying = pauseWhenNotPlaying
+        cachedCountdownPrefs = countdownPrefs
         cachedConfigRaw = raw
-        cachedPauseWhenNotPlaying = enabled
-        return enabled
+    }
+
+    private fun isPauseWhenNotPlayingEnabled(bridge: HostBridge?): Boolean {
+        refreshConfigCache(bridge)
+        return cachedPauseWhenNotPlaying
     }
 
     private fun isMediaRecentlyPlaying(nowMs: Long): Boolean {
@@ -593,9 +603,17 @@ internal class RuntimeGatePolicy(
 
     override fun shouldShowCountdown(input: CountdownInput): Boolean {
         val effectivePkgExempt = input.pkgExempt && !lastTickStaleWhitelist
-        return input.showCountdown && input.canOverlay && input.awake && !lastTickStandbyForeground && input.monitoring &&
+        val baseShow = input.showCountdown && input.canOverlay && input.awake && !lastTickStandbyForeground && input.monitoring &&
             !input.ownForeground && !input.settingsBlocked && !effectivePkgExempt &&
             (input.active || input.recentlyActive) && !input.free && !input.dailyGoalDone &&
             input.reasonEmpty && !input.hasOverride && input.secondsLeft > 0L && !input.hasGate
+        if (!baseShow) return false
+        refreshConfigCache(bridgeProvider())
+        val prefs = cachedCountdownPrefs
+        if (!RuntimeCountdownOverlay.shouldShowForRemainingSeconds(input.secondsLeft, prefs.showLastMinutes)) {
+            return false
+        }
+        RuntimeCountdownOverlay.scheduleSyncOnGateService(gateServiceProvider(), prefs.opacityPercent)
+        return true
     }
 }

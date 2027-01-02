@@ -13,6 +13,9 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.text.InputType
 import android.text.TextUtils
@@ -64,6 +67,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 object ParentHomeRuntimeView {
     private const val PREF_DEVICES = "sotv_parent_devices"
     private const val KEY_DEVICES = "devices_v1"
+    private const val KV_ALT_HOSTS = "rt_device_alt_hosts_v1"
     private const val PREF_LOCALE = "sotv_parent_prefs"
     private const val KEY_LANGUAGE = "language"
     private const val PREF_UPDATE = "sotv_parent_update"
@@ -73,6 +77,10 @@ object ParentHomeRuntimeView {
     private const val KEY_PGYER_URL = "pgyer_url"
     private const val DISCOVERY_PORT = 18099
     private const val DEFAULT_HTTP_PORT = 8099
+    private const val FALLBACK_HTTP_PORT = 8090
+    private const val SOURCE_MDNS = 1
+    private const val SOURCE_UDP = 2
+    private const val SOURCE_HELLO = 3
     private const val MAGIC_DISCOVER = "SOTV_DISCOVER_V1"
     private const val MAGIC_PEER = "SOTV_PEER_V1"
     private const val RELEASES_FALLBACK_URL = "https://github.com/chadyi/StudyOnTV/releases/latest"
@@ -118,6 +126,102 @@ object ParentHomeRuntimeView {
 
     fun removeSavedDevice(existing: List<SavedDev>, id: String): List<SavedDev> =
         existing.filterNot { it.id == id }
+
+    data class AltHost(val ip: String, val port: Int, val scheme: String = "http") {
+        fun toJson(): JSONObject = JSONObject().put("ip", ip).put("port", port).put("scheme", scheme)
+    }
+
+    /** 识别 Tailscale / RFC6598 CGNAT 专网 IPv4（100.64.0.0/10），用于直连绕过系统代理与跨网保留。 */
+    fun isTailscaleCgnatIp(ip: String): Boolean {
+        if (ip.isEmpty() || ip.length > 15) return false
+        val parts = ip.split('.')
+        if (parts.size != 4) return false
+        val octets = IntArray(4)
+        for (i in 0..3) {
+            val p = parts[i]
+            if (p.isEmpty() || p.length > 3 || (p.length > 1 && p[0] == '0') || p.any { it !in '0'..'9' }) return false
+            val v = p.toIntOrNull() ?: return false
+            if (v !in 0..255) return false
+            octets[i] = v
+        }
+        return octets[0] == 100 && octets[1] in 64..127
+    }
+
+    fun parseAltHostsJson(raw: String): Map<String, AltHost> {
+        if (raw.isBlank()) return emptyMap()
+        val obj = try { JSONObject(raw) } catch (_: Exception) { return emptyMap() }
+        val out = LinkedHashMap<String, AltHost>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val id = keys.next().trim()
+            if (id.isEmpty()) continue
+            val entry = obj.optJSONObject(id) ?: continue
+            val ip = entry.optString("ip").trim()
+            val scheme = entry.optString("scheme", "http").trim().lowercase(Locale.US).let { if (it == "https") "https" else "http" }
+            val port = entry.optInt("port", if (scheme == "https") 443 else DEFAULT_HTTP_PORT)
+            if (ip.isNotEmpty() && !isPrivateLanIp(ip) && port in 1..65535) {
+                out[id] = AltHost(ip, port, scheme)
+            }
+        }
+        return out
+    }
+
+    fun serializeAltHostsJson(map: Map<String, AltHost>): String {
+        val obj = JSONObject()
+        for ((id, host) in map) {
+            if (id.isNotBlank() && host.ip.isNotBlank() && !isPrivateLanIp(host.ip)) {
+                obj.put(id, host.toJson())
+            }
+        }
+        return obj.toString()
+    }
+
+    /**
+     * 局域网与 Tailscale / 域名双地址保留：
+     * - 刚连上非局域网地址（如 Tailscale 100.64.x.x 或域名）时记住该备用地址；
+     * - 回家被 Wi-Fi 扫到 192.168.x.x 覆盖主地址时，仍把先前保存的非局域网地址留作备用，出门免重输。
+     */
+    fun updateAltHostsForDiscovery(
+        existing: Map<String, AltHost>,
+        prev: SavedDev?,
+        incoming: SavedDev
+    ): Map<String, AltHost> {
+        val out = LinkedHashMap(existing)
+        if (!isPrivateLanIp(incoming.ip)) {
+            out[incoming.id] = AltHost(incoming.ip, incoming.port, incoming.scheme)
+        } else if (prev != null && !isPrivateLanIp(prev.ip) && !out.containsKey(incoming.id)) {
+            out[incoming.id] = AltHost(prev.ip, prev.port, prev.scheme)
+        }
+        return out
+    }
+
+    /** 规划单台已存设备的探测端点顺序：在家先探测局域网主地址（含 8090 漂移兜底），离线或出门自动切备用 Tailscale/域名。 */
+    fun planProbeEndpoints(
+        saved: SavedDev,
+        altHost: AltHost?,
+        hasLan: Boolean,
+        localOnly: Boolean
+    ): List<AltHost> {
+        val out = ArrayList<AltHost>(3)
+        fun addUnique(ep: AltHost) {
+            if (out.none { it.ip == ep.ip && it.port == ep.port && it.scheme == ep.scheme }) out.add(ep)
+        }
+        val primaryIsLan = isPrivateLanIp(saved.ip)
+        if (primaryIsLan) {
+            if (hasLan) {
+                addUnique(AltHost(saved.ip, saved.port, saved.scheme))
+                if (saved.scheme == "http" && saved.port == DEFAULT_HTTP_PORT) {
+                    addUnique(AltHost(saved.ip, FALLBACK_HTTP_PORT, "http"))
+                }
+            }
+        } else if (!localOnly) {
+            addUnique(AltHost(saved.ip, saved.port, saved.scheme))
+        }
+        if (!localOnly && altHost != null && altHost.ip.isNotBlank() && !isPrivateLanIp(altHost.ip)) {
+            addUnique(altHost)
+        }
+        return out
+    }
 
     private val LOCALE_OPTIONS = listOf(
         "zh-CN" to "简体中文",
@@ -865,7 +969,10 @@ object ParentHomeRuntimeView {
 
         private fun updateWifiBanner() {
             val hasLan = localPrivateLanIps().isNotEmpty()
-            wifiBanner.visibility = if (hasLan || remoteDevices.isNotEmpty()) View.GONE else View.VISIBLE
+            val hasDirectOverlay = !bridge.env.localOnly && (
+                loadAltHosts().isNotEmpty() || devices.any { !isPrivateLanIp(it.ip) }
+                )
+            wifiBanner.visibility = if (hasLan || remoteDevices.isNotEmpty() || hasDirectOverlay) View.GONE else View.VISIBLE
         }
 
         private fun renderUpdateBanner() {
@@ -1709,30 +1816,43 @@ object ParentHomeRuntimeView {
             io.execute {
                 try {
                     val savedSnapshot = loadSavedDevices()
+                    val altHostSnapshot = if (bridge.env.localOnly) emptyMap() else loadAltHosts()
                     val remoteSnapshot = ParentRemoteTunnel.loadSaved(bridge)
                     val hasLan = localPrivateLanIps().isNotEmpty()
-                    val lanSavedTargets = savedSnapshot.take(10).filter { hasLan || !isPrivateLanIp(it.ip) }
+                    val lanNetwork = if (hasLan) findActiveLanNetwork() else null
+                    val savedProbePlans = savedSnapshot.take(10).mapNotNull { saved ->
+                        val endpoints = planProbeEndpoints(saved, altHostSnapshot[saved.id], hasLan, bridge.env.localOnly)
+                        if (endpoints.isEmpty()) null else (saved to endpoints)
+                    }
                     val remoteProbeTargets = if (bridge.env.localOnly) emptyList() else remoteSnapshot
+                    val foundLock = Any()
                     val foundMap = ConcurrentHashMap<String, SavedDev>()
+                    val foundSources = ConcurrentHashMap<String, Int>()
                     val remoteLiveMap = ConcurrentHashMap<String, ParentRemoteTunnel.RemoteDevice>()
                     val remoteLiveRoomSet = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
                     val remoteMaintIdSet = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
                     val remoteMaintRoomSet = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
-                    val taskCount = (if (hasLan) 1 else 0) + lanSavedTargets.size + remoteProbeTargets.size
-                    val probePool = Executors.newFixedThreadPool((taskCount + 2).coerceIn(4, 16))
+                    val taskCount = (if (hasLan) 2 else 0) + savedProbePlans.size + remoteProbeTargets.size
+                    val probePool = Executors.newFixedThreadPool((taskCount + 2).coerceIn(4, 18))
                     val latch = CountDownLatch(taskCount)
 
-                    fun recordHit(hit: SavedDev) {
-                        val prev = foundMap.put(hit.id, hit)
-                        if (prev != null &&
-                            prev.ip == hit.ip &&
-                            prev.port == hit.port &&
-                            prev.scheme == hit.scheme &&
-                            prev.name == hit.name &&
-                            prev.version == hit.version &&
-                            prev.questions == hit.questions &&
-                            prev.isTv == hit.isTv
-                        ) return
+                    fun recordHit(hit: SavedDev, source: Int) {
+                        val changed = synchronized(foundLock) {
+                            val prevSource = foundSources[hit.id] ?: 0
+                            if (prevSource > source) return@synchronized false
+                            val prev = foundMap[hit.id]
+                            foundMap[hit.id] = hit
+                            foundSources[hit.id] = source
+                            prev == null ||
+                                prev.ip != hit.ip ||
+                                prev.port != hit.port ||
+                                prev.scheme != hit.scheme ||
+                                prev.name != hit.name ||
+                                prev.version != hit.version ||
+                                prev.questions != hit.questions ||
+                                prev.isTv != hit.isTv
+                        }
+                        if (!changed) return
                         val merged = mergeAndSaveDevices(foundMap.values.toList())
                         val live = foundMap.keys.toSet()
                         val totalOnline = (live + remoteLiveMap.keys).size
@@ -1748,16 +1868,31 @@ object ParentHomeRuntimeView {
                     if (hasLan) {
                         probePool.execute {
                             try {
-                                discoverViaUdp(1200L) { hit -> recordHit(hit) }
+                                discoverViaUdp(1500L, lanNetwork) { hit -> recordHit(hit, SOURCE_UDP) }
+                            } finally {
+                                latch.countDown()
+                            }
+                        }
+                        probePool.execute {
+                            try {
+                                ParentRuntimeMdns.browse(activity, 1500L) { hit -> recordHit(hit, SOURCE_MDNS) }
                             } finally {
                                 latch.countDown()
                             }
                         }
                     }
-                    for (saved in lanSavedTargets) {
+                    for ((saved, endpoints) in savedProbePlans) {
                         probePool.execute {
                             try {
-                                probeHello(saved.ip, saved.port, saved.scheme, 1200)?.let { hit -> recordHit(hit) }
+                                for (ep in endpoints) {
+                                    if (isPrivateLanIp(ep.ip) && (foundSources[saved.id] ?: 0) >= SOURCE_UDP) break
+                                    val timeout = if (ep.port == FALLBACK_HTTP_PORT && ep.port != saved.port) 800 else 2400
+                                    val hit = probeHello(ep.ip, ep.port, ep.scheme, timeout, lanNetwork)
+                                    if (hit != null) {
+                                        recordHit(hit, SOURCE_HELLO)
+                                        break
+                                    }
+                                }
                             } finally {
                                 latch.countDown()
                             }
@@ -1807,19 +1942,19 @@ object ParentHomeRuntimeView {
                     }
                     if (taskCount > 0) {
                         // 远程探测含主备节点故障切换，放宽等待窗口避免主节点超时后备节点被提前中断
-                        val waitMs = if (remoteProbeTargets.isNotEmpty()) 10_500L else 2_600L
+                        val waitMs = if (remoteProbeTargets.isNotEmpty()) 10_500L else 3_200L
                         try { latch.await(waitMs, TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { }
                     }
                     probePool.shutdownNow()
 
-                    // 仅在有局域网连接且 UDP/直连未全命中时，才走 /24 私有子网兜底发现（纯 4G/5G 下不空等）
+                    // 仅在有局域网连接且 UDP/mDNS/直连未全命中时，才走 /24 私有子网兜底发现（纯 4G/5G 下不空等）
                     val needSubnetFallback = hasLan && (
                         foundMap.isEmpty() ||
                             savedSnapshot.any { !foundMap.containsKey(it.id) && isPrivateLanIp(it.ip) }
                         )
                     if (needSubnetFallback) {
                         val skipIps = foundMap.values.map { it.ip }.toSet()
-                        scanSubnetHello(skipIps = skipIps) { hit -> recordHit(hit) }
+                        scanSubnetHello(skipIps = skipIps, lanNetwork = lanNetwork) { hit -> recordHit(hit, SOURCE_HELLO) }
                     }
 
                     val finalLive = foundMap.keys.toSet()
@@ -1864,12 +1999,33 @@ object ParentHomeRuntimeView {
             }
         }
 
-        private fun discoverViaUdp(timeoutMs: Long, onFound: (SavedDev) -> Unit) {
+        @Suppress("DEPRECATION")
+        private fun findActiveLanNetwork(): Network? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
+            return try {
+                val cm = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
+                cm.allNetworks.firstOrNull { net ->
+                    val caps = cm.getNetworkCapabilities(net)
+                    caps != null &&
+                        !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&
+                        (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+                }
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        private fun discoverViaUdp(timeoutMs: Long, lanNetwork: Network? = null, onFound: (SavedDev) -> Unit) {
             var socket: DatagramSocket? = null
             try {
                 socket = DatagramSocket().apply {
                     broadcast = true
                     soTimeout = 180
+                }
+                // 手机开启 VPN / 双通道加速时优先将 UDP 广播绑定到 Wi-Fi 网卡，防止被代理隧道吸走
+                if (lanNetwork != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    runCatching { lanNetwork.bindSocket(socket) }
                 }
                 val reqBytes = buildDiscoverPacketBytes()
                 val targets = LinkedHashSet<InetAddress>()
@@ -1900,7 +2056,7 @@ object ParentHomeRuntimeView {
                 val deadline = start + timeoutMs
                 sendPulse()
                 var pulses = 1
-                var nextPulseAt = start + 380L
+                var nextPulseAt = start + 450L
                 val buf = ByteArray(512)
                 while (true) {
                     val now = System.currentTimeMillis()
@@ -1908,7 +2064,7 @@ object ParentHomeRuntimeView {
                     if (pulses < 3 && now >= nextPulseAt) {
                         sendPulse()
                         pulses++
-                        nextPulseAt = now + 380L
+                        nextPulseAt = now + 450L
                     }
                     val pkt = DatagramPacket(buf, buf.size)
                     try {
@@ -1942,7 +2098,7 @@ object ParentHomeRuntimeView {
             }
         }
 
-        private fun scanSubnetHello(skipIps: Set<String>, onFound: (SavedDev) -> Unit) {
+        private fun scanSubnetHello(skipIps: Set<String>, lanNetwork: Network? = null, onFound: (SavedDev) -> Unit) {
             val localIps = localPrivateLanIps()
             if (localIps.isEmpty()) return
             val selfSet = localIps.toSet()
@@ -1959,19 +2115,23 @@ object ParentHomeRuntimeView {
                 }
             }
             if (targets.isEmpty()) return
-            val deadline = System.currentTimeMillis() + 2_400L
-            val pool = Executors.newFixedThreadPool(48)
+            val deadline = System.currentTimeMillis() + 3_800L
+            val pool = Executors.newFixedThreadPool(64)
             try {
                 for (ip in targets) {
                     pool.execute {
                         if (System.currentTimeMillis() >= deadline) return@execute
-                        probeHelloDirectSocket(ip, DEFAULT_HTTP_PORT, connectTimeoutMs = 240, readTimeoutMs = 450)?.let {
-                            onFound(it)
-                        }
+                        probeHelloDirectSocket(
+                            ip = ip,
+                            port = DEFAULT_HTTP_PORT,
+                            connectTimeoutMs = 450,
+                            readTimeoutMs = 900,
+                            lanNetwork = lanNetwork
+                        )?.let { onFound(it) }
                     }
                 }
                 pool.shutdown()
-                pool.awaitTermination(2_900L, TimeUnit.MILLISECONDS)
+                pool.awaitTermination(4_400L, TimeUnit.MILLISECONDS)
             } catch (_: Exception) {
             } finally {
                 pool.shutdownNow()
@@ -1982,10 +2142,18 @@ object ParentHomeRuntimeView {
             ip: String,
             port: Int,
             connectTimeoutMs: Int,
-            readTimeoutMs: Int
+            readTimeoutMs: Int,
+            lanNetwork: Network? = null
         ): SavedDev? {
-            if (!isPrivateLanIp(ip)) return null
-            val socket = Socket(Proxy.NO_PROXY)
+            val isLan = isPrivateLanIp(ip)
+            val isTailscale = !bridge.env.localOnly && isTailscaleCgnatIp(ip)
+            if (!isLan && !isTailscale) return null
+            // RFC1918 私网优先绑定 Wi-Fi 网卡避开 VPN/5G 切换；Tailscale 100.64.x 必须走默认路由以穿过 tun0 并绕过 HTTP 代理
+            val socket = if (isLan && lanNetwork != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                try { lanNetwork.socketFactory.createSocket() } catch (_: Throwable) { Socket(Proxy.NO_PROXY) }
+            } else {
+                Socket(Proxy.NO_PROXY)
+            }
             return try {
                 socket.tcpNoDelay = true
                 socket.connect(InetSocketAddress(ip, port), connectTimeoutMs)
@@ -2020,7 +2188,23 @@ object ParentHomeRuntimeView {
             }
         }
 
-        private fun probeHello(ip: String, port: Int, scheme: String, timeoutMs: Int): SavedDev? {
+        private fun probeHello(
+            ip: String,
+            port: Int,
+            scheme: String,
+            timeoutMs: Int,
+            lanNetwork: Network? = null
+        ): SavedDev? {
+            if (scheme == "http" && (isPrivateLanIp(ip) || (!bridge.env.localOnly && isTailscaleCgnatIp(ip)))) {
+                val direct = probeHelloDirectSocket(
+                    ip = ip,
+                    port = port,
+                    connectTimeoutMs = minOf(timeoutMs, 1500),
+                    readTimeoutMs = timeoutMs,
+                    lanNetwork = lanNetwork
+                )
+                if (direct != null) return direct
+            }
             val base = LanDeviceUpgrader.buildDeviceBaseUrl(scheme, ip, port)
             if (base.isEmpty()) return null
             val req = JSONObject()
@@ -2090,12 +2274,14 @@ object ParentHomeRuntimeView {
             setManualExpanded(false)
             Toast.makeText(activity, str("home_connecting", "正在连接 $hostLabel…", hostLabel), Toast.LENGTH_SHORT).show()
             io.execute {
-                val hit = probeHello(ip, port, scheme, 4_000)
+                val lanNet = if (isPrivateLanIp(ip)) findActiveLanNetwork() else null
+                val hit = probeHello(ip, port, scheme, 4_000, lanNet)
                 activity.runOnUiThread {
                     if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                     if (hit != null) {
                         devices = mergeAndSaveDevices(listOf(hit))
                         onlineIds = onlineIds + hit.id
+                        updateWifiBanner()
                         renderDeviceList()
                         Toast.makeText(activity, str("home_connected", "已连上「${hit.name}」", hit.name), Toast.LENGTH_SHORT).show()
                         devices.firstOrNull { it.id == hit.id }?.let {
@@ -2339,6 +2525,14 @@ object ParentHomeRuntimeView {
             return sortDevices(out)
         }
 
+        private fun loadAltHosts(): Map<String, AltHost> =
+            if (bridge.env.localOnly) emptyMap() else parseAltHostsJson(bridge.kvGet(KV_ALT_HOSTS))
+
+        private fun saveAltHostsLocked(map: Map<String, AltHost>) {
+            if (bridge.env.localOnly) return
+            bridge.kvSet(KV_ALT_HOSTS, serializeAltHostsJson(map))
+        }
+
         private fun persistSavedDevicesLocked(sorted: List<SavedDev>): List<SavedDev> {
             val arr = JSONArray()
             for (item in sorted) arr.put(item.toJson())
@@ -2348,7 +2542,21 @@ object ParentHomeRuntimeView {
         }
 
         private fun mergeAndSaveDevices(discovered: List<SavedDev>): List<SavedDev> = synchronized(deviceStoreLock) {
-            persistSavedDevicesLocked(mergeDevicesStable(loadSavedDevices(), discovered))
+            val existing = loadSavedDevices()
+            if (!bridge.env.localOnly && discovered.isNotEmpty()) {
+                val prevById = existing.associateBy { it.id }
+                var altMap = loadAltHosts()
+                var changed = false
+                for (d in discovered) {
+                    val nextMap = updateAltHostsForDiscovery(altMap, prevById[d.id], d)
+                    if (nextMap != altMap) {
+                        altMap = nextMap
+                        changed = true
+                    }
+                }
+                if (changed) saveAltHostsLocked(altMap)
+            }
+            persistSavedDevicesLocked(mergeDevicesStable(existing, discovered))
         }
 
         private fun togglePinSavedDevice(id: String): Boolean {
@@ -2361,6 +2569,8 @@ object ParentHomeRuntimeView {
 
         private fun removeLanDeviceById(id: String) {
             val next = synchronized(deviceStoreLock) {
+                val curAlt = loadAltHosts()
+                if (curAlt.containsKey(id)) saveAltHostsLocked(curAlt - id)
                 persistSavedDevicesLocked(removeSavedDevice(loadSavedDevices(), id))
             }
             devices = next

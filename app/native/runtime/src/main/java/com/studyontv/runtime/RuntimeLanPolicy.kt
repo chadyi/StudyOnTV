@@ -91,7 +91,9 @@ internal class RuntimeLanPolicy(
             return null
         }
         val host = uri.host?.lowercase(Locale.US)?.removeSurrounding("[", "]") ?: return null
-        if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host.endsWith(".local") || host.endsWith(".lan")) {
+        if (host == "localhost" || host == "127.0.0.1" || host == "::1" ||
+            host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".ts.net")
+        ) {
             return trimmed
         }
         return if (isPrivateIpv4Literal(host)) trimmed else null
@@ -192,6 +194,7 @@ internal class RuntimeLanPolicy(
             octets[0] == 127 ||
             (octets[0] == 192 && octets[1] == 168) ||
             (octets[0] == 172 && octets[1] in 16..31) ||
+            (octets[0] == 100 && octets[1] in 64..127) ||
             (octets[0] == 169 && octets[1] == 254)
     }
 

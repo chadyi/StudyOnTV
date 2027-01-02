@@ -87,7 +87,7 @@ object ParentLanScanner {
                 val latch = CountDownLatch(2 + probeTargets.size)
                 scanPool.execute {
                     try {
-                        udpCount = LanNet.discoverStudyOnTvDevices(timeoutMs = 1200L) { dev ->
+                        udpCount = LanNet.discoverStudyOnTvDevices(timeoutMs = 1500L) { dev ->
                             onDeviceStreamed(dev, SOURCE_UDP)
                         }.size
                     } finally {
@@ -96,7 +96,7 @@ object ParentLanScanner {
                 }
                 scanPool.execute {
                     try {
-                        mdnsCount = ParentMdnsDiscovery.browse(context, timeoutMs = 1200L) { dev ->
+                        mdnsCount = ParentMdnsDiscovery.browse(context, timeoutMs = 1500L) { dev ->
                             onDeviceStreamed(dev, SOURCE_MDNS)
                         }.size
                     } finally {
@@ -110,7 +110,7 @@ object ParentLanScanner {
                                 finished.get() || shouldSkipHelloProbe(foundMap[saved.id])
                             }
                             if (!skip) {
-                                LanNet.probeHello(saved.ip, saved.port, timeoutMs = 1200, scheme = saved.scheme)
+                                LanNet.probeHello(saved.ip, saved.port, timeoutMs = 2400, scheme = saved.scheme)
                                     ?.let { dev -> onDeviceStreamed(dev, SOURCE_HELLO) }
                             }
                         } finally {
@@ -118,7 +118,7 @@ object ParentLanScanner {
                         }
                     }
                 }
-                latch.await(2000L, TimeUnit.MILLISECONDS)
+                latch.await(3200L, TimeUnit.MILLISECONDS)
             } finally {
                 scanPool.shutdownNow()
             }
@@ -130,8 +130,8 @@ object ParentLanScanner {
             if (shouldRunSubnetFallback(savedLanIds, liveAfterPrimary)) {
                 subnetCount = LanNet.scanStudyOnTvSubnet(
                     port = LanNet.DEFAULT_HTTP_PORT,
-                    connectTimeoutMs = 220,
-                    maxTotalMs = 1800L,
+                    connectTimeoutMs = 450,
+                    maxTotalMs = 3600L,
                     skipIps = foundIps,
                     onFound = { dev -> onDeviceStreamed(dev, SOURCE_HELLO) }
                 ).size

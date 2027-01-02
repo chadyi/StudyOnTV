@@ -4,12 +4,22 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api } from '@/api';
 import type { Filter, FilterAction } from './filters';
+import {
+  buildBankExportPath,
+  buildQuestionExportFilename,
+  formatExportQuestions,
+  hasLocalMediaRef,
+  pickQuestionsByIds,
+  type QuestionExportScope,
+} from './question-export';
 import { download, questionImages } from './shared';
 
-/** 题库页批量删除、暂停/恢复、一键全恢复、删库、清空与整库导出操作。 */
+/** 题库页批量删除、暂停/恢复、一键全恢复、删库、清空与按范围导出操作。 */
 export function useBankMutations({
   filter,
   search,
+  pageQuery,
+  pageItems,
   mutationScope,
   lockedBank,
   dispatch,
@@ -22,6 +32,8 @@ export function useBankMutations({
 }: {
   filter: Filter;
   search: string;
+  pageQuery: string;
+  pageItems: any[];
   mutationScope: string;
   lockedBank?: string | null;
   dispatch: Dispatch<FilterAction>;
@@ -122,25 +134,62 @@ export function useBankMutations({
     onError: (e: any) => toast.error(e.message),
   });
 
+  async function finishExport(rawItems: any[], scope: QuestionExportScope) {
+    if (!rawItems.length) {
+      toast.message(t('bank.exportEmpty'));
+      return;
+    }
+    const exported = formatExportQuestions(rawItems, questionImages);
+    await download({ version: 2, items: exported }, buildQuestionExportFilename(scope));
+  }
+
   async function exportBank() {
     if (exporting) return;
     setExporting(true);
     try {
-      const result = await api('/api/questions?all=1&limit=50000&inlineMedia=1', 'GET', undefined, 60000);
-      const exported = (result.items || []).map((q: any) => {
-        const item: any = { ...q };
-        const imgs = questionImages(q);
-        if (imgs.length) {
-          item.images = imgs;
-          item.image = imgs[0];
+      const result = await api(buildBankExportPath(), 'GET', undefined, 60000);
+      await finishExport(result.items || [], { kind: 'all' });
+    } catch (e: any) {
+      toast.error(e.message || t('bank.t377'));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function exportCurrentBank(bank: string) {
+    if (exporting || !bank || bank === 'all') return;
+    setExporting(true);
+    try {
+      const result = await api(buildBankExportPath(bank), 'GET', undefined, 60000);
+      await finishExport(result.items || [], { kind: 'bank', bank });
+    } catch (e: any) {
+      toast.error(e.message || t('bank.t377'));
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function exportSelected(ids: string[]) {
+    if (exporting || !ids.length) return;
+    setExporting(true);
+    try {
+      const uniqueCount = new Set(ids).size;
+      const fromPage = pickQuestionsByIds(pageItems, ids);
+      let matched = fromPage;
+      if (fromPage.length < uniqueCount || fromPage.some(hasLocalMediaRef)) {
+        const inlinePage = await api(`/api/questions?${pageQuery}&inlineMedia=1`, 'GET', undefined, 60000);
+        matched = pickQuestionsByIds(inlinePage.items || [], ids);
+        if (matched.length < uniqueCount) {
+          const fallbackPath = buildBankExportPath(filter.bank === 'all' ? null : filter.bank);
+          const allInline = await api(fallbackPath, 'GET', undefined, 60000);
+          matched = pickQuestionsByIds(allInline.items || [], ids);
         }
-        if (Array.isArray(q.optionImages) && q.optionImages.some(Boolean)) {
-          item.optionImages = q.optionImages;
-        }
-        item.enabled = q.enabled !== false;
-        return item;
+      }
+      await finishExport(matched, {
+        kind: 'selected',
+        bank: filter.bank === 'all' ? undefined : filter.bank,
+        count: matched.length,
       });
-      await download({ version: 2, items: exported }, 'studyontv-bank.json');
     } catch (e: any) {
       toast.error(e.message || t('bank.t377'));
     } finally {
@@ -151,6 +200,8 @@ export function useBankMutations({
   return {
     exporting,
     exportBank,
+    exportCurrentBank,
+    exportSelected,
     bulkDelete,
     bulkPause,
     restoreAllPaused,

@@ -128,6 +128,15 @@ object LanNet {
         return octets
     }
 
+    /** 识别 Tailscale / RFC6598 CGNAT 专网 IPv4（100.64.0.0/10），仅用于绕过系统代理，不放宽 EU 隐私边界。 */
+    fun isTailscaleCgnatIp(ip: String): Boolean {
+        val o = parseIpv4Octets(ip) ?: return false
+        return o[0] == 100 && o[1] in 64..127
+    }
+
+    internal fun shouldBypassProxyHost(host: String): Boolean =
+        isPrivateLanIp(host) || isTailscaleCgnatIp(host) || host.lowercase(Locale.US).endsWith(".ts.net")
+
     private fun isAllowedIpv4Pair(a: Int, b: Int): Boolean =
         !(a == 0 || a == 127 || (a == 169 && b == 254) || a >= 224)
 
@@ -367,7 +376,7 @@ object LanNet {
     fun probeHelloTarget(target: ParsedHost, timeoutMs: Int = 2500): DiscoveredDevice? {
         if (BuildConfig.LOCAL_ONLY && !isPrivateLanIp(target.ip)) return null
         val url = URL("${target.baseUrl}/api/hello")
-        val rawConn = if (isPrivateLanIp(target.ip)) url.openConnection(Proxy.NO_PROXY) else url.openConnection()
+        val rawConn = if (shouldBypassProxyHost(target.ip)) url.openConnection(Proxy.NO_PROXY) else url.openConnection()
         val conn = (rawConn as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = timeoutMs
@@ -404,8 +413,8 @@ object LanNet {
      */
     fun scanStudyOnTvSubnet(
         port: Int = DEFAULT_HTTP_PORT,
-        connectTimeoutMs: Int = 220,
-        maxTotalMs: Long = 1800L,
+        connectTimeoutMs: Int = 450,
+        maxTotalMs: Long = 3600L,
         skipIps: Set<String> = emptySet(),
         onFound: ((DiscoveredDevice) -> Unit)? = null
     ): List<DiscoveredDevice> {
@@ -413,15 +422,15 @@ object LanNet {
         if (candidates.isEmpty()) return emptyList()
         val found = CopyOnWriteArrayList<DiscoveredDevice>()
         val seenIds = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
-        val budget = maxTotalMs.coerceIn(500L, 4000L)
+        val budget = maxTotalMs.coerceIn(500L, 6000L)
         val deadline = (System.nanoTime() / 1_000_000L) + budget
-        val pool = Executors.newFixedThreadPool(48)
+        val pool = Executors.newFixedThreadPool(64)
         try {
             for (ip in candidates) pool.execute {
                 if ((System.nanoTime() / 1_000_000L) >= deadline) return@execute
                 val open = try { Socket().use { it.connect(InetSocketAddress(ip, port), connectTimeoutMs); true } } catch (_: Exception) { false }
-                if (!open || (System.nanoTime() / 1_000_000L) >= deadline + 400L) return@execute
-                val dev = probeHello(ip, port, timeoutMs = 600)
+                if (!open || (System.nanoTime() / 1_000_000L) >= deadline + 600L) return@execute
+                val dev = probeHello(ip, port, timeoutMs = 1000)
                 if (dev != null && seenIds.add(dev.id)) { found.add(dev); onFound?.invoke(dev) }
             }
             pool.shutdown()

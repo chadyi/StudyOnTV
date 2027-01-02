@@ -68,6 +68,9 @@ class RuntimeEntryImpl : RuntimeModule {
         },
         onTempUnlockObserved = {
             lanPolicy.suppressRecentlyVerifiedWindow()
+        },
+        gateServiceProvider = {
+            if (kernelAttached) RuntimeOsController.currentKernel()?.activeGateService() else null
         }
     )
     init {

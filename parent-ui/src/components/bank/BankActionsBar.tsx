@@ -13,6 +13,7 @@ import {
 type Props = {
   selectedCount: number;
   totalCount: number;
+  activeBank: string | null;
   loading: boolean;
   exporting: boolean;
   bulkPausePending: boolean;
@@ -23,6 +24,8 @@ type Props = {
   onOpenImport: () => void;
   onOpenAi: () => void;
   onExport: () => void;
+  onExportCurrentBank: () => void;
+  onExportSelected: () => void;
   onPauseSelected: () => void;
   onDeleteSelected: () => void;
   onClearBank: () => void;
@@ -44,6 +47,11 @@ export default function BankActionsBar(props: Props) {
           <DropdownMenuItem onSelect={props.onOpenImport}>{t('bank.t096')}</DropdownMenuItem>
           <DropdownMenuItem onSelect={props.onOpenAi}>{t('bank.t097')}</DropdownMenuItem>
           <DropdownMenuSeparator />
+          {props.activeBank && (
+            <DropdownMenuItem disabled={props.exporting} onSelect={props.onExportCurrentBank}>
+              {props.exporting ? t('bank.t101') : t('bank.exportCurrentBank')}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem disabled={props.exporting} onSelect={props.onExport}>
             {props.exporting ? t('bank.t101') : t('bank.t102')}
           </DropdownMenuItem>
@@ -51,6 +59,9 @@ export default function BankActionsBar(props: Props) {
             <>
               <DropdownMenuSeparator />
               <DropdownMenuLabel>{t('bank.t103')} {props.selectedCount} {t('common.t009')}</DropdownMenuLabel>
+              <DropdownMenuItem disabled={props.exporting} onSelect={props.onExportSelected}>
+                {props.exporting ? t('bank.t101') : t('bank.exportSelected')}
+              </DropdownMenuItem>
               <DropdownMenuItem disabled={props.bulkPausePending} onSelect={props.onPauseSelected}>{t('bank.t104')}</DropdownMenuItem>
               <DropdownMenuItem
                 variant="destructive"

@@ -436,7 +436,11 @@ internal fun GateService.updateCountdownImpl(status: JSONObject, state: GateTick
             )
         )
     }
-    if (show) countdown.update(seconds, cfg.optString("countdownPosition", "top-right")) else {
+    val ext = cfg.optJSONObject("ext")
+    val opacity = CountdownOverlay.normalizeOpacityPercent(
+        if (ext != null && ext.has("countdownOpacity")) ext.optInt("countdownOpacity", CountdownOverlay.DEFAULT_OPACITY_PERCENT) else null
+    )
+    if (show) countdown.update(seconds, cfg.optString("countdownPosition", "top-right"), opacity) else {
         countdown.hide()
         countdownActiveAt = -1L
         countdownPackage = null

@@ -51,6 +51,26 @@ internal object ParentRuntimeNet {
         return LanNet.isPrivateLanIp(host)
     }
 
+    /** 识别 Tailscale 等专网覆盖地址（100.64.0.0/10 与 .ts.net）：直连绕过系统代理并禁用重定向，但不放松 EU 仅本地隐私校验。 */
+    internal fun isTailscaleOverlayUrl(rawUrl: String): Boolean {
+        val u = rawUrl.trim()
+        val lower = u.lowercase(Locale.US)
+        val normalized = when {
+            lower.startsWith("ws://") -> "http://" + u.substring(5)
+            lower.startsWith("wss://") -> "https://" + u.substring(6)
+            lower.startsWith("http://") || lower.startsWith("https://") -> u
+            else -> return false
+        }
+        val host = try {
+            URL(normalized).host.trim().trimStart('[').trimEnd(']').lowercase(Locale.US)
+        } catch (_: Exception) {
+            return false
+        }
+        return host.isNotEmpty() && (LanNet.isTailscaleCgnatIp(host) || host.endsWith(".ts.net"))
+    }
+
+    internal fun shouldBypassProxy(rawUrl: String): Boolean = isLocalUrl(rawUrl) || isTailscaleOverlayUrl(rawUrl)
+
     internal fun sanitizeHeaders(headers: JSONObject?): List<Pair<String, String>> {
         if (headers == null) return emptyList()
         val out = ArrayList<Pair<String, String>>()
@@ -66,7 +86,7 @@ internal object ParentRuntimeNet {
     }
 
     internal fun shouldFollowRedirects(url: String, localOnly: Boolean = BuildConfig.LOCAL_ONLY): Boolean =
-        !localOnly && !isLocalUrl(url)
+        !localOnly && !shouldBypassProxy(url)
 
     fun httpRequest(reqJson: String, localOnly: Boolean = BuildConfig.LOCAL_ONLY): String {
         val req = try { JSONObject(reqJson) } catch (_: Exception) {
@@ -82,7 +102,7 @@ internal object ParentRuntimeNet {
         var conn: HttpURLConnection? = null
         return try {
             val parsed = URL(url)
-            val c = (if (isLocalUrl(url)) parsed.openConnection(Proxy.NO_PROXY) else parsed.openConnection()) as HttpURLConnection
+            val c = (if (shouldBypassProxy(url)) parsed.openConnection(Proxy.NO_PROXY) else parsed.openConnection()) as HttpURLConnection
             c.requestMethod = method
             c.connectTimeout = timeoutMs
             c.readTimeout = timeoutMs
@@ -129,7 +149,7 @@ internal object ParentRuntimeNet {
         var conn: HttpURLConnection? = null
         return try {
             val target = URL("$clean/api/update/check")
-            val c = (if (isLocalUrl(clean)) target.openConnection(Proxy.NO_PROXY) else target.openConnection()) as HttpURLConnection
+            val c = (if (shouldBypassProxy(clean)) target.openConnection(Proxy.NO_PROXY) else target.openConnection()) as HttpURLConnection
             c.requestMethod = "POST"
             c.connectTimeout = 3_000
             c.readTimeout = 4_000

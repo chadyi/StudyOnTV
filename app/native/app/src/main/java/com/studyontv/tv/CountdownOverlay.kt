@@ -4,18 +4,21 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.hardware.input.InputManager
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
+import kotlin.math.abs
 
 /**
  * Remaining-time badge shown in the top-right corner while the child is watching video.
  * Minutes only; blinks during the final minute.
  *
- * Display only: FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE, so it never consumes remote-control
- * keys or touches. Driven by GateService's one-second tick. Not used on the quiz screen, which
- * has its own top pill.
+ * Display only: FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE and window alpha capped for Android 12+
+ * touch pass-through so it never blocks remote keys, mouse clicks, or taps. Driven by GateService's
+ * one-second tick. Not used on the quiz screen, which has its own top pill.
  */
 class CountdownOverlay(private val context: Context) {
     private val manager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -26,15 +29,40 @@ class CountdownOverlay(private val context: Context) {
     private var lastUrgent: Boolean? = null
     private var lastText: String? = null
     private var lastPosition: String? = null
+    private var lastAlpha: Float? = null
     var lastError: String = ""
         private set
 
     companion object {
         val VALID_POSITIONS = listOf("top-right", "top-left", "bottom-right", "bottom-left")
+        const val DEFAULT_OPACITY_PERCENT = 75
+        private const val MIN_OPACITY_PERCENT = 25
+        private const val MAX_OPACITY_PERCENT = 100
+        private const val ANDROID_S_TOUCH_FALLBACK_ALPHA = 0.8f
 
         internal fun normalizePosition(raw: String?): String {
             val v = raw?.trim().orEmpty()
             return if (v in VALID_POSITIONS) v else "top-right"
+        }
+
+        internal fun normalizeOpacityPercent(raw: Int?): Int =
+            (raw ?: DEFAULT_OPACITY_PERCENT).coerceIn(MIN_OPACITY_PERCENT, MAX_OPACITY_PERCENT)
+
+        internal fun resolveWindowAlpha(
+            opacityPercent: Int,
+            sdkInt: Int = Build.VERSION.SDK_INT,
+            maxObscuringOpacity: Float = ANDROID_S_TOUCH_FALLBACK_ALPHA
+        ): Float {
+            val requested = normalizeOpacityPercent(opacityPercent) / 100f
+            if (sdkInt >= Build.VERSION_CODES.S) {
+                val safeCap = if (maxObscuringOpacity.isFinite() && maxObscuringOpacity > 0f) {
+                    maxObscuringOpacity.coerceIn(MIN_OPACITY_PERCENT / 100f, ANDROID_S_TOUCH_FALLBACK_ALPHA)
+                } else {
+                    ANDROID_S_TOUCH_FALLBACK_ALPHA
+                }
+                return minOf(requested, safeCap)
+            }
+            return requested
         }
 
         internal fun resolveGravity(position: String): Int = when (normalizePosition(position)) {
@@ -49,6 +77,17 @@ class CountdownOverlay(private val context: Context) {
             "top-right" -> 24 to 48
             "top-left" -> 24 to 24
             else -> 24 to 28
+        }
+    }
+
+    private fun queryMaxTouchOpacity(): Float {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 1f
+        return try {
+            val im = context.getSystemService(Context.INPUT_SERVICE) as? InputManager
+            val value = im?.maximumObscuringOpacityForTouch ?: ANDROID_S_TOUCH_FALLBACK_ALPHA
+            if (value.isFinite() && value > 0f) value else ANDROID_S_TOUCH_FALLBACK_ALPHA
+        } catch (_: Throwable) {
+            ANDROID_S_TOUCH_FALLBACK_ALPHA
         }
     }
 
@@ -82,9 +121,10 @@ class CountdownOverlay(private val context: Context) {
     }
 
     /** [seconds]: total remaining seconds (quiz credit + daily free quota). Hidden when <= 0. */
-    fun update(seconds: Long, position: String = "top-right") {
+    fun update(seconds: Long, position: String = "top-right", opacityPercent: Int = DEFAULT_OPACITY_PERCENT) {
         if (seconds <= 0) { hide(); return }
         val normalizedPos = normalizePosition(position)
+        val targetAlpha = resolveWindowAlpha(opacityPercent, maxObscuringOpacity = queryMaxTouchOpacity())
         val urgent = seconds <= 60
         val chip = chip()
         // Skip setText when the minute value has not changed: re-assigning the same text every
@@ -104,29 +144,33 @@ class CountdownOverlay(private val context: Context) {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT)
             params.gravity = targetGravity
             params.x = targetX; params.y = targetY
+            params.alpha = targetAlpha
             params.title = "StudyOnTV countdown"
             try {
                 manager.addView(chip, params)
                 layoutParams = params
                 lastPosition = normalizedPos
+                lastAlpha = targetAlpha
                 attached = true
                 lastError = ""
             } catch (e: Exception) {
                 lastError = e.javaClass.simpleName + ": " + (e.message ?: "")
                 return
             }
-        } else if (lastPosition != normalizedPos) {
+        } else if (lastPosition != normalizedPos || lastAlpha == null || abs((lastAlpha ?: 1f) - targetAlpha) > 0.005f) {
             val params = layoutParams
             if (params != null) {
                 params.gravity = targetGravity
                 params.x = targetX
                 params.y = targetY
+                params.alpha = targetAlpha
                 try {
                     manager.updateViewLayout(chip, params)
                     lastPosition = normalizedPos
+                    lastAlpha = targetAlpha
                 } catch (_: Exception) {
                     hide()
-                    update(seconds, normalizedPos)
+                    update(seconds, normalizedPos, opacityPercent)
                     return
                 }
             }
@@ -140,6 +184,7 @@ class CountdownOverlay(private val context: Context) {
         attached = false
         layoutParams = null
         lastPosition = null
+        lastAlpha = null
     }
 
     fun destroy() {

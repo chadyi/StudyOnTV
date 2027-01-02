@@ -185,6 +185,8 @@ export default function QuestionBank({
   const {
     exporting,
     exportBank,
+    exportCurrentBank,
+    exportSelected,
     bulkDelete,
     bulkPause,
     restoreAllPaused,
@@ -194,6 +196,8 @@ export default function QuestionBank({
   } = useBankMutations({
     filter,
     search,
+    pageQuery: params,
+    pageItems: items,
     mutationScope,
     lockedBank,
     dispatch,
@@ -263,6 +267,7 @@ export default function QuestionBank({
           <BankActionsBar
             selectedCount={selected.length}
             totalCount={meta.total}
+            activeBank={filter.bank === 'all' ? null : filter.bank}
             loading={loading}
             exporting={exporting}
             bulkPausePending={bulkPause.isPending || restoreAllPaused.isPending}
@@ -273,6 +278,8 @@ export default function QuestionBank({
             onOpenImport={() => setImporting(true)}
             onOpenAi={() => setAiOpen(true)}
             onExport={exportBank}
+            onExportCurrentBank={() => filter.bank !== 'all' && exportCurrentBank(filter.bank)}
+            onExportSelected={() => exportSelected(selected)}
             onPauseSelected={() => bulkPause.mutate({ ids: selected, enabled: false })}
             onDeleteSelected={() => setConfirmAction('bulkDelete')}
             onClearBank={() => setConfirmAction('clear')}
@@ -306,6 +313,7 @@ export default function QuestionBank({
         bankLocked={typeof lockedBank === 'string' && !!lockedBank}
         banks={meta.banks}
         bulkPending={bulkDelete.isPending || bulkPause.isPending || restoreAllPaused.isPending}
+        exporting={exporting}
         deleteBankPending={deleteBank.isPending}
         onPage={goPage}
         onToggle={toggle}
@@ -318,7 +326,9 @@ export default function QuestionBank({
         onClearSelection={() => setSelected([])}
         onOpen={setDrawer}
         onEdit={startEdit}
+        onExportBank={bank => exportCurrentBank(bank)}
         onDeleteBank={bank => deleteBank.mutate(bank)}
+        onExportSelected={() => exportSelected(selected)}
         onBulkPause={enabled => bulkPause.mutate({ ids: selected, enabled })}
         onBulkDelete={() => bulkDelete.mutate(selected)}
         onReset={reset}

@@ -11,11 +11,37 @@ import { LEARNING_COLORS, normalizeRules, type Rules } from '@/schema';
 import { ListGroup, ListRow } from '@/components/ui/list';
 import LearningStylePicker from '@/components/settings/LearningStylePicker';
 
-type ScreenPrefs = Pick<Rules, 'showCountdown' | 'countdownPosition' | 'fontScale' | 'learningColor' | 'learningStyle'>;
+type ScreenPrefs = Pick<Rules, 'showCountdown' | 'countdownPosition' | 'fontScale' | 'learningColor' | 'learningStyle'> & {
+  countdownShowLastMinutes: number;
+  countdownOpacity: number;
+};
+
+const COUNTDOWN_TIMING_PRESETS = [0, 3, 5, 10, 15] as const;
+const COUNTDOWN_OPACITY_PRESETS = [75, 55, 35] as const;
+
+function readCountdownShowLastMinutes(ext: Record<string, unknown> | undefined): number {
+  const raw = Number(ext?.countdownShowLastMinutes);
+  if (!Number.isFinite(raw)) return 0;
+  return Math.min(60, Math.max(0, Math.round(raw)));
+}
+
+function readCountdownOpacity(ext: Record<string, unknown> | undefined): number {
+  const raw = Number(ext?.countdownOpacity);
+  if (!Number.isFinite(raw)) return 75;
+  return Math.min(100, Math.max(25, Math.round(raw)));
+}
 
 function extractScreenPrefs(config: any): ScreenPrefs {
   const n = normalizeRules(config);
-  return { showCountdown: n.showCountdown, countdownPosition: n.countdownPosition, fontScale: n.fontScale, learningColor: n.learningColor, learningStyle: n.learningStyle };
+  return {
+    showCountdown: n.showCountdown,
+    countdownPosition: n.countdownPosition,
+    countdownShowLastMinutes: readCountdownShowLastMinutes(n.ext),
+    countdownOpacity: readCountdownOpacity(n.ext),
+    fontScale: n.fontScale,
+    learningColor: n.learningColor,
+    learningStyle: n.learningStyle,
+  };
 }
 
 const THEMES = ['dark', 'light', 'system'];
@@ -50,10 +76,12 @@ export default function ChildDisplaySettings({
   const [prefs, setPrefs] = useState<ScreenPrefs>(() => extractScreenPrefs(state?.config));
   const [saved, setSaved] = useState(false);
   const inFlight = useRef(0);
+  const latestExtRef = useRef<Record<string, unknown>>(normalizeRules(state?.config).ext);
   const snapshot = state?.config ? JSON.stringify(extractScreenPrefs(state.config)) : '';
+  const extSnapshot = state?.config ? JSON.stringify(normalizeRules(state.config).ext) : '';
 
   const save = useMutation({
-    mutationFn: (patch: Partial<ScreenPrefs> | { theme: string }) => api('/api/config', 'PUT', patch),
+    mutationFn: (patch: Partial<Rules> | { theme: string }) => api('/api/config', 'PUT', patch),
     onMutate: () => {
       inFlight.current += 1;
       setSaved(false);
@@ -62,6 +90,7 @@ export default function ChildDisplaySettings({
       inFlight.current = Math.max(0, inFlight.current - 1);
       if (inFlight.current === 0) {
         if (res?.config) {
+          latestExtRef.current = normalizeRules(res.config).ext;
           setPrefs(extractScreenPrefs(res.config));
           client.setQueryData(['state', sessionId], (old: any) => (old ? { ...old, config: res.config } : old));
         }
@@ -71,7 +100,10 @@ export default function ChildDisplaySettings({
     },
     onError: (err: any) => {
       inFlight.current = Math.max(0, inFlight.current - 1);
-      if (inFlight.current === 0) setPrefs(extractScreenPrefs(state?.config));
+      if (inFlight.current === 0) {
+        latestExtRef.current = normalizeRules(state?.config).ext;
+        setPrefs(extractScreenPrefs(state?.config));
+      }
       toast.error(err?.message || t('common.t008'));
     },
   });
@@ -81,13 +113,50 @@ export default function ChildDisplaySettings({
   const theme = THEMES.includes(pendingTheme) ? pendingTheme : 'dark';
 
   useEffect(() => {
-    if (state?.config && inFlight.current === 0 && !save.isPending) setPrefs(extractScreenPrefs(state.config));
-  }, [snapshot]);
+    if (state?.config && inFlight.current === 0 && !save.isPending) {
+      latestExtRef.current = normalizeRules(state.config).ext;
+      setPrefs(extractScreenPrefs(state.config));
+    }
+  }, [snapshot, extSnapshot]);
 
-  const update = <K extends keyof ScreenPrefs>(key: K, value: ScreenPrefs[K]) => {
+  const update = <K extends keyof Pick<Rules, 'showCountdown' | 'countdownPosition' | 'fontScale' | 'learningColor' | 'learningStyle'>>(
+    key: K,
+    value: Rules[K],
+  ) => {
     setPrefs(prev => ({ ...prev, [key]: value }));
     save.mutate({ [key]: value });
   };
+
+  const updateExt = (patch: Record<string, unknown>) => {
+    const nextExt = { ...(latestExtRef.current || {}), ...patch };
+    latestExtRef.current = nextExt;
+    setPrefs(prev => ({
+      ...prev,
+      countdownShowLastMinutes: readCountdownShowLastMinutes(nextExt),
+      countdownOpacity: readCountdownOpacity(nextExt),
+    }));
+    save.mutate({ ext: nextExt });
+  };
+
+  const timingOptions: [string, string][] = COUNTDOWN_TIMING_PRESETS.map(mins => [
+    String(mins),
+    mins === 0 ? t('rules.countdownAlways') : t('rules.countdownLastMinutes', { p1: mins }),
+  ]);
+  if (!COUNTDOWN_TIMING_PRESETS.includes(prefs.countdownShowLastMinutes as any)) {
+    timingOptions.push([
+      String(prefs.countdownShowLastMinutes),
+      t('rules.countdownLastMinutes', { p1: prefs.countdownShowLastMinutes }),
+    ]);
+  }
+
+  const opacityOptions: [string, string][] = [
+    ['75', t('rules.countdownOpacityClear')],
+    ['55', t('rules.countdownOpacityMedium')],
+    ['35', t('rules.countdownOpacitySubtle')],
+  ];
+  if (!COUNTDOWN_OPACITY_PRESETS.includes(prefs.countdownOpacity as any)) {
+    opacityOptions.push([String(prefs.countdownOpacity), `${prefs.countdownOpacity}%`]);
+  }
 
   const saveState: SaveState = save.isPending ? 'saving' : save.isError ? 'error' : saved ? 'saved' : 'idle';
 
@@ -102,19 +171,37 @@ export default function ChildDisplaySettings({
         <Switch aria-label={t('rules.t043')} checked={!!prefs.showCountdown} onCheckedChange={v => update('showCountdown', v)} />
       </ListRow>
       {prefs.showCountdown && (
-        <ListRow title={t('rules.t109')}>
-          <Choice
-            label={t('rules.t044')}
-            value={prefs.countdownPosition}
-            onChange={v => update('countdownPosition', v as ScreenPrefs['countdownPosition'])}
-            options={[
-              ['top-right', t('rules.t110')],
-              ['top-left', t('rules.t111')],
-              ['bottom-right', t('rules.t112')],
-              ['bottom-left', t('rules.t113')],
-            ]}
-          />
-        </ListRow>
+        <>
+          <ListRow title={t('rules.t109')}>
+            <Choice
+              label={t('rules.t044')}
+              value={prefs.countdownPosition}
+              onChange={v => update('countdownPosition', v as ScreenPrefs['countdownPosition'])}
+              options={[
+                ['top-right', t('rules.t110')],
+                ['top-left', t('rules.t111')],
+                ['bottom-right', t('rules.t112')],
+                ['bottom-left', t('rules.t113')],
+              ]}
+            />
+          </ListRow>
+          <ListRow title={t('rules.countdownTiming')}>
+            <Choice
+              label={t('rules.countdownTiming')}
+              value={String(prefs.countdownShowLastMinutes)}
+              onChange={v => updateExt({ countdownShowLastMinutes: Number(v) })}
+              options={timingOptions}
+            />
+          </ListRow>
+          <ListRow title={t('rules.countdownOpacity')}>
+            <Choice
+              label={t('rules.countdownOpacity')}
+              value={String(prefs.countdownOpacity)}
+              onChange={v => updateExt({ countdownOpacity: Number(v) })}
+              options={opacityOptions}
+            />
+          </ListRow>
+        </>
       )}
       <ListRow id="setting-font-scale" title={t('rules.t035')}>
         <NumberStepper
