@@ -18,14 +18,14 @@
       "size": 4976268
     },
     "parent": {
-      "name": "StudyOnTV-Parent-v0.7.8.apk",
-      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.8/StudyOnTV-Parent-v0.7.8.apk",
-      "sha256": "a587f3af00aab1dc1084016f49847794638c37ab6f76176e11f5afee7b9290de",
-      "size": 1168650,
-      "version": "0.7.8",
-      "versionCode": 87,
-      "notes": "- 仅本地隐私版家长端彻底禁止在线拉取安装包\n- 兼容 Android 5/6 手机下载进度读取，并过滤老旧电视无障碍列表中的系统警告杂讯\n- 无线装机重装受控端时自动恢复曾隐藏的桌面图标，并提升本地文件导出稳定性",
-      "publishedAt": "2027-01-02T03:50:57.137Z",
+      "name": "StudyOnTV-Parent-v0.7.9.apk",
+      "url": "https://github.com/chadyi/StudyOnTV/releases/download/parent-v0.7.9/StudyOnTV-Parent-v0.7.9.apk",
+      "sha256": "85794ad2b1b0fc06478828c4208ba5839a0fea7ecce1d90b9624afa8c39406bb",
+      "size": 1174868,
+      "version": "0.7.9",
+      "versionCode": 88,
+      "notes": "- 修复 Android 14 及以上局域网搜设备闪退，修复 Android 5–6 应用内更新无法打开安装包的问题\n- 优化无线安装推送的传输稳定性，减少大包推送末尾卡住的情况\n- 提升远程连接、本地备份管理与学习海报导出的稳定性\n- 加强家长端页面安全校验与升级启动自检",
+      "publishedAt": "2027-01-02T05:42:27.190Z",
       "pgyerUrl": "https://www.pgyer.com/tilegetijiazhangduan",
       "pgyerKey": "cf1fecd88600b38eeea69bea4cc8d1e1"
     }
