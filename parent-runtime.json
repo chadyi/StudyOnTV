@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.0.17",
-  "runtimeCode": 18,
+  "runtimeVersion": "1.0.18",
+  "runtimeCode": 19,
   "minHostApi": 1,
   "maxHostApi": 2,
-  "notes": "- 优化远程中继连接策略，去掉外部节点拉取依赖，旧版配对码自动平滑切换并保留自建中继隔离\n- 增强手机本地定期备份存储与远程隧道异常恢复稳定性",
-  "publishedAt": "2027-01-02T00:13:27.616Z",
+  "notes": "- 识别仅本地隐私版设备并停止误切无线 ADB 升级\n- 提升手机端分片导出与超长文件名保存的稳定性",
+  "publishedAt": "2027-01-02T03:35:26.584Z",
   "apk": {
-    "name": "StudyOnTV-ParentRuntime-v1.0.17.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/a7b4d4174e2586d4445ef91019923e56904add42/StudyOnTV-ParentRuntime-v1.0.17.apk",
-    "sha256": "3fd08d15948991099380b8b050eab89aebd608771e62c1b3bb7be1e9a97d7bf8",
-    "size": 198322,
+    "name": "StudyOnTV-ParentRuntime-v1.0.18.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/ca0d5e97469c3ae129e0700855df6588184bc7f9/StudyOnTV-ParentRuntime-v1.0.18.apk",
+    "sha256": "f878dfadbba03f0fbd9ab3ee756d3afcd411929db6773abc9a8e4639dff2b5cf",
+    "size": 199013,
     "pgyerUrl": "https://www.pgyer.com/SPR-android-t",
     "pgyerAppKey": "288a0914f4bd39f2c094f1084c58c89e"
   }
