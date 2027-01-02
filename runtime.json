@@ -1,15 +1,15 @@
 {
-  "runtimeVersion": "1.4.51",
-  "runtimeCode": 59,
+  "runtimeVersion": "1.4.52",
+  "runtimeCode": 60,
   "minHostApi": 5,
   "maxHostApi": 6,
-  "notes": "- 完善小米 HyperOS 安全中心防卸载保护，覆盖手机管家应用管理入口\n- 自动朗读在系统语音异常时自动切换在线语音，修复长句切分尾部标点导致朗读失败与播放末尾卡顿\n- 音频听力题与闪卡默认自动播一次，重做听力题恢复完整播放次数，听写暂停与关闭立即停止朗读\n- 修复数学填空题括号、不等号、阶乘、比号与负号判分，错题专练答错重抽保持错题范围\n- 修复错题本导出保留数学不等式符号、旧版安卓浏览器导出文件兼容与局域网令牌权限隔离",
-  "publishedAt": "2027-01-02T03:33:33.964Z",
+  "notes": "- 家长重新验证密码后立即恢复设置放行，拍照答题放行期切到系统设置或受限应用自动收回\n- 改进听力原文自动剥离与朗读回退，避免系统语音与云端朗读重叠\n- 修复远程连接多分片传输与重连偶发中断问题\n- 修复电视端反馈倒计时后遥控器焦点丢失、选人页未响应远程锁屏及多处家长面板兼容问题",
+  "publishedAt": "2027-01-02T05:25:24.236Z",
   "apk": {
-    "name": "StudyOnTV-Runtime-v1.4.51.apk",
-    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/d50725d4166b66cc05d8152b20c0203d8d0cbdd7/StudyOnTV-Runtime-v1.4.51.apk",
-    "sha256": "d4553945c3e6638d65fc0e56d7d586d9f366a33df48b642164c9cde9ab57143f",
-    "size": 2636357,
+    "name": "StudyOnTV-Runtime-v1.4.52.apk",
+    "url": "https://raw.githubusercontent.com/chadyi/StudyOnTV/6abf586ece54fbf86695051a4b1f06984d2b137d/StudyOnTV-Runtime-v1.4.52.apk",
+    "sha256": "e50f9276e9a87ea9d145155fde5bad73d8aa58c187d6e5af6ec1226210490cdc",
+    "size": 2640953,
     "pgyerUrl": "https://www.pgyer.com/studyontvruntime",
     "pgyerAppKey": "e15bb53f548ca68a5375c88b84933048"
   }
